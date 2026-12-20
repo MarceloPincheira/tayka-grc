@@ -95,7 +95,7 @@ test('el oficial recorre con teclado el impacto de un proveedor hasta el servici
 
     await page.goto('/inventario')
     await open('Servicios')
-    await form.getByLabel('Empresa').selectOption({ label: company })
+    await form.getByRole('combobox', { name: 'Empresa', exact: true }).selectOption({ label: company })
     await form.getByLabel('Nombre').fill(service)
     await form.getByLabel('Responsable (cargo)').selectOption({ label: 'OSI' })
     await save(service)
@@ -103,7 +103,7 @@ test('el oficial recorre con teclado el impacto de un proveedor hasta el servici
     await form.getByLabel('Nombre').fill(supplier)
     await save(supplier)
     await open('Contratos')
-    await form.getByLabel('Empresa').selectOption({ label: company })
+    await form.getByRole('combobox', { name: 'Empresa', exact: true }).selectOption({ label: company })
     await form.getByLabel('Proveedor').selectOption({ label: supplier })
     await form.getByLabel('Servicio contratado').fill(contract)
     await form.getByLabel('Servicio del inventario').selectOption({ label: service })
