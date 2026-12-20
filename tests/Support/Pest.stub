@@ -1,0 +1,29 @@
+<?php
+
+namespace App\Models;
+class User {}
+
+namespace Tests;
+abstract class TestCase {}
+
+namespace Pest\PendingCalls;
+
+/**
+ * @mixin \Tests\TestCase
+ * @method $this assertDatabaseHas(string $table, array<string,mixed> $data = [], ?string $connection = null)
+ * @method $this assertDatabaseMissing(string $table, array<string,mixed> $data = [], ?string $connection = null)
+ * @method $this assertDatabaseCount(string $table, ?int $count = null, ?string $connection = null)
+ * @method $this withoutVite()
+ * @property \App\Models\User $officer
+ * @property \App\Models\User $owner
+ * @property \App\Models\User $member
+ * @property \App\Models\User $candidate
+ * @property \App\Models\User $second
+ * @property int $company
+ * @property array<string,mixed> $action
+ * @property array<string,mixed> $audit
+ * @property array<string,mixed> $risk
+ * @property array<string,mixed> $terms
+ * @property array<string,mixed> $voting
+ */
+final class TestCall {}

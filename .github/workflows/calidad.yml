@@ -1,0 +1,33 @@
+name: Calidad de Tayka GRC
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Comprobar secretos del historial
+        run: docker run --rm --network none -v "$PWD:/src:ro" zricethezav/gitleaks:v8.24.3 git --redact --no-banner /src
+      - name: Preparar servicios y dependencias bloqueadas
+        run: |
+          sh bin/init-env
+          docker compose build web
+          docker compose run --rm --no-deps -T web composer install --no-interaction --prefer-dist
+          docker compose run --rm -T node npm ci
+          docker compose up -d --wait web
+      - name: Ejecutar las comprobaciones locales
+        run: sh bin/verify
+      - name: Comprobar dependencias
+        run: |
+          docker compose run --rm --no-deps -T web composer audit --locked
+          docker compose run --rm -T node npm audit --audit-level=high
+      - name: Detener los servicios
+        if: always()
+        run: docker compose --profile tools down --remove-orphans
