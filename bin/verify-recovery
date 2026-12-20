@@ -1,0 +1,44 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+umask 077
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/tayka-recovery.XXXXXXXX")
+project="$(basename "$tmp" | tr '[:upper:].' '[:lower:]-')"
+stack() {
+    docker compose --project-name "$project" -f compose.yaml -f docker/recovery.yaml "$@"
+}
+cleanup() {
+    stack --profile tools down --volumes --remove-orphans
+    rm -rf "$tmp"
+}
+trap cleanup EXIT
+mkdir "$tmp/source" "$tmp/restored"
+# El proyecto y la red se crean para esta ejecución. Nunca se usa la base de desarrollo.
+stack up --wait -d test-postgres cache queue
+db() {
+    stack exec -T test-postgres "$@"
+}
+source_app() {
+    stack run --rm -T --no-deps -v "$tmp/source:/app/storage/app/private" test-web "$@"
+}
+source_app php artisan migrate --force
+source_app php tests/RecoveryFixture.php prepare
+# No quedan escritores en ejecución al capturar las dos partes del respaldo.
+db pg_dump -Fc -U tayka tayka_test_browser > "$tmp/db.dump"
+tar -cf "$tmp/objects.tar" -C "$tmp/source" .
+stack restart queue
+stack up --wait -d queue
+source_app php tests/RecoveryFixture.php resume
+source_app php artisan queue:work redis --stop-when-empty --tries=4 --timeout=60
+source_app php tests/RecoveryFixture.php verify
+db createdb -U tayka tayka_test_restore
+db pg_restore --exit-on-error --no-owner -U tayka -d tayka_test_restore < "$tmp/db.dump"
+tar -xf "$tmp/objects.tar" -C "$tmp/restored"
+restore_app() {
+    stack run --rm -T --no-deps -e DB_DATABASE=tayka_test_restore -v "$tmp/restored:/app/storage/app/private" test-web "$@"
+}
+restore_app php tests/RecoveryFixture.php restore
+restore_app php artisan tayka:avisos
+restore_app php artisan queue:work redis --stop-when-empty --tries=4 --timeout=60
+restore_app php tests/RecoveryFixture.php verify
+echo 'Respaldo y recuperación verificados en el proyecto aislado.'

@@ -14,11 +14,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Comprobar secretos del historial
-        run: docker run --rm --network none -v "$PWD:/src:ro" zricethezav/gitleaks:v8.24.3 git --redact --no-banner /src
+        run: docker run --rm --network none -v "$PWD:/src:ro" zricethezav/gitleaks:v8.24.3 git --redact --no-banner --gitleaks-ignore-path /src/.gitleaksignore /src
       - name: Preparar servicios y dependencias bloqueadas
         run: |
           sh bin/init-env
-          docker compose build web
+          docker compose build web postgres queue
           docker compose run --rm --no-deps -T web composer install --no-interaction --prefer-dist
           docker compose run --rm -T node npm ci
           docker compose up -d --wait web

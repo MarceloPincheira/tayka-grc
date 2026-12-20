@@ -1,0 +1,21 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+commit=$(git rev-parse --verify HEAD)
+if [ -n "${GITHUB_SHA:-}" ] && [ "$GITHUB_SHA" != "$commit" ]; then
+    echo "La revisión del checkout no coincide con la del evento de CI." >&2
+    exit 1
+fi
+umask 077
+archive=$(mktemp "${TMPDIR:-/tmp}/tayka-candidate.XXXXXXXX")
+trap 'rm -f "$archive"' EXIT
+git archive --format=tar "$commit" > "$archive"
+sh bin/verify-source "$commit" "$archive"
+printf 'alterado' >> "$archive"
+result=0
+sh bin/verify-source "$commit" "$archive" || result=$?
+if [ "$result" -ne 1 ]; then
+    echo 'No se obtuvo el rechazo esperado para el archivo modificado.' >&2
+    exit 1
+fi
+echo 'Prueba de integridad correcta. Se rechazó el archivo modificado.'

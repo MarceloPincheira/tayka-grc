@@ -33,7 +33,7 @@ test('la revisión por versión conserva las aprobaciones y no envía decisiones
     await expect(detail.getByRole('button', { name: 'Observar' })).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(matrix).toBeFocused()
-    await expect(page.getByText('Observada', { exact: true })).toBeVisible()
+    await expect(page.getByRole('listitem').filter({ has: matrix }).getByText('Observada', { exact: true })).toBeVisible()
     await expect(progress).toHaveAttribute('aria-valuenow', '80')
 
     await report.click()

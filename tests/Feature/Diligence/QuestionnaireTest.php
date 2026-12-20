@@ -281,3 +281,36 @@ it('audita una descarga denegada y bloquea la confirmación de un archivo que fa
     $this->assertDatabaseHas('audit_events', ['event' => 'entrega.descarga.damaged', 'object_id' => (string) $package->id, 'user_id' => $this->officer->id]);
     $this->assertDatabaseHas('diligence_packages', ['id' => $package->id, 'downloaded_at' => null, 'sent_at' => null]);
 });
+
+it('filtra referencias documentales y controles en respuestas, biblioteca y entregas tras una revocación', function () {
+    $reader = User::factory()->create();
+    $version = sharedPolicy($this->company, $this->officer, 'Política vigente');
+    $control = DB::table('controls')->insertGetId(['code' => 'C01', 'name' => 'Autenticación']);
+    foreach (['diligence' => 'manage', 'document' => 'view', 'control' => 'view'] as $resource => $action) {
+        DB::table('privilege_requests')->insert(['company_id' => $this->company, 'user_id' => $reader->id, 'requested_by' => $this->officer->id,
+            'resource' => $resource, 'action' => $action, 'status' => 'granted', 'reason' => 'Revisión', 'starts_at' => now()]);
+    }
+    $this->post('/terceros', questionnaireFixture($this->company))->assertValid();
+    $id = Questionnaire::sole()->id;
+    $answer = Answer::sole()->id;
+    $this->post("/terceros/preguntas/$answer/responder", ['answer' => 'Sí', 'versions' => [$version], 'controls' => [$control]])->assertValid();
+    $this->post("/terceros/$id/revisar")->assertValid();
+    $this->post("/terceros/preguntas/$answer/biblioteca", ['scope' => 'empresa'])->assertValid();
+    $this->post("/terceros/$id/perfiles", ['name' => 'Revisión', 'fields' => ['files', 'controls']])->assertValid();
+    $this->post("/terceros/$id/paquetes", ['sender_id' => $reader->id, 'profile_id' => DB::table('diligence_profiles')->sole()->id])->assertValid();
+    $package = DB::table('diligence_packages')->sole();
+    $this->post('/terceros', questionnaireFixture($this->company))->assertValid();
+    $next = Questionnaire::max('id');
+    $this->actingAs($reader)->get("/terceros?id=$id")->assertInertia(fn (AssertableInertia $p) => $p
+        ->where('answers.0.versions.0', $version)->where('answers.0.controls.0', $control)->where('packages.0.versions.0', $version));
+    $this->get("/terceros?id=$next")->assertInertia(fn (AssertableInertia $p) => $p->where('answers.0.suggestions.0.versions.0', $version));
+    $this->get('/bandeja')->assertInertia(fn (AssertableInertia $p) => $p->has('messages.data', 1));
+    DB::table('privilege_requests')->whereIn('resource', ['document', 'control'])->update(['status' => 'revoked']);
+    $this->get('/bandeja')->assertInertia(fn (AssertableInertia $p) => $p->has('messages.data', 0));
+    $this->get("/terceros?id=$id")->assertInertia(fn (AssertableInertia $p) => $p->has('answers.0.versions', 0)
+        ->has('answers.0.stale', 0)->has('answers.0.controls', 0)->has('packages.0.versions', 0)->has('versions', 0)->has('controls', 0));
+    $this->get("/terceros?id=$next")->assertInertia(fn (AssertableInertia $p) => $p->has('answers.0.suggestions.0.versions', 0)
+        ->has('answers.0.suggestions.0.controls', 0)->where('answers.0.suggestions.0.answer', 'Sí'));
+    $this->get("/terceros/paquetes/$package->id")->assertForbidden();
+    expect(Answer::findOrFail($answer)->versions)->toBe([$version]);
+});

@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+umask 077
+mkdir -p .codex/trivy
+root="$PWD/.codex/trivy"
+report=$(mktemp -d "$root/scan.XXXXXXXX")
+trap 'rm -f "$report/layers.tar"' EXIT
+trivy=aquasec/trivy@sha256:bcc376de8d77cfe086a917230e818dc9f8528e3c852f7b1aff648949b6258d1c
+# Solo la actualización de la base necesita red. No se monta el socket del daemon.
+docker run --rm -v "$root:/scan" "$trivy" image --cache-dir /scan/db-cache --download-db-only --no-progress
+for service in web postgres queue node browser; do
+    name=$(docker compose --profile tools config --no-interpolate | awk -v service="$service:" '/^  [^ ]/ { active=($1==service) } active && $1 == "image:" { print $2 }')
+    case "$name" in *:*) ;; ?*) name="$name:latest" ;; esac
+    test -n "$name" || exit 1
+    echo "Revisando $service ($name)"
+    docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$name" > "$report/$service.id"
+    docker image save -o "$report/layers.tar" "$name"
+    docker run --rm --network none -v "$root/db-cache:/cache" -v "$report:/evidence" "$trivy" image \
+        --cache-dir /cache --skip-db-update --skip-java-db-update --no-progress --scanners vuln \
+        --severity HIGH,CRITICAL --format json --output "/evidence/$service.json" --input /evidence/layers.tar
+    rm "$report/layers.tar"
+done
+echo "Informes disponibles en $report"

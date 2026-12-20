@@ -2,6 +2,7 @@
 
 namespace App\Diligence;
 
+use App\Compliance\DocumentPolicy;
 use App\Models\User;
 use App\Workspace\Scope;
 use Illuminate\Support\Facades\Crypt;
@@ -38,12 +39,18 @@ final class DiligenceQuery
             ->where('a.company_id', $item->company_id)->where('a.starts_at', '<=', now())->where(fn ($q) => $q->whereNull('a.ends_at')->orWhere('a.ends_at', '>', now()))
             ->where('u.active', true)->get(['a.area_id', 's.name as area', 'u.id', 'u.name']);
         $available = $options ? Backing::versions($user, $item->company_id) : [];
+        $controls = DB::table('controls')->get(['id', 'name'])->filter(fn ($c) => $user->allows('view', 'control', $c->id, $item->company_id))->values();
+        $controlIds = $controls->pluck('id')->all();
+        $readable = DocumentPolicy::permitted($user, $answers->pluck('versions')->flatten());
+        $visibleFiles = fn (array $ids) => array_values(array_filter($ids, fn ($id) => isset($readable[$id])));
+        $visibleControls = fn (array $ids) => array_values(array_intersect($ids, $controlIds));
         $previous = $visible->has($item->previous_id) ? Answer::where('questionnaire_id', $item->previous_id)->pluck('question', 'id') : collect();
-        $items = $answers->map(function (Answer $a) use ($item, $user, $manage, $suggestions, $library, $available, $previous) {
+        $items = $answers->map(function (Answer $a) use ($item, $user, $manage, $suggestions, $library, $available, $previous, $visibleFiles, $visibleControls) {
             $actions = DB::table('action_origins as o')->join('actions as t', 't.id', 'o.action_id')
                 ->join('action_commitments as c', 't.id', 'c.action_id')->where(['o.origin_type' => 'answer', 'o.origin_id' => $a->id, 'c.recipient' => $item->recipient])
                 ->get(['t.id', 't.name', 't.progress', 't.due_on', 'c.due_on as external_due'])->filter(fn ($task) => $user->allows('view', 'actions', $task->id, $item->company_id))->values();
-            $stale = Backing::expired($a->versions);
+            $versions = $visibleFiles($a->versions);
+            $stale = Backing::expired($versions);
             $replacements = [];
             if ($stale && $available) {
                 $docs = DB::table('document_versions')->whereIn('id', $stale)->pluck('document_id', 'id');
@@ -56,10 +63,11 @@ final class DiligenceQuery
             }
             $choices = $suggestions->where('question', $a->question)->where('answer_id', '!=', $a->id)
                 ->map(fn ($s) => ['id' => $s->id, 'scope' => $s->scope, 'answer' => $s->answer,
-                    'versions' => $s->company_id === $item->company_id ? json_decode($s->versions, true) : [],
-                    'controls' => $s->company_id === $item->company_id ? json_decode($s->controls, true) : []])->values();
+                    'versions' => $s->company_id === $item->company_id ? array_values(array_intersect(json_decode($s->versions, true), array_column($available, 'id'))) : [],
+                    'controls' => $s->company_id === $item->company_id ? $visibleControls(json_decode($s->controls, true)) : []])->values();
 
-            return $a->except('previous_id') + [
+            return $a->except(['previous_id', 'versions', 'controls']) + [
+                'versions' => $versions, 'controls' => $visibleControls($a->controls),
                 'owner' => $a->owner_id ? User::whereKey($a->owner_id)->value('name') : null,
                 'area' => $a->area_id ? DB::table('areas')->where('id', $a->area_id)->value('name') : null,
                 'editable' => ! $item->reviewed_at && ($manage || ($a->owner_id === $user->id && $item->accessible($user, 'update'))),
@@ -76,8 +84,8 @@ final class DiligenceQuery
             ->when(! $options, fn ($q) => $q->whereIn('p.id', []))
             ->where('p.questionnaire_id', $id)->when(! $officer, fn ($q) => $q->where('p.sender_id', $user->id))->orderByDesc('p.id')
             ->get(['p.id', 'p.profile_id', 'p.created_at', 'p.downloaded_at', 'p.sent_at', 'p.sender_id', 'p.recipient', 'p.versions', 'p.answer_ids', 'u.name as authorized', 's.name as sender'])
-            ->each(function ($package) use ($items) {
-                $package->versions = json_decode($package->versions, true);
+            ->each(function ($package) use ($items, $visibleFiles) {
+                $package->versions = $visibleFiles(json_decode($package->versions, true));
                 $package->stale = $items->whereIn('id', json_decode($package->answer_ids, true))->pluck('stale')->flatten()->unique()->values();
                 unset($package->answer_ids);
             });
@@ -89,7 +97,7 @@ final class DiligenceQuery
             'answers' => $items, 'manage' => $manage, 'clarification' => $item->clarification,
             'discrepancies' => $officer ? PrepareQuestionnaire::discrepancies($item) : [],
             'users' => $manage ? Scope::actors() : [], 'assignments' => $manage ? $assigned : [],
-            'controls' => $options ? DB::table('controls')->get(['id', 'name'])->filter(fn ($c) => $user->allows('view', 'control', $c->id, $item->company_id))->values() : [],
+            'controls' => $options ? $controls : [],
             'versions' => $available,
             'actions' => $manage ? DB::table('actions')->where('company_id', $item->company_id)->get(['id', 'name'])
                 ->filter(fn ($task) => $user->allows('manage', 'actions', $task->id, $item->company_id))->values() : [],

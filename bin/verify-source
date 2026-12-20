@@ -1,0 +1,25 @@
+#!/bin/sh
+# Verificar sin extraer ni ejecutar los archivos que envía el productor.
+set -eu
+if [ "$#" -ne 2 ] || [ ! -f "$2" ]; then
+    echo "Uso: sh bin/verify-source SHA_COMPLETO ARCHIVO.tar" >&2
+    exit 2
+fi
+trusted=$1
+case "$trusted" in
+    ''|*[!0-9a-f]*) echo 'Se requiere el identificador completo de la revisión aprobada.' >&2; exit 2 ;;
+esac
+commit=$(git rev-parse --verify "$trusted^{commit}")
+if [ "$trusted" != "$commit" ]; then
+    echo 'No se admite una referencia abreviada.' >&2
+    exit 2
+fi
+umask 077
+expected=$(mktemp "${TMPDIR:-/tmp}/tayka-source.XXXXXXXX")
+trap 'rm -f "$expected"' EXIT
+git archive --format=tar "$trusted" > "$expected"
+if ! cmp -s "$expected" "$2"; then
+    echo "Entrega bloqueada. El contenido no corresponde a la revisión $trusted." >&2
+    exit 1
+fi
+echo "Código verificado para $trusted."

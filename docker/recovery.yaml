@@ -1,0 +1,20 @@
+# Solo se combina con compose.yaml en el proyecto efímero de bin/verify-recovery.
+services:
+  cache:
+    networks: [testing]
+  queue:
+    networks: [testing]
+  test-web:
+    environment:
+      PRIVATE_DISK: local
+      DB_URL: ""
+      REDIS_URL: ""
+      REDIS_CACHE_URL: ""
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: redis
+      REDIS_HOST: queue
+      REDIS_CACHE_HOST: cache
+      REDIS_QUEUE: default
+      REDIS_QUEUE_CONNECTION: default
+      REDIS_CACHE_CONNECTION: cache
+      TAYKA_RECOVERY_TEST: "1"
