@@ -32,6 +32,7 @@ final class ExchangeController
         $batch = $request->filled('batch') ? $this->policy->batch($user, $request->integer('batch')) : null;
         $company = $batch->company_id ?? ($request->integer('company') ?: $companies->first()?->id);
         $modules = [];
+        $headers = [];
         $templates = collect();
         $archivedTemplates = false;
         $batches = [];
@@ -42,6 +43,7 @@ final class ExchangeController
             foreach (ExportQuery::MODULES as $key => $title) {
                 if ($this->policy->permits($user, $company, $key)) {
                     $modules[$key] = $title;
+                    $headers[$key] = array_values(ExportQuery::columns($key));
                 }
             }
             if (isset($modules['actions'])) {
@@ -65,6 +67,7 @@ final class ExchangeController
         }
 
         return Inertia::render('Exchange/Index', compact('companies', 'company', 'modules', 'templates', 'archivedTemplates', 'canImport', 'canBenchmark', 'batches', 'preview') + [
+            'headers' => (object) $headers,
             'fields' => TemplateData::FIELDS, 'positions' => $canImport ? Position::options() : [],
             'staffed' => $canImport ? Position::staffed([$company]) : [],
         ]);
@@ -74,7 +77,7 @@ final class ExchangeController
     {
         $this->policy->authorize($request->user(), $company, 'actions', true);
         $data = TemplateData::validateAndCreate($request->all());
-        DB::transaction(function () use ($request, $company, $data) {
+        $template = DB::transaction(function () use ($request, $company, $data) {
             DB::table('companies')->where('id', $company)->lockForUpdate()->firstOrFail();
             $data->check($company);
             $id = DB::table('exchange_templates')->insertGetId([
@@ -82,7 +85,11 @@ final class ExchangeController
                 'columns' => json_encode($data->columns, JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now(),
             ]);
             Audit::record('exchange.template', 'exchange_templates', $id, ['company_id' => $company, 'columns' => $data->columns]);
+
+            return $id;
         });
+
+        Inertia::flash('created_template_id', $template);
 
         return redirect('/intercambio?company='.$company)->with('success', 'Plantilla registrada.');
     }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Exchange\ExportQuery;
+use App\Exchange\TemplateData;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -180,11 +181,14 @@ it('revalida empresa, persona y permiso de origen tras solicitar el Excel y ante
             'status' => 'granted', 'starts_at' => now(), 'ends_at' => $module === 'actions' ? now()->addMinute() : null, 'company_id' => $this->company,
         ]);
     }
-    $this->get('/intercambio')->assertInertia(fn (Page $page) => $page->where('canImport', false));
+    $this->get('/intercambio')->assertInertia(fn (Page $page) => $page->where('canImport', false)
+        ->where('modules', ['actions' => 'Acciones'])
+        ->where('headers', ['actions' => array_values(TemplateData::FIELDS)]));
     $location = $this->get($url)->assertRedirect()->headers->get('Location');
     $this->actingAs($this->officer)->get($location)->assertForbidden();
     $this->travel(2)->minutes();
     $this->actingAs($reader)->get($location)->assertForbidden();
+    $this->get('/intercambio')->assertInertia(fn (Page $page) => $page->has('modules', 0)->has('headers', 0));
     $this->assertDatabaseMissing('audit_events', ['event' => 'exchange.download']);
 });
 
@@ -284,19 +288,30 @@ it('importa Benchmarks según la validación de cumplimiento y rechaza fórmulas
     expect(DB::table('benchmarks')->count())->toBe(2);
 });
 
-it('ofrece libros descargables para cada módulo autorizado y deniega al perder el permiso de intercambio', function () {
+it('muestra los encabezados en el orden del Excel de cada módulo autorizado', function () {
+    $headers = [];
     foreach (array_keys(ExportQuery::MODULES) as $module) {
         $location = $this->get("/intercambio/empresas/$this->company/exportar/$module")->assertRedirect()->headers->get('Location');
         $file = $this->get($location)->assertOk()->assertDownload()->streamedContent();
-        expect(excelRows($file)[0])->not->toBeEmpty();
+        $headers[$module] = excelRows($file)[0];
+        expect($headers[$module])->not->toBeEmpty();
     }
+    $this->get('/intercambio')->assertInertia(fn (Page $page) => $page
+        ->where('modules', ExportQuery::MODULES)
+        ->where('headers', $headers));
+});
+
+it('limita los encabezados a los permisos de origen y deniega la descarga al perder el permiso de intercambio', function () {
     $reader = User::factory()->create();
     $grant = [
         'user_id' => $reader->id, 'requested_by' => $this->officer->id, 'action' => 'view', 'reason' => 'Validar permisos',
         'status' => 'granted', 'starts_at' => now(), 'company_id' => $this->company,
     ];
     DB::table('privilege_requests')->insert([$grant + ['resource' => 'exchange'], $grant + ['resource' => 'control']]);
-    $this->actingAs($reader)->get("/intercambio/empresas/$this->company/exportar/benchmarks")->assertForbidden();
+    $this->actingAs($reader)->get('/intercambio')->assertInertia(fn (Page $page) => $page
+        ->has('headers', 2)->has('headers.controls')->has('headers.legal')
+        ->missing('headers.benchmarks')->missing('headers.actions'));
+    $this->get("/intercambio/empresas/$this->company/exportar/benchmarks")->assertForbidden();
     $this->get("/intercambio/empresas/$this->company/exportar/actions")->assertForbidden();
     $link = $this->get("/intercambio/empresas/$this->company/exportar/legal")->assertRedirect()->headers->get('Location');
     DB::table('privilege_requests')->where('resource', 'exchange')->update(['status' => 'revoked']);
