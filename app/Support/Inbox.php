@@ -9,7 +9,7 @@ final class Inbox
 {
     public static function send(int $userId, string $key, string $message, ?string $url = null): void
     {
-        if ($url !== null && (! str_starts_with($url, '/') || str_starts_with($url, '//') || str_contains($url, '\\'))) {
+        if ($url !== null && (! str_starts_with($url, '/') || str_starts_with($url, '//') || str_contains($url, '\\') || preg_match('/[\x00-\x1F\x7F]/', $url))) {
             throw new \InvalidArgumentException('El aviso requiere una ruta interna.');
         }
         $new = DB::table('notice_outbox')->insertOrIgnore(['user_id' => $userId, 'key' => $key, 'message' => $message, 'url' => $url, 'created_at' => now()]);

@@ -33,5 +33,5 @@ Route::prefix('evidencias')->group(function () {
     Route::post('versiones/{id}/transicion', [DocumentController::class, 'transition'])->whereNumber('id');
     Route::post('versiones/{id}/lectura', [DocumentController::class, 'read'])->whereNumber('id');
     Route::post('versiones/{id}/constancia', [DocumentController::class, 'external'])->whereNumber('id');
-    Route::get('versiones/{id}',[DocumentController::class, 'download'])->whereNumber('id');
+    Route::get('versiones/{id}', [DocumentController::class, 'download'])->whereNumber('id');
 });

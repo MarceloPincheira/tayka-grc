@@ -6,8 +6,11 @@ import { join } from 'node:path'
 /** Un archivo por código de recuperación. El cambio de nombre lo reserva entre procesos. */
 function takeCredential(): { email: string, password: string, recovery: string } {
     const root = join(process.cwd(), 'storage/framework/testing/browser-identities')
-    const slot = test.info().parallelIndex % 16
-    for (let index = 0; index < 8; index++) {
+    // Si un solo worker ejecuta toda la suite puede agotar sus ocho códigos.
+    const worker = test.info().parallelIndex
+    for (let attempt = 0; attempt < 16 * 8; attempt++) {
+        const slot = (worker + Math.floor(attempt / 8)) % 16
+        const index = attempt % 8
         const reserved = join(root, randomUUID())
         try {
             renameSync(join(root, slot + '-' + index + '.json'), reserved)

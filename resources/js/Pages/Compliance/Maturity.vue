@@ -35,13 +35,18 @@ onBeforeUnmount(()=>chart?.destroy())
             </div>
             <div class="overflow-auto">
                 <table>
-                    <thead><tr><th>Control y alcance</th><th>Actual</th><th>Objetivo</th><th>Brecha</th></tr></thead>
+                    <thead><tr><th>Control y alcance</th><th>Actual</th><th>Objetivo</th><th>Brecha</th><th>Justificación y evidencia</th></tr></thead>
                     <tbody><tr v-for="(point,i) in maturity.radar" :key="i">
                         <td>{{i+1}}. {{point.label}}</td><td>{{point.current}}</td><td>{{point.target}}</td><td>{{point.gap}}</td>
+                        <td>{{point.reason}} <a v-if="point.version_id" :href="'/evidencias/versiones/'+point.version_id">Evidencia #{{point.version_id}}</a></td>
                     </tr></tbody>
                 </table>
             </div>
         </div>
         <p v-else class="empty mt-5">Registra una evaluación con ambos niveles y una evidencia aprobada para comparar la madurez.</p>
+        <details v-if="maturity.unrated_controls.length" class="mt-4">
+            <summary>Controles sin evaluar</summary>
+            <ul class="grid gap-2"><li v-for="(item,i) in maturity.unrated_controls" :key="i">{{item}}</li></ul>
+        </details>
     </section>
 </template>

@@ -186,12 +186,12 @@ final class DocumentController
             $bytes = VersionVault::verifiedBytes($v);
         } catch (Throwable $e) {
             report($e);
-            abort(409,'No se pudo verificar la integridad de la versión.');
+            abort(409, 'No se pudo verificar la integridad de la versión.');
         }
-        Audit::record('version.download','document_version',$id);
+        Audit::record('version.download', 'document_version', $id);
         $extension = MimeTypes::getDefault()->getExtensions($v->mime)[0] ?? 'bin';
 
-        return response($bytes,200,[
+        return response($bytes, 200, [
             'Content-Type' => 'application/octet-stream', 'Content-Disposition' => "attachment; filename=documento-$v->document_id-v$v->number.$extension",
             'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff',
         ]);

@@ -42,6 +42,6 @@ final class LegalController
             Audit::record('legal.save', 'legal_obligation', $id, ['before' => $before, 'after' => $data]);
         });
 
-        return back()->with('success','Obligación registrada.');
+        return back()->with('success', 'Obligación registrada.');
     }
 }

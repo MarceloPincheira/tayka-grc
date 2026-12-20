@@ -30,6 +30,12 @@ final class ControlController
         $editable = $manage || $cells->contains('editable', true);
         $obligations = DB::table('legal_obligations as l')->join('users as o', 'o.id', 'l.owner_id')
             ->whereIn('l.decision_id', $cells->pluck('id'))->orderByDesc('l.id')->get(['l.*', 'o.name as owner']);
+        $permitted = DocumentPolicy::permitted($user, $obligations->pluck('version_id'));
+        foreach ($obligations as $obligation) {
+            if (! isset($permitted[$obligation->version_id])) {
+                $obligation->version_id = null;
+            }
+        }
         $assets = $manage ? DB::table('assets')->get(['id', 'company_id', 'name'])
             ->filter(fn ($asset) => $user->allows('view', 'inventory', $asset->id, $asset->company_id))->values() : collect();
         $policies = DocumentPolicy::current()->get()->filter(fn ($v) => DocumentPolicy::download($user, $v))
@@ -183,12 +189,12 @@ final class ControlController
             }
             if (isset($data['document_version_id'])) {
                 $policy = DocumentPolicy::current()->where('v.id', $data['document_version_id'])->first();
-                if (! $policy || ! DocumentPolicy::download($request->user(),$policy)) {
+                if (! $policy || ! DocumentPolicy::download($request->user(), $policy)) {
                     throw ValidationException::withMessages(['document_version_id' => 'Selecciona un documento publicado y vigente al que tengas acceso.']);
                 }
             }
             $assessment = DB::table('control_assessments')->insertGetId($data + ['decision_id' => $id, 'author_id' => $request->user()->id, 'created_at' => now()]);
-            Audit::record('control.assess','control_decision',$id,['assessment_id' => $assessment]);
+            Audit::record('control.assess', 'control_decision', $id, ['assessment_id' => $assessment]);
         });
 
         return back();

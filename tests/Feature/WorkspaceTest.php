@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Workspace\CommunicationController;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Page;
 use Spatie\Permission\Models\Role;
@@ -53,4 +54,110 @@ it('limita las búsquedas y protege las consultas de auditoría', function () {
     $this->get('/buscar?q=Tesoreria')->assertInertia(fn (Page $p) => $p->has('results', 1));
     $this->actingAs(User::factory()->create())->get('/buscar?q=Tesoreria')->assertInertia(fn (Page $p) => $p->has('results', 0));
     $this->get('/bitacora')->assertForbidden();
+});
+
+function grantWorkspace(User $user, int $company, string $resource, string $action = 'view'): void
+{
+    DB::table('privilege_requests')->insert([
+        'user_id' => $user->id, 'requested_by' => $user->id, 'resource' => $resource,
+        'company_id' => $company, 'status' => 'granted', 'action' => $action,
+        'reason' => 'Cobertura temporal en filial', 'starts_at' => now()->subHour(), 'ends_at' => now()->addHour(),
+    ]);
+}
+
+it('vincula el sistema a la integración por servicio y protege el inventario de otra filial', function () {
+    $company = $this->company;
+    $base = ['company_id' => $company, 'owner_id' => $this->officer->id];
+    $this->post('/inventario/assets', $base + ['name' => 'Identidad', 'custodian_id' => $this->officer->id, 'sensitivity' => 'Interna', 'criticality' => 'Alta', 'kind' => 'Sistema'])->assertValid()->assertRedirect();
+    $this->post('/inventario/services', $base + ['name' => 'Verificación'])->assertValid()->assertRedirect();
+    $this->post('/inventario/clients', ['name' => 'Banco'])->assertValid()->assertRedirect();
+    $service = DB::table('services')->sole()->id;
+    $asset = DB::table('assets')->sole()->id;
+    $this->post('/inventario/dependencias', ['source' => "assets:$asset", 'target' => "services:$service", 'reason' => 'Valida ingresos'])->assertValid()->assertRedirect();
+    $input = ['company_id' => $company, 'client_id' => DB::table('clients')->sole()->id, 'service_id' => $service, 'api' => 'Consulta', 'environment' => 'Productivo', 'permissions' => 'Lectura', 'data' => 'Estado', 'operations' => 'Consultar'];
+    $this->post('/inventario/integrations', $input)->assertValid()->assertRedirect();
+    $other = DB::table('companies')->insertGetId(['name' => 'Perú', 'country' => 'PE']);
+    $secret = DB::table('services')->insertGetId(['company_id' => $other, 'name' => 'Tesorería', 'owner_id' => $this->officer->id]);
+    $this->post('/inventario/integrations', ['service_id' => $secret] + $input)->assertInvalid('service_id');
+    $reader = User::factory()->create();
+    grantWorkspace($reader, $company, 'inventory');
+    $this->actingAs($reader)->get("/inventario?impact=assets:$asset")->assertInertia(fn (Page $p) => $p
+        ->has('rows.services', 1)->has('impact', 3)->where('impact.0.path.0', 'Identidad · Valida ingresos')
+        ->where('rows.assets.0.custodian_id', $this->officer->id)->where('rows.assets.0.sensitivity', 'Interna')
+        ->where('rows.integrations.0.api', 'Consulta')->where('rows.integrations.0.permissions', 'Lectura'));
+    $this->get("/inventario?impact=services:$secret")->assertNotFound();
+    $this->get('/buscar?q=Tesoreria')->assertInertia(fn (Page $p) => $p->has('results', 0));
+    $this->post('/inventario/integrations', $input)->assertForbidden();
+    $this->travel(2)->hours();
+    $this->get('/inventario')->assertForbidden();
+    $this->get('/buscar?q=Identidad')->assertInertia(fn (Page $p) => $p->has('results', 0));
+});
+
+it('aísla las notas del oficial, comprueba el dominio de Slack y entrega el recordatorio una sola vez', function () {
+    $company = $this->company;
+    $url = "/comunicaciones/$company";
+    $id = DB::table('actions')->insertGetId(['company_id' => $company, 'name' => 'Revisión', 'owner_id' => $this->officer->id, 'due_on' => today()]);
+    $item = ['resource' => 'actions', 'object_id' => $id];
+    $this->post($url.'/canales', ['chat' => true, 'slack' => true])->assertValid()->assertRedirect();
+    $this->post($url, $item + ['kind' => 'private', 'body' => 'Confidencial'])->assertValid()->assertRedirect();
+    $this->post($url, $item + ['kind' => 'chat', 'body' => 'En revisión'])->assertValid()->assertRedirect();
+    $slack = $item + ['kind' => 'slack', 'body' => 'Revisar el plazo', 'remind_on' => today()->toDateString()];
+    $this->post($url, $slack + ['slack_url' => 'https://filial.slack.com.example.com/archives/T1/p3'])->assertInvalid('slack_url');
+    $this->post($url, $slack + ['slack_url' => 'https://filial.slack.com/archives/T1/p3'])->assertValid()->assertRedirect();
+    CommunicationController::remind();
+    CommunicationController::remind();
+    $this->assertDatabaseCount('inbox_messages', 1);
+    $this->assertDatabaseCount('privilege_requests', 0);
+    $this->post($url.'/canales', ['chat' => false, 'slack' => false])->assertValid()->assertRedirect();
+    $reader = User::factory()->create();
+    grantWorkspace($reader, $company, 'communication', 'manage');
+    $this->actingAs($reader)->get('/comunicaciones')->assertInertia(fn (Page $p) => $p->has('chat', 0)->has('notes', 0));
+    grantWorkspace($reader, $company, 'actions');
+    $this->get('/comunicaciones')->assertInertia(fn (Page $p) => $p->has('chat', 2)->has('notes', 0)->where('chat.1.body', 'En revisión'));
+    foreach (['chat', 'private'] as $kind) {
+        $this->post($url, $item + ['kind' => $kind, 'body' => 'Nuevo'])->assertForbidden();
+    }
+    $this->get('/comunicaciones?company=999999')->assertForbidden();
+    $this->assertDatabaseHas('discussion_entries', ['body' => 'Confidencial', 'user_id' => $this->officer->id]);
+});
+
+it('mide objetivos e indicadores por período y protege el detalle del panel', function () {
+    $reader = User::factory()->create();
+    $company = $this->company;
+    $other = DB::table('companies')->insertGetId(['name' => 'Perú', 'country' => 'PE']);
+    $base = ['company_id' => $company, 'unit' => '%', 'threshold' => '99.50', 'direction' => 'min'];
+    $this->post('/indicadores', $base + ['kind' => 'OKR', 'name' => 'Disponibilidad'])->assertInvalid('objective');
+    foreach (['KPI', 'KRI', 'OKR'] as $type) {
+        $this->post('/indicadores', $base + ['kind' => $type, 'name' => $type, 'objective' => 'Mantener servicio'])->assertValid()->assertRedirect();
+    }
+    $this->post('/indicadores', ['company_id' => $other, 'kind' => 'KPI', 'name' => 'Perú', 'unit' => 'días'])->assertValid()->assertRedirect();
+    $id = DB::table('indicators')->where('name', 'KPI')->value('id');
+    $url = "/indicadores/$id/mediciones";
+    foreach (['2024-07-02', '2024-08-01'] as $date) {
+        $this->post($url, ['period' => $date, 'value' => '98.90'])->assertValid()->assertRedirect();
+    }
+    $this->post($url, ['period' => '2024-08-01', 'value' => 105])->assertInvalid('period');
+    $this->get("/?company=$company&country=CL&from=2024-08-01&until=2024-08-31")->assertInertia(fn (Page $p) => $p
+        ->has('indicators', 3)->has('indicators.0.history', 1)->where('indicators.0.history.0.period', '2024-08-01')
+        ->where('indicators.0.editable', true)->where('indicators.0.direction', 'min')->where('indicators.2.objective', 'Mantener servicio'));
+    grantWorkspace($reader, $company, 'dashboard');
+    $this->actingAs($reader)->get('/')->assertInertia(fn (Page $p) => $p->has('companies', 1)->has('indicators', 3)->where('indicators.0.editable', false));
+    $this->get('/?company='.$other)->assertInertia(fn (Page $p) => $p->has('indicators', 0));
+    $this->get('/?scope=999999')->assertForbidden();
+    $this->post($url, ['value' => 100, 'period' => '2024-07-31'])->assertForbidden();
+});
+
+it('muestra el vencimiento externo aunque haya cambiado el plazo interno y limita su destinatario', function () {
+    $company = $this->company;
+    $external = today()->subDays(2)->toDateString();
+    $internal = today()->addMonth()->toDateString();
+    $id = DB::table('actions')->insertGetId(['company_id' => $company, 'owner_id' => $this->officer->id, 'name' => 'Revisión', 'due_on' => $external]);
+    DB::table('action_commitments')->insert(['action_id' => $id, 'recipient' => 'Banco', 'due_on' => $external]);
+    $this->post("/acciones/$id/avance", ['progress' => 50, 'due_on' => $internal, 'owner_id' => $this->officer->id])->assertValid()->assertRedirect();
+    $this->get('/')->assertInertia(fn (Page $p) => $p->where('commitments.0.overdue', true)
+        ->where('commitments.0.internal', $internal)->where('commitments.0.due_on', $external)->where('records.actions.0.progress', 50));
+    $reader = User::factory()->create();
+    grantWorkspace($reader, $company, 'dashboard');
+    grantWorkspace($reader,$company,'actions');
+    $this->actingAs($reader)->get('/')->assertInertia(fn (Page $p) => $p->has('records.actions',1)->has('commitments',0));
 });

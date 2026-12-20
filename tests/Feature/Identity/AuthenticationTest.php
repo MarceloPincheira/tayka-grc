@@ -116,3 +116,31 @@ it('vence la inscripción sin exponer el secreto y expira un desafío de autenti
     $this->assertGuest();
     $this->assertDatabaseHas('audit_events', ['event' => 'mfa.invalidated']);
 });
+
+it('completa la instalación sin comité previo y exige al comité para el cambio posterior del oficial', function () {
+    $this->artisan('tayka:bootstrap', ['email' => 'instalacion@tayka.test'])
+        ->expectsQuestion('Contraseña', 'Instalación-segura-123')->assertSuccessful();
+    $this->post('/login', ['email' => 'instalacion@tayka.test', 'password' => 'Instalación-segura-123'])->assertRedirect('/mfa');
+    $key = $this->postJson('/mfa/activar')->json('key');
+    $this->postJson('/mfa/confirmar', ['code' => (new Google2FA)->getCurrentOtp($key)])->assertOk();
+    $this->postJson('/organizacion/finalizar')->assertUnprocessable();
+    $this->get('/organizacion')->assertOk();
+    $this->post('/organizacion/personas', ['name' => 'Oficial inicial'])->assertSessionHasNoErrors();
+    $person = DB::table('people')->value('id');
+    $credentials = ['email' => 'oficial@tayka.test', 'password' => 'Clave-temporal-inicial-26'];
+    $this->post("/organizacion/personas/$person/cuenta", $credentials)->assertSessionHasNoErrors();
+    $user = User::where('person_id', $person)->firstOrFail();
+    $change = ['user_id' => $user->id, 'resource' => 'oficial', 'action' => 'grant', 'reason' => 'Habilitación inicial'];
+    $this->post('/accesos', $change)->assertSessionHasNoErrors();
+    $this->post('/accesos/'.DB::table('privilege_requests')->value('id').'/aprobar')->assertSessionHasNoErrors();
+    expect(DB::table('committee_topics')->count())->toBe(0)->and($user->fresh()->hasRole('oficial'))->toBeTrue();
+    $this->post('/organizacion/finalizar')->assertRedirect('/login');
+    $this->post('/login', $credentials)->assertRedirect('/mfa');
+    $key = $this->postJson('/mfa/activar')->json('key');
+    $this->postJson('/mfa/confirmar', ['code' => (new Google2FA)->getCurrentOtp($key)])->assertOk();
+    $this->get('/organizacion')->assertOk();
+    $this->post('/accesos', array_replace($change, ['resource' => 'tecnico']))->assertSessionHasNoErrors();
+    $pending = DB::table('privilege_requests')->where('status', 'committee')->firstOrFail();
+    $this->post("/accesos/$pending->id/aprobar")->assertForbidden();
+    expect($user->fresh()->hasRole('tecnico'))->toBeFalse();
+});

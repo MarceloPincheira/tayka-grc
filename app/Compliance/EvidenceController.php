@@ -170,37 +170,9 @@ final class EvidenceController
         return back();
     }
 
-    public function review(Request $request, int $id): RedirectResponse
+    public function review(Request $request, int $id, ReviewEvidence $review): RedirectResponse
     {
-        $user = $request->user();
-        $candidate = DocumentPolicy::versions()->where('v.id', $id)->whereNotNull('doc.request_id')->firstOrFail();
-        abort_unless($user->allows('approve', 'evidence', $candidate->request_id, $candidate->company_id)
-            && EvidencePolicy::segregated($user, $candidate->company_id, $candidate->author_id), 403);
-        VersionVault::verifyForDecision($candidate);
-        DB::transaction(function () use ($request, $id, $user) {
-            $version = DocumentPolicy::versions()->where('v.id', $id)->whereNotNull('doc.request_id')->lockForUpdate()->firstOrFail();
-            $task = DB::table('evidence_requests')->where('id', $version->request_id)->lockForUpdate()->firstOrFail();
-            abort_unless($user->allows('approve', 'evidence', $task->id, $task->company_id)
-                && EvidencePolicy::segregated($user, $task->company_id, $version->author_id), 403);
-            abort_unless($task->status === 'review' && $version->status === 'review' && $version->confirmed_at && ! $version->damaged_at, 409);
-            $data = $request->validate(['approved' => 'required|boolean', 'comment' => 'nullable|string|max:4000']);
-            if (! $data['approved'] && empty($data['comment'])) {
-                throw ValidationException::withMessages(['comment' => 'Indica qué debe corregir el responsable.']);
-            }
-            if ($data['approved'] && $version->valid_until < today()->toDateString()) {
-                throw ValidationException::withMessages(['approved' => 'Esta evidencia venció. Solicita una corrección.']);
-            }
-            $status = $data['approved'] ? 'approved' : 'observed';
-            DB::table('document_versions')->where('id', $id)->update(['reviewer_id' => $user->id, 'reviewed_at' => now(),
-                'comment' => $data['comment'] ?? null, 'status' => $status]);
-            if ($data['approved']) {
-                DB::table('control_support')->insert(['decision_id' => $task->decision_id, 'version_id' => $id, 'created_at' => now()]);
-            }
-            DB::table('evidence_requests')->where('id',$task->id)->update(['status' => $status]);
-            Audit::record('evidence.'.$status,'document_version',$id,['request_id' => $task->id]);
-            $result = $data['approved'] ? 'Aprobada' : 'Observada · '.($data['comment'] ?? '');
-            Inbox::send($task->owner_id,"evidence.review.$id","$task->title · $result","/evidencias?request_id=$task->id");
-        });
+        $review->execute($request->user(), $id, ReviewData::validateAndCreate($request->all()));
 
         return back();
     }

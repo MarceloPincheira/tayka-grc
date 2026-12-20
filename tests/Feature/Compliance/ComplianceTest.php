@@ -426,18 +426,94 @@ it('detecta la carga interrumpida, mantiene el contenido cifrado y no confirma n
     $this->assertDatabaseMissing('audit_events', ['event' => 'version.confirmed']);
 });
 
-it('impide aprobar un objeto alterado y admite una versión de corrección',function () {
-    $decision = controlDecision(controlScope($this->company),catalogEntry());
-    $task = requestSupport($this->owner->id,[$decision]);
+it('impide aprobar un objeto alterado y admite una versión de corrección', function () {
+    $decision = controlDecision(controlScope($this->company), catalogEntry());
+    $task = requestSupport($this->owner->id, [$decision]);
     $this->actingAs($this->owner);
     $v = sendSupport($task);
-    Storage::disk('private')->put(DB::table('document_versions')->value('object_key'),'otro contenido');
-    $this->actingAs($this->officer)->post("/evidencias/versiones/$v/revisar",['approved' => true])->assertStatus(409);
-    $this->assertDatabaseCount('control_support',0);
-    $this->assertDatabaseHas('evidence_requests',['id' => $task, 'status' => 'observed']);
+    Storage::disk('private')->put(DB::table('document_versions')->value('object_key'), 'otro contenido');
+    $this->actingAs($this->officer)->post("/evidencias/versiones/$v/revisar", ['approved' => true])->assertStatus(409);
+    $this->assertDatabaseCount('control_support', 0);
+    $this->assertDatabaseHas('evidence_requests', ['id' => $task, 'status' => 'observed']);
     $this->actingAs($this->owner);
     $new = sendSupport($task);
     $this->actingAs($this->officer);
     reviewSupport($new);
-    expect(array_keys(Coverage::available($this->company,'2026-06-01')))->toBe([$new]);
+    expect(array_keys(Coverage::available($this->company, '2026-06-01')))->toBe([$new]);
+});
+
+it('oculta referencias históricas sin permiso de evidencia y las conserva para la auditoría', function () {
+    $decision = controlDecision(controlScope($this->company), catalogEntry());
+    $task = requestSupport($this->owner->id, [$decision]);
+    $this->actingAs($this->owner);
+    $v = sendSupport($task);
+    $this->actingAs($this->officer);
+    reviewSupport($v);
+    measureControl($decision, $this->owner->id, $v);
+    $viewer = User::factory()->create();
+    DB::table('privilege_requests')->insert([
+        'user_id' => $viewer->id, 'requested_by' => $this->officer->id, 'resource' => 'control', 'action' => 'view',
+        'company_id' => $this->company, 'status' => 'granted', 'starts_at' => now(), 'reason' => 'Consulta de madurez',
+    ]);
+    $this->get('/controles')->assertInertia(fn (Page $page) => $page
+        ->where('maturity.radar.0.version_id', $v)->where('maturity.radar.0.reason', 'Informe de pruebas'));
+    $this->actingAs($viewer)->get('/controles')->assertInertia(fn (Page $page) => $page
+        ->has('matrix.0.cells.0.documents', 0)->where('matrix.0.cells.0.history.0.version_id', null)
+        ->where('matrix.0.verified', true)->where('maturity.radar.0.version_id', null));
+    $this->assertDatabaseHas('control_assessments', ['decision_id' => $decision, 'version_id' => $v]);
+});
+
+it('activa las lecturas por empresa, área y cargo y mantiene una confirmación separada por versión', function () {
+    $person = DB::table('people')->insertGetId(['name' => 'Lector']);
+    $reader = User::factory()->create(['person_id' => $person]);
+    $area = DB::table('areas')->insertGetId(['name' => 'Pagos']);
+    $position = DB::table('positions')->insertGetId(['name' => 'Revisor']);
+    $function = DB::table('functions')->insertGetId(['name' => 'Analizar']);
+    DB::table('assignments')->insert([
+        'company_id' => $this->company, 'area_id' => $area, 'position_id' => $position, 'function_id' => $function,
+        'person_id' => $person, 'starts_at' => '2026-06-05 09:00:00',
+    ]);
+    $document = null;
+    foreach (['2026-06-01', '2026-06-08'] as $day) {
+        $this->travelTo("$day 11:00");
+        $this->actingAs($this->officer)->post('/evidencias/documentos', [
+            'company_id' => $this->company, 'document_id' => $document, 'title' => 'Aprobación de pagos', 'kind' => 'policy',
+            'valid_from' => $day, 'valid_until' => '2026-12-31', 'area_id' => $area, 'position_id' => $position,
+            'target_company_id' => $this->company, 'reading_days' => 5, 'reader_ids' => [$reader->id],
+            'file' => UploadedFile::fake()->createWithContent('politica.txt', 'Verificar identidad'),
+        ])->assertValid();
+        $document = DB::table('documents')->sole()->id;
+        $version = DB::table('document_versions')->max('id');
+        foreach (['review', 'approve', 'publish'] as $action) {
+            $this->post("/evidencias/versiones/$version/transicion", compact('action'))->assertValid();
+        }
+        if ($day === '2026-06-01') {
+            $this->actingAs($reader)->post("/evidencias/versiones/$version/lectura")->assertForbidden();
+            $this->travelTo('2026-06-05 10:00');
+        }
+        $due = now()->addDays(5)->toDateString();
+        $this->actingAs($this->officer)->get('/evidencias')->assertInertia(fn (Page $page) => $page
+            ->has("pending.$version", 1)->where("pending.$version.0.due_on", $due));
+        $this->actingAs($reader)->get('/evidencias')->assertInertia(fn (Page $page) => $page
+            ->has('readings', 1)->where('readings.0.due_on', $due)->where('readings.0.read_on', null));
+        $this->post("/evidencias/versiones/$version/lectura")->assertValid();
+        $this->post("/evidencias/versiones/$version/lectura")->assertInvalid('read_on');
+    }
+    $this->assertDatabaseCount('document_readings', 2);
+});
+
+it('exige una justificación al observar y controla los niveles de madurez de cero a cinco', function () {
+    $decision = controlDecision(controlScope($this->company), catalogEntry());
+    $task = requestSupport($this->owner->id, [$decision]);
+    $this->actingAs($this->owner);
+    $v = sendSupport($task);
+    $this->actingAs($this->officer)->post("/evidencias/versiones/$v/revisar", ['approved' => '0'])->assertInvalid('comment');
+    reviewSupport($v);
+    $data = ['owner_id' => $this->owner->id, 'implemented' => true, 'measure' => 'Prueba', 'justification' => 'Evaluación', 'target_level' => 5];
+    foreach ([-1, 6] as $level) {
+        $this->post("/controles/decisiones/$decision/evaluaciones", $data + ['current_level' => $level, 'version_id' => $v])->assertInvalid('current_level');
+    }
+    $this->post("/controles/decisiones/$decision/evaluaciones", $data + ['current_level' => 0])->assertInvalid('version_id');
+    $this->post("/controles/decisiones/$decision/evaluaciones", $data + ['current_level' => 0, 'version_id' => $v])->assertValid();
+    $this->get('/controles')->assertInertia(fn (Page $page) => $page->where('maturity.radar.0.gap', 5));
 });

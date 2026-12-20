@@ -25,7 +25,7 @@ const fields:Record<string,string[]>={
 }
 const tab=ref('assets')
 const active=ref(false)
-const form=useForm<Record<string,string>>(Object.fromEntries(Object.keys(names).map(key=>[key,''])))
+const form=useForm({ fields: Object.fromEntries(Object.keys(names).map(key=>[key,''])) as Record<string,string> })
 const end=useForm({ends_on:''})
 const canCreate=computed(()=>['suppliers','clients'].includes(tab.value)?props.global:props.manageable.length>0)
 const options=computed<Record<string,Named[]>>(()=>({
@@ -35,7 +35,7 @@ const options=computed<Record<string,Named[]>>(()=>({
 function available(field:string){
     const entries=options.value[field]
     if(field==='company_id')return entries.filter(item=>props.manageable.includes(item.id))
-    if(['service_id','document_version_id'].includes(field))return entries.filter(row=>Number((row as Named & {company_id:number}).company_id)===Number(form.company_id))
+    if(['service_id','document_version_id'].includes(field))return entries.filter(row=>Number((row as Named & {company_id:number}).company_id)===Number(form.fields.company_id))
     return entries
 }
 function switchTab(key:string){
@@ -45,7 +45,7 @@ function switchTab(key:string){
     form.clearErrors()
 }
 function save(){
-    form.transform(data=>Object.fromEntries(fields[tab.value].map(k=>[k,data[k]||null]))).post('/inventario/'+tab.value,{
+    form.transform(data=>Object.fromEntries(fields[tab.value].map(k=>[k,data.fields[k]||null]))).post('/inventario/'+tab.value,{
         preserveScroll:true,onSuccess:()=>switchTab(tab.value)
     })
 }
@@ -69,15 +69,15 @@ const heading=(type:string,row:InventoryItem)=>type==='contracts'?row.service:ty
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <template v-for="k in fields[tab]" :key="k">
                 <label v-if="options[k]" class="grid min-w-0 gap-1.5 font-medium">{{ k==='owner_id' && tab==='contracts'?'Responsable':names[k] }}
-                    <select v-model="form[k]" class="ds-input min-w-0" :required="k!=='document_version_id'" @change="k==='company_id' && (form.service_id=form.document_version_id='')">
+                    <select v-model="form.fields[k]" class="ds-input min-w-0" :required="k!=='document_version_id'" @change="k==='company_id' && (form.fields.service_id=form.fields.document_version_id='')">
                         <option value="">{{ k==='document_version_id'?'Sin evidencia':'Seleccionar' }}</option>
                         <option v-for="o in available(k)" :key="o.id" :value="o.id">{{ o.name }}</option>
                     </select>
                 </label>
-                <label v-else-if="k==='kind'" class="grid gap-1.5 font-medium">Tipo<select v-model="form.kind" class="ds-input" required><option value="">Seleccionar</option><option>Información</option><option>Sistema</option></select></label>
-                <label v-else-if="['source','target'].includes(k)" class="grid min-w-0 gap-1.5 font-medium">{{ names[k] }}<select v-model="form[k]" class="ds-input min-w-0" required><option value="">Seleccionar</option><option v-for="(_,key) in nodes" :value="key" :key="key">{{ nodeName(String(key)) }}</option></select></label>
-                <label v-else-if="k.endsWith('_on')" class="grid gap-1.5 font-medium">{{ names[k] }}<input type="date" class="ds-input" v-model="form[k]" :required="k==='starts_on'"/></label>
-                <TField v-else v-model="form[k]" :label="names[k]" :error="form.errors[k]" required/>
+                <label v-else-if="k==='kind'" class="grid gap-1.5 font-medium">Tipo<select v-model="form.fields.kind" class="ds-input" required><option value="">Seleccionar</option><option>Información</option><option>Sistema</option></select></label>
+                <label v-else-if="['source','target'].includes(k)" class="grid min-w-0 gap-1.5 font-medium">{{ names[k] }}<select v-model="form.fields[k]" class="ds-input min-w-0" required><option value="">Seleccionar</option><option v-for="(_,key) in nodes" :value="key" :key="key">{{ nodeName(String(key)) }}</option></select></label>
+                <label v-else-if="k.endsWith('_on')" class="grid gap-1.5 font-medium">{{ names[k] }}<input type="date" class="ds-input" v-model="form.fields[k]" :required="k==='starts_on'"/></label>
+                <TField v-else v-model="form.fields[k]" :label="names[k]" :error="(form.errors as Record<string, string>)[k]" required/>
             </template>
         </div>
         <TButton type="submit" class="mt-5" :loading="form.processing">Guardar registro</TButton>

@@ -21,3 +21,6 @@ Route::controller(CommunicationController::class)->group(function () {
 
 Route::post('/indicadores', [IndicatorController::class, 'store']);
 Route::post('/indicadores/{id}/mediciones', [IndicatorController::class, 'measure'])->whereNumber('id');
+
+require __DIR__.'/diligence.php';
+require __DIR__.'/exchange.php';

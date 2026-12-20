@@ -145,6 +145,22 @@ final class Coverage
             ];
         }
 
+        // Las referencias históricas se conservan en PostgreSQL. En la respuesta solo se
+        // entregan identificadores de archivo que el usuario todavía pueda consultar.
+        $links = collect($rows)->pluck('cells')->flatten(1)->pluck('history')->flatten(1);
+        $visibleVersions = DocumentPolicy::permitted($user, $links->pluck('version_id')->merge($links->pluck('document_version_id')));
+        foreach ($rows as $index => $row) {
+            foreach ($row['cells'] as $i => $cell) {
+                foreach ($cell['history'] as $j => $assessment) {
+                    foreach (['version_id', 'document_version_id'] as $key) {
+                        if (! isset($visibleVersions[$assessment[$key]])) {
+                            $rows[$index]['cells'][$i]['history'][$j][$key] = null;
+                        }
+                    }
+                }
+            }
+        }
+
         return $rows;
     }
 
@@ -157,6 +173,8 @@ final class Coverage
             'label' => $cell['code'].' · '.$cell['company'].' · '.$cell['service'],
             'current' => $cell['current_level'], 'target' => $cell['target_level'],
             'gap' => $cell['target_level'] - $cell['current_level'],
+            'reason' => $cell['history'][0]['justification'],
+            'version_id' => $cell['history'][0]['version_id'],
         ])->values();
         $cis = $cells->where('framework', 'cis')->groupBy('scope_id')->map(function ($group) {
             $selected = $group->where('applicable', true);
@@ -165,13 +183,15 @@ final class Coverage
             return [
                 'label' => $scope['company'].' · '.$scope['service'].' · '.$scope['cis_edition'].' IG'.$scope['cis_group'],
                 'selected' => $selected->pluck('code'), 'excluded' => $group->where('applicable', false)->pluck('code'),
-                'progress' => $selected->isEmpty() ? null : round(100 * $selected->where('implemented',true)->count() / $selected->count(),2),
+                'progress' => $selected->isEmpty() ? null : round(100 * $selected->where('implemented', true)->count() / $selected->count(), 2),
             ];
         })->values();
 
         return [
-            'maturity' => ['radar' => $radar, 'average' => $rated->isEmpty() ? null : round($rated->avg('current_level'),2),
-                'unrated' => $applicable->count() - $rated->count()],
+            'maturity' => ['radar' => $radar, 'average' => $rated->isEmpty() ? null : round($rated->avg('current_level'), 2),
+                'unrated' => $applicable->count() - $rated->count(),
+                'unrated_controls' => $applicable->whereNull('current_level')
+                    ->map(fn ($cell) => $cell['code'].' · '.$cell['company'].' · '.$cell['service'])->values()],
             'cis' => $cis,
         ];
     }
