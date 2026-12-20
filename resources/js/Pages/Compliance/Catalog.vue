@@ -5,17 +5,25 @@ import {framework,nameFor,resultNames,type Controls} from './types'
 import TButton from '../../Design/TButton.vue'
 import TProgress from '../../Design/TProgress.vue'
 import WorkDialog from './WorkDialog.vue'
+import IsoCatalog from './IsoCatalog.vue'
 import PostForm from './PostForm.vue'
 import TextInput from './TextInput.vue'
-const props=defineProps<{data: Controls; benchmarks:boolean}>()
+const props=defineProps<{data: Controls; benchmarks:boolean; iso:boolean}>()
 const dialogs={catalog:'Añadir edición',scope:'Crear alcance del SGSI',decide:'Registrar aplicabilidad',equivalent:'Vincular controles',manual:'Registrar prueba',upload:'Importar pruebas'}
 const dialog=ref<keyof typeof dialogs>()
 const selection=ref('annex')
+const editionId=ref<number>()
+const manualEditions=computed(()=>props.data.editions.filter(item=>!item.iso))
+function decide(id?:number) {
+    editionId.value=id
+    dialog.value='decide'
+}
 const controls=computed(()=>[...new Map(props.data.editions.map(item=>[item.control_id,item])).values()])
 const code=(id:number)=>controls.value.find(item=>item.control_id===id)?.code
 </script>
 <template>
-    <section v-if="benchmarks" class="ds-panel grid gap-5">
+    <IsoCatalog v-if="iso && data.manage" :editions="data.editions" :has-scopes="data.scopes.length>0" @decide="decide"/>
+    <section v-else-if="benchmarks" class="ds-panel grid gap-5">
         <div class="flex flex-wrap items-center gap-3">
             <h2 class="mr-auto">CIS Benchmarks</h2>
             <TButton variant="secondary" @click="dialog='upload'">Importar Excel</TButton>
@@ -35,20 +43,21 @@ const code=(id:number)=>controls.value.find(item=>item.control_id===id)?.code
     <template v-else>
         <section v-if="data.manage" class="ds-panel grid gap-5">
             <div class="flex flex-wrap items-center gap-3">
-                <h2 class="mr-auto">Catálogo y ediciones</h2>
+                <h2 class="mr-auto">Ediciones manuales</h2>
                 <TButton variant="secondary" @click="dialog='equivalent'">Vincular controles</TButton>
                 <TButton @click="dialog='catalog'"><template #icon><Plus/></template>Añadir edición</TButton>
             </div>
-            <div v-if="data.editions.length" class="overflow-auto">
+            <p v-if="data.editions.length > manualEditions.length" class="ds-description">Las ediciones del <a href="/controles?catalog=iso">catálogo ISO</a> ya están disponibles al registrar la aplicabilidad.</p>
+            <div v-if="manualEditions.length" class="overflow-auto">
                 <table>
                     <thead><tr><th>Control</th><th>Marco</th><th>Edición</th><th>Orientación ISO 27002</th></tr></thead>
-                    <tbody><tr v-for="edition in data.editions" :key="edition.id">
+                    <tbody><tr v-for="edition in manualEditions" :key="edition.id">
                         <td><strong>{{edition.code}}</strong> · {{edition.name}}</td><td>{{framework[edition.framework]}}</td>
                         <td>{{edition.edition}}</td><td class="whitespace-pre-line">{{edition.guidance||'—'}}</td>
                     </tr></tbody>
                 </table>
             </div>
-            <p v-else class="empty">Añade la edición de un requisito, control del Anexo A o salvaguarda CIS para decidir su aplicación.</p>
+            <p v-else class="empty">Puedes añadir otra edición de un requisito, un control del Anexo A o una salvaguarda CIS.</p>
             <div v-if="data.links.length" class="flex flex-wrap gap-3">
                 <h3>Correspondencias</h3>
                 <span v-for="link in data.links" :key="link.id" class="rounded-lg bg-soft px-3 py-1">{{code(link.control_id)}} ↔ {{code(link.equivalent_id)}}</span>
@@ -59,7 +68,7 @@ const code=(id:number)=>controls.value.find(item=>item.control_id===id)?.code
                 <h2 class="mr-auto">Alcances del SGSI</h2>
                 <template v-if="data.manage">
                     <TButton variant="secondary" @click="dialog='scope'">Crear alcance</TButton>
-                    <TButton @click="dialog='decide'">Registrar aplicabilidad</TButton>
+                    <TButton @click="decide()">Registrar aplicabilidad</TButton>
                 </template>
             </div>
             <p v-if="!data.scopes.length" class="empty">Sin alcances registrados para tus empresas.</p>
@@ -107,7 +116,7 @@ const code=(id:number)=>controls.value.find(item=>item.control_id===id)?.code
                 <option v-for="s in data.scopes" :key="s.id" :value="s.id">{{nameFor(data.companies,s.company_id)}} · {{s.service}} · {{s.period_from}} al {{s.period_until}}</option>
             </select></label>
             <label>Control y edición<select name="edition_id" required>
-                <option v-for="item in data.editions" :key="item.id" :value="item.id">{{item.code}} · {{item.name}} · {{item.edition}}</option>
+                <option v-for="item in data.editions" :key="item.id" :value="item.id" :selected="item.id===editionId">{{item.code}} · {{item.name}} · {{item.edition}}</option>
             </select></label>
             <label>Aplicabilidad<select name="applicable"><option value="1">Aplica</option><option value="0">No aplica</option></select></label>
             <label>Responsable<select name="owner_id" required><option v-for="u in data.users" :key="u.id" :value="u.id">{{u.name}}</option></select></label>

@@ -5,20 +5,15 @@ use App\Models\User;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\Console\Tester\CommandTester;
+use Tests\Support\IsoExamples;
 
 // Huella independiente calculada con json.dumps de Python sobre los datos ficticios de este archivo.
 const ISO_SYNTHETIC_SHA = '9f669e0beffb9482e69d6d7a436505efe6748215beab0e7962c5b1942ef9cae8';
 
 function syntheticIsoBatch(): array
 {
-    $codes = explode(' ', '4.1 4.2 4.3 4.4 5.1 5.2 5.3 6.1.1 6.1.2 6.1.3 6.2 6.3 7.1 7.2 7.3 7.4 7.5.1 7.5.2 7.5.3 8.1 8.2 8.3 9.1 9.2.1 9.2.2 9.3.1 9.3.2 9.3.3 10.1 10.2');
-    foreach ([5 => 37, 6 => 8, 7 => 14, 8 => 34] as $family => $count) {
-        foreach (range(1, $count) as $number) {
-            $codes[] = "A.$family.$number";
-        }
-    }
     $entries = [];
-    foreach ($codes as $code) {
+    foreach (IsoExamples::codes() as $code) {
         $annex = str_starts_with($code, 'A.');
         $entries[] = [
             'code' => $code, 'name' => "Ejemplo $code", 'framework' => $annex ? 'annex' : 'requirement',

@@ -72,7 +72,9 @@ final class ControlController
             'companies' => $companies,
             'users' => $editable ? Participants::eligible()->orderBy('name')->get(['id', 'name'])->map(fn ($u) => $u->only('id', 'name')) : [],
             'editions' => $manage ? DB::table('control_editions as e')->join('controls as c', 'c.id', 'e.control_id')
-                ->orderBy('e.id')->get(['e.*', 'c.name', 'c.code']) : [],
+                ->leftJoin('iso_references as iso', 'iso.edition_id', 'e.id')
+                ->orderBy('e.id')->get(['e.id', 'e.control_id', 'e.framework', 'e.edition', 'e.guidance',
+                    'c.name', 'c.code', 'iso.section', DB::raw('iso.edition_id IS NOT NULL AS iso')]) : [],
             'links' => $manage ? DB::table('control_equivalents')->get() : [],
             'scopes' => $visibleScopes, 'obligations' => $obligations, 'policies' => $policies, 'today' => today()->toDateString(),
             'can_committee' => $user->hasAnyRole(['oficial', 'comite']), 'can_risk' => $user->allows('view', 'risks'),

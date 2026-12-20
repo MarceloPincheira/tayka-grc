@@ -58,7 +58,7 @@ Los casos anteriores incluyen denegaciones, permisos y verificaciones de documen
 
 - [Comité y suplencias](riesgo.md) cubre actas y copias de acuerdos, referencias revocadas, elegibilidad y decisiones. Sigue aplazado el criterio para el voto de un candidato a suplente que también pertenece al comité. La firma en plataformas externas y la IA siguen en una etapa posterior.
 - [Búsqueda, bandeja y comunicaciones](panel.md) cubre el acceso por objeto, notas privadas, recordatorios y enlaces. [Intercambio](../intercambio.md) explica archivos compatibles, cambios por lote, duplicados, rechazos y reversión. El navegador usó datos sintéticos. No se enviaron paquetes a destinatarios reales.
-- Se mantienen las decisiones posteriores al documento inicial sobre los tres catálogos, la SoA y la matriz legal. Los catálogos normativos y sus licencias requieren validación del propietario. No se preinstalaron contenidos comerciales.
+- Se mantienen las decisiones posteriores al documento inicial sobre los tres catálogos, la SoA y la matriz legal. Tras la auditoría, el propietario aportó las dos fuentes autorizadas para la [instalación local de 27001 y 27002](../catalogo-iso.md). Los demás catálogos y el uso en otros entornos requieren verificar las autorizaciones correspondientes.
 - En instalaciones anteriores hay que revisar las autorizaciones de inventario sin tipo, los contratos sin vínculo explícito y las programaciones heredadas sin actor verificable. Consultar [operación de inventario](personas.md) y [operación de cumplimiento](cumplimiento.md). Son decisiones por registro que no se pueden inferir automáticamente.
 
 ## Qué queda fuera de la validación local

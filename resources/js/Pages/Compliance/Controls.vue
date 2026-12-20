@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import {computed,ref} from 'vue'
-import {Head,Link,router} from '@inertiajs/vue3'
-import {Search,Plus,ChevronRight} from 'lucide-vue-next'
+import {Head,Link,router,usePage} from '@inertiajs/vue3'
+import {Search,Plus,ChevronRight,BookOpen} from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TProgress from '../../Design/TProgress.vue'
 import TField from '../../Design/TField.vue'
 import Catalog from './Catalog.vue'
+import IsoReference from './IsoReference.vue'
 import Maturity from './Maturity.vue'
 import LegalMatrix from './LegalMatrix.vue'
 import WorkDialog from './WorkDialog.vue'
@@ -16,7 +17,18 @@ import './compliance.css'
 
 const props=defineProps<Controls>()
 const tabs=computed(()=>['Cobertura','Aplicabilidad','Matriz legal','Madurez','Marcos y alcances',...(props.manage?['Benchmarks']:[])])
-const tab=ref(0)
+const isoTab=6
+const page=usePage()
+const requested=new URL(page.url,'https://tayka.local').searchParams.get('catalog')==='iso'
+const tab=ref(props.manage && (requested || (!props.scopes.length && props.editions.some(e=>e.iso))) ? isoTab : 0)
+function openTab(index:number) {
+    tab.value=index
+    const url=new URL(page.url,'https://tayka.local')
+    if(index===isoTab) url.searchParams.set('catalog','iso')
+    else url.searchParams.delete('catalog')
+    const path=url.pathname+url.search
+    if(page.url!==path) router.replace({url:path,preserveScroll:true,preserveState:true})
+}
 const search=ref('')
 const rows=computed(()=>props.matrix.filter(row=>matches(row.code+' '+row.name,search.value)))
 const cells=computed(()=>rows.value.flatMap(row=>row.cells))
@@ -54,10 +66,13 @@ function apply(clear=false) {
                 <h1>Controles</h1>
                 <p class="ds-description">Alcance del SGSI y seguimiento por empresa.</p>
             </div>
-            <TButton v-if="manage && tab!==4" @click="tab=4"><template #icon><Plus/></template>Gestionar catálogo</TButton>
+            <div v-if="manage" class="flex flex-wrap gap-2">
+                <TButton :aria-pressed="tab===isoTab" @click="openTab(isoTab)"><template #icon><BookOpen/></template>Catálogo ISO</TButton>
+                <TButton v-if="tab!==4" variant="secondary" @click="openTab(4)"><template #icon><Plus/></template>Gestionar catálogo</TButton>
+            </div>
         </header>
         <nav aria-label="Vistas de controles">
-            <button v-for="(name,index) in tabs" :key="name" :aria-current="tab===index?'page':undefined" @click="tab=index">{{name}}</button>
+            <button v-for="(name,index) in tabs" :key="name" :aria-current="tab===index?'page':undefined" @click="openTab(index)">{{name}}</button>
         </nav>
         <form v-if="tab<4" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1.5fr_1fr_auto] xl:items-end" @submit.prevent="apply()">
             <label>País<select v-model="filters.country">
@@ -143,7 +158,7 @@ function apply(clear=false) {
             <LegalMatrix :cells :obligations :users :manage @open="selected=$event"/>
         </template>
         <Maturity v-else-if="tab===3" :maturity/>
-        <Catalog v-else :data="props" :benchmarks="tab===5"/>
+        <Catalog v-else :data="props" :benchmarks="tab===5" :iso="tab===isoTab"/>
         <WorkDialog v-if="cell" :key="cell.id" :title="cell.code+' · '+cell.name" @close="selected=0">
             <article class="grid gap-5">
                 <div>
@@ -151,7 +166,7 @@ function apply(clear=false) {
                     <p class="ds-description">{{framework[cell.framework]}} · {{cell.edition}} · {{cell.period_from}} al {{cell.period_until}}</p>
                 </div>
                 <p><strong>{{cell.applicable?'Aplica':'No aplica'}}</strong> · {{cell.justification}}</p>
-                <div v-if="cell.guidance" class="rounded-lg bg-soft p-4">
+                <div v-if="!cell.iso && cell.guidance" class="rounded-lg bg-soft p-4">
                     <h3>Orientación ISO 27002</h3><p class="mt-1 whitespace-pre-line">{{cell.guidance}}</p>
                 </div>
                 <template v-if="cell.applicable">
@@ -163,6 +178,10 @@ function apply(clear=false) {
                         <a v-for="file in cell.documents" :key="file.id" :href="'/evidencias/versiones/'+file.id">{{file.title}} · v{{file.number}} · {{file.period_from}} al {{file.period_until}}</a>
                         <Link v-if="cell.requestable" :href="'/evidencias?decision_id='+cell.id">Solicitar evidencia</Link>
                     </div>
+                </template>
+                <IsoReference v-if="cell.iso" :edition-id="cell.edition_id" :as-of="props.filters.date"
+                    :toggle-label="cell.framework==='annex'?'Consultar control y guía ISO 27002':'Consultar requisito ISO 27001'"/>
+                <template v-if="cell.applicable">
                     <p v-if="cell.period_until<today" class="text-muted">El alcance terminó. Las evaluaciones y sus vínculos quedan disponibles para consulta.</p>
                     <details v-else-if="manage">
                         <summary>Reutilizar respaldo de un control equivalente</summary>

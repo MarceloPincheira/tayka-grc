@@ -14,6 +14,15 @@ El Anexo SL de las directivas ISO no figura como documento independiente en las 
 
 El vínculo con 27002 se establece por código. Por ejemplo, A.5.1 corresponde a 5.1. Se conservan los títulos de ambas ediciones incluso cuando difieren. Las páginas se cuentan desde la primera hoja de cada archivo. La extracción normaliza ligaduras, espacios y saltos de línea. La tabla de la primera guía se presenta por filas con sus etiquetas. Se conservaron 18 notas de traducción y 15 apartados sin información adicional se muestran sin ese bloque.
 
+## Consultar y aplicar
+
+1. Con el rol de oficial o el permiso corporativo de gestión de controles, abre [Controles → Catálogo ISO](http://localhost:8080/controles?catalog=iso). Se puede consultar antes de crear una empresa.
+2. Elige **Requisitos del SGSI** o **Controles del Anexo A**. Filtra por capítulo o familia y busca por código o nombre. Para distinguir el requisito 5.1 del control A.5.1 usa el prefijo A. En la vista exclusiva del Anexo A también puedes buscar el número de la guía, por ejemplo 5.1.
+3. Abre una ficha para consultar su texto y las páginas de origen. En el Anexo A verás además el propósito y la guía. Para comenzar una evaluación, registra la empresa en Organización y crea el alcance en **Marcos y alcances**. Desde la ficha elige **Registrar aplicabilidad** y completa la decisión. La edición queda seleccionada.
+4. En **Cobertura**, abre la celda correspondiente al servicio para consultar la referencia junto a la medida, el responsable y los documentos autorizados. **Volver a la evaluación** devuelve el foco al botón de consulta. La guía es una referencia de la edición, por lo que no suma un segundo control al cálculo.
+
+La consulta global se reserva al gestor. Para las demás personas, el servidor comprueba que la edición esté en una decisión del control y empresa autorizados y que exista en el período consultado. La fecha histórica no restablece un permiso vencido. Los listados incluyen datos de identificación y el propósito breve. El texto completo se solicita al abrir una ficha, se entrega como texto sin HTML y la respuesta se marca como privada y sin almacenamiento. Los eventos de consulta registran usuario, edición y resultado sin copiar el texto.
+
 ## Instalación local reproducible
 
 Usa los originales autorizados fuera del repositorio. Se necesita el servicio `web` en ejecución, Python 3.10 o posterior con un entorno virtual y Bash. Desde la raíz del proyecto, sustituye las dos rutas por las de esos originales.
