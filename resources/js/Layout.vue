@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {ref,computed,onBeforeUnmount,nextTick,watch} from 'vue'
 import {Link,usePage,router} from '@inertiajs/vue3'
-import {PanelLeft,LayoutDashboard,Network,FileCheck2,ChartNoAxesCombined,ClipboardCheck,ShieldAlert,Landmark,Archive,UsersRound,ContactRound,MessageSquareText,Search,Bell,LogOut,BookOpenCheck,FileSpreadsheet,KeyRound,ScrollText,Settings,X} from 'lucide-vue-next'
+import {PanelLeft,LayoutDashboard,Network,FileCheck2,ChartNoAxesCombined,ClipboardCheck,ShieldAlert,Landmark,Archive,UsersRound,ContactRound,MessageSquareText,Search,Bell,LogOut,BookOpenCheck,FileSpreadsheet,KeyRound,ScrollText,Settings,X,Library} from 'lucide-vue-next'
 import NotificationBell from './Pages/Workspace/NotificationBell.vue'
 const page=usePage()
 const auth=computed(()=>page.props.auth as {roles:string[],name:string,photo:string|null,unread:number,nav:string[]}|null)
@@ -57,9 +57,13 @@ desktop.addEventListener('change', resizeMenu)
 onBeforeUnmount(() => desktop.removeEventListener('change', resizeMenu))
 const links=[
  ['Resumen','/',LayoutDashboard],['Bandeja','/bandeja',Bell],['Inventario','/inventario',Archive],
- ['Controles','/controles',BookOpenCheck],['Evidencias','/evidencias',FileCheck2],['Riesgos','/riesgos',ChartNoAxesCombined],['Acciones','/acciones',ClipboardCheck],['Incidentes','/incidentes',ShieldAlert],['Auditorías','/auditorias',ScrollText],['Comité','/comite',Landmark],['Terceros','/terceros',ContactRound],['Comunicaciones','/comunicaciones',MessageSquareText],['Excel','/intercambio',FileSpreadsheet],['Organización','/organizacion',Network],['Accesos','/accesos',KeyRound],['Bitácora','/bitacora',UsersRound]
+ ['Controles','/controles',BookOpenCheck],['Evidencias','/evidencias',FileCheck2],['Biblioteca','/evidencias?view=lecturas',Library],['Riesgos','/riesgos',ChartNoAxesCombined],['Acciones','/acciones',ClipboardCheck],['Incidentes','/incidentes',ShieldAlert],['Auditorías','/auditorias',ScrollText],['Comité','/comite',Landmark],['Terceros','/terceros',ContactRound],['Comunicaciones','/comunicaciones',MessageSquareText],['Excel','/intercambio',FileSpreadsheet],['Organización','/organizacion',Network],['Accesos','/accesos',KeyRound],['Bitácora','/bitacora',UsersRound]
 ] as const
-const menu=computed(()=>links.filter(([,path])=>auth.value?.nav.includes(path)))
+const menu=computed(()=>links.filter(([,path])=>auth.value?.nav.includes(path.split('?')[0])))
+const activeLink=computed(()=>{
+    const view = new URL(page.url, window.location.origin).searchParams.get('view')
+    return currentPath.value==='/evidencias' && (view==='lecturas'||view==='documentos') ? '/evidencias?view=lecturas' : currentPath.value
+})
 </script>
 <template>
 <div v-if="auth" class="min-h-screen lg:pl-60">
@@ -74,7 +78,7 @@ const menu=computed(()=>links.filter(([,path])=>auth.value?.nav.includes(path)))
 </div>
 <nav aria-label="Secciones" class="overflow-y-auto overscroll-contain grow px-3 pb-1"><template v-for="[label,path,icon] in menu" :key="path">
 <div v-if="['/inventario','/organizacion'].includes(path)" class="px-3 text-[10px] font-semibold tracking-widest uppercase text-teal-100/80 mt-3 mb-1 [@media(min-width:64rem)_and_(max-height:819px)]:mt-1">{{path==='/inventario'?'Gestión':'Administración'}}</div>
-<Link :href="path" @success="enterPage" :aria-current="currentPath===path ? 'page' : undefined" class="flex gap-3 items-center px-3 py-2.5 lg:py-2 [@media(min-width:64rem)_and_(max-height:819px)]:py-1.5 rounded-lg my-0.5 hover:bg-white/10 font-medium" :class="{'bg-teal-700/70 text-white':currentPath===path}"><component :is="icon" :size="17"/> {{label}}<span class="ml-auto text-xs text-teal-100" v-if="path==='/bandeja' && auth.unread">{{auth.unread}}</span></Link>
+<Link :href="path" @success="enterPage" :aria-current="activeLink===path ? 'page' : undefined" class="flex gap-3 items-center px-3 py-2.5 lg:py-2 [@media(min-width:64rem)_and_(max-height:819px)]:py-1.5 rounded-lg my-0.5 hover:bg-white/10 font-medium" :class="{'bg-teal-700/70 text-white':activeLink===path}"><component :is="icon" :size="17"/> {{label}}<span class="ml-auto text-xs text-teal-100" v-if="path==='/bandeja' && auth.unread">{{auth.unread}}</span></Link>
 </template></nav>
 <div class="flex items-center gap-1 border-t border-white/10 p-3 [@media(min-width:64rem)_and_(max-height:819px)]:py-1">
     <Link href="/perfil" title="Mi perfil" :aria-current="currentPath === '/perfil' ? 'page' : undefined"

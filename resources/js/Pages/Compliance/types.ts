@@ -55,7 +55,7 @@ export const stateNames = {
     draft:'Borrador',review:'En revisión',approved:'Aprobada',observed:'Observada',published:'Publicada',obsolete:'Obsoleta',open:'Pendiente',
 }
 export const eventNames = {promise:'Compromiso',extension:'Prórroga',follow:'Gestión',escalate:'Escalamiento'}
-export const documentKinds = {policy:'Política',procedure:'Procedimiento'}
+export const documentKinds = {policy:'Política',procedure:'Procedimiento',annex:'Anexo'}
 export const pauseReasons = {
     legacy:'Falta identificar a la persona que autorizó la serie.',
     permission:'La persona que programó la serie ya no tiene los permisos necesarios.',
@@ -66,7 +66,12 @@ export type EvidenceSchedule = {
     id:number; title:string; owner_position_id:number|null; owner:string; creator:string|null; next_start:string
     interval_days:number; paused_reason:keyof typeof pauseReasons|null; decision_ids:number[]
 }
+export type DocumentUse = {
+    scope_id:number; control_id:number; company_id:number; company:string; service:string; code:string; name:string
+    assessed_on:string; period_from:string; period_until:string
+}
 export type DocumentVersion = Attachment & {
+    mime:string; source_note:string|null; organization_wide:boolean; superseded:boolean
     document_id:number; kind:keyof typeof documentKinds; status:keyof typeof stateNames; current:boolean; can_manage:boolean; can_approve:boolean
     valid_from:string; valid_until:string; company_id:number; created_at:string; published_at:string|null; obsolete_at:string|null; damaged_at:string|null
     comment:string|null; target_company_id:number|null; position_id:number|null; area_id:number|null; reading_days:number|null; confirmation:boolean
@@ -84,7 +89,8 @@ export type Evidence = {
     rules:{company_id:number; extension_role:string; segregation:boolean}[]; scopes:Scope[]; today:string
     items:EvidenceItem[]; decisions:RequestScope[]; versions:DocumentVersion[]
     readers:Record<number,{user_id:number; granted_at:string}[]>
-    readings:(Attachment & {kind:keyof typeof documentKinds; valid_from:string; valid_until:string; due_on:string|null; read_on:string|null})[]
+    documentUses: Record<number,DocumentUse[]>
+    readings:(Attachment & {document_id:number; mime:string; organization_wide:boolean; kind:keyof typeof documentKinds; valid_from:string; valid_until:string; due_on:string|null; read_on:string|null})[]
     pending:Record<number,(Name & {due_on:string})[]>
     history:Record<number,{id:number; person:string|null; reader:string|null; read_on:string; proof:string|null}[]>
 }

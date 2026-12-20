@@ -8,6 +8,8 @@ import TStatus from '../../Design/TStatus.vue'
 import TProgress from '../../Design/TProgress.vue'
 import RequestDetail from './RequestDetail.vue'
 import Documents from './Documents.vue'
+import DocumentReader from './DocumentReader.vue'
+import WorkDialog from './WorkDialog.vue'
 import Schedules from './Schedules.vue'
 import RequestForm from './RequestForm.vue'
 import ReviewRules from './ReviewRules.vue'
@@ -30,6 +32,9 @@ const search=ref('')
 const status=ref('')
 const onlyPending=ref(false)
 const readingSearch=ref('')
+const readingKind=ref('')
+const readingId=ref<number>()
+const openedReading=computed(()=>props.readings.find(r=>r.id===readingId.value))
 const selected=ref(Number(query.get('request_id')))
 const item=computed(()=>props.items.find(i=>i.id===selected.value))
 const decision=computed(()=>props.decisions.find(d=>d.id===item.value?.decision_id))
@@ -67,7 +72,7 @@ const batches=computed(()=>{
 })
 const approved=(items:EvidenceItem[])=>items.filter(i=>i.status==='approved').length
 const pending=computed(()=>props.readings.filter(item=>item.due_on&&!item.read_on).length)
-const shownReadings=computed(()=>props.readings.filter(item=>(!onlyPending.value || (item.due_on&&!item.read_on)) && matches(item.title,readingSearch.value)))
+const shownReadings=computed(()=>props.readings.filter(item=>(!readingKind.value || item.kind===readingKind.value) && (!onlyPending.value || (item.due_on&&!item.read_on)) && matches(item.title,readingSearch.value)))
 const visibleCount=computed(()=>batches.value.reduce((count,batch)=>count+batch.length,0))
 const remaining=computed(()=>props.items.filter(i=>i.status!=='approved').length)
 const late=computed(()=>props.items.filter(i=>i.late).length)
@@ -77,7 +82,7 @@ const late=computed(()=>props.items.filter(i=>i.late).length)
     <div class="compliance">
         <header class="flex flex-wrap items-center justify-between gap-3">
             <div>
-                <h1>Documentos y evidencias</h1>
+                <h1>{{tab==='lecturas' || tab==='documentos'?'Biblioteca documental':'Documentos y evidencias'}}</h1>
                 <p class="ds-description">{{remaining===1?'1 evidencia pendiente':remaining+' evidencias pendientes'}} · {{pending===1?'1 lectura por confirmar':pending+' lecturas por confirmar'}}</p>
             </div>
             <TButton v-if="tab==='solicitudes' && decisions.length" @click="creating=true"><template #icon><Plus/></template>Solicitar evidencia</TButton>
@@ -126,20 +131,32 @@ const late=computed(()=>props.items.filter(i=>i.late).length)
             <RequestForm v-else-if="creating && decisions.length" :positions :staffed :decisions :initial="selectedDecision" @saved="requestCreated" @close="navigate('solicitudes')"/>
         </template>
         <section v-else-if="tab==='lecturas'" class="ds-panel grid gap-4">
-            <h2>Documentos vigentes</h2>
+            <div>
+                <h2>Documentos vigentes</h2>
+                <p class="ds-description">Versiones publicadas para tu cuenta. En Documentos, los gestores preparan y revisan los cambios.</p>
+            </div>
             <p v-if="!readings.length" class="empty">No hay documentos publicados y vigentes para tu cuenta.</p>
             <div v-else class="flex flex-wrap items-end gap-3">
                 <div class="flex-1 basis-56 sm:max-w-md">
                     <TField v-model="readingSearch" type="search" label="Buscar documento"><template #icon><Search/></template></TField>
                 </div>
-                <label><input v-model="onlyPending" type="checkbox">Solo pendientes de confirmación ({{pending}})</label>
+                <label>Tipo de documento
+                    <select v-model="readingKind">
+                        <option value="">Todos</option>
+                        <option v-for="(label, key) in documentKinds" :key="key" :value="key">{{label}}</option>
+                    </select>
+                </label>
+                <label><input v-model="onlyPending"  type="checkbox">Solo pendientes de confirmación ({{pending}})</label>
             </div>
             <p v-if="readings.length && !shownReadings.length" class="empty" role="status">Sin lecturas para esta consulta.
-                <TButton variant="ghost" @click="readingSearch='';onlyPending=false">Limpiar filtros</TButton>
+                <TButton variant="ghost" @click="readingSearch='';readingKind='';onlyPending=false">Limpiar filtros</TButton>
             </p>
             <article v-for="reading in shownReadings" :key="reading.id" class="flex flex-wrap items-center gap-4 border-t border-line py-4">
-                <div class="mr-auto"><h3>{{reading.title}} · v{{reading.number}}</h3><p class="ds-description">{{documentKinds[reading.kind]}} · Hasta {{reading.valid_until}}</p></div>
-                <a :href="'/evidencias/versiones/'+reading.id" :aria-label="'Descargar '+reading.title+' · v'+reading.number"><Download :size="16" aria-hidden="true"/>Descargar</a>
+                <div class="mr-auto"><h3>{{reading.title}} · v{{reading.number}}</h3><p class="ds-description">{{documentKinds[reading.kind]}} · Hasta {{reading.valid_until}}<template v-if="reading.organization_wide"> · Toda la organización</template></p></div>
+                <TButton v-if="reading.mime==='text/markdown'" size="sm" variant="secondary" aria-haspopup="dialog" @click="readingId=reading.id">
+                    <template #icon><BookOpen/></template>Leer documento
+                </TButton>
+                <a v-else :href="'/evidencias/versiones/'+reading.id"  :aria-label="'Descargar '+reading.title+' · v'+reading.number"><Download :size="16" aria-hidden="true"/>Descargar</a>
                 <TStatus v-if="reading.read_on" tone="success">Lectura del {{reading.read_on}}</TStatus>
                 <template v-else-if="reading.due_on">
                     <TStatus :tone="reading.due_on<today?'danger':'warning'">Plazo {{reading.due_on}}</TStatus>
@@ -147,6 +164,17 @@ const late=computed(()=>props.items.filter(i=>i.late).length)
                 </template>
                 <TStatus v-else tone="neutral">Sin confirmación obligatoria</TStatus>
             </article>
+            <WorkDialog v-if="openedReading" :title="openedReading.title+' · v'+openedReading.number" @close="readingId=undefined">
+                <div class="grid min-w-0 gap-4">
+                    <p class="text-muted">DOC-{{openedReading.document_id}} · {{documentKinds[openedReading.kind]}} · Vigente del {{openedReading.valid_from}} al {{openedReading.valid_until}}</p>
+                    <DocumentReader :id="openedReading.id">
+                        <div v-if="openedReading.due_on || openedReading.read_on" class="mt-6 border-t border-line pt-4">
+                            <TStatus v-if="openedReading.read_on" tone="success">Lectura del {{openedReading.read_on}}</TStatus>
+                            <PostForm v-else inline :action="'/evidencias/versiones/'+openedReading.id+'/lectura'" submit="Confirmar mi lectura"/>
+                        </div>
+                    </DocumentReader>
+                </div>
+            </WorkDialog>
         </section>
         <Documents v-else-if="tab==='documentos'" :data="props"/>
         <Schedules v-else-if="tab==='programaciones' && officer" :schedules :positions :staffed :decisions/>
