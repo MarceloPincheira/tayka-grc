@@ -123,7 +123,7 @@ const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias'
                 <strong>{{ r.score===null?'Sin evaluar':r.score+' / '+r.scale**2 }}</strong>
             </Link>
         </section>
-        <Indicators v-else-if="active==='indicators'" :companies="companies" :editable="editable??[]" :indicators="indicators??[]"/>
+        <Indicators v-else-if="active==='indicators'" :companies="companies" :editable="editable??[]" :indicators="indicators??[]" :from="filter.from" :until="filter.until"/>
         <template v-else>
             <section v-for="key in active==='incidents'?['incidents','findings']:['actions']" :key="key" class="ds-panel">
                 <h2 class="ds-title">{{ labels[key] }}</h2>

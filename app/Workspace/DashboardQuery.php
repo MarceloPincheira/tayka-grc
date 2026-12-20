@@ -109,7 +109,7 @@ final class DashboardQuery
         $measurements = DB::table('measurements')->whereIn('indicator_id', $indicators->pluck('id'))
             ->when($from, fn ($q) => $q->where('period', '>=', $from))->where('period', '<=', $until)
             ->orderByDesc('period')->get(['value', 'period', 'indicator_id'])->groupBy('indicator_id');
-        $editable = Scope::companies($actor, 'dashboard', 'manage')->pluck('id');
+        $editable = Scope::companies($actor, 'dashboard', 'manage')->pluck('id')->intersect($ids)->values();
         foreach ($indicators as $indicator) {
             $indicator->history = $measurements->get($indicator->id, collect());
             $indicator->editable = $editable->containsStrict($indicator->company_id);

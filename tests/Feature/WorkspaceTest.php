@@ -50,6 +50,18 @@ it('respeta el aislamiento de notas privadas y conserva el chat desactivado', fu
     $this->get('/comunicaciones?company='.$company)->assertInertia(fn (Page $p) => $p->has('chat', 1)->has('notes', 1));
 });
 
+it('distingue objetos con el mismo número en el historial y exige permiso de bitácora', function () {
+    \App\Support\Audit::record('indicator.created', 'indicators', 42);
+    \App\Support\Audit::record('indicator.measured', 'indicators', 42);
+    \App\Support\Audit::record('contract.ended', 'contracts', 42);
+    \App\Support\Audit::record('indicator.created', 'indicators', 43);
+    $path = '/bitacora?type=indicators&object=42';
+    $this->get($path)->assertInertia(fn (Page $page) => $page
+        ->has('rows.data', 2)->where('rows.data.0.event', 'indicator.measured')
+        ->where('rows.data.1.event', 'indicator.created'));
+    $this->actingAs(User::factory()->create())->get($path)->assertForbidden();
+});
+
 it('limita las búsquedas y protege las consultas de auditoría', function () {
     DB::table('assets')->insert(['name' => 'Tesorería', 'company_id' => $this->company]);
     $this->get('/buscar?q=Tesoreria')->assertInertia(fn (Page $p) => $p->has('results', 1));
@@ -139,7 +151,7 @@ it('mide objetivos e indicadores por período y protege el detalle del panel', f
     }
     $this->post($url, ['period' => '2024-08-01', 'value' => 105])->assertInvalid('period');
     $this->get("/?company=$company&country=CL&from=2024-08-01&until=2024-08-31")->assertInertia(fn (Page $p) => $p
-        ->has('indicators', 3)->has('indicators.0.history', 1)->where('indicators.0.history.0.period', '2024-08-01')
+        ->where('editable', [$company])->has('indicators', 3)->has('indicators.0.history', 1)->where('indicators.0.history.0.period', '2024-08-01')
         ->where('indicators.0.editable', true)->where('indicators.0.direction', 'min')->where('indicators.2.objective', 'Mantener servicio'));
     grantWorkspace($reader, $company, 'dashboard');
     $this->actingAs($reader)->get('/')->assertInertia(fn (Page $p) => $p->has('companies', 1)->has('indicators', 3)->where('indicators.0.editable', false));

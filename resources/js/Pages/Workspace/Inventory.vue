@@ -39,6 +39,30 @@ const formTitle = ref<HTMLElement>()
 const listTitle = ref<HTMLElement>()
 const impactTitle=ref<HTMLElement>()
 const closing=ref<number>()
+const today = new Date().toISOString().slice(0, 10)
+async function editEnd(row: InventoryItem, event: MouseEvent) {
+    const record = (event.currentTarget as HTMLElement).closest('details')
+    closing.value = row.id
+    assigning.value = attaching.value = undefined
+    end.resetAndClearErrors()
+    await nextTick()
+    record?.querySelector<HTMLInputElement>('input[type=date]')?.focus()
+}
+async function finishEnd(record: HTMLDetailsElement | null, saved: boolean) {
+    closing.value = undefined
+    end.resetAndClearErrors()
+    await nextTick()
+    const target = saved ? record?.querySelector('summary') : record?.querySelector<HTMLButtonElement>('[data-term]')
+    target?.focus()
+    target?.scrollIntoView({ block: 'nearest' })
+}
+function saveEnd(row: InventoryItem, event: Event) {
+    const record = (event.currentTarget as HTMLElement).closest('details')
+    end.post('/contratos/' + row.id + '/terminar', {
+        preserveScroll: true,
+        onSuccess: () => finishEnd(record, true),
+    })
+}
 const assigning=ref<number>()
 const attaching=ref<number>()
 const roleChange=useForm({field:'owner_position_id',previous_id:null as number|null,new_id:null as number|null})
@@ -80,7 +104,6 @@ function optional(field:string){
     return field==='document_version_id' || (field==='service_id' && tab.value==='contracts')
 }
 function contractStatus(item:InventoryItem){
-    const today=new Date().toISOString().slice(0,10)
     if(String(item.starts_on)>today) return 'Programado'
     return item.ends_on && String(item.ends_on)<today ? 'Finalizado' : 'Vigente'
 }
@@ -100,6 +123,17 @@ function available(field:string){
     if(['service_id','document_version_id'].includes(field))return entries.filter(row=>Number((row as Named & {company_id:number}).company_id)===Number(form.fields.company_id))
     return entries
 }
+const prerequisite = computed(() => {
+    if (tab.value === 'contracts' && !props.rows.suppliers.length) {
+        return props.global ? 'Crea un proveedor en Proveedores antes de registrar el contrato.' : 'Solicita el alta de un proveedor al responsable del inventario del grupo.'
+    }
+    if (tab.value === 'integrations') {
+        if (!props.rows.clients.length) return props.global ? 'Crea un cliente en Clientes antes de registrar la integración.' : 'Solicita el alta de un cliente al responsable del inventario del grupo.'
+        if (form.fields.company_id && !available('service_id').length) return 'La empresa elegida no tiene servicios disponibles. Selecciona otra empresa o registra el servicio en Servicios.'
+    }
+    if (tab.value === 'dependencias' && linkable.value.length < 2) return 'Necesitas dos registros que puedas administrar para crear una dependencia.'
+    return ''
+})
 function openCategory(key: string) {
     if (key === tab.value && !props.origin) return
     switchTab(key)
@@ -161,13 +195,17 @@ function explore(key:string){
 const heading=(type:string,row:InventoryItem)=>type==='contracts'?row.service:type==='integrations'?row.api:row.name
 const positionsById = computed(() => new Map(props.positions.map(p => [p.id, p.name])))
 const companyById = computed(() => new Map(props.companies.map(c => [c.id, c.name])))
+const parties = computed(() => new Map(
+    (tab.value === 'contracts' ? props.rows.suppliers : props.rows.clients).map(p => [p.id, p.name]),
+))
+const party = (row: InventoryItem) => parties.value.get(Number(row.supplier_id ?? row.client_id))
 const term = computed(() => searchText(search.value))
 const entries = computed(() => props.rows[tab.value] ?? [])
 const matchingRows = computed(() => entries.value.filter(row => {
     if (company.value && Number(company.value) !== row.company_id) return false
     return !term.value || searchText([heading(tab.value,row), '#' + row.id, companyById.value.get(Number(row.company_id)),
         positionsById.value.get(Number(row.owner_position_id)), positionsById.value.get(Number(row.custodian_position_id)),
-        row.criticality, row.environment, row.kind].join(' ')).includes(term.value)
+        party(row), row.criticality, row.environment, row.kind].join(' ')).includes(term.value)
 }))
 const matchingEdges = computed(() => props.edges.filter(edge => !term.value ||
     searchText([nodeName(edge.source), nodeName(edge.target), edge.reason].join(' ')).includes(term.value)))
@@ -192,28 +230,32 @@ const columns = computed(() => !hasCompany.value ? '' : dimension.value
     <form v-if="active && canCreate" class="ds-panel" @submit.prevent="save" @keydown.esc="!form.processing && toggleForm()">
         <h2 ref="formTitle" tabindex="-1" class="ds-title mb-4 focus:outline-none">{{ addTitle[tab] }}</h2>
         <p v-if="tab==='dependencias'" class="ds-description mb-4">Elige dos registros que puedas administrar y explica por qué están relacionados. El recorrido funciona en ambas direcciones.</p>
-        <p v-if="tab==='contracts' && !rows.suppliers.length" class="ds-description mb-4">Necesitas un proveedor registrado para el grupo. Solicita el alta al responsable de inventario del grupo.</p>
-        <p v-if="tab==='integrations' && (!rows.clients.length || !rows.services.length)" class="ds-description mb-4">Registra un cliente del grupo y un servicio de la empresa para crear la integración.</p>
+        <p v-if="prerequisite" role="status" class="mb-4 rounded-lg bg-warning-soft p-3 text-warning">{{ prerequisite }}</p>
         <PositionHint v-if="missingPositions" :positions :staffed/>
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <template v-for="k in fields[tab].filter(key=>!missingPositions || !isPosition(key))" :key="k">
                 <div v-if="options[k]" class="grid min-w-0 gap-1.5 self-start">
                     <label class="grid min-w-0 gap-1.5 font-medium">{{ title(k) }}
-                        <select v-model="form.fields[k]" :name="k" class="ds-input min-w-0" :required="!optional(k)" @change="k==='company_id' && (form.fields.service_id=form.fields.document_version_id='')">
-                            <option value="">{{ optional(k)?(k==='document_version_id'?'Sin evidencia':'Sin vínculo'):'Seleccionar' }}</option>
+                        <select v-model="form.fields[k]" :name="k" class="ds-input min-w-0" :disabled="(k==='service_id' || k==='document_version_id') && !form.fields.company_id" :required="!optional(k)" @change="k==='company_id' && (form.fields.service_id=form.fields.document_version_id='')">
+                            <option v-if="(k==='service_id' || k==='document_version_id') && !form.fields.company_id" value="">Selecciona la empresa primero</option>
+                            <option v-else value="">{{ optional(k)?(k==='document_version_id'?'Sin evidencia':'Sin vínculo'):'Seleccionar' }}</option>
                             <option v-for="o in available(k)" :key="o.id" :value="o.id">{{ o.name }}</option>
                         </select>
                     </label>
                     <PositionHint v-if="isPosition(k)" :positions :staffed :company-id="form.fields.company_id" :position-id="form.fields[k]"/>
                 </div>
                 <label v-else-if="k==='kind'" class="grid gap-1.5 font-medium">Tipo<select v-model="form.fields.kind" class="ds-input" required><option value="">Seleccionar</option><option>Información</option><option>Sistema</option></select></label>
-                <label v-else-if="['source','target'].includes(k)" class="grid min-w-0 gap-1.5 font-medium">{{ names[k] }}<select v-model="form.fields[k]" class="ds-input min-w-0" required><option value="">Seleccionar</option><option v-for="key in linkable.filter(key=>k!=='target'||key!==form.fields.source)" :value="key" :key="key">{{ nodeName(key) }}</option></select></label>
-                <label v-else-if="k.endsWith('_on')" class="grid gap-1.5 font-medium">{{ names[k] }}<input type="date" class="ds-input" v-model="form.fields[k]" :min="k==='ends_on'?form.fields.starts_on:undefined" :required="k==='starts_on'"/></label>
+                <label v-else-if="['source','target'].includes(k)" class="grid min-w-0 gap-1.5 font-medium">{{ names[k] }}<select v-model="form.fields[k]" class="ds-input min-w-0" required @change="k==='source' && form.fields.target===form.fields.source && (form.fields.target='')"><option value="">Seleccionar</option><option v-for="key in linkable.filter(key=>k!=='target'||key!==form.fields.source)" :value="key" :key="key">{{ nodeName(key) }}</option></select></label>
+                <label v-else-if="k.endsWith('_on')" class="grid gap-1.5 font-medium">{{ k==='ends_on' ? 'Término (opcional)' : names[k] }}<input type="date" class="ds-input" v-model="form.fields[k]" :min="k==='ends_on'?form.fields.starts_on:undefined" :required="k==='starts_on'"/></label>
+                <label v-else-if="k==='evaluation'" class="grid gap-1.5 font-medium xl:col-span-2">Evaluación
+                    <textarea v-model="form.fields[k]" class="ds-input min-h-24 py-2" maxlength="4000" required></textarea>
+                </label>
                 <TField v-else v-model="form.fields[k]" :label="names[k]" :error="(form.errors as Record<string, string>)[k]" required/>
             </template>
         </div>
+        <p v-if="form.hasErrors" role="alert" class="mt-3 text-danger">{{ Object.values(form.errors).join(' · ') }}</p>
         <div class="mt-5 flex gap-3">
-            <TButton type="submit" :disabled="missingPositions" :loading="form.processing">Guardar registro</TButton>
+            <TButton type="submit" :disabled="missingPositions || !!prerequisite" :loading="form.processing">Guardar registro</TButton>
             <TButton variant="ghost" :disabled="form.processing" @click="toggleForm">Cancelar</TButton>
         </div>
     </form>
@@ -236,7 +278,7 @@ const columns = computed(() => !hasCompany.value ? '' : dimension.value
                     <span class="sr-only">Buscar en {{ types[tab] }}</span>
                     <Search class="absolute top-3.5 left-3 text-muted" :size="16" aria-hidden="true"/>
                     <input type="search" class="ds-input w-full pl-9" v-model="search"
-                        :placeholder="tab==='dependencias'?'Origen, destino o motivo':fields[tab].includes('owner_position_id')?'Nombre, número o cargo':'Nombre o número'"/>
+                        :placeholder="tab==='contracts'?'Servicio, proveedor o cargo':tab==='integrations'?'API, cliente o entorno':tab==='dependencias'?'Origen, destino o motivo':fields[tab].includes('owner_position_id')?'Nombre, número o cargo':'Nombre o número'"/>
                 </label>
                 <label v-if="hasCompany && companies.length > 1" class="w-full sm:w-56">
                     <span class="sr-only">Filtrar por empresa</span>
@@ -268,13 +310,19 @@ const columns = computed(() => !hasCompany.value ? '' : dimension.value
                 <summary class="flex flex-wrap items-center gap-3 px-3 py-3 hover:bg-soft group-open:bg-soft" :class="[columns,{'md:grid':hasCompany}]">
                     <span class="flex items-center gap-2">
                         <ChevronRight class="shrink-0 text-brand group-open:rotate-90" :size="16" aria-hidden="true"/>
-                        <strong class="text-brand wrap-anywhere">{{ heading(tab,row) }}</strong>
+                        <span class="min-w-0 wrap-anywhere">
+                            <strong class="text-brand">{{ heading(tab,row) }}</strong>
+                            <span v-if="tab==='contracts'" class="block text-xs text-muted">{{ party(row) }}</span>
+                        </span>
                         <span class="text-xs text-muted">#{{ row.id }}</span>
                     </span>
                     <span v-if="hasCompany" class="text-muted">{{ companyById.get(Number(row.company_id)) }}</span>
                     <span v-if="tab==='integrations'">{{ lookup(rows.clients,row.client_id) }}</span>
                     <span v-else-if="hasCompany"><span class="sr-only">{{ title('owner_position_id') }} · </span>{{ positionsById.get(Number(row.owner_position_id)) ?? 'Sin asignar' }}</span>
-                    <TStatus v-if="tab==='contracts'" class="justify-self-start" :tone="contractStatus(row)==='Vigente'?'success':'neutral'">{{ contractStatus(row) }}</TStatus>
+                    <span v-if="tab==='contracts'" class="grid justify-items-start gap-1">
+                        <TStatus class="justify-self-start" :tone="contractStatus(row)==='Vigente'?'success':'neutral'">{{ contractStatus(row) }}</TStatus>
+                        <span class="text-xs text-muted">{{ row.ends_on ? 'Término · ' + calendarDate(String(row.ends_on)) : 'Sin fecha de término' }}</span>
+                    </span>
                     <span v-else-if="dimension" class="font-medium">{{ row.criticality ?? row.environment ?? '—' }}</span>
                 </summary>
                 <dl class="grid gap-3 rounded-xl bg-soft p-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -329,13 +377,22 @@ const columns = computed(() => !hasCompany.value ? '' : dimension.value
                     </div>
                 </form>
                 <TButton class="my-2" variant="ghost" @click="explore(tab+':'+row.id)"><template #icon><GitFork/></template>Explorar dependencias</TButton>
-                <TButton v-if="tab==='contracts' && closing!==row.id && editable(row)" variant="secondary"
-                    @click="closing=row.id; assigning=attaching=undefined; end.reset(); end.clearErrors()">Cambiar término</TButton>
-                <form v-if="tab==='contracts' && closing===row.id && manageable.includes(Number(row.company_id))" class="mb-4 flex flex-wrap items-end gap-2"
-                      @submit.prevent="end.post('/contratos/'+row.id+'/terminar',{onSuccess:()=>{end.reset(); closing=undefined}})">
-                    <label class="grid gap-2 text-xs">Fecha de término<input type="date" v-model="end.ends_on" :min="String(row.starts_on)" :max="row.ends_on?String(row.ends_on):undefined" class="ds-input" required/></label>
-                    <TButton variant="secondary" type="submit" :loading="end.processing">Registrar término</TButton>
-                    <TButton variant="ghost" @click="closing=undefined">Cancelar</TButton>
+                <TButton v-if="tab==='contracts' && closing!==row.id && editable(row) && row.ends_on!==row.starts_on" variant="secondary" data-term
+                    @click="editEnd(row, $event)">{{ row.ends_on ? 'Anticipar término' : 'Registrar término' }}</TButton>
+                <form v-if="tab==='contracts' && closing===row.id && editable(row)" class="mb-4 grid gap-3 rounded-xl border border-line p-4"
+                      @keydown.esc.prevent="!end.processing && finishEnd(($event.currentTarget as HTMLElement).closest('details'), false)"
+                      @submit.prevent="saveEnd(row, $event)">
+                    <h3 class="font-semibold">Término del contrato · {{ heading(tab,row) }}</h3>
+                    <p class="text-muted">La fecha elegida es el último día de vigencia. Después solo podrás consultar el contrato.</p>
+                    <div class="flex flex-wrap items-end gap-3">
+                        <label class="grid gap-2 font-medium">Fecha de término
+                            <input type="date" v-model="end.ends_on" :min="String(row.starts_on)" :max="row.ends_on?String(row.ends_on):undefined" class="ds-input" required/>
+                        </label>
+                        <TButton type="submit" :disabled="!end.ends_on || end.ends_on===row.ends_on" :loading="end.processing">Confirmar término</TButton>
+                        <TButton variant="ghost" :disabled="end.processing" @click="finishEnd(($event.currentTarget as HTMLElement).closest('details'), false)">Cancelar</TButton>
+                    </div>
+                    <p v-if="end.ends_on && end.ends_on < today" role="status" class="font-medium text-amber-900">El contrato quedará finalizado al confirmar.</p>
+                    <p v-if="end.hasErrors" role="alert" class="text-danger">{{ Object.values(end.errors).join(' · ') }}</p>
                 </form>
             </details>
         </template>

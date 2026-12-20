@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useForm, Link } from '@inertiajs/vue3'
+import { useForm, Link, router } from '@inertiajs/vue3'
 import { ChevronRight, Filter } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
@@ -10,12 +10,15 @@ import { dateTime, type Pagination } from './types'
 
 type Entry = { id: number; actor: string; user_id: number; event: string; object_type: string; object_id: string; result: string; created_at: string; changes: string }
 const props = defineProps<{ rows: Pagination<Entry>; filters: Record<string,string> }>()
-const form = useForm({event: props.filters.event ?? '', actor: props.filters.actor ?? '', object: props.filters.object ?? ''})
+const form = useForm({event: props.filters.event ?? '', actor: props.filters.actor ?? '', object: props.filters.object ?? '', type: props.filters.type ?? ''})
 const columns = 'md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_7rem]'
 
-function filterBy(field: 'event' | 'actor' | 'object', value: string | number) {
+function filterBy(field: 'event' | 'actor', value: string | number) {
     form[field] = String(value)
     form.get('/bitacora')
+}
+function history(row: Entry) {
+    router.get('/bitacora', { type: row.object_type, object: row.object_id })
 }
 function detail(changes: string) {
     try {
@@ -29,9 +32,10 @@ function detail(changes: string) {
 <template>
     <PageTitle title="Bitácora" description="Abre una operación para consultar sus datos o buscar eventos relacionados." />
     <section class="ds-panel">
-        <form @submit.prevent="form.get('/bitacora')" class="mb-5 grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[1.5fr_1fr_1fr_auto]">
+        <form @submit.prevent="form.get('/bitacora')" class="mb-5 grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[1.4fr_1fr_1fr_1fr_auto]">
             <TField label="Evento" v-model="form.event" placeholder="Ej. inventory.view" maxlength="80" type="search" />
             <TField label="ID de usuario" v-model="form.actor" inputmode="numeric" pattern="[0-9]+" />
+            <TField label="Tipo de objeto" v-model="form.type" maxlength="255" type="search" />
             <TField label="ID del objeto" v-model="form.object" maxlength="100"/>
             <div class="flex flex-wrap items-center gap-3">
                 <TButton type="submit" :loading="form.processing"><template #icon><Filter/></template>Filtrar</TButton>
@@ -57,7 +61,7 @@ function detail(changes: string) {
                     <h2 class="mr-auto font-semibold">Detalle de la operación #{{ row.id }}</h2>
                     <TButton v-if="row.user_id" size="sm" variant="ghost" @click="filterBy('actor',row.user_id)">Filtrar por autor</TButton>
                     <TButton size="sm" variant="ghost" @click="filterBy('event',row.event)">Filtrar por evento</TButton>
-                    <TButton size="sm" variant="ghost" @click="filterBy('object',row.object_id)">Filtrar por ID del objeto</TButton>
+                    <TButton size="sm" variant="ghost" @click="history(row)">Ver historial del objeto</TButton>
                 </div>
                 <pre class="overflow-auto rounded-lg border border-line bg-white p-3 text-xs whitespace-pre-wrap wrap-anywhere">{{ detail(row.changes) }}</pre>
             </div>
