@@ -80,7 +80,7 @@ final class NoticeVisibility
                 ->whereJsonContains('electorate', $user->id)
                 ->whereNotIn('id', DB::table('committee_votes')->where('user_id', $user->id)->select('topic_id'))
                 ->pluck('id', 'id'),
-            'policy.approved', 'procedure.approved' => DocumentPolicy::versions()->whereIntegerInRaw('v.id', $ids)
+            'policy.approved', 'annex.approved', 'procedure.approved' => DocumentPolicy::versions()->whereIntegerInRaw('v.id', $ids)
                 ->whereNull('doc.request_id')->where('doc.kind', explode('.', $type)[0])->get()
                 ->filter(fn ($version) => DocumentPolicy::granted($user, $version) !== null)->keyBy('id'),
             'evidence.batch' => EvidencePolicy::ownedBy($user)->whereIntegerInRaw('r.schedule_id', $ids)->distinct()

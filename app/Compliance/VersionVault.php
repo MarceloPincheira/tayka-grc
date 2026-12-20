@@ -18,31 +18,43 @@ final class VersionVault
 {
     public const FILE = 'required|file|max:10240|mimes:txt,csv,pdf,jpg,jpeg,png,docx,xlsx';
 
+    public const MARKDOWN = 'text/markdown';
+
     /** La carga pendiente se conserva para conciliación si falla el almacenamiento o la confirmación. */
-    public static function store(User $user, UploadedFile $file, array $document, array $version, callable $confirm): void
+    public static function store(User $user, UploadedFile|string $file, array $document, array $version, callable $confirm, ?int $baseVersionId = null): void
     {
-        $content = $file->get();
+        $markdown = is_string($file);
+        if ($markdown) {
+            self::validateMarkdown($file);
+        }
+        $content = $markdown ? $file : $file->get();
+        $mime = $markdown ? self::MARKDOWN : $file->getMimeType();
         if ($content === false || $content === '') {
             throw ValidationException::withMessages(['file' => 'El archivo no puede estar vacío.']);
         }
         $key = 'compliance/'.Str::uuid();
-        $id = DB::transaction(function () use ($user, $document, $version, $content, $key, $file) {
+        $id = DB::transaction(function () use ($user, $document, $version, $content, $key, $mime, $markdown, $baseVersionId) {
             if (isset($document['id'])) {
-                $doc = DB::table('documents')->lockForUpdate()->where('id', $document['id'])->firstOrFail();
-                abort_unless($doc->company_id === $document['company_id'] && $doc->kind === $document['kind'], 403);
+                $doc = Document::query()->lockForUpdate()->findOrFail($document['id']);
+                abort_unless($doc->request_id === null && $doc->company_id === $document['company_id'] && $doc->kind === $document['kind'], 403);
+                if ($markdown) {
+                    $doc->requireLatestVersion($baseVersionId);
+                }
             } elseif (isset($document['request_id'])) {
                 DB::table('evidence_requests')->where('id', $document['request_id'])->lockForUpdate()->firstOrFail();
-                $doc = DB::table('documents')->where('request_id', $document['request_id'])->lockForUpdate()->first();
+                $doc = Document::query()->where('request_id', $document['request_id'])->lockForUpdate()->first();
+            } else {
+                $doc = Document::pendingCreation($document['company_id'], $document['kind'], $document['title'], $user->id);
             }
             if (! isset($doc)) {
                 unset($document['id']);
-                $doc = DB::table('documents')->where('id', DB::table('documents')->insertGetId($document))->firstOrFail();
+                $doc = Document::query()->findOrFail(Document::query()->insertGetId($document));
             }
-            $number = 1 + (int) DB::table('document_versions')->where('document_id', $doc->id)->max('number');
-            $id = DB::table('document_versions')->insertGetId($version + [
+            $number = 1 + (int) $doc->versions()->max('number');
+            $id = DocumentVersion::query()->insertGetId($version + [
                 'document_id' => $doc->id, 'company_id' => $doc->company_id, 'title' => $doc->title, 'number' => $number,
                 'author_id' => $user->id, 'created_at' => now(), 'object_key' => $key, 'bytes' => strlen($content),
-                'mime' => $file->getMimeType(), 'sha256' => hash('sha256', $content),
+                'mime' => $mime, 'sha256' => hash('sha256', $content),
             ]);
             Audit::record('version.pending', 'document_version', $id, ['document_id' => $doc->id, 'number' => $number]);
 
@@ -54,13 +66,30 @@ final class VersionVault
             self::verifiedBytes($pending);
         } catch (Throwable $e) {
             report($e);
-            throw ValidationException::withMessages(['file' => 'No se pudo verificar la carga. La versión sigue pendiente de conciliación.']);
+            throw ValidationException::withMessages([($markdown ? 'markdown' : 'file') => 'No se pudo verificar la carga. La versión sigue pendiente de conciliación.']);
         }
-        DB::transaction(function () use ($pending, $id, $confirm) {
+        DB::transaction(function () use ($pending, $id, $confirm, $markdown, $baseVersionId, $document) {
+            if (! isset($document['request_id'])) {
+                $doc = Document::query()->lockForUpdate()->findOrFail($pending->document_id);
+                if ($markdown || ! isset($document['id'])) {
+                    $doc->requireLatestVersion($baseVersionId);
+                }
+            }
             $status = $confirm($pending);
             DB::table('document_versions')->where('id', $id)->update(['status' => $status, 'confirmed_at' => now()]);
             Audit::record('version.confirmed', 'document_version', $id, ['status' => $status]);
         });
+    }
+
+    private static function validateMarkdown(string $text): void
+    {
+        if (strlen($text) > 256 * 1024) {
+            throw ValidationException::withMessages(['markdown' => 'El contenido Markdown admite hasta 256 KiB.']);
+        }
+        if (! mb_check_encoding($text, 'UTF-8') || ! preg_match('/[^\s\p{Cf}]/u', $text)
+            || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x{9F}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', $text)) {
+            throw ValidationException::withMessages(['markdown' => 'Escribe texto UTF-8 no vacío y sin caracteres de control.']);
+        }
     }
 
     public static function verifiedBytes(object $version): string

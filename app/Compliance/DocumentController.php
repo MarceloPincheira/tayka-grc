@@ -7,7 +7,6 @@ use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\Mime\MimeTypes;
@@ -15,68 +14,26 @@ use Throwable;
 
 final class DocumentController
 {
-    public function create(Request $request): RedirectResponse
+    public function create(Request $request, ManageDocument $documents): RedirectResponse
     {
         $user = $request->user();
         abort_unless($user->allows('manage', 'document'), 403);
-        $policy = $request->input('kind') === 'policy';
-        abort_if($policy && ! $user->hasRole('oficial'), 403);
-        $data = $request->validate([
-            'company_id' => 'required|integer|exists:companies,id', 'document_id' => 'nullable|integer|exists:documents,id',
-            'title' => 'required|string|max:255', 'kind' => 'required|in:policy,procedure', 'file' => VersionVault::FILE,
-            'valid_from' => 'required|date_format:Y-m-d', 'valid_until' => 'required|date_format:Y-m-d|after_or_equal:valid_from|after_or_equal:today',
-            'reader_ids' => 'sometimes|array|max:1000', 'reader_ids.*' => 'integer|distinct|exists:users,id,active,true',
-            'confirmation' => 'sometimes|boolean', 'reading_days' => 'required_if:kind,policy|nullable|integer|min:1|max:3650',
-            'target_company_id' => 'nullable|integer|exists:companies,id', 'area_id' => 'nullable|integer|exists:areas,id',
-            'position_id' => 'nullable|integer|exists:positions,id',
-        ]);
-        if (isset($data['reader_ids']) && Participants::eligible()->whereIn('id', $data['reader_ids'])->count() !== count($data['reader_ids'])) {
-            throw ValidationException::withMessages(['reader_ids' => 'Selecciona únicamente lectores internos habilitados.']);
-        }
-        $doc = Arr::only($data, ['company_id', 'title', 'kind']);
-        $doc['company_id'] = (int) $doc['company_id'];
-        $doc['id'] = $data['document_id'] ?? null;
-        $fields = Arr::only($data, ['valid_from', 'valid_until']);
-        if ($policy) {
-            $fields += Arr::only($data, ['confirmation', 'reading_days', 'target_company_id', 'area_id', 'position_id']);
-        } else {
-            $fields['confirmation'] = false;
-        }
-        VersionVault::store($user, $data['file'], $doc, $fields, function (object $version) use ($user, $data) {
-            abort_unless(DocumentPolicy::manage($user->refresh(), $version)
-                && ($data['kind'] !== 'policy' || $user->hasRole('oficial')), 403);
-            Participants::require($data['reader_ids'] ?? [], 'reader_ids');
-            foreach ($data['reader_ids'] ?? [] as $reader) {
-                $this->setReader($version->document_id, (int) $reader, true);
-            }
-
-            return 'draft';
-        });
+        abort_if(in_array($request->input('kind'), DocumentPolicy::READING_KINDS, true) && ! $user->hasRole('oficial'), 403);
+        $documents->create($user, DocumentVersionData::validateAndCreate($request->all()));
 
         return back();
     }
 
-    private function setReader(int $id, int $reader, bool $enabled): void
+    public function access(Request $request, int $id, ManageDocument $documents): RedirectResponse
     {
-        $record = DB::table('document_readers')->where('document_id', $id)->where('user_id', $reader)->lockForUpdate()->first();
-        if (($record && ! $record->revoked_at) === $enabled) {
-            return;
-        }
-        DB::table('document_readers')->updateOrInsert(['document_id' => $id, 'user_id' => $reader], $enabled
-            ? ['granted_at' => now(), 'revoked_at' => null] : ['revoked_at' => now()]);
-        Audit::record($enabled ? 'document.grant' : 'document.revoke', 'document', $id, ['user_id' => $reader]);
-    }
-
-    public function access(Request $request, int $id): RedirectResponse
-    {
-        DB::transaction(function () use ($request, $id) {
+        DB::transaction(function () use ($request, $id, $documents) {
             $doc = DB::table('documents')->whereNull('request_id')->where('id', $id)->lockForUpdate()->firstOrFail();
             abort_unless($request->user()->allows('manage', 'document', $id, $doc->company_id), 403);
             $data = $request->validate(['user_id' => 'required|integer|exists:users,id,active,true', 'enabled' => 'required|boolean']);
             if ($data['enabled']) {
                 Participants::require($data['user_id'], 'user_id');
             }
-            $this->setReader($id, (int) $data['user_id'], (bool) $data['enabled']);
+            $documents->setReader($id, (int) $data['user_id'], (bool) $data['enabled']);
         });
 
         return back();
@@ -106,7 +63,7 @@ final class DocumentController
     {
         DB::transaction(function () use ($request, $id) {
             $user = $request->user();
-            $v = DocumentPolicy::versions()->where('v.id', $id)->where('doc.kind', 'policy')->whereNotNull('v.published_at')->lockForUpdate()->firstOrFail();
+            $v = DocumentPolicy::versions()->where('v.id', $id)->whereIn('doc.kind', DocumentPolicy::READING_KINDS)->whereNotNull('v.published_at')->lockForUpdate()->firstOrFail();
             abort_unless(DocumentPolicy::manage($user, $v), 403);
             $data = $request->validate(['person_id' => 'required|integer|exists:people,id,terminated_at,NULL|unique:users,person_id',
                 'proof' => 'required|string|max:4000', 'read_on' => 'required|date_format:Y-m-d|before_or_equal:today']);
@@ -148,7 +105,7 @@ final class DocumentController
             abort(403);
         }
         Audit::record('version.download', 'document_version', $id);
-        $extension = MimeTypes::getDefault()->getExtensions($v->mime)[0] ?? 'bin';
+        $extension = $v->mime === VersionVault::MARKDOWN ? 'md' : (MimeTypes::getDefault()->getExtensions($v->mime)[0] ?? 'bin');
 
         return response($bytes, 200, [
             'Content-Type' => 'application/octet-stream', 'Content-Disposition' => "attachment; filename=documento-$v->document_id-v$v->number.$extension",

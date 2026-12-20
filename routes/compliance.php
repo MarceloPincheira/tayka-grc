@@ -4,6 +4,7 @@ use App\Compliance\BenchmarkController;
 use App\Compliance\ControlController;
 use App\Compliance\DocumentController;
 use App\Compliance\EvidenceController;
+use App\Compliance\ExportDocumentController;
 use App\Compliance\GroupDeclarationController;
 use App\Compliance\IsoReferenceController;
 use App\Compliance\LegalController;
@@ -42,5 +43,7 @@ Route::prefix('evidencias')->group(function () {
     Route::post('versiones/{id}/transicion', [DocumentController::class, 'transition'])->whereNumber('id');
     Route::post('versiones/{id}/lectura', [DocumentController::class, 'read'])->whereNumber('id');
     Route::post('versiones/{id}/constancia', [DocumentController::class, 'external'])->whereNumber('id');
+    Route::get('versiones/{id}/exportar/{format}', ExportDocumentController::class)
+        ->whereNumber('id')->whereIn('format', ['docx', 'pdf'])->middleware('throttle:20,1');
     Route::get('versiones/{id}', [DocumentController::class, 'download'])->whereNumber('id');
 });

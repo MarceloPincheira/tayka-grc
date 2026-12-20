@@ -17,10 +17,12 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withCommands([IsoImportCommand::class])
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->trimStrings(except: ['markdown']);
         $middleware->append(ProtectTransport::class);
         $middleware->web(append: [HandleInertiaRequests::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['markdown', 'source_note']);
         $exceptions->render(function (ThrottleRequestsException $e, Request $request) {
             if ($request->header('X-Inertia')) {
                 return back()->withErrors(['rate' => 'Demasiados intentos. Espera antes de continuar.']);

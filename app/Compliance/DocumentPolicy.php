@@ -3,6 +3,7 @@
 namespace App\Compliance;
 
 use App\Identity\AccessPolicy;
+use App\Identity\Position;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -11,6 +12,8 @@ use Illuminate\Support\Facades\DB;
 
 final class DocumentPolicy
 {
+    public const READING_KINDS = ['policy', 'annex'];
+
     public static function versions(): Builder
     {
         return DB::table('document_versions as v')->join('documents as doc', 'doc.id', 'v.document_id')
@@ -34,8 +37,19 @@ final class DocumentPolicy
 
     public static function approve(User $user, object $version): bool
     {
-        return $version->kind === 'policy' ? $user->enabled() && $user->hasRole('oficial')
+        return in_array($version->kind, self::READING_KINDS, true) ? $user->enabled() && $user->hasRole('oficial')
             : $user->allows('approve', 'document', $version->document_id, $version->company_id);
+    }
+
+    public static function superseded(object $version, ?int $latestNumber = null): bool
+    {
+        if (! in_array($version->status, ['draft', 'review', 'approved'], true)) {
+            return false;
+        }
+        $latestNumber ??= DocumentVersion::query()->where('document_id', $version->document_id)
+            ->whereNotNull('confirmed_at')->max('number');
+
+        return $version->number < $latestNumber;
     }
 
     /** El acceso ordinario depende de una concesión individual o del permiso vigente. */
@@ -60,7 +74,27 @@ final class DocumentPolicy
             ->where(fn ($q) => $q->whereNull('company_id')->orWhere('company_id', $version->company_id))
             ->min(DB::raw('greatest(starts_at, granted_at)'));
 
-        return collect([$granted, $permission, $role])->filter()->min();
+        $organization = ($version->organization_wide ?? false) && in_array($version->kind, self::READING_KINDS, true)
+            ? self::memberSince($user) : null;
+
+        return collect([$granted, $permission, $role, $organization])->filter()->min();
+    }
+
+    /** La pertenencia al grupo se acredita por contratación o asignación interna vigente. */
+    private static function memberSince(User $user): ?string
+    {
+        if (! $user->person_id || ! Position::eligibleUsers()->whereKey($user->id)->exists()) {
+            return null;
+        }
+        $employment = DB::table('employments as e')->join('people as p', 'p.id', 'e.person_id')
+            ->where('e.person_id', $user->person_id)->where('e.starts_at', '<=', now())
+            ->where(fn ($q) => $q->whereNull('e.ends_at')->orWhere('e.ends_at', '>', now()))
+            ->where(fn ($q) => $q->whereNull('p.terminated_at')->orWhere('p.terminated_at', '>', now()))
+            ->min('e.starts_at');
+        $assignment = Position::current()->where('a.person_id', $user->person_id)->min('a.starts_at');
+        $since = collect([$employment, $assignment])->filter()->min();
+
+        return $since ? max($since, $user->created_at?->toDateTimeString() ?? $since) : null;
     }
 
     public static function download(User $user, object $version): bool
@@ -102,7 +136,7 @@ final class DocumentPolicy
     /** El inicio individual es el último de publicación, vigencia, acceso y pertenencia al grupo obligado. */
     public static function deadline(User $user, object $version, string $granted): ?string
     {
-        if (! $version->confirmation || $version->kind !== 'policy') {
+        if (! $version->confirmation || ! in_array($version->kind, self::READING_KINDS, true)) {
             return null;
         }
         $start = max($version->published_at, $version->valid_from, $granted);
@@ -136,15 +170,18 @@ final class DocumentPolicy
             if ($grant = self::granted($user, $v)) {
                 $readings[] = [
                     'id' => $v->id, 'document_id' => $v->document_id, 'number' => $v->number, 'title' => $v->title,
-                    'kind' => $v->kind, 'valid_from' => $v->valid_from, 'valid_until' => $v->valid_until,
+                    'kind' => $v->kind, 'mime' => $v->mime, 'organization_wide' => $v->organization_wide,
+                    'valid_from' => $v->valid_from, 'valid_until' => $v->valid_until,
                     'due_on' => self::deadline($user, $v, $grant), 'read_on' => $records->get($v->id),
                 ];
             }
         }
-        $versions = self::versions()->whereNull('doc.request_id')->whereNotNull('v.confirmed_at')->orderByDesc('v.id')->get()
+        $versions = self::versions()->whereNull('doc.request_id')->whereNotNull('v.confirmed_at')
+            ->selectRaw('max(v.number) over (partition by v.document_id) as latest_number')->orderByDesc('v.id')->get()
             ->filter(fn ($v) => self::manage($user, $v) || ($v->status === 'review' && self::approve($user, $v)))
             ->map(fn ($v) => self::summary($v) + ['can_manage' => self::manage($user, $v), 'can_approve' => self::approve($user, $v),
-                'current' => $active->contains('id', $v->id)])->values();
+                'superseded' => self::superseded($v, $v->latest_number),
+                'source_note' => $v->source_note, 'organization_wide' => $v->organization_wide, 'current' => $active->contains('id', $v->id)])->values();
         $managed = $versions->where('can_manage', true);
         $history = DB::table('document_readings as r')->leftJoin('people as p', 'r.person_id', 'p.id')
             ->leftJoin('users as u', 'r.user_id', 'u.id')->whereIn('r.version_id', $managed->pluck('id'))
@@ -152,7 +189,7 @@ final class DocumentPolicy
         $readers = DB::table('document_readers')->whereIn('document_id', $managed->pluck('document_id'))->whereNull('revoked_at')
             ->get(['user_id', 'document_id', 'granted_at'])->groupBy('document_id');
         $pending = [];
-        $required = $active->whereIn('id', $managed->pluck('id'))->where('kind', 'policy')->where('confirmation', true);
+        $required = $active->whereIn('id', $managed->pluck('id'))->whereIn('kind', self::READING_KINDS)->where('confirmation', true);
         if ($required->isNotEmpty()) {
             foreach (Participants::eligible()->with('roles')->lazyById() as $reader) {
                 foreach ($required as $v) {
