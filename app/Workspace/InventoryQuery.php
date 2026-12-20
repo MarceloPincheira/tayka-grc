@@ -2,6 +2,7 @@
 
 namespace App\Workspace;
 
+use App\Compliance\DocumentPolicy;
 use App\Identity\AccessPolicy;
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
@@ -52,6 +53,32 @@ final class InventoryQuery
         }
 
         return $rows;
+    }
+
+    /** Oculta cada referencia que ya no se puede descargar, sin eliminar su vínculo histórico. */
+    public static function contractVersions(User $user, Collection $contracts, Collection $manageable): Collection
+    {
+        $extra = DB::table('contract_evidence')->whereIn('contract_id', $contracts->pluck('id'))
+            ->orderBy('id')->get(['contract_id', 'version_id']);
+        $linked = $contracts->pluck('document_version_id')->merge($extra->pluck('version_id'))->filter()->unique();
+        $additional = $extra->groupBy('contract_id');
+        $permitted = InventoryPolicy::versions()->where(fn ($q) => $q->whereIn('v.company_id', $manageable)
+            ->orWhereIn('v.id', $linked))->get()->filter(fn ($v) => DocumentPolicy::download($user, $v))
+            ->map(fn ($v) => ['id' => $v->id, 'company_id' => $v->company_id, 'name' => $v->title.' · v'.$v->number])->keyBy('id');
+        $visible = $permitted->whereIn('company_id', $manageable);
+        foreach ($contracts as $contract) {
+            $ids = $additional->get($contract->id, collect())->pluck('version_id')->prepend($contract->document_version_id)->filter();
+            $authorized = $permitted->only($ids->all())->where('company_id', $contract->company_id);
+            if (! $authorized->has($contract->document_version_id)) {
+                $contract->document_version_id = null;
+            }
+            $contract->evidence_ids = $authorized->keys()->values()->all();
+            foreach ($authorized as $id => $version) {
+                $visible->put($id, $version);
+            }
+        }
+
+        return $visible->values();
     }
 
     public static function nodes(array $rows): array

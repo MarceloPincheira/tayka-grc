@@ -2,7 +2,6 @@
 
 namespace App\Workspace;
 
-use App\Compliance\DocumentPolicy;
 use App\Compliance\Participants;
 use App\Support\Audit;
 use Illuminate\Http\Request;
@@ -28,17 +27,7 @@ final class InventoryController
         $eligible = $manageable->isEmpty() ? collect() : Participants::eligible()
             ->whereDoesntHave('roles', fn ($q) => $q->where('name', 'arranque'))->pluck('id');
         $actors = DB::table('users')->whereIn('id', $owners->merge($eligible))->orderBy('name')->get(['id', 'name']);
-        $versions = DocumentPolicy::versions()->whereIn('v.company_id', $companyIds)
-            ->where(fn ($q) => $q->whereIn('v.company_id', $manageable)
-                ->orWhereIn('v.id', $rows['contracts']->pluck('document_version_id')->filter()))
-            ->whereNotNull('v.confirmed_at')
-            ->whereNull('v.damaged_at')->whereIn('v.status', ['approved', 'published'])->get()
-            ->filter(fn ($v) => DocumentPolicy::download($user, $v))->map(fn ($v) => ['id' => $v->id, 'company_id' => $v->company_id, 'name' => $v->title.' · v'.$v->number])->values();
-        foreach ($rows['contracts'] as $contract) {
-            if (! $versions->contains('id', $contract->document_version_id)) {
-                $contract->document_version_id = null;
-            }
-        }
+        $versions = InventoryQuery::contractVersions($user, $rows['contracts'], $manageable);
         Audit::record('inventory.view', 'inventory', $key ?? 'list');
 
         return Inertia::render('Workspace/Inventory', compact('companies', 'rows', 'edges', 'actors', 'eligible', 'nodes', 'impact', 'versions', 'manageable') + ['origin' => $key] + ['global' => $user->allows('manage', 'inventory')]);
@@ -53,6 +42,20 @@ final class InventoryController
         $action->store($user, InventoryRecordData::validateAndCreate(['type' => $type] + $request->only($fields)));
 
         return back()->with('success', 'Registro incorporado al inventario.');
+    }
+
+    public function reassign(Request $request, string $type, int $id, InventoryRegistration $action)
+    {
+        $action->reassign($request->user(), $type, $id, InventoryReassignmentData::validateAndCreate($request->all()));
+
+        return back()->with('success', 'Responsabilidad reasignada.');
+    }
+
+    public function attach(Request $request, int $id, InventoryRegistration $action)
+    {
+        $action->attach($request->user(), $id, InventoryEvidenceData::validateAndCreate($request->all()));
+
+        return back()->with('success', 'Evidencia vinculada al contrato.');
     }
 
     public function terminate(Request $request, int $id, InventoryRegistration $action)

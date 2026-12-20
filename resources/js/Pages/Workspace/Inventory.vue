@@ -9,7 +9,7 @@ import PageTitle from './PageTitle.vue'
 import { calendarDate, lookup, type Company } from './types'
 
 type Named={id:number;name:string}
-type InventoryItem=Named & Record<string,string|number>
+type InventoryItem=Named & Record<string,string|number> & {evidence_ids?: number[]}
 type GraphNode={company_id:number|null;owner_id:number|null;name:string}
 const props=defineProps<{
     companies:Company[];rows:Record<string, InventoryItem[]>; actors:Named[]; eligible:number[]; manageable:number[];global:boolean
@@ -27,6 +27,33 @@ const fields:Record<string,string[]>={
 const tab=ref(props.origin?.split(':')[0] ?? 'assets')
 const impactTitle=ref<HTMLElement>()
 const closing=ref<number>()
+const assigning=ref<number>()
+const attaching=ref<number>()
+const roleChange=useForm({field:'owner_id',previous_id:null as number|null,new_id:null as number|null})
+const evidence=useForm({version_id:null as number|null})
+const candidates=computed(()=>props.actors.filter(actor=>props.eligible.includes(actor.id)))
+function editable(row:InventoryItem) {
+    return ['assets','services','processes','contracts'].includes(tab.value)
+        && props.manageable.includes(Number(row.company_id))
+        && (tab.value!=='contracts'||contractStatus(row)!=='Finalizado')
+}
+function assign(row:InventoryItem,field:string) {
+    closing.value=attaching.value=undefined
+    assigning.value=row.id
+    roleChange.clearErrors()
+    roleChange.field=field
+    roleChange.previous_id=Number(row[field])||null
+    roleChange.new_id=null
+}
+function attach(row:InventoryItem) {
+    closing.value=assigning.value=undefined
+    attaching.value=row.id
+    evidence.reset()
+    evidence.clearErrors()
+}
+function choices(row:InventoryItem) {
+    return props.versions.filter(v=>v.company_id===row.company_id&&!row.evidence_ids?.includes(v.id))
+}
 const linkable=computed(()=>Object.keys(props.nodes).filter(key=>{
     const company=props.nodes[key].company_id
     return company ? props.manageable.includes(company) : props.global
@@ -60,7 +87,7 @@ function available(field:string){
     return entries
 }
 function switchTab(key:string){
-    closing.value=undefined
+    closing.value=assigning.value=attaching.value=undefined
     tab.value=key
     active.value=false
     form.reset()
@@ -143,7 +170,7 @@ const heading=(type:string,row:InventoryItem)=>type==='contracts'?row.service:ty
         </template>
         <template v-else>
             <p v-if="!rows[tab].length" class="ds-description">Aún no hay registros visibles en esta categoría.</p>
-            <details v-for="row in rows[tab]" :key="row.id" class="group border-t border-line">
+            <details v-for="row in rows[tab]" :key="tab+':'+row.id" class="group border-t border-line">
                 <summary class="flex flex-wrap items-center gap-3 py-4">
                     <ChevronRight class="shrink-0 group-open:rotate-90" :size="16"/>
                     <strong class="grow wrap-anywhere">{{ heading(tab,row) }}</strong>
@@ -154,16 +181,57 @@ const heading=(type:string,row:InventoryItem)=>type==='contracts'?row.service:ty
                 </summary>
                 <dl class="grid gap-3 rounded-xl bg-soft p-4 sm:grid-cols-2 xl:grid-cols-3">
                     <div v-for="f in fields[tab]" :key="f">
-                        <dt class="ds-label">{{ title(f) }}</dt>
-                        <dd class="mt-1 wrap-anywhere">
-                            <a v-if="f==='document_version_id' && row[f]" :href="'/evidencias/versiones/'+row[f]" class="text-brand underline">{{ lookup(versions,row[f]) }}</a>
-                            <template v-else>{{ !row[f]?'—':options[f]?lookup(options[f],row[f]):f.endsWith('_on')?calendarDate(String(row[f])):row[f] }}</template>
+                        <dt class="ds-label">{{ f==='document_version_id'?'Evidencias disponibles':title(f) }}</dt>
+                        <dd class="mt-1 grid gap-2 wrap-anywhere">
+                            <template v-if="f==='document_version_id'">
+                                <a v-for="version in row.evidence_ids" :key="version" :href="'/evidencias/versiones/'+version" class="text-brand underline">{{ lookup(versions,version) }}</a>
+                                <span v-if="!row.evidence_ids?.length">Sin evidencias visibles</span>
+                                <TButton v-if="editable(row)" class="justify-self-start" size="sm" variant="secondary" @click="attach(row)">Vincular evidencia</TButton>
+                            </template>
+                            <template v-else>
+                                {{ !row[f]?'—':options[f]?lookup(options[f],row[f]):f.endsWith('_on')?calendarDate(String(row[f])):row[f] }}
+                                <template v-if="editable(row) && ['owner_id','custodian_id'].includes(f)">
+                                    <TStatus v-if="!eligible.includes(Number(row[f]))" tone="warning" class="justify-self-start">Reasignación pendiente</TStatus>
+                                    <TButton size="sm" variant="secondary" class="justify-self-start" @click="assign(row,f)">Cambiar {{ title(f).toLowerCase() }}</TButton>
+                                </template>
+                            </template>
                         </dd>
                     </div>
                 </dl>
+                <form v-if="assigning===row.id && editable(row)" class="mt-3 grid gap-3 rounded-lg border border-line p-4"
+                    @submit.prevent="roleChange.post('/inventario/'+tab+'/'+row.id+'/reasignar',{preserveScroll:true,onSuccess:()=>{assigning=undefined}})">
+                    <h3 class="font-semibold">Cambiar {{ title(roleChange.field).toLowerCase() }} · {{ heading(tab,row) }}</h3>
+                    <label class="grid gap-1.5 font-medium">Nueva cuenta responsable
+                        <select v-model="roleChange.new_id" class="ds-input w-full min-w-0" required>
+                            <option :value="null" disabled>Seleccionar</option>
+                            <option v-for="candidate in candidates.filter(u=>u.id!==roleChange.previous_id)" :key="candidate.id" :value="candidate.id">{{ candidate.name }} · #{{ candidate.id }}</option>
+                        </select>
+                    </label>
+                    <p v-if="!candidates.some(u=>u.id!==roleChange.previous_id)" class="text-muted">Necesitas otra cuenta interna activa para realizar el cambio.</p>
+                    <p v-if="roleChange.hasErrors" role="alert" class="text-danger">{{ Object.values(roleChange.errors).join(' · ') }}</p>
+                    <div class="flex flex-wrap gap-2">
+                        <TButton type="submit" :disabled="!roleChange.new_id" :loading="roleChange.processing">Confirmar reasignación</TButton>
+                        <TButton variant="secondary" @click="assigning=undefined">Cancelar</TButton>
+                    </div>
+                </form>
+                <form v-if="attaching===row.id && editable(row)" class="mt-3 grid gap-3 rounded-lg border border-line p-4"
+                    @submit.prevent="evidence.post('/contratos/'+row.id+'/evidencias',{preserveScroll:true,onSuccess:()=>{attaching=undefined}})">
+                    <label class="grid gap-1.5 font-medium">Evidencia de {{ heading(tab,row) }}
+                        <select v-model="evidence.version_id" class="ds-input w-full min-w-0" required>
+                            <option :value="null" disabled>Seleccionar</option>
+                            <option v-for="version in choices(row)" :key="version.id" :value="version.id">{{ version.name }}</option>
+                        </select>
+                    </label>
+                    <p class="text-muted">{{ choices(row).length?'Las evidencias anteriores se conservan.':'No hay otras versiones vigentes y accesibles para esta empresa.' }}</p>
+                    <p v-if="evidence.hasErrors" role="alert" class="text-danger">{{ Object.values(evidence.errors).join(' · ') }}</p>
+                    <div class="flex flex-wrap gap-2">
+                        <TButton type="submit" :disabled="!evidence.version_id" :loading="evidence.processing">Confirmar vínculo</TButton>
+                        <TButton variant="secondary" @click="attaching=undefined">Cancelar</TButton>
+                    </div>
+                </form>
                 <TButton class="my-2" variant="ghost" @click="explore(tab+':'+row.id)"><template #icon><GitFork/></template>Explorar dependencias</TButton>
-                <TButton v-if="tab==='contracts' && closing!==row.id && manageable.includes(Number(row.company_id))" variant="secondary"
-                    @click="closing=row.id; end.reset(); end.clearErrors()">Cambiar término</TButton>
+                <TButton v-if="tab==='contracts' && closing!==row.id && editable(row)" variant="secondary"
+                    @click="closing=row.id; assigning=attaching=undefined; end.reset(); end.clearErrors()">Cambiar término</TButton>
                 <form v-if="tab==='contracts' && closing===row.id && manageable.includes(Number(row.company_id))" class="mb-4 flex flex-wrap items-end gap-2"
                       @submit.prevent="end.post('/contratos/'+row.id+'/terminar',{onSuccess:()=>{end.reset(); closing=undefined}})">
                     <label class="grid gap-2 text-xs">Fecha de término<input type="date" v-model="end.ends_on" :min="String(row.starts_on)" :max="row.ends_on?String(row.ends_on):undefined" class="ds-input" required/></label>

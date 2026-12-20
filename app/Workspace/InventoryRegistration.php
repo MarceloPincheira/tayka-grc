@@ -2,8 +2,6 @@
 
 namespace App\Workspace;
 
-use App\Compliance\DocumentPolicy;
-use App\Compliance\Participants;
 use App\Models\User;
 use App\Support\Audit;
 use Illuminate\Support\Facades\DB;
@@ -17,15 +15,10 @@ final class InventoryRegistration
             abort_unless($actor->allows('manage', 'inventory', null, $item->company_id), 403);
             $data = $item->recordFields();
             $owners = array_unique(array_filter([$item->owner_id, $item->custodian_id]));
-            Participants::require($owners);
-            if ($owners && User::role('arranque')->whereKey($owners)->exists()) {
-                throw ValidationException::withMessages(['owner_id' => 'Selecciona una cuenta interna distinta de la cuenta de arranque.']);
-            }
+            InventoryPolicy::owners($owners);
 
             if ($item->document_version_id) {
-                $version = DocumentPolicy::versions()->where('v.company_id', $item->company_id)
-                    ->where('v.id', $item->document_version_id)->whereIn('v.status', ['approved', 'published'])->first();
-                abort_unless($version && DocumentPolicy::download($actor, $version), 403);
+                InventoryPolicy::requireVersion($actor, (int) $item->company_id, $item->document_version_id);
             }
             if (in_array($item->type, ['integrations', 'contracts'], true)) {
                 [$table, $column] = $item->type === 'contracts' ? ['suppliers', 'supplier_id'] : ['clients', 'client_id'];
@@ -42,11 +35,40 @@ final class InventoryRegistration
         });
     }
 
+    public function reassign(User $actor, string $type, int $id, InventoryReassignmentData $data): void
+    {
+        DB::transaction(function () use ($actor, $type, $id, $data) {
+            $record = InventoryPolicy::editable($actor, $type, $id);
+            if ($data->field !== 'owner_id' && ! ($type === 'assets' && $data->field === 'custodian_id')) {
+                throw ValidationException::withMessages(['field' => 'Solo los activos tienen custodio.']);
+            }
+            if ($record->{$data->field} !== $data->previous_id || $data->previous_id === $data->new_id) {
+                throw ValidationException::withMessages(['previous_id' => 'El responsable cambió. Comprueba la ficha y elige otra cuenta.']);
+            }
+            InventoryPolicy::owners([$data->new_id], 'new_id');
+            DB::table($type)->where('id', $id)->update([$data->field => $data->new_id, 'updated_at' => now()]);
+            Audit::record('inventory.reassigned', $type, $id, $data->toArray() + ['company_id' => $record->company_id]);
+        });
+    }
+
+    public function attach(User $actor, int $id, InventoryEvidenceData $data): void
+    {
+        DB::transaction(function () use ($actor, $id, $data) {
+            $contract = InventoryPolicy::editable($actor, 'contracts', $id);
+            InventoryPolicy::requireVersion($actor, $contract->company_id, $data->version_id);
+            if ($contract->document_version_id === $data->version_id || ! DB::table('contract_evidence')->insertOrIgnore([
+                'contract_id' => $id, 'version_id' => $data->version_id, 'created_by' => $actor->id, 'created_at' => now(),
+            ])) {
+                throw ValidationException::withMessages(['version_id' => 'Esta versión ya está vinculada al contrato.']);
+            }
+            Audit::record('contract.evidence_added', 'contracts', $id, ['company_id' => $contract->company_id]);
+        });
+    }
+
     public function terminate(User $actor, int $id, InventoryTerminationData $data): void
     {
         DB::transaction(function () use ($actor, $id, $data) {
-            $contract = InventoryQuery::visible($actor, 'contracts')->where('id', $id)->lockForUpdate()->firstOrFail();
-            abort_unless($actor->allows('manage', 'inventory', null, $contract->company_id), 403);
+            $contract = InventoryPolicy::editable($actor, 'contracts', $id);
             if ($contract->starts_on > $data->ends_on || ($contract->ends_on && $contract->ends_on < $data->ends_on)) {
                 throw ValidationException::withMessages(['ends_on' => 'Elige una fecha dentro de la vigencia actual del contrato.']);
             }
