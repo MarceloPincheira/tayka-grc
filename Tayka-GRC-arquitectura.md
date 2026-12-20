@@ -1,0 +1,189 @@
+# Tayka GRC · Arquitectura del sistema
+
+**20 de diciembre de 2026** · Diseño técnico acordado · Documento para desarrollo y operación
+
+Tayka GRC se construirá como un **monolito modular en Laravel y PHP**. Cada instalación atenderá a una organización con una o varias empresas y un solo sistema de gestión de seguridad de la información (SGSI). La organización que despliegue el código operará su propia instalación.
+
+Este diseño cubre las **28 funciones** del [alcance funcional](./GRC-alcance-funcional.md) y sus procesos transversales. La integración con inteligencia artificial, identificada como función 29, es una evolución prevista. El orden de construcción responde a dependencias técnicas y conserva el alcance completo.
+
+> **Criterio central.** Los roles se asignan para toda la organización. La empresa que contrata a una persona y la filial que aporta una evidencia son datos del negocio. Ninguno de esos vínculos cambia por sí solo el rol del usuario.
+
+[Topología](#1-topología) · [Módulos](#2-módulos-y-responsabilidades) · [Código](#3-organización-del-código) · [Accesos](#4-identidad-y-accesos) · [Datos](#5-datos-y-evidencias) · [Procesos](#6-procesos-en-segundo-plano) · [Calidad](#7-calidad-y-entrega) · [Pendientes](#8-decisiones-abiertas)
+
+## 1. Topología
+
+Docker Compose coordina los servicios de la instalación. La aplicación web, los procesos que ejecutan trabajos y el programador de tareas comparten el código de Laravel y se ejecutan en contenedores separados. El almacenamiento documental reside en un bucket de nube.
+
+```mermaid
+flowchart TD
+    UI["Vue 3 y TypeScript"] -->|Inertia| WEB["Laravel web"]
+    WEB --> DB[("PostgreSQL")]
+    WEB --> CACHE[("Redis de caché")]
+    WEB --> QUEUE[("Redis de colas")]
+    SCHED["Laravel Scheduler"] --> QUEUE
+    SCHED --> DB
+    QUEUE --> WORK["Workers de Horizon"]
+    WORK --> DB
+    WORK --> STORE["Bucket privado en la nube"]
+    WEB --> STORE
+```
+
+Las flechas muestran los principales flujos de datos. Los workers consultan Redis para recoger trabajos. Los procesos que acceden al bucket lo hacen a través de la aplicación y bajo las reglas del mismo SGSI.
+
+| Servicio | Responsabilidad | Criterio operativo |
+| --- | --- | --- |
+| Aplicación web | Servir la interfaz, autenticar y ejecutar casos de uso | Laravel conserva rutas, sesiones y autorización. Inertia entrega los datos a Vue sin mantener otra API REST para la interfaz. |
+| PostgreSQL | Guardar el estado de negocio y su historial | Conservar registros, versiones, relaciones, decisiones y bitácora en almacenamiento persistente. |
+| Redis de caché | Acelerar consultas repetidas | Poder vaciarlo y reconstruirlo sin alterar permisos, registros ni trabajos. |
+| Redis de colas | Mantener trabajos pendientes | Aislarlo de la caché. Configurar persistencia y evitar la expulsión de trabajos por presión de memoria. |
+| Laravel Horizon | Administrar los workers y supervisar el procesamiento | Restringir el panel a operadores autorizados. Vigilar esperas, duración, reintentos y fallos. |
+| Laravel Scheduler | Programar verificaciones, vencimientos y recordatorios | Evitar ejecuciones duplicadas y delegar procesos largos en las colas. |
+| Herramientas de frontend | Compilar y probar Vue y TypeScript | Ejecutar Node y las herramientas de construcción dentro de contenedores. El empaquetado final se definirá al elegir el despliegue. |
+
+**Interfaz.** Vue 3, TypeScript e Inertia forman la base. PrimeVue Community aporta tablas, filtros y formularios. Chart.js genera los radares por control y los gráficos del panel ejecutivo. Cada organización que desarrolle una derivación deberá comprobar su elegibilidad para PrimeVue y gestionar su propia licencia. La clave de desarrollo queda fuera del repositorio.
+
+## 2. Módulos y responsabilidades
+
+La tabla agrupa las funciones por los datos que mantienen. Los números remiten al documento funcional. Los módulos comparten el mismo despliegue y la misma base de datos.
+
+| Módulo | Funciones | Responsabilidad |
+| --- | --- | --- |
+| Identidad y organización | 01, 10, 11, 12, 15 | Separar personas y cuentas. Mantener estructura, asignaciones, RACI, guardias, accesos y sus vigencias. |
+| Inventarios y dependencias | 02, 03, 04, 14 | Relacionar activos, proveedores, clientes, servicios e integraciones. Permitir recorrer dependencias y rastrear impactos. |
+| Marcos, alcance y cumplimiento | 05, 06, 07, 08, 09, 13, 19, 20, 21 | Versionar catálogos, definir aplicabilidad, mantener obligaciones y correspondencias, calcular madurez y cobertura. |
+| Riesgos y acciones | 16, 17, 27 | Conservar evaluaciones históricas, simulaciones, tratamiento y acciones compartidas entre distintos orígenes. |
+| Debida diligencia | 18 | Comparar cuestionarios, revisar respuestas y preparar entregas autorizadas con trazabilidad por destinatario. |
+| Documentos y evidencias | 22, 23, 24 | Gestionar versiones, aprobaciones, solicitudes, prórrogas, verificación y lectura de políticas. |
+| Incidentes y auditorías | 25, 26 | Registrar incidentes, hallazgos y no conformidades, vinculándolos con riesgos, evidencias y acciones. |
+| Dirección | 28 | Consultar indicadores con filtros y abrir los registros que sustentan cada resultado, respetando el acceso concedido. |
+
+**Procesos transversales.** El comité vincula sesiones, votos, suplencias, actas y acuerdos con los registros que los originaron. La bandeja interna, el buscador, las comunicaciones, las importaciones y exportaciones de Excel y la bitácora se reutilizan entre módulos. Las notas privadas del oficial quedan fuera de los canales compartidos.
+
+**Regla de integración.** Una acción procedente de un hallazgo puede existir antes de asociarse a un riesgo. Al vincularla a dos riesgos, se conserva una única acción con un responsable, un plazo y sus evidencias. Cada riesgo conserva por separado la evaluación del efecto de esa acción.
+
+## 3. Organización del código
+
+Se priorizan las convenciones y capacidades nativas de Laravel. Cada módulo incorpora las piezas que necesita. Se usa Eloquent directamente, con consultas reutilizables en el modelo y sin una capa general de repositorios.
+
+| Pieza | Responsabilidad | Ejemplo en Tayka |
+| --- | --- | --- |
+| Controller | Recibir la solicitud y devolver la respuesta | Mostrar el formulario o responder a Inertia. |
+| DTO de Spatie Laravel Data | Tipar los datos, validar entradas y delimitar salidas | Recibir la decisión y el comentario de revisión. Derivar la identidad del revisor de la sesión. |
+| Policy | Evaluar permisos sobre una acción y un recurso | Comprobar si el revisor puede resolver esa solicitud y si aplica la segregación de funciones. |
+| Action | Ejecutar un caso de uso y coordinar su transacción | Aprobar una evidencia y registrar la decisión. |
+| Service | Compartir reglas de negocio entre casos de uso | Determinar si el conjunto de respaldos cubre el período y el alcance exigidos. |
+| Modelo Eloquent y scopes | Definir relaciones, conversiones y filtros reutilizables | Consultar evidencias vigentes de un control a una fecha. |
+| Query Object | Construir consultas con varias relaciones o agregaciones | Calcular cobertura corporativa y desglosarla por filial. |
+| Evento, listener y job | Ejecutar efectos derivados y trabajos diferidos | Avisar al responsable una vez confirmada la revisión. |
+
+Para compartir contratos con Vue se prevé generar tipos de TypeScript a partir de los DTO de salida mediante Spatie TypeScript Transformer. Cada salida identifica expresamente los campos visibles para el destinatario.
+
+### Flujo de referencia · Revisión de evidencia
+
+1. El controlador identifica al usuario y construye el DTO. Para cualquier otra entrada, como Artisan o un proceso programado, se identifica al actor o proceso y su ámbito de actuación.
+2. La Action consulta la Policy y comprueba el estado vigente de la solicitud. La regla de segregación impide por defecto que quien presenta la evidencia también la apruebe, incluso durante una suplencia.
+3. La Action registra en una misma transacción de PostgreSQL la resolución, la versión revisada y la entrada de auditoría. Cada evidencia recibe su propio resultado.
+4. Después de confirmar la transacción, se despachan los avisos. Un fallo de notificación permite reintentar el envío sin repetir la aprobación.
+5. La matriz vuelve a consultar implementación y verificación por separado. El sistema conserva la evaluación de riesgo hasta que se realice una nueva.
+
+La interfaz web, los comandos y las tareas programadas reutilizan los mismos casos de uso y controles. Un futuro servidor MCP invocará esas mismas operaciones.
+
+## 4. Identidad y accesos
+
+**Autenticación local.** Laravel Fortify gestiona el acceso. Todos los usuarios deben configurar un segundo factor TOTP antes de acceder al sistema en su primer ingreso. Se prevén códigos de recuperación de un solo uso y un restablecimiento administrativo auditado si se pierden ambos mecanismos. La autenticación funciona sin SSO ni proveedores externos.
+
+**Autorización.** Spatie Laravel Permission administra roles y permisos organizacionales. Laravel Policies aplica las condiciones de cada operación sobre su recurso, como la vigencia de una delegación, el alcance autorizado de una auditoría o la autoría de una evidencia. Las consultas y exportaciones aplican los mismos límites. Un filtro por empresa nunca concede privilegios.
+
+| Actor | Facultades y límites |
+| --- | --- |
+| Superadministrador de arranque | Configura los perfiles iniciales y puede aprobar lo necesario para habilitar la instalación. Se desactiva al finalizar. Su recuperación mediante Artisan es excepcional, temporal y auditada. |
+| Administrador técnico | Gestiona cuentas, parámetros e integraciones. El cargo no concede acceso implícito a riesgos, documentos o evidencias. Tampoco permite elevar sus propios permisos. |
+| Oficial de Seguridad de la Información | Administra el GRC y aprueba permisos funcionales. El sistema aplica las decisiones y registra su resultado. |
+| Comité existente | Aprueba los cambios de privilegios del propio oficial. La suplencia de emergencia requiere unanimidad conforme al alcance funcional. |
+| Auditor externo de certificación | Dispone de una cuenta individual de lectura durante el período autorizado y para los registros incluidos en la auditoría. |
+
+**Ciclo de vida.** La desvinculación revoca todas las sesiones, asignaciones temporales y suplencias en el grupo. Se mantienen la identidad histórica y la autoría. Un traslado entre empresas conserva la cuenta y exige revisar las asignaciones que cambien. Una aprobación externa de acceso sigue pendiente de verificación hasta comprobar la concesión efectiva.
+
+## 5. Datos y evidencias
+
+PostgreSQL conserva los datos estructurados y sus relaciones. El bucket privado de cada instalación conserva el contenido de los archivos. La elección del proveedor sigue abierta.
+
+| Registro en PostgreSQL | Información que debe poder reconstruirse |
+| --- | --- |
+| Control y aplicabilidad | Identidad corporativa, edición del marco, entidades incluidas, exclusiones justificadas y período. |
+| Implementación y verificación | Estado informado por filial y evidencias suficientes para el alcance y la fecha consultados. |
+| Evaluación de riesgo | Escala, fecha, responsable, justificación, controles y versiones de respaldo consideradas. Los escenarios proyectados permanecen en borradores aislados. |
+| Documento y versión | Identificador del objeto, versión, tamaño, tipo de archivo, huella SHA-256, autor, vigencia y relación con las evaluaciones. |
+| Auditoría | Actor, operación, objeto, fecha, resultado y cambios pertinentes. Incluye consultas sensibles, descargas, exportaciones y cambios de permisos. |
+
+**Versionado.** Una corrección crea una nueva versión. El documento que sustentó una decisión anterior sigue enlazado a esa decisión. La descarga requiere autorización vigente. Se protege el contenido en tránsito y en reposo y se comprueba su integridad mediante la huella registrada.
+
+**Consistencia entre PostgreSQL y el bucket.** Como diseño de implementación, se propone registrar la carga como pendiente, verificar el objeto y su huella y, a continuación, confirmar la versión en PostgreSQL junto con la bitácora. Una tarea de conciliación detectaría cargas incompletas u objetos sin referencia. Solo las versiones confirmadas pueden respaldar una evaluación.
+
+### Ejemplo de cálculo corporativo
+
+Un control aplica a cinco filiales. El usuario filtra la pantalla para ver únicamente México. El indicador corporativo mantiene las cinco filiales en el denominador y el detalle respeta los permisos del usuario.
+
+| Situación | Implementación corporativa | Verificación corporativa |
+| --- | --- | --- |
+| Cuatro filiales implementaron el control | 80 %, en proceso | Pendiente |
+| Las cinco lo implementaron y cuentan con respaldo suficiente | 100 %, implementado | Verificada |
+| Vence el último respaldo suficiente de México | 100 %, implementado | Pendiente |
+
+El vencimiento conserva el valor y la fecha del último riesgo residual evaluado. Una nueva evaluación podrá cambiarlo.
+
+## 6. Procesos en segundo plano
+
+**Laravel Queues con Redis y Horizon** ejecuta los trabajos diferidos. Laravel Scheduler programa las tareas recurrentes. Laravel Notifications alimenta la bandeja interna con avisos persistidos en PostgreSQL, sin requerir un servidor de correo.
+
+| Proceso | Ejecución prevista | Resultado ante un reintento |
+| --- | --- | --- |
+| Revisión de vigencias | Detectar respaldos vencidos y recalcular la suficiencia por control, período y filial | Mantener un aviso por vencimiento y destinatario. |
+| Solicitudes periódicas | Crear una tarea por período y responsable con las evidencias requeridas | Conservar la tarea existente y sus resoluciones parciales. |
+| Importación Excel | Preparar vista previa, validar filas y aplicar los cambios seleccionados | Reconocer la carga y las filas procesadas. La reversión respeta cambios posteriores. |
+| Exportaciones y paquetes | Generar reportes y archivos con los campos autorizados | Revalidar el acceso al descargar. La generación de un ZIP conserva el envío como pendiente de confirmación. |
+
+Las condiciones de acceso temporal se comprueban en cada operación, aunque se retrase el trabajo que formaliza el vencimiento. Los avisos de atraso llegan al oficial, que decide si corresponde escalar.
+
+## 7. Calidad y entrega
+
+GitHub Actions coordinará las verificaciones del repositorio. La revisión de seguridad asistida por IA se ejecutará bajo demanda y se mantendrá separada de la futura integración de IA para consultar el GRC.
+
+| Área | Herramientas acordadas | Casos representativos |
+| --- | --- | --- |
+| PHP | Pest, Laravel Pint y Larastan | Reglas de negocio, autorización, transacciones y análisis estático. |
+| Frontend | Vitest y Playwright | Filtros, formularios, matrices, radares y flujos completos con distintos permisos. |
+| Dependencias y secretos | Dependabot y Gitleaks | Cambios de dependencias, alertas y detección de secretos en el código. |
+
+### Pruebas de aceptación transversales
+
+- Un cambio de empresa contratante conserva el rol organizacional. La baja laboral revoca el acceso al grupo completo.
+- El administrador técnico no puede concederse permisos ni abrir documentos por el solo hecho de administrar el sistema.
+- Un suplente que presentó una evidencia tampoco puede aprobarla cuando rige la segregación. Si se observan dos de diez evidencias, las otras ocho conservan su aprobación.
+- Un fallo al guardar la bitácora revierte la operación crítica. Un reintento del aviso no repite la operación.
+- Una política aprobada hoy y vigente el mes siguiente inicia el plazo de lectura cuando el destinatario ya puede acceder a la versión publicada y vigente.
+- Vaciar la caché deja intactos los trabajos pendientes. Una exportación solicitada antes del vencimiento del permiso se bloquea si el acceso ya caducó al descargarla.
+
+### Orden técnico de construcción propuesto
+
+1. Preparar los contenedores, las migraciones, las pruebas automatizadas y las convenciones de desarrollo.
+2. Establecer organización, cuentas, permisos, auditoría y almacenamiento versionado. Incorporar colas, programador y bandeja.
+3. Implementar inventarios, dependencias, marcos, alcance, controles, documentos y revisión de evidencias.
+4. Conectar riesgos, tratamiento, incidentes, auditorías, debida diligencia, comité, suplencias y comunicaciones. Incorporar los intercambios Excel en sus respectivos módulos.
+5. Consolidar indicadores ejecutivos y comprobar los flujos entre módulos, la recuperación y el despliegue.
+
+## 8. Decisiones abiertas
+
+| Tema | Qué falta concretar |
+| --- | --- |
+| Infraestructura | Proveedor de nube, ambientes, red, gestión de secretos, despliegue, reversión y monitoreo. El uso de contenedores y Docker Compose ya está acordado. |
+| Continuidad | Retención, frecuencia de respaldo, tiempos de recuperación y prueba de restauración conjunta de base de datos y objetos. |
+| Operación | Capacidad de workers, reintentos y alertas por cola. Procedimiento de custodia y caducidad de la recuperación de emergencia. |
+| Desarrollo | Fijar versiones compatibles, plasmar las convenciones acordadas en `AGENTS.md` y configurar el pipeline. |
+| Alcance funcional | Detallar campos de la declaración de aplicabilidad y la matriz legal, separar catálogos de áreas, cargos y funciones y resolver el voto del candidato a suplente cuando se presente el caso. |
+
+**Evolución prevista.** Para la función 29 se contempla Laravel MCP. La primera modalidad propuesta es de consulta, con herramientas explícitas, autorización por usuario, registro de accesos y revisión de los datos que saldrían de la instalación. Quedan para esa etapa la selección de proveedores de IA, la incorporación de evidencias mediante MCP y las políticas de consumo. El funcionamiento ordinario de Tayka se mantiene independiente de esos servicios.
+
+---
+
+**Referencias técnicas** · [Laravel y Eloquent](https://laravel.com/php/docs/13.x/eloquent) · [Fortify](https://laravel.com/php/docs/fortify) · [Spatie Permission](https://spatie.be/docs/laravel-permission/v8/introduction) · [Spatie Laravel Data](https://spatie.be/docs/laravel-data/v4/advanced-usage/use-with-inertia) · [Inertia](https://laravel.com/inertia) · [Licencia de PrimeVue](https://primeui.dev/licenses/community) · [Horizon](https://laravel.com/php/docs/13.x/horizon) · [Laravel MCP](https://laravel.com/php/docs/13.x/mcp)
