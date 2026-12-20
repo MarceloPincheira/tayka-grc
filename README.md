@@ -9,7 +9,7 @@ Necesitas Git, Docker con Compose, una terminal POSIX y OpenSSL. Desde la raíz 
 ```sh
 sh bin/init-env
 git config --local core.hooksPath .githooks
-docker compose build web postgres queue
+docker compose build web postgres queue node
 docker compose run --rm --no-deps web composer install
 docker compose run --rm node npm ci
 docker compose run --rm node npm run build
@@ -34,6 +34,12 @@ docker compose exec web php artisan tayka:bootstrap tu-correo@tu-organizacion.cl
 5. Registra las empresas y administra los tres catálogos de áreas, cargos y funciones. Asigna cada responsabilidad a una empresa con vigencia explícita. Las asignaciones heredadas sin empresa requieren revisión. El sistema conserva la historia sin deducir una filial.
 
 Consulta la [guía de riesgos, comité y terceros](docs/riesgos-y-diligencia.md) y la [guía de intercambio Excel](docs/intercambio.md). El [sistema de diseño](docs/sistema-diseno.md) se puede consultar en la [guía interactiva](http://localhost:8080/diseno). La ruta está habilitada en desarrollo local y pruebas, y queda fuera de producción. Para ver cambios de Vue o CSS, repite `docker compose run --rm node npm run build` y recarga la página.
+
+## Auditoría integral
+
+La [segunda propuesta de OpenSpec](openspec/changes/auditoria-integral-tayka-grc/proposal.md) complementa la construcción inicial. Consulta el [índice de las 28 funciones](docs/auditoria/README.md), los [recorridos por perfil](docs/auditoria/experiencia.md), los [controles y hallazgos de seguridad](docs/auditoria/seguridad.md) y el [ensayo de concurrencia](docs/auditoria/carga.md). Para repetir este último ejecuta `sh bin/verify-load` con las imágenes ya construidas.
+
+Al actualizar una instalación previa, reconstruye también la imagen node y ejecuta npm ci en su contenedor. Las migraciones agregan tipos de inventario, vínculos y evidencias de contrato y el autorizador de las series de evidencias. Revisa los permisos por registro anteriores sin tipo y las programaciones antiguas en pausa antes de reanudar la operación.
 
 ## Comprobaciones locales
 
