@@ -84,12 +84,26 @@ final class Committee
         }
         $inFavor = $votes->filter(fn ($v) => $v === 'si')->count();
         $approved = $votes->count() >= $topic->quorum && $inFavor * 100 >= $topic->majority * $votes->count();
+        $result = $approved ? 'aprobado' : 'rechazado';
         $id = $topic->origin_id;
         $riskId = null;
-        if ($topic->origin_type === 'substitution') {
+        if ($topic->origin_type === 'substitution' && $approved) {
+            $terms = DB::table('substitutions')->where('id', $id)->firstOrFail();
+            $accounts = User::whereKey([$terms->holder_id, $terms->delegate_id])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $sub = DB::table('substitutions')->lockForUpdate()->where('id', $id)->firstOrFail();
-            $enabled = User::where('active', true)->whereIn('id', [$sub->holder_id, $sub->delegate_id])->count() === 2;
-            if (! $sub->revoked_at && $enabled && $approved && $sub->ends_at > now()->toDateTimeString()) {
+            $holder = $accounts->get($sub->holder_id);
+            $delegate = $accounts->get($sub->delegate_id);
+            if ($sub->revoked_at || $sub->ends_at <= now()->toDateTimeString() || ! $holder?->enabled()
+                || ! $holder->hasRole('oficial') || ! $delegate || ! RiskPolicy::eligibleDelegate($delegate)) {
+                $result = 'no_activada';
+                DB::table('substitutions')->where('id', $id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+                Audit::record('suplencia.activacion.denied', 'substitutions', $id, ['topic' => $topic->id]);
+            } elseif ($delegate->hasRole('comite')) {
+                $topic->update(['status' => 'pendiente_criterio']);
+                Audit::record('suplencia.criterio_pendiente', 'substitutions', $id, ['topic' => $topic->id]);
+
+                return;
+            } else {
                 DB::table('substitutions')->where('id', $id)->update(['approved_at' => now()]);
                 Audit::record('suplencia.activada', 'substitutions', $id, ['topic' => $topic->id]);
             }
@@ -103,7 +117,7 @@ final class Committee
         } elseif ($topic->origin_type === 'risk') {
             $riskId = $id;
         }
-        $topic->update(['status' => $approved ? 'aprobado' : 'rechazado', 'resolved_at' => now(),
+        $topic->update(['status' => $result, 'resolved_at' => now(),
             'snapshot' => $riskId ? RiskQuery::snapshot($riskId) : null]);
         if ($topic->origin_type === 'privilege') {
             Privilege::committeeDecision($id, $topic->id, $approved);

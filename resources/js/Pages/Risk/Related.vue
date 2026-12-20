@@ -33,6 +33,9 @@ defineProps<{ entry: Finding; kind: string; officer: boolean; company: number; a
             <p v-if="item.snapshot">Residual al decidir · {{ item.snapshot.residual?.score ?? 'Sin evaluar' }}
                 <span v-if="item.snapshot.residual"> ({{ date(item.snapshot.residual.assessed_on) }})</span>
             </p>
+            <Link v-for="task in item.actions" :key="task.id" class="font-semibold text-brand hover:underline" :href="'/acciones?id=' + task.id">
+                Acción del acuerdo · {{ task.name }} · {{ task.progress }} % · {{ date(task.due_on) }}
+            </Link>
         </article>
         <p v-if="!entry.actions?.length && !entry.topics?.length" class="text-muted">Sin vínculos visibles.</p>
     </section>

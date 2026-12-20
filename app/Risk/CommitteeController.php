@@ -31,7 +31,8 @@ final class CommitteeController
             if ($topic->resolved_at) {
                 $topic->votes = DB::table('committee_votes')->where('topic_id', $topic->id)->get();
                 $topic->actions = DB::table('actions')->join('action_origins as o', 'actions.id', 'o.action_id')
-                    ->where(['o.origin_type' => 'topic', 'o.origin_id' => $topic->id])->get(['actions.id', 'name', 'progress', 'due_on']);
+                    ->where(['o.origin_type' => 'topic', 'o.origin_id' => $topic->id])->get(['actions.id', 'name', 'progress', 'due_on', 'company_id'])
+                    ->filter(fn ($action) => $user->allows('view', 'actions', $action->id, $action->company_id))->values();
                 if ($topic->snapshot) {
                     $topic->current = RiskQuery::committeeSummary(RiskQuery::snapshot($topic->snapshot['id']));
                     $topic->snapshot = RiskQuery::committeeSummary($topic->snapshot);
@@ -42,6 +43,15 @@ final class CommitteeController
             foreach (['attendees', 'signers', 'agreements'] as $key) {
                 $item->$key = json_decode($item->$key, true);
             }
+            // Las actas antiguas conservan instantáneas completas. Redactar la salida
+            // sin modificar el original firmado ni el respaldo histórico del acuerdo.
+            $item->agreements = array_map(function (array $entry) {
+                if (isset($entry['snapshot'])) {
+                    $entry['snapshot'] = RiskQuery::committeeSummary($entry['snapshot']);
+                }
+
+                return $entry;
+            }, $item->agreements);
             $item->signatures = DB::table('minute_signatures')->where('minute_id', $item->id)->get();
             $item->amendments = DB::table('minute_amendments')->where('minute_id', $item->id)->get();
         });
@@ -177,6 +187,9 @@ final class CommitteeController
                 ->update(['meeting_id' => $id]);
             $agreements = Topic::where('meeting_id', $id)->get()->map(function (Topic $topic) {
                 $topic->votes = DB::table('committee_votes')->where('topic_id', $topic->id)->get();
+                if ($topic->snapshot) {
+                    $topic->snapshot = RiskQuery::committeeSummary($topic->snapshot);
+                }
 
                 return $topic;
             });
@@ -246,7 +259,7 @@ final class CommitteeController
         DB::transaction(function () use ($data, $actor, $emergency) {
             $holder = User::role('oficial')->findOrFail($data['holder_id']);
             $delegate = User::lockForUpdate()->findOrFail($data['delegate_id']);
-            abort_unless($holder->enabled() && $delegate->enabled() && ! $delegate->hasAnyRole('tecnico', 'arranque') && ! RiskPolicy::external($delegate->id), 403);
+            abort_unless($holder->enabled() && RiskPolicy::eligibleDelegate($delegate), 403);
             abort_if(($actor->id === $holder->id) === $emergency, 403);
             $id = DB::table('substitutions')->insertGetId([
                 'holder_id' => $holder->id, 'delegate_id' => $delegate->id, 'permissions' => json_encode($data['permissions']),

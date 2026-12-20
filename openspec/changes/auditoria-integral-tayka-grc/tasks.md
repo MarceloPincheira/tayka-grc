@@ -12,8 +12,8 @@
 
 ## 3. Riesgos y decisiones
 
-- [ ] 3.1 Revisar 16–18, 25–27, comité y suplencias, corregir referencias y asignaciones, cubrir denegaciones en Pest y registrar resultados y guía en riesgo.md.
-- [ ] 3.2 Ejercitar en Playwright un recorrido de riesgos o diligencia y documentar el resultado.
+- [x] 3.1 Revisar 16–18, 25–27, comité y suplencias, corregir referencias y asignaciones, cubrir denegaciones en Pest y registrar resultados y guía en riesgo.md.
+- [x] 3.2 Ejercitar en Playwright un recorrido de riesgos o diligencia y documentar el resultado.
 
 ## 4. Panel y servicios compartidos
 

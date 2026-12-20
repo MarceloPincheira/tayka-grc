@@ -26,6 +26,14 @@ final class ReviewDeadlines
                     if (DB::table('risk_decisions')->where(['id' => $decision->id, 'status' => 'vigente'])->update(['status' => 'vencida', 'updated_at' => now()])) {
                         Audit::record('riesgo.vencida', 'risk_decisions', $decision->id);
                     }
+
+                    return;
+                }
+                $state = RiskQuery::snapshot($decision->risk_id);
+                if ($state['pending']) {
+                    Committee::informOfficers("decision.respaldo.$decision->id.".$state['residual']['id'],
+                        "Falta verificación de un control del riesgo #$decision->risk_id. Revisa las condiciones de la decisión #$decision->id.",
+                        "/riesgos?id=$decision->risk_id");
                 }
             });
         });
@@ -42,8 +50,16 @@ final class ReviewDeadlines
         }
         $start = max($sub->starts_at, $sub->approved_at);
         $end = min($sub->ends_at, $sub->revoked_at ?? $sub->ends_at);
-        $events = DB::table('audit_events')->where('user_id', $sub->delegate_id)->whereBetween('created_at', [$start, $end])
-            ->whereIn('object_type', ['actions', 'risk_decisions', 'risk_assessments', 'risks', 'incidents', 'audits', 'findings', 'evidence_requests', 'document_versions'])
+        $types = [
+            'actions' => ['actions'], 'incidents' => ['incidents'], 'audits' => ['audits', 'findings'],
+            'risks' => ['risks', 'risk_decisions', 'risk_assessments'],
+            'evidence' => ['evidence_request', 'evidence_event', 'document_version'],
+        ];
+        $scope = collect(json_decode($sub->permissions, true))->flatMap(fn ($key) => $types[$key] ?? []);
+        $events = DB::table('audit_events')->where('user_id', $sub->delegate_id)
+            ->where('created_at', '>=', $start)->where('created_at', '<', $end)
+            ->whereIn('object_type', $scope)->where('result', 'ok')
+            ->where(fn ($q) => $q->where('object_type', '!=', 'document_version')->orWhere('event', 'like', 'evidence.%'))
             ->orderBy('id')->get(['object_type', 'object_id', 'event', 'created_at']);
         $actions = $events->where('object_type', 'actions')->pluck('object_id')->filter(fn ($value) => is_numeric($value));
         $pending = DB::table('actions')->whereIn('id', $actions)->where('progress', '<', 100)->get(['id', 'name', 'due_on', 'progress']);

@@ -2,6 +2,7 @@
 
 namespace App\Diligence;
 
+use App\Compliance\DocumentPolicy;
 use App\Models\User;
 use App\Support\Audit;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,9 @@ final class PrepareQuestionnaire
             if (! $questions || count($questions) > 500) {
                 throw ValidationException::withMessages(['questions' => 'Introduce de 1 a 500 preguntas por cuestionario.']);
             }
+            $versions = array_keys(DocumentPolicy::permitted($user, $previous->pluck('versions')->flatten()));
+            $controls = $previous->pluck('controls')->flatten()->unique()
+                ->filter(fn ($control) => $user->allows('view', 'control', $control, $data->company_id))->all();
             $item = Questionnaire::create($data->except('questions')->toArray() + ['author_id' => $user->id]);
             foreach ($questions as $code => $question) {
                 $old = $previous->get($code);
@@ -32,7 +36,10 @@ final class PrepareQuestionnaire
                 Answer::create([
                     'questionnaire_id' => $item->id, 'previous_id' => $old?->id, 'code' => (string) $code, 'question' => $question,
                     'comparison' => $same ? 'igual' : ($old ? 'modificada' : 'nueva'),
-                    'answer' => $same ? $old->answer : null, 'versions' => $same ? $old->versions : [], 'controls' => $same ? $old->controls : [],
+                    'metric' => $same ? $old->metric : null, 'value' => $same ? $old->value : null,
+                    'answer' => $same ? $old->answer : null,
+                    'versions' => $same ? array_values(array_intersect($old->versions, $versions)) : [],
+                    'controls' => $same ? array_values(array_intersect($old->controls, $controls)) : [],
                 ]);
             }
             Audit::record('cuestionario.creado', 'diligence_questionnaires', $item->id, ['previous_id' => $data->previous_id, 'count' => count($questions)]);

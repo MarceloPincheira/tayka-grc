@@ -3,6 +3,7 @@
 namespace App\Identity;
 
 use App\Models\User;
+use App\Risk\RiskPolicy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as Query;
 use Illuminate\Support\Facades\DB;
@@ -110,6 +111,7 @@ final class AccessPolicy
                     ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now())))
                 ->whereNotNull('approved_at')->whereNull('revoked_at')
                 ->where('starts_at', '<=', now())->where('ends_at', '>', now())
-                ->whereJsonContains('permissions', $resource)->exists();
+                ->whereJsonContains('permissions', $resource)->exists()
+            && RiskPolicy::eligibleDelegate($user);
     }
 }

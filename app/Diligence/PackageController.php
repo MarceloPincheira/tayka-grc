@@ -5,6 +5,7 @@ namespace App\Diligence;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\Inbox;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -115,15 +116,30 @@ final class PackageController
     public function confirm(Request $request, int $id): RedirectResponse
     {
         $actor = $request->user();
-        DB::transaction(function () use ($actor, $id, $request) {
+        $confirmed = DB::transaction(function () use ($actor, $id, $request) {
             $package = DB::table('diligence_packages')->lockForUpdate()->where('id', $id)->firstOrFail();
             abort_unless($actor->id === $package->sender_id, 403);
             abort_if($package->sent_at !== null || ! $package->downloaded_at, 409);
             $this->archive->authorized($actor, $package);
-            $data = $request->validate(['sent_at' => 'required|date|before_or_equal:now|after_or_equal:'.$package->created_at, 'confirmed' => 'accepted']);
-            DB::table('diligence_packages')->where('id', $id)->update(['sent_at' => $data['sent_at'], 'confirmed_by' => $actor->id, 'updated_at' => now()]);
-            Audit::record('entrega.confirmada', 'diligence_packages', $id, ['sent_at' => $data['sent_at'], 'versions' => json_decode($package->versions, true)]);
+            $data = DeliveryData::validateAndCreate($request->all());
+            $sent = CarbonImmutable::parse($data->sent_at)->utc();
+            if ($sent->lt(CarbonImmutable::parse($package->downloaded_at))) {
+                throw ValidationException::withMessages(['sent_at' => 'Indica la fecha de envío posterior a la descarga del paquete.']);
+            }
+            try {
+                $this->archive->bytes($package);
+            } catch (Throwable $e) {
+                report($e);
+                Audit::record('entrega.confirmacion.damaged', 'diligence_packages', $id);
+
+                return false;
+            }
+            DB::table('diligence_packages')->where('id', $id)->update(['sent_at' => $sent, 'confirmed_by' => $actor->id, 'updated_at' => now()]);
+            Audit::record('entrega.confirmada', 'diligence_packages', $id, ['sent_at' => $sent->toDateTimeString(), 'versions' => json_decode($package->versions, true)]);
+
+            return true;
         });
+        abort_unless($confirmed, 409, 'No se pudo verificar la integridad del paquete.');
 
         return back();
     }

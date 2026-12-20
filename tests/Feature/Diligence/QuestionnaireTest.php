@@ -39,12 +39,13 @@ it('distingue la dirección y los cambios y solo recupera como borrador las resp
     $this->post('/terceros', ['questions' => "A01 | ¿Hay autenticación?\nA02 | ¿Hay respaldo?"] + $data)->assertRedirect()->assertValid();
     $parent = Questionnaire::sole();
     foreach (Answer::all() as $row) {
-        $this->post("/terceros/preguntas/$row->id/responder", ['answer' => 'Sí'])->assertRedirect()->assertValid();
+        $this->post("/terceros/preguntas/$row->id/responder", ['answer' => 'Sí', 'metric' => 'Cobertura', 'value' => '96 %'])->assertRedirect()->assertValid();
     }
     $this->post("/terceros/$parent->id/revisar")->assertRedirect()->assertValid();
     $this->post('/terceros', ['questions' => "A01 | ¿Hay autenticación?\nA02 | ¿Se prueba el respaldo?\nA03 | ¿Hay plan?", 'previous_id' => $parent->id] + $data)->assertRedirect()->assertValid();
     $id = Questionnaire::latest('id')->firstOrFail()->id;
     $this->get("/terceros?id=$id")->assertInertia(fn (AssertableInertia $page) => $page->where('answers.0.comparison', 'igual')->where('answers.0.answer', 'Sí')
+        ->where('answers.0.metric', 'Cobertura')->where('answers.0.value', '96 %')->where('answers.1.value', null)
         ->where('answers.0.answered_at', null)->where('answers.1.comparison', 'modificada')->where('answers.1.answer', null)->where('answers.2.comparison', 'nueva'));
     $this->post("/terceros/$id/revisar")->assertInvalid('answer');
     $this->post('/terceros', ['previous_id' => $parent->id, 'direction' => 'solicitado'] + $data)->assertForbidden();
@@ -95,6 +96,10 @@ it('asigna preguntas y plazos al área sin ampliar permisos de otra empresa', fu
     $this->post("/terceros/preguntas/$a->id/responder", ['answer' => 'Sí'])->assertValid();
     $this->post("/terceros/$a->questionnaire_id/revisar")->assertForbidden();
     $this->get('/terceros?id='.Questionnaire::max('id'))->assertForbidden();
+    DB::table('assignments')->where('person_id', $person)->update(['ends_at' => now()]);
+    $this->get("/terceros?id=$a->questionnaire_id")->assertInertia(fn (AssertableInertia $p) => $p->where('answers.0.editable', false));
+    $this->post("/terceros/preguntas/$a->id/responder", ['answer' => 'Otro valor'])->assertForbidden();
+    expect($a->refresh()->answer)->toBe('Sí');
 });
 
 it('conserva la evidencia original, filtra el ZIP y difiere la confirmación, los avisos y la repetición', function () {
@@ -105,11 +110,11 @@ it('conserva la evidencia original, filtra el ZIP y difiere la confirmación, lo
     $item = Questionnaire::sole();
     $a = Answer::where('code', 'A01')->sole();
     $b = Answer::where('code', 'A02')->sole();
-    $profile = ['name' => 'Solo control de acceso', 'fields' => ['answer', 'files'], 'redactions' => 'PRIVADO', 'exclude_codes' => ['A02']];
+    $profile = ['name' => 'Solo control de acceso', 'fields' => ['answer', 'files'], 'redactions' => "priv\nPRIVADO\nDATO-UNO\nUNO-DOS", 'exclude_codes' => ['A02']];
     $this->post("/terceros/$item->id/perfiles", $profile)->assertValid();
     $pack = ['profile_id' => DB::table('diligence_profiles')->sole()->id, 'sender_id' => $this->officer->id];
     $this->post("/terceros/$item->id/paquetes", $pack)->assertStatus(409);
-    $this->post("/terceros/preguntas/$a->id/responder", ['answer' => 'Acceso PRIVADO', 'versions' => [$version]])->assertValid();
+    $this->post("/terceros/preguntas/$a->id/responder", ['answer' => 'Acceso PRIVADO DATO-UNO-DOS', 'versions' => [$version]])->assertValid();
     $this->post("/terceros/preguntas/$b->id/responder", ['answer' => 'NOMBRE SENSIBLE'])->assertValid();
     $this->post("/terceros/$item->id/revisar")->assertValid();
     $this->post("/terceros/preguntas/$a->id/biblioteca", ['scope' => 'empresa'])->assertValid();
@@ -125,8 +130,8 @@ it('conserva la evidencia original, filtra el ZIP y difiere la confirmación, lo
     try {
         expect($zip->open($path))->toBeTrue();
         $index = (string) $zip->getFromName('indice.json');
-        expect($index)->toContain('Acceso [oculto]');
-        foreach (['PRIVADO', 'NOMBRE SENSIBLE', 'autenticación'] as $field) {
+        expect($index)->toContain('Acceso [oculto] [oculto]');
+        foreach (['PRIVADO', 'NOMBRE SENSIBLE', 'autenticación', 'ADO', 'DOS'] as $field) {
             expect(str_contains($index, $field))->toBeFalse();
         }
         expect($zip->getFromName("respaldos/version-$version.txt"))->toBe('Política con identificador [oculto]');
@@ -140,7 +145,7 @@ it('conserva la evidencia original, filtra el ZIP y difiere la confirmación, lo
     $this->assertDatabaseHas('diligence_packages', ['recipient' => 'Banco', 'authorized_by' => $this->officer->id, 'confirmed_by' => $this->officer->id]);
     $this->post('/terceros', ['previous_id' => $item->id, 'questions' => null] + $data)->assertValid();
     $next = Questionnaire::max('id');
-    $this->get("/terceros?id=$next")->assertInertia(fn (AssertableInertia $p) => $p->has('answers.0.suggestions', 1)->where('answers.0.answer', 'Acceso PRIVADO'));
+    $this->get("/terceros?id=$next")->assertInertia(fn (AssertableInertia $p) => $p->has('answers.0.suggestions', 1)->where('answers.0.answer', 'Acceso PRIVADO DATO-UNO-DOS'));
     $this->travel(3)->days();
     $this->get($url)->assertForbidden();
     $this->artisan('grc:revisar-entregas')->assertSuccessful();
@@ -308,9 +313,31 @@ it('filtra referencias documentales y controles en respuestas, biblioteca y entr
     DB::table('privilege_requests')->whereIn('resource', ['document', 'control'])->update(['status' => 'revoked']);
     $this->get('/bandeja')->assertInertia(fn (AssertableInertia $p) => $p->has('messages.data', 0));
     $this->get("/terceros?id=$id")->assertInertia(fn (AssertableInertia $p) => $p->has('answers.0.versions', 0)
-        ->has('answers.0.stale', 0)->has('answers.0.controls', 0)->has('packages.0.versions', 0)->has('versions', 0)->has('controls', 0));
+        ->has('answers.0.stale', 0)->has('answers.0.controls', 0)->has('packages.0.versions', 0)->where('packages.0.available', false)->has('versions', 0)->has('controls', 0));
     $this->get("/terceros?id=$next")->assertInertia(fn (AssertableInertia $p) => $p->has('answers.0.suggestions.0.versions', 0)
         ->has('answers.0.suggestions.0.controls', 0)->where('answers.0.suggestions.0.answer', 'Sí'));
     $this->get("/terceros/paquetes/$package->id")->assertForbidden();
+    $this->post('/terceros', ['previous_id' => $id] + questionnaireFixture($this->company))->assertValid()->assertRedirect();
+    $copy = Answer::latest('id')->firstOrFail();
+    expect($copy->answer)->toBe('Sí')->and($copy->versions)->toBe([])->and($copy->controls)->toBe([]);
     expect(Answer::findOrFail($answer)->versions)->toBe([$version]);
+});
+
+it('revalida la integridad al confirmar y rechaza una fecha anterior a la descarga del encargado', function () {
+    $this->post('/terceros', questionnaireFixture($this->company))->assertValid();
+    $id = Questionnaire::sole()->id;
+    $answer = Answer::sole()->id;
+    $this->post("/terceros/preguntas/$answer/responder", ['answer' => 'Sí'])->assertValid();
+    $this->post("/terceros/$id/revisar")->assertValid();
+    $this->post("/terceros/$id/perfiles", ['name' => 'Respuestas', 'fields' => ['answer']])->assertValid();
+    $this->post("/terceros/$id/paquetes", ['sender_id' => $this->officer->id, 'profile_id' => DB::table('diligence_profiles')->sole()->id])->assertValid();
+    $package = DB::table('diligence_packages')->sole();
+    $url = '/terceros/paquetes/'.$package->id;
+    $this->travel(5)->minutes();
+    $this->get($url)->assertOk();
+    $this->post("$url/confirmar", ['sent_at' => $package->created_at, 'confirmed' => true])->assertInvalid('sent_at');
+    Storage::disk('private')->put($package->object_key, Crypt::encryptString(base64_encode('Contenido no coincidente')));
+    $this->post("$url/confirmar", ['sent_at' => now()->toDateTimeString(), 'confirmed' => true])->assertStatus(409);
+    $this->assertDatabaseHas('audit_events', ['event' => 'entrega.confirmacion.damaged', 'object_id' => (string) $package->id]);
+    expect(DB::table('diligence_packages')->sole()->sent_at)->toBeNull();
 });

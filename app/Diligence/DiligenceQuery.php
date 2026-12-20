@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Workspace\Scope;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 final class DiligenceQuery
 {
@@ -70,7 +71,7 @@ final class DiligenceQuery
                 'versions' => $versions, 'controls' => $visibleControls($a->controls),
                 'owner' => $a->owner_id ? User::whereKey($a->owner_id)->value('name') : null,
                 'area' => $a->area_id ? DB::table('areas')->where('id', $a->area_id)->value('name') : null,
-                'editable' => ! $item->reviewed_at && ($manage || ($a->owner_id === $user->id && $item->accessible($user, 'update'))),
+                'editable' => ! $item->reviewed_at && ($manage || $item->canAnswer($user, $a)),
                 'suggestions' => $choices, 'stale' => $stale, 'actions' => $actions,
                 'previous_question' => $previous->get($a->previous_id),
                 'published' => $library->where('answer_id', $a->id)->pluck('scope')->values(), 'replacements' => $replacements,
@@ -83,8 +84,17 @@ final class DiligenceQuery
         $packages = DB::table('diligence_packages as p')->join('users as u', 'u.id', 'p.authorized_by')->join('users as s', 's.id', 'p.sender_id')
             ->when(! $options, fn ($q) => $q->whereIn('p.id', []))
             ->where('p.questionnaire_id', $id)->when(! $officer, fn ($q) => $q->where('p.sender_id', $user->id))->orderByDesc('p.id')
-            ->get(['p.id', 'p.profile_id', 'p.created_at', 'p.downloaded_at', 'p.sent_at', 'p.sender_id', 'p.recipient', 'p.versions', 'p.answer_ids', 'u.name as authorized', 's.name as sender'])
-            ->each(function ($package) use ($items, $visibleFiles) {
+            ->get(['p.id', 'p.questionnaire_id', 'p.profile_id', 'p.created_at', 'p.downloaded_at', 'p.sent_at', 'p.sender_id', 'p.recipient', 'p.versions', 'p.answer_ids', 'u.name as authorized', 's.name as sender'])
+            ->each(function ($package) use ($user, $items, $visibleFiles) {
+                try {
+                    (new PackageArchive)->authorized($user, $package);
+                    $package->available = true;
+                } catch (HttpExceptionInterface $denied) {
+                    if ($denied->getStatusCode() !== 403) {
+                        throw $denied;
+                    }
+                    $package->available = false;
+                }
                 $package->versions = $visibleFiles(json_decode($package->versions, true));
                 $package->stale = $items->whereIn('id', json_decode($package->answer_ids, true))->pluck('stale')->flatten()->unique()->values();
                 unset($package->answer_ids);

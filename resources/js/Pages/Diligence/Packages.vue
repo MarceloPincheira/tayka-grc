@@ -79,6 +79,7 @@ const files = computed(() => [...new Set(props.page.answers.flatMap(a => a.versi
             <p>Perfil #{{ p.profile_id }} · Autorizado por {{ p.authorized }} · {{ date(p.created_at) }} UTC</p>
             <p>Responsable de envío · {{ p.sender }} · Versiones {{ p.versions.join(', ') || 'sin adjuntos' }}</p>
             <p v-if="p.stale.length" class="font-medium text-danger">Revisa los respaldos {{ p.stale.join(', ') }} antes de preparar otra entrega.</p>
+            <p v-else-if="!p.available" class="font-medium text-warning">Descarga no disponible. Pide al oficial que revise los permisos y la vigencia de los respaldos.</p>
             <template v-else>
                 <a :href="'/terceros/paquetes/' + p.id" class="inline-flex items-center gap-2 justify-self-start font-semibold text-brand">
                     <Download :size="16" aria-hidden="true" /> Descargar ZIP
@@ -87,7 +88,9 @@ const files = computed(() => [...new Set(props.page.answers.flatMap(a => a.versi
                     <summary class="font-semibold text-brand">Confirmar entrega realizada</summary>
                     <TaskForm class="mt-3" :action="'/terceros/paquetes/' + p.id + '/confirmar'" submit="Registrar envío">
                         <label class="grid gap-1.5 font-medium">Fecha y hora de envío (UTC)
-                            <input type="datetime-local" class="ds-input min-w-0" name="sent_at" step="1" required />
+                            <input type="datetime-local" class="ds-input min-w-0" name="sent_at" step="1" required
+                                :min="p.downloaded_at?.slice(0, 19).replace(' ', 'T')" />
+                            <span class="text-xs font-normal text-muted">La fecha debe ser igual o posterior a la descarga de la persona encargada.</span>
                         </label>
                         <label class="flex items-center gap-2 font-medium">
                             <input type="checkbox" name="confirmed" required class="size-4 shrink-0 accent-brand" />

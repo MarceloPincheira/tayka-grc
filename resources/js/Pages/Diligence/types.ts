@@ -19,7 +19,7 @@ export interface Profile extends Option {
 }
 export interface Shipment {
     id: number; recipient: string; profile_id: number; authorized: string; sender: string; sender_id: number
-    created_at: string; downloaded_at?: string; sent_at?: string; versions: number[]; stale: number[]
+    created_at: string; downloaded_at?: string; sent_at?: string; versions: number[]; stale: number[]; available: boolean
 }
 export interface PageData {
     officer: boolean; actor: number; records: Questionnaire[]; companies: Option[]; selected?: number

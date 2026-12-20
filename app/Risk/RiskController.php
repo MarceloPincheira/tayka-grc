@@ -16,7 +16,7 @@ final class RiskController
 
     public function index(Request $request, RiskQuery $query, string $resource): Response
     {
-        $filters = $request->validate(['id' => 'sometimes|integer|min:1', 'control' => 'sometimes|integer|min:1']);
+        $filters = $request->validate(['id' => 'sometimes|integer|min:1', 'control' => $resource === 'risks' ? 'sometimes|integer|min:1' : 'exclude']);
         $page = $query->page($request->user(), $resource, $filters['id'] ?? null, $filters['control'] ?? null);
         Audit::record('registro.consulta', $resource, $filters['id'] ?? 'lista', $filters);
 

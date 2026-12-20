@@ -42,12 +42,7 @@ final class CaseReports
         if ($revoke) {
             abort_unless(DB::table('audit_readers')->where($key)->whereNull('revoked_at')->update(['revoked_at' => now()]) === 1, 409);
         } else {
-            if (! $account->enabled() || $account->roles()->exists() || $audit->ends_on < today()->toDateString()
-                || DB::table('document_readers')->where('user_id', $reader)->whereNull('revoked_at')->exists()
-                || DB::table('evidence_requests')->where('owner_id', $reader)->exists()
-                || DB::table('privilege_requests')->where('user_id', $reader)->whereIn('status', ['granted', 'pending', 'verification', 'committee'])
-                    ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>=', today()))->exists()
-                || DB::table('substitutions')->where('delegate_id', $reader)->whereNull('revoked_at')->where('ends_at', '>', now())->exists()) {
+            if ($audit->ends_on < today()->toDateString() || ! RiskPolicy::readers()->whereKey($account->id)->exists()) {
                 throw ValidationException::withMessages(['reader_id' => 'Selecciona una cuenta activa sin permisos internos y una auditoría sin vencer.']);
             }
             DB::table('audit_readers')->updateOrInsert($key, ['revoked_at' => null]);

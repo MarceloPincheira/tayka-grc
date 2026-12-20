@@ -4,7 +4,9 @@ namespace App\Risk;
 
 use App\Compliance\Coverage;
 use App\Compliance\DocumentPolicy;
+use App\Compliance\Participants;
 use App\Models\User;
+use App\Workspace\InventoryQuery;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -24,6 +26,9 @@ final class RiskQuery
             if ($row) {
                 $row->support = json_decode($row->support, true);
                 $current[$key] = (array) $row;
+                if ($kind !== 'residual') {
+                    continue;
+                }
                 foreach (array_keys($row->support) as $control) {
                     if (! Coverage::versions($control, $risk->company_id, today()->toDateString())) {
                         $current['pending'] = true;
@@ -50,9 +55,18 @@ final class RiskQuery
             ->filter(fn ($a) => $this->policy->view($user, 'actions', $a))->values();
     }
 
-    private function topics(string $type, int $id): Collection
+    public static function controlTopics(User $user, int $control, int $company): Collection
     {
-        return DB::table('committee_topics')->whereNotNull('resolved_at')
+        if (! $user->allows('view', 'control', $control, $company)) {
+            return collect();
+        }
+
+        return self::topics('control', $control, $user, $company);
+    }
+
+    private static function topics(string $type, int $id, User $user, int $company): Collection
+    {
+        $topics = DB::table('committee_topics')->whereNotNull('resolved_at')
             ->where(function ($q) use ($type, $id) {
                 $q->where(['origin_type' => $type, 'origin_id' => $id]);
                 if ($type === 'risk') {
@@ -62,6 +76,17 @@ final class RiskQuery
             ->each(function ($row) {
                 $row->snapshot = $row->snapshot ? self::committeeSummary(json_decode($row->snapshot, true)) : null;
             });
+        if ($topics->isEmpty()) {
+            return $topics;
+        }
+        $tasks = DB::table('actions as a')->join('action_origins as o', 'a.id', 'o.action_id')
+            ->where(['o.origin_type' => 'topic', 'a.company_id' => $company])->whereIn('o.origin_id', $topics->pluck('id'))
+            ->get(['o.origin_id', 'a.id', 'a.name', 'a.progress', 'a.due_on'])
+            ->filter(fn ($task) => $user->allows('view', 'actions', $task->id, $company))->groupBy('origin_id');
+
+        return $topics->each(function ($row) use ($tasks) {
+            $row->actions = $tasks->get($row->id, collect());
+        });
     }
 
     private function detail(User $user, string $resource, object $row): array
@@ -84,7 +109,7 @@ final class RiskQuery
                     $entry->support = json_decode($entry->support, true);
                 });
             $row->projected = $row->history->firstWhere('kind', 'simulacion');
-            $row->asset = $user->allows('view', 'inventory', $row->asset_id, $row->company_id) ? DB::table('assets')->where('id', $row->asset_id)->value('name') : null;
+            $row->asset = InventoryQuery::visible($user, 'assets')->where(['id' => $row->asset_id, 'company_id' => $row->company_id])->value('name');
             if (! $row->asset) {
                 unset($row->asset_id);
             }
@@ -104,7 +129,7 @@ final class RiskQuery
                     $item->status = 'vencida';
                 }
             });
-            $row->topics = $this->topics('risk', $id);
+            $row->topics = self::topics('risk', $id, $user, $row->company_id);
             $row->actions = $this->linkedActions($user, 'risk', $id);
 
             // Los identificadores de respaldo se reponen desde el historial ya autorizado.
@@ -124,13 +149,13 @@ final class RiskQuery
             }
             $row->findings = DB::table('findings')->where('audit_id', $id)->orderBy('id')->get()->each(function ($finding) use ($user, $certification) {
                 $finding->actions = $certification ? [] : $this->linkedActions($user, 'finding', $finding->id);
-                $finding->topics = $certification ? [] : $this->topics('finding', $finding->id);
+                $finding->topics = $certification ? [] : self::topics('finding', $finding->id, $user, $finding->company_id);
                 $finding->versions = $certification ? [] : json_decode($finding->versions, true);
             });
             $row->certification = $certification;
         }
         if ($resource === 'incidents') {
-            $row->service = $user->allows('view', 'inventory', $row->service_id, $row->company_id) ? DB::table('services')->where('id', $row->service_id)->value('name') : null;
+            $row->service = InventoryQuery::visible($user, 'services')->where(['id' => $row->service_id, 'company_id' => $row->company_id])->value('name');
             if (! $row->service) {
                 unset($row->service_id);
             }
@@ -152,7 +177,7 @@ final class RiskQuery
 
                 return $origin ? (array) $link + ['name' => $origin->name, 'audit_id' => $origin->audit_id ?? null] : null;
             })->filter()->values();
-            $row->topics = $this->topics('action', $id);
+            $row->topics = self::topics('action', $id, $user, $row->company_id);
         }
 
         return (array) $row;
@@ -160,22 +185,26 @@ final class RiskQuery
 
     public function page(User $user, string $resource, ?int $id, ?int $control): array
     {
+        $entities = DB::table('companies')->orderBy('name')->get(['id', 'name']);
+        $permitted = $control ? $entities->filter(fn ($c) => $user->allows('view', 'control', $control, $c->id))->pluck('id') : null;
+        abort_if($control && ($resource !== 'risks' || $permitted->isEmpty()), 403);
         $records = DB::table($resource)->when($id, fn ($q) => $q->where('id', $id))
-            ->when($control && $resource === 'risks', fn ($q) => $q->whereIn('id', DB::table('risk_controls')->where('control_id', $control)->select('risk_id')))
+            ->when($control, fn ($q) => $q->whereIn('company_id', $permitted)->whereIn('id', DB::table('risk_controls')->where('control_id', $control)->select('risk_id')))
             ->orderByDesc('id')->get()->filter(fn ($row) => $this->policy->view($user, $resource, $row))->values();
         abort_if($id && $records->isEmpty(), 403);
-        $entities = DB::table('companies')->orderBy('name')->get(['id', 'name']);
         $companies = $entities->filter(fn ($c) => $user->allows('manage', $resource, null, $c->id))->values();
         abort_unless($records->isNotEmpty() || $user->allows('view', $resource) || $entities->contains(fn ($c) => $user->allows('view', $resource, null, $c->id)), 403);
         $rows = $records->map(fn ($record) => $this->detail($user, $resource, $record));
         $scopes = $companies->pluck('id')->merge($rows->where('manage', true)->pluck('company_id'))->unique();
         $options = [];
         if ($scopes->isNotEmpty()) {
-            $options['users'] = User::where('active', true)->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))->orderBy('name')->get(['id', 'name'])
-                ->filter(fn ($u) => $resource === 'audits' || ! RiskPolicy::external($u->id))->values();
+            if ($resource === 'audits' && $user->hasRole('oficial')) {
+                $options['users'] = RiskPolicy::readers()->orderBy('name')->get(['id', 'name']);
+            } elseif (in_array($resource, ['actions', 'risks'], true)) {
+                $options['users'] = Participants::eligible()->orderBy('name')->get(['id', 'name']);
+            }
             if ($resource === 'risks') {
-                $options['assets'] = DB::table('assets')->whereIn('company_id', $scopes)->get(['id', 'name', 'company_id'])
-                    ->filter(fn ($a) => $user->allows('view', 'inventory', $a->id, $a->company_id))->values();
+                $options['assets'] = InventoryQuery::visible($user, 'assets')->whereIn('company_id', $scopes)->get(['id', 'name', 'company_id']);
                 $options['controls'] = [];
                 $controls = DB::table('controls')->orderBy('name')->get(['id', 'name']);
                 foreach ($scopes as $scope) {
@@ -194,8 +223,7 @@ final class RiskQuery
                 }
             }
             if ($resource === 'incidents') {
-                $options['services'] = DB::table('services')->whereIn('company_id', $scopes)->get(['id', 'name', 'company_id'])
-                    ->filter(fn ($s) => $user->allows('view', 'inventory', $s->id, $s->company_id))->values();
+                $options['services'] = InventoryQuery::visible($user, 'services')->whereIn('company_id', $scopes)->get(['id', 'name', 'company_id']);
             }
             if (in_array($resource, ['actions', 'incidents'], true)) {
                 $options['origins'] = [];
