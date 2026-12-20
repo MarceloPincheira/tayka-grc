@@ -1,4 +1,4 @@
-# Solo se combina con compose.yaml en el proyecto efímero de bin/verify-recovery.
+# Solo se combina con compose.yaml en los proyectos efímeros de bin/verify-recovery y bin/verify-load.
 services:
   cache:
     networks: [testing]
