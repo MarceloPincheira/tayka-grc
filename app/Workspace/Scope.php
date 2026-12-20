@@ -40,11 +40,12 @@ final class Scope
             // Rol de oficial, concesión global o suplencia que incluye este recurso.
             return $query;
         }
-        $grants = AccessPolicy::grants($actor, 'view', $resource)
+        $grants = fn (string $action) => AccessPolicy::grants($actor, $action, $resource)
             ->where(fn ($q) => $q->whereNull('resource_id')->when($record, fn ($g) => $g->orWhereColumn('resource_id', $record)))
             ->where(fn ($q) => $q->whereNull('company_id')->orWhereColumn('company_id', $company));
 
-        return $query->where(fn ($q) => $q->whereExists($grants->selectRaw('1'))
+        return $query->where(fn ($q) => $q->whereExists($grants('view')->selectRaw('1'))
+            ->when($resource === 'control', fn ($g) => $g->orWhereExists($grants('update')->selectRaw('1')))
             ->when($owner, fn ($g) => $g->orWhere($owner, $actor->id)));
     }
 

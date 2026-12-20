@@ -19,7 +19,7 @@
 
 - [x] 4.1 Auditar 28, corregir consultas del panel y probar cifras, aislamiento y desglose con Pest. Documentar la lectura del panel.
 - [x] 4.2 Verificar intercambio, búsqueda, bandeja y comunicaciones con permisos restringidos, ajustar visibilidad y documentar regresiones con pruebas Pest.
-- [ ] 4.3 Corregir el foco y la navegación adaptable e incorporar pruebas de teclado y ancho de pantalla en Playwright. Documentar recorridos y límites de accesibilidad.
+- [x] 4.3 Corregir el foco y la navegación adaptable e incorporar pruebas de teclado y ancho de pantalla en Playwright. Documentar recorridos y límites de accesibilidad.
 
 ## 5. Operación y seguridad
 

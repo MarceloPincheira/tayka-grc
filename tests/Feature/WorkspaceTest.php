@@ -204,3 +204,31 @@ it('mantiene la última evaluación del corte sin consultas por riesgo ni datos 
     $this->travel(2)->hours();
     $this->get('/')->assertInertia(fn (Page $p) => $p->missing('risks'));
 });
+
+it('ofrece la edición de controles y omite accesos ambiguos o vencidos al navegar', function () {
+    $this->post('/controles', ['code' => 'SG.1', 'name' => 'Seguimiento', 'framework' => 'annex', 'edition' => '2022',
+        'guidance' => 'Orientación'])->assertValid();
+    $this->post('/controles/alcances', [
+        'company_id' => $this->company, 'service' => 'API', 'period_from' => today()->toDateString(),
+        'period_until' => today()->addMonth()->toDateString(), 'processes' => 'Pagos', 'stakeholders' => 'Clientes',
+        'needs' => 'Disponibilidad', 'cis_group' => 1, 'cis_edition' => '8.1',
+    ])->assertValid();
+    $this->post('/controles/decisiones', [
+        'scope_id' => DB::table('control_scopes')->sole()->id, 'edition_id' => DB::table('control_editions')->sole()->id,
+        'applicable' => true, 'justification' => 'Contrato de pagos',
+    ])->assertValid();
+    $editor = User::factory()->create();
+    grantWorkspace($editor, $this->company, 'control', 'update');
+    grantWorkspace($editor, $this->company, 'inventory');
+    DB::table('privilege_requests')->where('resource', 'inventory')->update(['resource_id' => 1]);
+    $this->actingAs($editor)->get('/')->assertInertia(fn (Page $page) => $page
+        ->where('auth.nav', fn ($urls) => $urls->contains('/controles') && ! $urls->contains('/inventario')));
+    $this->get('/controles')->assertOk();
+    $this->get('/buscar?q=Seguimiento')->assertInertia(fn (Page $page) => $page
+        ->has('results', 1)->where('results.0.label', 'Control'));
+    $this->get('/inventario')->assertForbidden();
+    $this->travel(61)->minutes();
+    $this->get('/')->assertInertia(fn (Page $page) => $page->where('auth.nav', fn ($urls) => ! $urls->contains('/controles')));
+    $this->get('/controles')->assertForbidden();
+    $this->get('/buscar?q=Seguimiento')->assertInertia(fn (Page $page) => $page->has('results', 0));
+});

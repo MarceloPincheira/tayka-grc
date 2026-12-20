@@ -29,6 +29,7 @@
 }
 
 @layer base {
+    html:has(#menu-principal[open]) { overflow: hidden; }
     body { @apply bg-soft text-sm text-ink antialiased; }
     h1,h2,h3 { @apply font-display tracking-tight; }
     button:not(:disabled),summary { @apply cursor-pointer; }
