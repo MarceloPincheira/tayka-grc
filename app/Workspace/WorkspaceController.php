@@ -4,6 +4,8 @@ namespace App\Workspace;
 
 use App\Support\Audit;
 use App\Support\Inbox;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -29,15 +31,24 @@ final class WorkspaceController
         return Inertia::render('Workspace/Inbox', ['messages' => $messages, 'unread' => $r->boolean('unread')]);
     }
 
-    public function read(Request $r, int $id)
+    public function notifications(Request $r): JsonResponse
     {
-        DB::transaction(function () use ($r, $id) {
-            $q = Inbox::visible($r->user(), id: $id);
-            abort_unless($q->exists(), 404);
-            if ($q->whereNull('read_at')->update(['read_at' => now()])) {
-                Audit::record('notice.read', 'notice', $id);
-            }
-        });
+        $visible = Inbox::visible($r->user());
+
+        return response()->json([
+            'messages' => (clone $visible)->latest('id')->limit(3)->get(['id', 'message', 'created_at', 'read_at']),
+            'unread' => $visible->whereNull('read_at')->count(),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function open(Request $r, int $id): RedirectResponse
+    {
+        return redirect(Inbox::read($r->user(), $id));
+    }
+
+    public function read(Request $r, int $id): RedirectResponse
+    {
+        Inbox::read($r->user(), $id);
 
         return back();
     }

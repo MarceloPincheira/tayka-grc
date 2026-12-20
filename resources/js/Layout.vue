@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import {ref,computed,onBeforeUnmount,nextTick} from 'vue'
 import {Link,usePage,router} from '@inertiajs/vue3'
-import {PanelLeft,LayoutDashboard,Network,FileCheck2,ChartNoAxesCombined,ClipboardCheck,ShieldAlert,Landmark,Archive,UsersRound,ContactRound,MessageSquareText,Search,Bell,LogOut,BookOpenCheck,FileSpreadsheet,KeyRound,ScrollText,X} from 'lucide-vue-next'
+import {PanelLeft,LayoutDashboard,Network,FileCheck2,ChartNoAxesCombined,ClipboardCheck,ShieldAlert,Landmark,Archive,UsersRound,ContactRound,MessageSquareText,Search,Bell,LogOut,BookOpenCheck,FileSpreadsheet,KeyRound,ScrollText,Settings,X} from 'lucide-vue-next'
+import NotificationBell from './Pages/Workspace/NotificationBell.vue'
 const page=usePage()
-const auth=computed(()=>page.props.auth as {roles:string[],name:string,unread:number,nav:string[]}|null)
+const auth=computed(()=>page.props.auth as {roles:string[],name:string,photo:string|null,unread:number,nav:string[]}|null)
 const query=ref('')
 const desktop = window.matchMedia('(min-width: 64rem)')
 const wide = ref(desktop.matches)
@@ -56,12 +57,25 @@ const menu=computed(()=>links.filter(([,path])=>auth.value?.nav.includes(path)))
 <div v-if="['/inventario','/organizacion'].includes(path)" class="px-3 text-[10px] font-semibold tracking-widest uppercase text-teal-100/80 mt-5 mb-2">{{path==='/inventario'?'Gestión':'Administración'}}</div>
 <Link :href="path" @success="enterPage" :aria-current="page.url.split('?')[0]===path ? 'page' : undefined" class="flex gap-3 items-center px-3 py-2.5 rounded-lg my-0.5 hover:bg-white/10 font-medium" :class="{'bg-teal-700/70 text-white':page.url.split('?')[0]===path}"><component :is="icon" :size="17"/> {{label}}<span class="ml-auto text-xs text-teal-100" v-if="path==='/bandeja' && auth.unread">{{auth.unread}}</span></Link>
 </template></nav>
-<div class="border-t border-white/10 p-5 flex gap-3 items-center"><span class="bg-teal-100 text-teal-900 rounded-full grid place-items-center size-9 font-semibold">{{auth.name[0]}}</span><div class="min-w-0 grow"><p class="truncate text-white font-medium">{{auth.name}}</p><p class="text-xs capitalize truncate">{{auth.roles.join(', ')||'Usuario'}}</p></div><button class="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-white/10" @click="router.post('/logout')" aria-label="Cerrar sesión" title="Cerrar sesión"><LogOut :size="18"/></button></div>
+<div class="flex items-center gap-1 border-t border-white/10 p-3">
+    <Link href="/perfil" title="Mi perfil" :aria-current="page.url === '/perfil' ? 'page' : undefined"
+        class="flex min-w-0 grow items-center gap-2.5 rounded-lg p-2 hover:bg-white/10 aria-[current=page]:bg-teal-700/70" @success="enterPage">
+        <span class="sr-only">Mi perfil</span>
+        <img v-if="auth.photo" :src="auth.photo" alt="" class="size-9 shrink-0 rounded-full object-cover">
+        <span v-else class="grid size-9 shrink-0 place-items-center rounded-full bg-teal-100 font-semibold uppercase text-teal-900">{{auth.name[0]}}</span>
+        <span class="min-w-0 grow">
+            <span class="line-clamp-2 text-sm font-medium wrap-anywhere text-white">{{auth.name}}</span>
+            <span class="block truncate text-xs capitalize">{{auth.roles.join(', ')||'Usuario'}}</span>
+        </span>
+        <Settings :size="16" class="shrink-0" aria-hidden="true" />
+    </Link>
+    <button class="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-white/10" @click="router.post('/logout')" aria-label="Cerrar sesión" title="Cerrar sesión"><LogOut :size="18"/></button>
+</div>
 </aside>
 </component>
 <header class="h-17 bg-white border-b border-slate-200 flex items-center px-5 lg:px-9 gap-4"><button v-if="!wide" @click="showMenu" aria-label="Abrir menú" aria-controls="menu-principal" :aria-expanded="open" aria-haspopup="dialog" class="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-soft"><PanelLeft :size="19"/></button>
 <form role="search" class="flex min-w-0 items-center flex-1 gap-2" @submit.prevent="query.trim().length>=2 && router.get('/buscar',{q:query})"><Search class="text-slate-400" :size="18"/><input v-model="query" type="search" aria-label="Buscar en Tayka" placeholder="Buscar en Tayka…" minlength="2" maxlength="100" required class="min-w-0 w-full px-1 max-w-md"/></form>
-<Link href="/bandeja" aria-label="Bandeja" class="relative grid size-10 place-items-center"><Bell :size="20"/><span v-if="auth.unread" class="absolute size-2 right-2 top-2 rounded-full bg-teal-500"/></Link></header>
+<NotificationBell :unread="auth.unread" /></header>
 <main id="contenido" ref="content" tabindex="-1" class="min-w-0 focus:outline-none [&_h1]:wrap-anywhere [&_h2]:wrap-anywhere [&_p]:wrap-anywhere p-4 md:p-8 max-w-[1640px] mx-auto">
 <div role="alert" v-if="Object.keys(page.props.errors??{}).length" class="mb-5 rounded-lg bg-red-50 text-red-800 p-4">{{Object.values(page.props.errors).join(' · ')}}</div>
 <div v-if="page.props.success" role="status" class="mb-5 rounded-lg bg-teal-50 text-teal-800 p-4">{{page.props.success}}</div>

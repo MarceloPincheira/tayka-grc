@@ -27,6 +27,51 @@ function noticePolicy(int $company, User $reader): int
     ]);
 }
 
+it('resume los tres últimos avisos visibles, cuenta todos los pendientes y no marca lecturas al consultar', function () {
+    foreach (range(1, 5) as $number) {
+        Inbox::send($this->member->id, "aviso:$number", "Aviso $number", '/accesos');
+    }
+    DB::table('inbox_messages')->where('key', 'aviso:4')->update(['read_at' => now()]);
+    DB::table('inbox_messages')->insert(['user_id' => $this->member->id, 'key' => 'voto.999', 'message' => 'Fuera de plazo']);
+    $other = User::factory()->create();
+    Inbox::send($other->id, 'personal', 'Otra cuenta');
+    $foreign = DB::table('inbox_messages')->where('user_id', $other->id)->sole();
+
+    $response = $this->getJson('/bandeja/resumen?user_id='.$other->id)->assertOk()
+        ->assertJsonPath('unread', 4)->assertJsonCount(3, 'messages')
+        ->assertJsonPath('messages.0.message', 'Aviso 5')->assertJsonPath('messages.0.read_at', null)
+        ->assertJsonPath('messages.1.message', 'Aviso 4')->assertJsonPath('messages.2.message', 'Aviso 3')
+        ->assertJsonMissingPath('messages.0.user_id')->assertJsonMissingPath('messages.0.key')->assertJsonMissingPath('messages.0.url');
+    expect($response->json('messages.1.read_at'))->not->toBeNull()
+        ->and($response->headers->hasCacheControlDirective('private'))->toBeTrue()
+        ->and($response->headers->hasCacheControlDirective('no-store'))->toBeTrue();
+    $this->post("/bandeja/$foreign->id/abrir", ['user_id' => $other->id])->assertNotFound();
+    expect(DB::table('inbox_messages')->whereNotNull('read_at')->count())->toBe(1);
+    $this->assertDatabaseMissing('audit_events', ['event' => 'notice.read']);
+});
+
+it('abre el destino interno del aviso y comparte la lectura idempotente con el marcado manual', function () {
+    $destination = '/evidencias?view=lecturas#pendientes';
+    Inbox::send($this->member->id, 'lecturas', 'Aviso de lectura', $destination);
+    $id = DB::table('inbox_messages')->sole()->id;
+    $this->post("/bandeja/$id/abrir", ['url' => 'https://example.invalid'])->assertRedirect($destination);
+    $time = DB::table('inbox_messages')->sole()->read_at;
+    expect($time)->not->toBeNull();
+    $this->travel(1)->minute();
+    $this->post("/bandeja/$id/abrir")->assertRedirect($destination);
+    $this->from('/bandeja')->post("/bandeja/$id")->assertRedirect('/bandeja');
+    $this->getJson('/bandeja/resumen')->assertJsonPath('unread', 0)->assertJsonPath('messages.0.id', $id);
+    expect(DB::table('inbox_messages')->sole()->read_at)->toBe($time);
+    $this->assertDatabaseHas('audit_events', ['user_id' => $this->member->id, 'event' => 'notice.read', 'object_id' => (string) $id]);
+    expect(DB::table('audit_events')->where('event', 'notice.read')->count())->toBe(1);
+});
+
+it('vuelve a la bandeja si el aviso carece de una ruta interna válida', function (?string $url) {
+    $id = DB::table('inbox_messages')->insertGetId(['user_id' => $this->member->id, 'key' => 'personal', 'message' => 'Aviso', 'url' => $url]);
+    $this->post("/bandeja/$id/abrir", ['url' => '/accesos'])->assertRedirect('/bandeja');
+    expect(DB::table('inbox_messages')->sole()->read_at)->not->toBeNull();
+})->with([null, 'https://example.invalid', '//example.invalid', '/\\example.invalid', "/\n/example.invalid"]);
+
 it('oculta los avisos del documento revocado en lista, resumen, contador y marcado sin perder el histórico', function () {
     $version = noticePolicy($this->company, $this->member);
     Inbox::send($this->member->id, "policy.approved.$version", 'Datos reservados', '/evidencias?view=lecturas');
@@ -38,6 +83,8 @@ it('oculta los avisos del documento revocado en lista, resumen, contador y marca
         $this->get($url)->assertInertia(fn (Page $p) => $p->has('messages.data', 0)->where('auth.unread', 0));
     }
     $this->post("/bandeja/$id")->assertNotFound();
+    $this->post("/bandeja/$id/abrir")->assertNotFound();
+    $this->getJson('/bandeja/resumen')->assertExactJson(['messages' => [], 'unread' => 0]);
     $this->assertDatabaseHas('inbox_messages', ['id' => $id, 'read_at' => null]);
 });
 
@@ -61,9 +108,13 @@ it('retira la invitación al vencer el plazo aunque el programador todavía no h
     Committee::open($topic, ['deadline' => now()->addMinutes(10), 'quorum' => 1, 'majority' => 51]);
     $notice = DB::table('inbox_messages')->sole();
     $this->get('/')->assertInertia(fn (Page $p) => $p->where('inbox.0.url', "/comite#asunto-$topic->id")->where('auth.unread', 1));
+    $this->getJson('/bandeja/resumen')->assertJsonPath('messages.0.id', $notice->id);
     $this->travel(10)->minutes();
     $this->get('/bandeja')->assertInertia(fn (Page $p) => $p->has('messages.data', 0)->where('auth.unread', 0));
     $this->post("/bandeja/$notice->id")->assertNotFound();
+    $this->post("/bandeja/$notice->id/abrir")->assertNotFound();
+    $this->getJson('/bandeja/resumen')->assertExactJson(['messages' => [], 'unread' => 0]);
+    $this->assertDatabaseHas('inbox_messages', ['id' => $notice->id, 'read_at' => null]);
     $this->assertDatabaseHas('committee_topics', ['id' => $topic->id, 'status' => 'votacion']);
 });
 

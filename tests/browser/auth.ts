@@ -29,7 +29,10 @@ export const loginOfficer = (page: Page) => login(page, 'officer')
 export const loginReader = (page: Page) => login(page, 'reader')
 
 async function login(page: Page, profile: 'officer' | 'reader') {
-    const credential = takeCredential(profile)
+    await loginWithRecovery(page, takeCredential(profile))
+}
+
+export async function loginWithRecovery(page: Page, credential: { email: string, password: string, recovery: string }) {
     await page.goto('/login')
     await page.getByLabel('Correo electrónico').fill(credential.email)
     await page.locator('input[type=password]').fill(credential.password)

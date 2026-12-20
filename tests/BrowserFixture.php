@@ -36,6 +36,27 @@ foreach (range(0, 15) as $slot) {
     }
 }
 
+// Cuentas exclusivas para cambiar la contraseña sin invalidar las sesiones de otras pruebas.
+foreach (['desktop', 'mobile'] as $device) {
+    $email = "perfil-$device@tayka.invalid";
+    $password = Str::random(32);
+    $account = User::factory()->make(['name' => 'Cuenta personal', 'email' => $email, 'password' => $password]);
+    $user = User::where('email', $email)->first() ?? new User;
+    $user->forceFill($account->getAttributes())->save();
+    $user->syncRoles([]);
+    $recovery = $user->recoveryCodes();
+    File::put("$directory/profile-$device.json", json_encode(compact('email', 'password', 'recovery'), JSON_THROW_ON_ERROR));
+    DB::table('profile_photos')->where('user_id', $user->id)->delete();
+    DB::table('inbox_messages')->where('user_id', $user->id)->delete();
+    foreach (range(1, 4) as $i) {
+        DB::table('inbox_messages')->insert([
+            'user_id' => $user->id, 'key' => "personal-$i", 'message' => "Aviso personal $i",
+            'read_at' => $i === 3 ? now() : null, 'created_at' => now()->subMinutes(5 - $i),
+            'url' => $i === 4 ? '/perfil' : null,
+        ]);
+    }
+}
+
 // El perfil de consulta usa una segunda reserva de códigos y nunca recibe el rol de oficial.
 $email = 'lectura@tayka.invalid';
 $password = Str::random(32);

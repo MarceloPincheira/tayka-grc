@@ -59,7 +59,13 @@ class HandleInertiaRequests extends Middleware
                     }
                 }
 
-                return ['nav' => $nav, 'id' => $u->id, 'name' => $u->name, 'roles' => $u->getRoleNames(), 'unread' => Inbox::visible($u, true)->count()];
+                $version = DB::table('profile_photos')->where('user_id', $u->id)->value('version');
+
+                return [
+                    'nav' => $nav, 'id' => $u->id, 'name' => $u->name, 'roles' => $u->getRoleNames(),
+                    'unread' => Inbox::visible($u, true)->count(),
+                    'photo' => $version ? '/perfil/foto?v='.$version : null,
+                ];
             },
             'success' => fn () => $request->session()->get('success')];
     }

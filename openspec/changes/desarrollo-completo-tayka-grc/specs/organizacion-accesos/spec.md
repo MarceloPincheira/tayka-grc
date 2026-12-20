@@ -6,6 +6,21 @@ Gestionar las personas, la estructura organizacional y los accesos del SGSI del 
 
 ## ADDED Requirements
 
+### Requirement: Perfil de la cuenta autenticada
+El sistema SHALL permitir que cada cuenta con sesión y segundo factor vigentes administre su nombre visible, foto privada y contraseña, sin modificar la ficha personal, el correo de acceso o los permisos.
+
+#### Scenario: Foto personal
+- **WHEN** el titular confirma una foto JPEG o PNG válida
+- **THEN** se guarda una miniatura privada recodificada y puede sustituirla o eliminarla desde su perfil.
+
+#### Scenario: Cambiar credenciales
+- **WHEN** se comprueban la contraseña actual y la confirmación de una contraseña nueva válida
+- **THEN** se renueva la sesión actual, se revocan las demás y se conservan el segundo factor y los códigos de recuperación pendientes.
+
+#### Scenario: Rechazar una modificación ajena
+- **WHEN** alguien proporciona la identidad de otra cuenta para cambiar el perfil
+- **THEN** se rechaza la solicitud y los datos de ambas cuentas se conservan.
+
 ### Requirement: Personas, cuentas y asignaciones
 El sistema SHALL mantener fichas de personas separadas de las cuentas y mantener tres catálogos independientes de áreas, cargos y funciones. Cada asignación SHALL identificar la persona, la empresa, las entradas de los tres catálogos y su vigencia, conservando la historia.
 

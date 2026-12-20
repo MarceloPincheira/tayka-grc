@@ -21,9 +21,31 @@ final class Inbox
         return $query->whereIntegerInRaw('id', $allowed->keys());
     }
 
+    /** El destino se obtiene del aviso autorizado, incluso si ya estaba leído. */
+    public static function read(User $user, int $id): string
+    {
+        return DB::transaction(function () use ($user, $id) {
+            $query = self::visible($user, id: $id);
+            $message = (clone $query)->lockForUpdate()->first(['url', 'read_at']);
+            abort_if($message === null, 404);
+            if ($message->read_at === null) {
+                $query->update(['read_at' => now()]);
+                Audit::record('notice.read', 'notice', $id);
+            }
+
+            return $message->url !== null && self::internal($message->url) ? $message->url : '/bandeja';
+        });
+    }
+
+    private static function internal(string $url): bool
+    {
+        return str_starts_with($url, '/') && ! str_starts_with($url, '//')
+            && ! str_contains($url, '\\') && ! preg_match('/[\x00-\x1F\x7F]/', $url);
+    }
+
     public static function send(int $userId, string $key, string $message, ?string $url = null): void
     {
-        if ($url !== null && (! str_starts_with($url, '/') || str_starts_with($url, '//') || str_contains($url, '\\') || preg_match('/[\x00-\x1F\x7F]/', $url))) {
+        if ($url !== null && ! self::internal($url)) {
             throw new \InvalidArgumentException('El aviso requiere una ruta interna.');
         }
         $new = DB::table('notice_outbox')->insertOrIgnore(['user_id' => $userId, 'key' => $key, 'message' => $message, 'url' => $url, 'created_at' => now()]);
