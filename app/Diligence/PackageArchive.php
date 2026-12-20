@@ -21,6 +21,7 @@ final class PackageArchive
         $omit = json_decode($profile->exclude_versions, true);
         $excluded = json_decode($profile->exclude_codes, true);
         $terms = json_decode(Crypt::decryptString($profile->redactions), true);
+        usort($terms, static fn (string $a, string $b) => strlen($b) <=> strlen($a));
         $answers = Answer::where('questionnaire_id', $item->id)->whereNotIn('code', $excluded)->orderBy('id')->get();
         if ($answers->isEmpty()) {
             throw ValidationException::withMessages(['profile_id' => 'El perfil excluye todas las preguntas.']);
@@ -96,15 +97,29 @@ final class PackageArchive
 
     private function mask(array $terms, string $text): string
     {
-        foreach ($terms as $term) {
-            $copy = preg_replace('/'.preg_quote($term, '/').'/iu', '[oculto]', $text);
-            if ($copy === null) {
-                throw new RuntimeException('No se pudo ocultar el texto.');
+        if (! $terms) {
+            return $text;
+        }
+        // Detectar también coincidencias que empiezan dentro de otra. Se unen los
+        // intervalos sobre el original para no exponer el final de un término.
+        $pattern = '/(?=('.implode('|', array_map(fn ($term) => preg_quote($term, '/'), $terms)).'))/iu';
+        $copy = '';
+        $end = 0;
+        $merge = static function (array $match) use ($text, &$copy, &$end) {
+            [$value, $start] = $match[1];
+            if ($start >= $end) {
+                $copy .= substr($text, $end, $start - $end).'[oculto]';
             }
-            $text = $copy;
+            $end = max($end, $start + strlen($value));
+
+            return '';
+        };
+        $result = preg_replace_callback($pattern, $merge, $text, -1, $count, PREG_OFFSET_CAPTURE);
+        if ($result === null) {
+            throw new RuntimeException('No se pudo ocultar el texto.');
         }
 
-        return $text;
+        return $copy.substr($text, $end);
     }
 
     private function extension(string $mime): string

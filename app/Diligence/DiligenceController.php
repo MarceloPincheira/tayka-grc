@@ -45,11 +45,9 @@ final class DiligenceController
         DB::transaction(function () use ($request, $id) {
             [$item,$answer] = $this->locked($id, $request->user());
             abort_if($item->reviewed_at !== null, 409);
-            $data = $request->validate(['owner_id' => 'required|integer', 'area_id' => 'required|integer', 'due_on' => 'required|date_format:Y-m-d']);
-            $owner = User::findOrFail($data['owner_id']);
-            $member = DB::table('assignments')->where(['person_id' => $owner->person_id, 'company_id' => $item->company_id, 'area_id' => $data['area_id']])
-                ->where('starts_at', '<=', now())->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))->exists();
-            if (! $member || ! $item->accessible($owner) || ! $item->accessible($owner, 'update')) {
+            $data = AssignmentData::validateAndCreate($request->all())->toArray();
+            $owner = User::lockForUpdate()->findOrFail($data['owner_id']);
+            if (! $item->assignedTo($owner, $data['area_id'])) {
                 throw ValidationException::withMessages(['owner_id' => 'Selecciona una persona asignada al área y empresa con permisos de consulta y actualización de terceros.']);
             }
             $answer->update($data + ['answered_at' => null]);
@@ -65,17 +63,13 @@ final class DiligenceController
         DB::transaction(function () use ($request, $id) {
             $actor = $request->user();
             [$item,$answer] = $this->locked($id, $actor, false);
-            abort_unless($item->accessible($actor, 'manage') || ($answer->owner_id === $actor->id && $item->accessible($actor, 'update')), 403);
+            abort_unless($item->canAnswer($actor, $answer), 403);
             abort_if($item->reviewed_at !== null, 409);
-            $data = $request->validate([
-                'answer' => 'required|string|max:20000', 'metric' => 'nullable|required_with:value|string|max:255', 'value' => 'nullable|required_with:metric|string|max:255',
-                'versions' => 'array|list|max:100', 'versions.*' => 'integer|distinct',
-                'controls' => 'array|list|max:100', 'controls.*' => 'integer|distinct',
-            ]);
+            $data = ResponseData::validateAndCreate($request->all())->toArray();
             $data['versions'] = array_map('intval', $data['versions'] ?? []);
             $data['controls'] = array_map('intval', $data['controls'] ?? []);
             Backing::validate($actor, $item->company_id, $data['versions'], $data['controls']);
-            $answer->update($data + ['author_id' => $actor->id, 'answered_at' => now(), 'metric' => null, 'value' => null]);
+            $answer->update($data + ['author_id' => $actor->id, 'answered_at' => now()]);
             Audit::record('pregunta.respondida', 'diligence_answers', $id, ['versions' => $data['versions'], 'controls' => $data['controls']]);
         });
 

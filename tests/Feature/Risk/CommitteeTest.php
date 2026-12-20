@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Support\Audit;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 
@@ -86,4 +87,35 @@ it('traslada el origen postergado, registra votos urgentes y exige firmas sobre 
     $this->post("/comite/actas/{$version->id}/enmiendas", ['correction' => 'El contrato se revisó el martes.'])->assertRedirect()->assertValid();
     expect(DB::table('committee_minutes')->sole()->agreements)->toBe($version->agreements);
     $this->assertDatabaseCount('minute_amendments', 1);
+});
+
+it('revalida las cuentas y conserva los votos si cambia la elegibilidad antes de activar la emergencia', function (string $change) {
+    $this->actingAs($this->member)->post('/comite/suplencias', $this->terms + ['emergency' => true] + $this->voting)->assertValid();
+    $id = DB::table('committee_topics')->sole()->id;
+    $url = "/comite/asuntos/$id/votar";
+    $this->post($url, ['vote' => 'si'])->assertValid();
+    match ($change) {
+        'vencimiento' => $this->candidate->forceFill(['expires_at' => now()->subMinute()])->save(),
+        'titular' => $this->officer->removeRole('oficial'),
+        default => $this->candidate->assignRole($change),
+    };
+    $this->actingAs($this->second)->post($url, ['vote' => 'si'])->assertValid()->assertRedirect();
+    $this->assertDatabaseCount('committee_votes', 2);
+    $this->assertDatabaseHas('committee_topics', ['id' => $id, 'status' => $change === 'comite' ? 'pendiente_criterio' : 'no_activada']);
+    $this->assertDatabaseHas('substitutions', ['topic_id' => $id, 'approved_at' => null]);
+    expect($this->candidate->allows('manage', 'actions'))->toBeFalse();
+})->with(['comite', 'tecnico', 'titular', 'vencimiento']);
+
+it('limita el informe al período y a los permisos delegados e incluye las decisiones sobre evidencia', function () {
+    $this->post('/comite/suplencias', ['emergency' => false, 'permissions' => ['evidence']] + $this->terms)->assertValid();
+    $this->actingAs($this->candidate);
+    Audit::record('evidence.approved', 'document_version', 15);
+    Audit::record('evidence.extension.decide', 'evidence_event', 16);
+    Audit::record('accion.avance', 'actions', 17);
+    $this->travel(1)->day();
+    Audit::record('evidence.promise', 'evidence_request', 18);
+    $this->artisan('grc:revisar-riesgos')->assertSuccessful();
+    $this->actingAs($this->officer)->get('/comite')->assertInertia(fn (AssertableInertia $p) => $p
+        ->has('reports.0.events', 2)->where('reports.0.events.0.event', 'evidence.approved')
+        ->where('reports.0.events.1.object_id', '16')->has('reports.0.pending', 0));
 });

@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Risk\RiskQuery;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 
@@ -245,5 +246,79 @@ it('revalida compromisos, controles y versiones en la ficha, el historial y los 
         ->missing('records.0.topics.0.snapshot.residual.support')->missing('records.0.asset_id'));
     DB::table('privilege_requests')->where('resource', 'control')->update(['status' => 'revoked']);
     $this->get('/riesgos')->assertInertia(fn (AssertableInertia $p) => $p->has('records.0.residual.support', 0)->has('records.0.history.0.support', 0));
+    $this->get("/riesgos?control=$control")->assertForbidden();
+    $this->get("/riesgos?id=$risk&control=$control")->assertForbidden();
+    $this->get("/acciones?control=$control")->assertInertia(fn (AssertableInertia $p) => $p->missing('filters.control'));
+    $this->actingAs($this->officer)->post('/comite/sesiones', ['name' => 'Sesión posterior', 'starts_at' => now()->toDateTimeString()])->assertValid();
+    $meeting = DB::table('committee_meetings')->sole()->id;
+    $this->post("/comite/sesiones/$meeting/actas", ['attendees' => [$member->id], 'signers' => [$member->id], 'deliberations' => 'Se revisó.'])->assertValid();
+    $this->actingAs($member)->get('/comite')->assertInertia(fn (AssertableInertia $p) => $p
+        ->where('minutes.0.agreements.0.snapshot.residual.score', 12)
+        ->missing('minutes.0.agreements.0.snapshot.residual.support'));
     expect(json_decode(DB::table('committee_topics')->sole()->snapshot, true)['residual']['support'][$control])->toBe([$version]);
+});
+
+it('solo exige respaldo vigente a los controles del último residual y avisa al perderlo', function () {
+    [$control] = riskEvidence($this->company, $this->officer);
+    $this->post('/riesgos', $this->risk)->assertValid();
+    $risk = DB::table('risks')->sole()->id;
+    $score = ['likelihood' => 3, 'impact' => 5, 'scale' => 5, 'assessed_on' => today()->toDateString(), 'justification' => 'Revisión'];
+    $this->post("/riesgos/$risk/evaluaciones", ['kind' => 'inherente', 'controls' => [$control]] + $score)->assertValid();
+    $this->post("/riesgos/$risk/evaluaciones", ['kind' => 'residual', 'controls' => [$control]] + $score)->assertValid();
+    $this->post("/riesgos/$risk/decisiones", ['kind' => 'aceptacion', 'limits' => 'Lectura', 'conditions' => 'Registro activo'])->assertValid();
+    $this->travel(3)->days();
+    $this->artisan('grc:revisar-riesgos')->assertSuccessful();
+    $this->artisan('grc:revisar-riesgos')->assertSuccessful();
+    expect(DB::table('notice_outbox')->where('key', 'like', 'decision.respaldo.%')->count())->toBe(1);
+    $this->get("/riesgos?id=$risk")->assertInertia(fn (AssertableInertia $p) => $p->where('records.0.pending', true)->where('records.0.residual.score', 15));
+    $this->post("/riesgos/$risk/evaluaciones", ['kind' => 'residual', 'controls' => [], 'assessed_on' => today()->toDateString()] + $score)->assertValid();
+    $this->get("/riesgos?id=$risk")->assertInertia(fn (AssertableInertia $p) => $p->where('records.0.pending', false));
+});
+
+it('separa los permisos de activo y servicio al consultar y declarar un incidente', function () {
+    $user = User::factory()->create();
+    $shared = $this->risk['asset_id'];
+    DB::table('services')->insert(['id' => $shared, 'name' => 'Atención sensible', 'company_id' => $this->company]);
+    $inc = ['name' => 'Corte', 'company_id' => $this->company, 'severity' => 'alta', 'service_id' => $shared,
+        'occurred_at' => now()->subHour()->toDateTimeString(), 'measures' => 'Restaurar'];
+    $this->post('/incidentes', $inc)->assertValid();
+    $grant = ['user_id' => $user->id, 'requested_by' => $this->officer->id, 'action' => 'view', 'company_id' => $this->company,
+        'status' => 'granted', 'reason' => 'Seguimiento', 'starts_at' => now()];
+    DB::table('privilege_requests')->insert(['resource' => 'incidents', 'action' => 'manage'] + $grant);
+    DB::table('privilege_requests')->insert(['resource' => 'inventory', 'resource_id' => $shared, 'inventory_type' => 'assets'] + $grant);
+    $this->actingAs($user)->get('/incidentes')->assertInertia(fn (AssertableInertia $p) => $p->missing('records.0.service_id')
+        ->where('records.0.service', null)->has('options.services', 0));
+    $this->post('/incidentes', $inc)->assertForbidden();
+    DB::table('privilege_requests')->insert(['resource' => 'inventory', 'resource_id' => $shared, 'inventory_type' => 'services'] + $grant);
+    $this->get('/incidentes')->assertInertia(fn (AssertableInertia $p) => $p->where('records.0.service_id', $shared)->has('options.services', 1));
+    $this->post('/incidentes', $inc)->assertValid()->assertRedirect();
+});
+
+it('excluye de certificación a quien tiene una programación activa de evidencias', function () {
+    $reader = User::factory()->create();
+    $schedule = DB::table('evidence_schedules')->insertGetId(['owner_id' => $reader->id, 'title' => 'Próxima solicitud',
+        'period_from' => today(), 'period_until' => today()->addDay(), 'due_on' => today()->addDays(3),
+        'decision_ids' => '[]', 'interval_days' => 30, 'next_start' => today()->addMonth()]);
+    $this->post('/auditorias', $this->audit + ['reader_id' => $reader->id])->assertInvalid('reader_id');
+    $this->assertDatabaseCount('audits', 0);
+    DB::table('evidence_schedules')->where('id', $schedule)->update(['next_start' => null]);
+    $this->post('/auditorias', $this->audit + ['reader_id' => $reader->id])->assertValid()->assertRedirect();
+});
+
+it('sigue el acuerdo y las tareas desde el control sin ampliar su alcance por empresa', function () {
+    [$control] = riskEvidence($this->company, $this->officer);
+    $member = User::factory()->create()->assignRole('comite');
+    $this->post('/comite/asuntos', ['origin_type' => 'control', 'origin_id' => $control, 'title' => 'Revisar accesos'])->assertValid();
+    $topic = DB::table('committee_topics')->sole()->id;
+    $this->post("/comite/asuntos/$topic/abrir", ['deadline' => now()->addHour()->toDateTimeString(), 'majority' => 51, 'quorum' => 1])->assertValid();
+    $this->actingAs($member)->post("/comite/asuntos/$topic/votar", ['vote' => 'si'])->assertValid();
+    $this->actingAs($this->officer)->post('/acciones', $this->action + ['origin_type' => 'topic', 'origin_id' => $topic])->assertValid();
+    $this->get('/controles')->assertInertia(fn (AssertableInertia $p) => $p
+        ->where('matrix.0.cells.0.topics.0.status', 'aprobado')->where('matrix.0.cells.0.topics.0.actions.0.progress', 0));
+    $this->actingAs($member)->get('/comite')->assertInertia(fn (AssertableInertia $p) => $p->has('topics.0.actions', 0));
+    expect(RiskQuery::controlTopics($member, $control, $this->company))->toBeEmpty();
+    DB::table('privilege_requests')->insert(['user_id' => $member->id, 'requested_by' => $this->officer->id, 'resource' => 'control',
+        'action' => 'view', 'company_id' => $this->company, 'status' => 'granted', 'reason' => 'Consulta', 'starts_at' => now()]);
+    $this->get('/controles')->assertInertia(fn (AssertableInertia $p) => $p->where('matrix.0.cells.0.topics.0.status', 'aprobado')
+        ->has('matrix.0.cells.0.topics.0.actions', 0));
 });

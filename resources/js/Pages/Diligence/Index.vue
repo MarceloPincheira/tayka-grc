@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { Head, Link } from '@inertiajs/vue3'
 import { ArrowLeft, Plus, Search } from 'lucide-vue-next'
 import TField from '../../Design/TField.vue'
@@ -7,7 +7,7 @@ import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TProgress from '../../Design/TProgress.vue'
 import TaskForm from '../Risk/TaskForm.vue'
-import { date } from '../Risk/models'
+import { date, normalizeSearch } from '../Risk/models'
 import { directions, type PageData } from './types'
 import ResponseEditor from './ResponseEditor.vue'
 import Packages from './Packages.vue'
@@ -19,9 +19,23 @@ const filter = ref('')
 const direction = ref('')
 const search = ref('')
 const filtered = computed(() => props.records.filter(r => (!direction.value || r.direction === direction.value)
-    && [r.title, r.recipient, r.company, r.scope].join(' ').toLowerCase().includes(search.value.toLowerCase().trim())))
+    && normalizeSearch([r.id, r.title, r.recipient, r.company, r.scope].join(' ')).includes(normalizeSearch(search.value))))
 const answered = computed(() => props.answers?.filter(a => a.answered_at).length ?? 0)
 const canRepeat = computed(() => props.companies.some(c => c.id === active.value?.company_id))
+const shown = computed(() => props.answers.filter(a => !filter.value || a.comparison === filter.value))
+
+async function toggleForm(open: boolean, created = false) {
+    creating.value = open
+    if (created) filter.value = ''
+    await nextTick()
+    document.getElementById(open ? 'titulo-cuestionario' : created ? 'nombre-cuestionario' : 'crear-cuestionario')?.focus()
+}
+async function resetSearch() {
+    search.value = ''
+    direction.value = ''
+    await nextTick()
+    document.getElementById('buscar-cuestionario')?.focus()
+}
 </script>
 <template>
     <Head :title="active?.title ?? 'Debida diligencia'" />
@@ -32,22 +46,22 @@ const canRepeat = computed(() => props.companies.some(c => c.id === active.value
         <header class="flex flex-wrap items-center justify-between gap-4">
             <div>
                 <p v-if="active" class="mb-1 font-semibold text-brand">{{ active.company }} · {{ active.recipient }} · #{{ active.id }}</p>
-                <h1 class="text-[32px] leading-10 font-extrabold">{{ active?.title ?? 'Debida diligencia' }}</h1>
+                <h1 id="nombre-cuestionario" tabindex="-1" class="text-[32px] leading-10 font-extrabold">{{ active?.title ?? 'Debida diligencia' }}</h1>
                 <p v-if="active" class="ds-description">{{ directions[active.direction] }} · {{ active.scope }} · {{ date(active.period_from) }} – {{ date(active.period_until) }}</p>
                 <p v-else class="ds-description">Cuestionarios recibidos, solicitudes a terceros y entregas autorizadas.</p>
             </div>
-            <TButton v-if="!creating && (active ? canRepeat : companies.length)" @click="creating = true">
+            <TButton id="crear-cuestionario" v-if="!creating && (active ? canRepeat : companies.length)" @click="toggleForm(true)">
                 <template #icon><Plus /></template>{{ active ? 'Preparar nueva versión' : 'Crear cuestionario' }}
             </TButton>
         </header>
         <section v-if="creating" class="ds-panel grid gap-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <h2 class="ds-title">{{ active ? 'Nueva versión desde el cuestionario #' + active.id : 'Nuevo cuestionario' }}</h2>
-                <TButton size="sm" variant="ghost" @click="creating = false">Cancelar</TButton>
+                <TButton size="sm" variant="ghost" @click="toggleForm(false)">Cancelar</TButton>
             </div>
-            <TaskForm action="/terceros" submit="Crear borrador" @saved="creating = false">
+            <TaskForm action="/terceros" submit="Crear borrador" @saved="toggleForm(false, true)">
                 <input v-if="active" type="hidden" name="previous_id" :value="active.id" />
-                <label class="grid gap-1.5 font-medium">Título<input class="ds-input" name="title" maxlength="255" required :value="active?.title" /></label>
+                <label class="grid gap-1.5 font-medium">Título<input id="titulo-cuestionario" class="ds-input" name="title" maxlength="255" required :value="active?.title" /></label>
                 <label class="grid gap-1.5 font-medium">Empresa
                     <select class="ds-input min-w-0" name="company_id" required>
                         <option v-for="c in companies.filter(c => !active || c.id === active.company_id)" :value="c.id" :key="c.id">{{ c.name }}</option>
@@ -70,16 +84,18 @@ const canRepeat = computed(() => props.companies.some(c => c.id === active.value
                 </label>
             </TaskForm>
         </section>
-        <section v-if="!active" class="ds-panel grid gap-4">
-            <div class="flex flex-wrap items-end gap-4">
-                <TField class="grow" label="Buscar" v-model="search" placeholder="Título, empresa, tercero o alcance"><template #icon><Search /></template></TField>
-                <label class="grid gap-1.5 font-medium">Dirección
-                    <select class="ds-input" v-model="direction"><option value="">Todas</option>
+        <section v-if="!active" class="ds-panel @container grid gap-4">
+            <div class="grid min-w-0 grid-cols-1 items-end gap-4 @xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                <TField id="buscar-cuestionario" label="Buscar" v-model="search" placeholder="Título, empresa o tercero"><template #icon><Search /></template></TField>
+                <label class="grid min-w-0 gap-1.5 font-medium">Dirección
+                    <select class="ds-input w-full min-w-0" v-model="direction"><option value="">Todas</option>
                         <option v-for="(label,key) in directions" :key="key" :value="key">{{ label }}</option>
                     </select>
                 </label>
+                <TButton v-if="direction || search" variant="ghost" class="justify-self-start" @click="resetSearch">Limpiar filtros</TButton>
             </div>
-            <p role="status" class="text-muted">{{ filtered.length }} cuestionarios visibles</p>
+            <p role="status" class="text-muted">{{ filtered.length }} de {{ records.length }} cuestionarios visibles</p>
+            <p v-if="!filtered.length" class="text-muted">{{ records.length ? 'Sin coincidencias. Prueba otro término o limpia los filtros.' : 'Aún no hay cuestionarios en tu alcance.' }}</p>
             <Link v-for="item in filtered" :key="item.id" :href="'/terceros?id=' + item.id" class="flex flex-wrap items-center justify-between gap-3 border-t border-line py-3 hover:bg-soft">
                 <div>
                     <p class="text-xs font-medium text-muted">#{{ item.id }} · {{ directions[item.direction] }} · {{ item.company }}</p>
@@ -111,7 +127,8 @@ const canRepeat = computed(() => props.companies.some(c => c.id === active.value
                     <a v-if="active.reviewed_at" href="#entregas" class="font-semibold text-brand">Paquetes y entregas</a>
                 </div>
             </section>
-            <ResponseEditor v-for="a in answers.filter(a => !filter || a.comparison === filter)" :key="a.id" :item="a" :page="props" :record="active" />
+            <p role="status" class="text-muted">{{ shown.length ? shown.length + ' de ' + answers.length + ' preguntas visibles' : 'Sin coincidencias. Selecciona todas las preguntas.' }}</p>
+            <ResponseEditor v-for="a in shown" :key="a.id" :item="a" :page="props" :record="active" />
             <section id="revision" class="ds-panel grid gap-4">
                 <h2 class="ds-title">Revisión del conjunto</h2>
                 <div v-for="(group,i) in discrepancies" :key="i" class="rounded-lg bg-warning-soft p-4 text-warning">

@@ -85,7 +85,7 @@ const resolved = computed(() => props.topics.filter(t => t.resolved_at))
             <p v-if="!section.list.length" class="text-muted">Sin asuntos en esta sección.</p>
             <article v-for="t in section.list" :key="t.id" :id="'asunto-' + t.id" class="ds-panel grid gap-3 target:ring-2 target:ring-brand">
                 <div class="flex flex-wrap items-center gap-3">
-                    <TStatus :tone="t.status === 'aprobado' ? 'success' : t.status === 'rechazado' ? 'danger' : t.status === 'pendiente_criterio' ? 'warning' : 'info'">
+                    <TStatus :tone="t.status === 'aprobado' ? 'success' : ['rechazado', 'no_activada'].includes(t.status) ? 'danger' : t.status === 'pendiente_criterio' ? 'warning' : 'info'">
                         {{ descriptions[t.status] }}
                     </TStatus>
                     <span class="text-xs text-muted">Asunto #{{ t.id }} · {{ labels[t.origin_type] }} #{{ t.origin_id }}</span>
@@ -95,6 +95,7 @@ const resolved = computed(() => props.topics.filter(t => t.resolved_at))
                 <h3 class="ds-title">{{ t.title }}</h3>
                 <p class="whitespace-pre-wrap text-muted">{{ t.details }}</p>
                 <p v-if="t.status === 'pendiente_criterio'" class="rounded-lg bg-warning-soft p-3 text-warning">La persona propuesta integra el comité. Queda pendiente decidir cómo computar su voto. Se mantiene la unanimidad y la suplencia sigue sin activarse.</p>
+                <p v-if="t.status === 'no_activada'" class="text-danger">Se conserva la votación. Al resolverla, la designación, las cuentas o el período ya no cumplían los requisitos de la suplencia.</p>
                 <p v-if="t.deadline" class="font-medium">Quórum {{ t.quorum }} de {{ t.electorate?.length }} · Mayoría {{ t.majority }} % · Plazo {{ date(t.deadline) }} UTC</p>
                 <template v-if="officer && ['agenda', 'postergado'].includes(t.status)">
                     <details>

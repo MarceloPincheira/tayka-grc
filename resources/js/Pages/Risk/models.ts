@@ -15,9 +15,11 @@ export const descriptions: Record<string, string> = {
     inherente: 'Inherente', residual: 'Residual actual', simulacion: 'Proyección privada',
     postergado: 'Postergado', aprobado: 'Aprobado', rechazado: 'Rechazado', agenda: 'En agenda', votacion: 'En votación',
     pendiente_criterio: 'Criterio de voto pendiente', si: 'A favor', no: 'En contra', abstencion: 'Abstención',
+    no_activada: 'Suplencia no activada',
     pendiente: 'Pendiente', vigente: 'Vigente', vencida: 'Vencida', rechazada: 'Rechazada',
     risks: 'Riesgos', incidents: 'Incidentes', audits: 'Auditorías', actions: 'Acciones', evidence: 'Evidencias',
     risk_decisions: 'Decisiones', risk_assessments: 'Evaluaciones', findings: 'Hallazgos',
+    evidence_request: 'Solicitud de evidencia', evidence_event: 'Seguimiento de evidencia', document_version: 'Versión',
     evidence_requests: 'Solicitudes de evidencia', document_versions: 'Versiones',
 }
 export type Module = keyof typeof modules
@@ -37,7 +39,7 @@ export interface Decision {
     review_on?: string; expires_on?: string; topic_id?: number; user_id: number
 }
 export interface Resolution {
-    id: number; title: string; status: string; resolved_at?: string; snapshot?: Snapshot
+    id: number; title: string; status: string; resolved_at?: string; snapshot?: Snapshot; actions?: LinkedAction[]
 }
 export interface LinkedAction extends Option { due_on: string; progress: number; effect?: string }
 export interface Source {
@@ -56,6 +58,8 @@ export interface Entry extends Snapshot, Finding {
 }
 export const scoped = (list: Option[] | undefined, company: number | null) =>
     (list ?? []).filter(option => !option.company_id || option.company_id === company)
+export const normalizeSearch = (value: string) =>
+    value.trim().toLocaleLowerCase('es').normalize('NFD').replace(/\p{M}/gu, '')
 export const date = (value?: string | null) => {
     if (!value) return 'Sin fecha'
     const [year, month, day] = value.slice(0, 10).split('-')
@@ -68,7 +72,7 @@ export const sourceLink = (source: Source) => {
         finding: '/auditorias?id=' + source.audit_id + '#hallazgo-' + source.origin_id,
         incident: '/incidentes?id=' + source.origin_id,
         topic: '/comite#asunto-' + source.origin_id,
-        answer: '/terceros?id=' + source.questionnaire_id,
+        answer: '/terceros?id=' + source.questionnaire_id + '#pregunta-' + source.origin_id,
     }
     return links[source.origin_type]
 }

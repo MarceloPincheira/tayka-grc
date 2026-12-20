@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { Head, Link, usePage } from '@inertiajs/vue3'
 import { ArrowLeft, ChevronRight, Plus, Search } from 'lucide-vue-next'
 import Column from 'primevue/column'
@@ -13,7 +13,7 @@ import RiskDetail from './RiskDetail.vue'
 import Cases from './Cases.vue'
 import ActionDetail from './ActionDetail.vue'
 import Related from './Related.vue'
-import { date, descriptions, modules, type Module, type Option, type Options, type Entry } from './models'
+import { date, descriptions, modules, normalizeSearch, type Module, type Option, type Options, type Entry } from './models'
 
 const props = defineProps<{
     resource: Module; options: Options; companies: Option[]; records: Entry[]; officer: boolean
@@ -26,10 +26,14 @@ const search = ref('')
 const entity = ref('')
 const config = computed(() => modules[props.resource])
 const active = computed(() => props.filters.id ? props.records[0] : undefined)
-const normalize = (value: string) => value.toLocaleLowerCase('es').normalize('NFD').replace(/\p{M}/gu, '')
+async function setCreating(show: boolean) {
+    creating.value = show
+    await nextTick()
+    document.querySelector<HTMLElement>(show ? '#nuevo [name=name]' : '#registrar-registro')?.focus()
+}
 const results = computed(() => props.records.filter(item =>
     (!entity.value || item.company === entity.value)
-    && normalize([item.id, item.name, item.owner, item.company, item.asset, item.service].join(' ')).includes(normalize(search.value.trim()))
+    && normalizeSearch([item.id, item.name, item.owner, item.company, item.asset, item.service].join(' ')).includes(normalizeSearch(search.value))
 ))
 const styles = {
     tableContainer: { class: 'rounded-xl border border-line overflow-x-auto' },
@@ -56,7 +60,7 @@ const styles = {
                 <p v-if="!active" class="ds-description">{{ filters.control ? 'Impacto del control #' + filters.control : config.hint }}</p>
                 <p v-else-if="active.owner" class="ds-description">Responsable · {{ active.owner }}</p>
             </div>
-            <TButton v-if="!active && !creating && companies.length" @click="creating = true">
+            <TButton v-if="!active && !creating && companies.length" id="registrar-registro" @click="setCreating(true)">
                 <template #icon><Plus /></template>Registrar {{ config.singular }}
             </TButton>
             <TStatus v-if="active && !active.manage" tone="neutral">Solo lectura</TStatus>
@@ -71,19 +75,19 @@ const styles = {
         </template>
         <template v-else>
             <CreateRecord v-if="creating && companies.length" :resource="resource" :companies="companies" :officer="officer"
-                :options="options" :query="query" @close="creating = false" />
+                :options="options" :query="query" @close="setCreating(false)" />
             <section class="ds-panel @container">
-                <div class="mb-5 flex flex-wrap items-end gap-4">
-                    <TField class="min-w-0 grow" label="Buscar" v-model="search" placeholder="Nombre, identificador o responsable">
+                <div class="mb-5 grid min-w-0 grid-cols-1 items-end gap-4 @xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                    <TField label="Buscar" v-model="search" placeholder="Nombre, número o responsable">
                         <template #icon><Search /></template>
                     </TField>
-                    <label class="grid min-w-0 flex-1 gap-1.5 font-medium">Empresa
-                        <select class="ds-input min-w-0" v-model="entity">
+                    <label class="grid min-w-0 gap-1.5 font-medium">Empresa
+                        <select class="ds-input w-full min-w-0" v-model="entity">
                             <option value="">Todas</option>
                             <option v-for="company in new Set(records.map(item => item.company))" :key="company">{{ company }}</option>
                         </select>
                     </label>
-                    <TButton v-if="search || entity" variant="ghost" @click="search = ''; entity = ''">Limpiar filtros</TButton>
+                    <TButton v-if="search || entity" variant="ghost" class="justify-self-start" @click="search = ''; entity = ''">Limpiar filtros</TButton>
                 </div>
                 <p class="ds-label mb-3" role="status">{{ results.length }} de {{ records.length }} registros</p>
                 <DataTable unstyled :value="results" dataKey="id" :pt="styles">

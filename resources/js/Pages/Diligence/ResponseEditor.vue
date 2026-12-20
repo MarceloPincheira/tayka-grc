@@ -13,7 +13,7 @@ const props = defineProps<{ page: PageData; item: Answer; record: Questionnaire 
 const url = '/terceros/preguntas/' + props.item.id
 const text = ref(props.item.answer ?? '')
 const suggested = ref<Suggestion>()
-const area = ref<number>()
+const area = ref<number | ''>('')
 const areas = computed(() => Array.from(new Map(props.page.assignments.map(u => [u.area_id,u.area]))))
 const action = ref<number | ''>('')
 const useSuggestion = (s: Suggestion) => {
@@ -38,6 +38,7 @@ const useSuggestion = (s: Suggestion) => {
             <TaskForm v-else :action="url + '/asignar'" submit="Asignar y avisar" class="mt-4">
                 <label class="grid gap-1.5 font-medium">Área
                     <select class="ds-input min-w-0" name="area_id" v-model="area" required>
+                        <option value="">Selecciona un área</option>
                         <option v-for="[id,name] in areas" :key="id" :value="id">{{ name }}</option>
                     </select>
                 </label>
