@@ -10,7 +10,7 @@ Revisión local del 20 de diciembre de 2026. Se contrastaron las funciones 05–
 4. En **Documentos y evidencias → Solicitudes**, un titular vigente del cargo presenta un archivo con su vigencia. Quien revisa abre cada versión, aprueba u observa con comentario. La corrección conserva las versiones anteriores. Un compromiso mantiene la fecha original. Solo aprobar una prórroga cambia el plazo vigente. El oficial registra el seguimiento y decide si escala.
 5. En **Programaciones**, el oficial revisa la próxima fecha, el autorizador y el responsable. Una pausa conserva las solicitudes emitidas. Para reanudar, elige una cuenta interna habilitada y pulsa **Autorizar y reanudar**. La autorización pasa al oficial que confirma. En cada ejecución horaria se genera como máximo un período pendiente de cada serie. Los plazos se calculan desde el período original.
 6. De vuelta en la celda, registra la implementación. Para evaluar madurez añade ambos niveles de 0 a 5 y un respaldo aprobado y vigente. Consulta la brecha en **Madurez** y las decisiones del comité en el detalle del control. Usa la fecha de consulta para revisar la historia. Una evaluación nueva se fecha hoy.
-7. En **Documentos**, crea una política como oficial o un procedimiento con permiso de gestión. Define lectores, vigencia y, en políticas, destinatarios obligados y días para confirmar. Envía a revisión, aprueba y publica. En **Mis lecturas**, descarga y confirma cada versión obligatoria. Para una persona sin cuenta, abre la versión gestionada y registra la fecha y la constancia externa.
+7. En [Biblioteca → Documentos](../gestion-documental.md), crea una política o un anexo como oficial o un procedimiento con permiso de gestión. Escribe en el editor visual o adjunta el original. Define vigencia y lectores. En políticas y anexos puedes compartir con la organización y pedir confirmación a un subconjunto. Envía a revisión, aprueba y publica. En **Mis lecturas**, consulta la versión vigente y confirma cada lectura obligatoria. Para una persona sin cuenta, abre la versión gestionada y registra la fecha y la constancia externa.
 
 ## Revisión por función
 
@@ -66,3 +66,19 @@ Pasaron **36 pruebas Pest de cumplimiento con 1.327 aserciones**, incluidas once
 - En la [revisión de las 16 vistas del oficial](../../tests/browser/workspace.spec.ts) las capturas mostraron pestañas cortadas y axe detectó una diferencia entre el nombre accesible y el rótulo «Ver detalle». Tras corregirlos, el recorrido pasó sin infracciones detectadas por las reglas automatizadas de WCAG 2.0 y 2.1 A y AA. Las capturas de Controles y Evidencias muestran todas las pestañas en dos filas a 390 px. También se comprueban el ancho de la página y del menú.
 
 La revisión automatizada cubrió los estados visitados. Queda pendiente la aceptación de los perfiles reales con sus dispositivos y tecnologías de asistencia.
+
+## Biblioteca y versión de referencia
+
+El [cambio documental](../../openspec/changes/gestion-documental-markdown/specs/documentos-evidencias/spec.md) extiende las funciones 22 y 24. La [guía](../gestion-documental.md) explica cómo consolidar originales, preparar una versión editable y distinguir los destinatarios con acceso de quienes deben confirmar.
+
+### Evidencia de las pruebas
+
+| Criterio | Resultado y método |
+| --- | --- |
+| Versiones sustituidas | Se reprodujo el intento de tramitar una versión de trabajo anterior desde otra pestaña. Las [pruebas de biblioteca](../../tests/Feature/Compliance/DocumentLibraryTest.php) comprueban su rechazo y la continuidad de las publicaciones vigentes y programadas. |
+| Texto y originales | Las [pruebas de concurrencia](../../tests/Feature/Compliance/MarkdownDocumentTest.php) detectaron que se aceptaba un adjunto sin versión de partida. Tras el cambio se vuelve a comprobar la versión al confirmar el archivo. Si ya cambió, la carga nunca concede nuevos permisos de lectura. |
+| Edición de escritorio | Los [recorridos de documentos](../../tests/browser/ciclo-markdown.spec.ts) y [evidencias](../../tests/browser/ciclo-cumplimiento.spec.ts) reprodujeron la pérdida de la fecha al buscar lectores, el guardado fuera del área visible y el final del menú oculto. Las pruebas cubren la creación visual y la carga de adjuntos. |
+| Tabla y distribución | Se comprueban la [edición de celdas y pegado](../../tests/frontend/markdown.test.ts), la [composición de las copias](../../tests/Unit/DocumentExportTest.php) y las descargas desde otra cuenta. Una exportación local de ejemplo produjo un DOCX con una tabla de doce celdas y un PDF de una página con encabezado, estado y vigencia. |
+| Pendientes de lectura | El escenario con doce cuentas y seis publicaciones ejecutaba 187 consultas SQL. La [prueba por lotes](../../tests/Feature/Compliance/DocumentLibraryTest.php) exige menos de 40 y contrasta los plazos con los permisos individuales. Se vuelve a resolver el acceso en cada petición y al descargar o confirmar. |
+
+Se usaron pruebas de regresión para el código inicial que ya estaba escrito antes de cerrar los criterios del editor visual. Para los ajustes posteriores se actualizó la especificación y se reprodujeron los fallos antes de corregirlos. Las pruebas de rendimiento delimitan el número de consultas de la biblioteca en datos sintéticos. La capacidad con volúmenes y usuarios de producción queda por medir.

@@ -111,3 +111,18 @@ Se ampliaron los recorridos con cuentas sintéticas en proyectos de prueba. Las 
 | OWASP A01 y A07, ATT&CK T1078 y T1098, CIS 5 y 6 | [Administración](../../tests/browser/ciclo-administracion.spec.ts) comprueba concesión, verificación, revisión y revocación por baja. [Cumplimiento](../../tests/browser/ciclo-cumplimiento.spec.ts) separa a quien presenta de quien aprueba y vuelve a comprobarlo después de corregir la versión. |
 | OWASP A01 y A08, ATT&CK T1565, CIS 3 y 16 | [Paquetes](../../tests/Feature/Diligence/QuestionnaireTest.php) limita remitentes y revalida la entrega. [Trabajo diario](../../tests/browser/ciclo-trabajo.spec.ts) comprueba que desactivar un canal no publique el borrador en otro. La URL de un recordatorio selecciona únicamente una entrada compartida ya autorizada. |
 | OWASP A08 y A09, ATT&CK T1565, CIS 8 y 16 | [Bitácora](../../tests/Feature/WorkspaceTest.php) separa historiales con el mismo número y rechaza consultas sin autorización. [Riesgos](../../tests/browser/ciclo-riesgo.spec.ts) comprueba el cierre con respaldo vigente, el voto separado, el bloqueo del acta y su enmienda. [Excel](../../tests/browser/exchange.spec.ts) exige motivo de reversión y muestra el resultado al volver al historial. |
+
+## Biblioteca documental
+
+Revisión local de las funciones 22 y 24. Las referencias siguen la clasificación de la matriz de este proyecto. Los resultados corresponden a los escenarios probados con datos sintéticos.
+
+| Referencias | Evidencia comprobable |
+| --- | --- |
+| OWASP A01 y A07, MITRE ATT&CK T1078, CIS 5 y 6 | [Biblioteca](../../tests/Feature/Compliance/DocumentLibraryTest.php) comprueba afiliación, término del vínculo, exclusión del auditor externo de la difusión general, permisos individuales, vigencia, controles vinculados y revocación durante una exportación. |
+| OWASP A04, A08 y A09, MITRE ATT&CK T1565, CIS 3 y 8 | [Versiones privadas](../../tests/Feature/Compliance/MarkdownDocumentTest.php) verifica el almacenamiento cifrado, la detección de daño y el rechazo de ediciones concurrentes tanto de texto como de adjuntos. Las pruebas de biblioteca verifican que el evento de exportación identifique el formato sin incluir el contenido ni la nota de origen. |
+| OWASP A05 y A08, MITRE ATT&CK T1190, CIS 16 | [Edición](../../tests/frontend/markdown.test.ts), [navegador](../../tests/browser/ciclo-markdown.spec.ts) y [copias](../../tests/Unit/DocumentExportTest.php) cubren marcado no confiable, recursos remotos, conservación de código inerte, tablas anchas y límites de composición. |
+| OWASP A06 y A08, MITRE ATT&CK T1565, CIS 16 | [Transiciones](../../tests/Feature/Compliance/DocumentLibraryTest.php) comprueba intentos de tramitar una versión de trabajo sustituida desde otra sesión, el mantenimiento de la publicación vigente y la conservación del vínculo histórico de una evaluación. |
+
+Se ejecutaron `composer audit --locked` y `npm audit --audit-level=high` en contenedores. Ninguno notificó vulnerabilidades en las dependencias examinadas. Hay que repetir la revisión al cambiar las versiones instaladas.
+
+Quedan pendientes la validación de la custodia de claves y objetos en el entorno de destino, las pruebas con la infraestructura de distribución real y la revisión de las audiencias por el responsable del SGSI. Las copias ya descargadas están fuera del control de revocación de la aplicación. El equipo debe gestionar su circulación y retiro.

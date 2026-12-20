@@ -132,6 +132,10 @@ Compara series con la misma escala, usa marcas y trazos distintos y ofrece una t
 
 ## Patrones
 
+### Edición documental
+
+La [redacción de documentos](gestion-documental.md) empieza en modo visual. Usa una barra con texto para identificar el formato activo y muestra las acciones de tabla al entrar en una celda. Deja la comparación y el código fuente como opciones. Mantén visibles el cierre y el guardado del borrador mientras se recorre el diálogo. Reserva espacio para que el pie deje a la vista los campos enfocados. Distingue en el historial la versión vigente de la última edición.
+
 ### [Matriz de riesgos](http://localhost:8080/diseno#riesgos)
 
 Los marcadores distinguen la exposición inherente, la última evaluación y la proyección. La selección de una celda con el teclado o el puntero cambia solo la proyección. Conserva la fecha y el valor del residual actual. La escala de cinco por cinco y los umbrales son ilustrativos y quedan sujetos al método de evaluación que adopte la organización.

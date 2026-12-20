@@ -1,6 +1,6 @@
 # Flujos de trabajo en escritorio
 
-La revisión cubre los 16 destinos del menú del oficial, el perfil y la búsqueda. Se probaron los recorridos principales en Chromium a 1280 × 720 y la revisión documental también a 1440 × 900. En los módulos de consulta se siguió el registro que origina la información y se comprobó el resultado tras la operación.
+La revisión cubre los 17 destinos del menú del oficial, incluida la biblioteca documental, el perfil y la búsqueda. Se probaron los recorridos principales en Chromium a 1280 × 720 y la revisión documental también a 1440 × 900. En los módulos de consulta se siguió el registro que origina la información y se comprobó el resultado tras la operación.
 
 ## Cómo repetir la revisión
 
@@ -17,6 +17,7 @@ El comando crea un proyecto efímero con base de datos, credenciales, compilaci�
 | Inventario | Crear proveedor y contrato, buscar por proveedor, cancelar el término con Escape y confirmarlo con una fecha pasada. El contrato finalizado se puede consultar con sus dependencias. El día de término está incluido en la vigencia. También se comprueba que cambiar de sociedad borre el servicio incompatible y que el recorrido desde un proceso identifique la integración, el servicio y el cliente. |
 | Controles | Crear alcance, decidir aplicabilidad, solicitar respaldo, verificar el control y editar la obligación legal con la versión aprobada. Cambiar el respaldo conserva el texto de la obligación y su vigencia. También se prueba la correspondencia ISO–CIS y el registro de un resultado por activo. |
 | Evidencias | Solicitar prórroga, resolverla, presentar, observar, corregir y aprobar. Cada versión requiere una decisión nueva. En otro recorrido, una segunda cuenta observa y aprueba con la segregación predeterminada. Para documentos se prueba revisión, corrección, publicación, lectura y retiro. El plazo se mantiene al buscar lectores. |
+| Biblioteca | [Crear una ficha](../gestion-documental.md), dar formato sin sintaxis, insertar o pegar una tabla, comparar, publicar y descargar Word y PDF desde otra cuenta. Volver a editar mantiene disponible la versión vigente. El guardado sigue visible al buscar lectores. El acceso a la biblioteca y el retorno a solicitudes cambian la opción activa sin ocultar Bitácora a 1280 × 720. |
 | Riesgos | Evaluar, corregir fechas incompatibles y pedir una excepción. El foco vuelve a la decisión pendiente y se comprueba su vigencia tras el voto. La aceptación deja trazabilidad del riesgo. |
 | Acciones | Crear desde un hallazgo, adjuntar una evidencia en el avance y seleccionarla otra vez al 100 %. La pantalla identifica la evidencia ya vinculada y explica lo necesario para cerrar. |
 | Incidentes | Registrar el incidente de un servicio, documentar seguimiento, pasar a cerrado y encontrarlo tras actualizar el listado. |
@@ -35,6 +36,6 @@ El comando crea un proyecto efímero con base de datos, credenciales, compilaci�
 
 - [Panel, contratos, comunicaciones y bitácora](../../tests/browser/ciclo-trabajo.spec.ts), [avisos y perfil](../../tests/browser/personal.spec.ts), [búsqueda y permisos](../../tests/browser/audit-navigation.spec.ts) e [inventario y matriz RACI](../../tests/browser/workspace.spec.ts).
 - [Organización, perfil y accesos](../../tests/browser/ciclo-administracion.spec.ts), [entregas a terceros](../../tests/browser/audit-delivery.spec.ts) y [cargas y reversión](../../tests/browser/exchange.spec.ts).
-- [Aplicabilidad, control, evidencia y documentos](../../tests/browser/ciclo-cumplimiento.spec.ts), [riesgos, comité, acciones, incidentes y auditorías](../../tests/browser/ciclo-riesgo.spec.ts) y [comprobaciones de permisos](seguridad.md).
+- [Editor visual, tablas y biblioteca](../../tests/browser/ciclo-markdown.spec.ts), [aplicabilidad, control, evidencia y documentos](../../tests/browser/ciclo-cumplimiento.spec.ts), [riesgos, comité, acciones, incidentes y auditorías](../../tests/browser/ciclo-riesgo.spec.ts) y [comprobaciones de permisos](seguridad.md).
 
 Los recorridos cubren estados representativos y recuperación de errores. No abarcan todas las combinaciones de perfiles, vencimientos o datos históricos. Una prueba de evidencia utiliza la excepción de autoaprobación en una sociedad ficticia y otra conserva la separación de funciones. El cierre de la acción también usa una sociedad aislada con la excepción. Quedan pendientes pruebas con usuarios finales, otros navegadores y lectores de pantalla reales.
