@@ -2,8 +2,8 @@
 
 ## 1. Fuentes y catálogo
 
-- [ ] 1.1 Extraer las dos fuentes locales con referencia de página, comprobar las 30 cláusulas y los 93 pares y documentar el procedimiento.
-- [ ] 1.2 Incorporar migración y comando de validación y carga. Probar integridad, denegación de conflictos e idempotencia con Pest y documentar límites.
+- [x] 1.1 Extraer las dos fuentes locales con referencia de página, comprobar las 30 cláusulas y los 93 pares y documentar el procedimiento.
+- [x] 1.2 Incorporar migración y comando de validación y carga. Probar integridad, denegación de conflictos e idempotencia con Pest y documentar límites.
 
 ## 2. Consulta autorizada
 
