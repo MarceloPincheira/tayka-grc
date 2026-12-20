@@ -1,22 +1,25 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useForm, usePage } from '@inertiajs/vue3'
+import { useForm } from '@inertiajs/vue3'
 import TButton from '../../Design/TButton.vue'
-import TField from '../../Design/TField.vue'
+import { BookOpen, Plus } from 'lucide-vue-next'
+import CatalogEditor from './CatalogEditor.vue'
 import TStatus from '../../Design/TStatus.vue'
 import SelectEntry from './SelectEntry.vue'
-import { interval, nameOf, period, type Assignment, type Catalog, type Directory } from './organization'
+import { catalogs, interval, nameOf, period, type Assignment, type Catalog, type Directory } from './organization'
 
 const props = defineProps<{ data: Directory }>()
-const kinds: Record<Catalog, string> = { areas: 'Área', positions: 'Cargo', functions: 'Función' }
-const requested = new URL(usePage().url, 'https://tayka.local').searchParams.get('catalog')
-const initial: Catalog = requested === 'positions' ? 'positions' : 'areas'
-const entry = useForm<{ type: Catalog; name: string }>({ type: initial, name: '' })
+const emit = defineEmits<{ manage: [] }>()
+const creating = ref<Catalog>()
+function selectNew(id: number) {
+    if (creating.value) form[catalogs[creating.value].key] = id
+}
 const form = useForm({
     company_id: null as number | null, area_id: null as number | null, position_id: null as number | null,
     function_id: null as number | null, person_id: null as number | null, replaces_id: null as number | null,
     starts_at: '', ends_at: '',
 })
+const selectedFunction = computed(() => props.data.catalogs.functions.find(item => item.id === form.function_id))
 const scope = ref<number | null>(null)
 const closing = ref<number>()
 const finish = useForm({})
@@ -37,28 +40,26 @@ function replace(item: Assignment) {
 
 <template>
     <div class="grid gap-5">
-        <section class="ds-panel">
-            <h2 class="ds-title">Catálogos del grupo</h2>
-            <form class="mt-4 grid items-end gap-5 md:grid-cols-[1fr_2fr_auto]"
-                @submit.prevent="entry.post('/organizacion/catalogos', { onSuccess: () => entry.reset('name'), preserveScroll: true })">
-                <label class="grid gap-1.5 font-medium">Catálogo
-                    <select v-model="entry.type" class="ds-input"><option v-for="(name, key) in kinds" :key="key" :value="key">{{ name }}</option></select>
-                </label>
-                <TField v-model="entry.name" label="Nombre" required maxlength="255" :error="entry.errors.name" />
-                <TButton type="submit" :loading="entry.processing">Añadir al catálogo</TButton>
-            </form>
-            <p class="mt-3 text-xs text-muted">{{ data.catalogs[entry.type].map(item => item.name).join(' · ') || 'Aún no hay registros en este catálogo.' }}</p>
-        </section>
         <form ref="panel" class="ds-panel grid gap-5" @submit.prevent="form.post('/organizacion/asignaciones', { onSuccess: () => form.reset() })">
             <header>
-                <h2 class="ds-title">{{ previous ? 'Sustituir a ' + nameOf(data.people, previous.person_id) : 'Asignar titular' }}</h2>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="ds-title">{{ previous ? 'Sustituir a ' + nameOf(data.people, previous.person_id) : 'Asignar titular' }}</h2>
+                    <TButton variant="secondary" size="sm" @click="emit('manage')"><template #icon><BookOpen /></template>Gestionar catálogos</TButton>
+                </div>
                 <p class="ds-description">La empresa indica dónde se ejerce el cargo. El titular puede trabajar para varias sociedades del grupo, incluso sin empresa contratante registrada.</p>
             </header>
             <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
                 <SelectEntry v-model="form.company_id" label="Empresa" :options="data.companies" :disabled="!!previous" />
-                <SelectEntry v-model="form.area_id" label="Área" :options="data.catalogs.areas" :disabled="!!previous" />
-                <SelectEntry v-model="form.position_id" label="Cargo" :options="data.catalogs.positions" :disabled="!!previous" />
-                <SelectEntry v-model="form.function_id" label="Función" :options="data.catalogs.functions" :disabled="!!previous" />
+                <div v-for="(meta, kind) in catalogs" :key="kind" class="grid min-w-0 content-start gap-1">
+                    <SelectEntry v-model="form[meta.key]" :label="meta.singular" :options="data.catalogs[kind]" :disabled="!!previous" />
+                    <TButton v-if="!previous" variant="ghost" size="sm" class="justify-self-start" @click="creating = kind">
+                        <template #icon><Plus /></template>{{ meta.create }}
+                    </TButton>
+                </div>
+                <div v-if="selectedFunction" class="col-span-full rounded-xl bg-soft px-4 py-3" aria-live="polite">
+                    <strong class="text-sm">Descripción de la función</strong>
+                    <p class="mt-1 text-sm leading-6 whitespace-pre-line text-muted wrap-anywhere">{{ selectedFunction.description || 'Sin descripción' }}</p>
+                </div>
                 <SelectEntry v-model="form.person_id" label="Persona" :options="data.people.filter(p => !p.terminated_at && p.id !== previous?.person_id)" />
                 <label class="grid gap-1.5 font-medium">Inicio UTC · por defecto ahora<input v-model="form.starts_at" class="ds-input w-full min-w-0 font-normal" type="datetime-local"></label>
                 <label class="grid gap-1.5 font-medium">Fin UTC · opcional<input v-model="form.ends_at" class="ds-input w-full min-w-0 font-normal" type="datetime-local"></label>
@@ -68,6 +69,7 @@ function replace(item: Assignment) {
                 <TButton v-if="previous" variant="secondary" @click="form.reset()">Cancelar</TButton>
             </div>
         </form>
+        <CatalogEditor v-if="creating" :kind="creating" @saved="selectNew" @close="creating = undefined" />
         <section class="ds-panel">
             <header class="mb-3 flex flex-wrap items-center justify-between gap-3">
                 <h2 class="ds-title">Historial de asignaciones</h2>

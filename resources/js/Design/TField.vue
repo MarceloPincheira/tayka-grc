@@ -11,7 +11,7 @@ const props = withDefaults(defineProps<{
     error?: string
     hint?: string
     placeholder?: string
-    type?: 'text' | 'email' | 'password'
+    type?: 'text' | 'search' | 'email' | 'password'
     required?: boolean
     disabled?: boolean
 }>(), { type: 'text' })

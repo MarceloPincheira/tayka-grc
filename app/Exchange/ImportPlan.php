@@ -26,7 +26,7 @@ final class ImportPlan
         $actions = DB::table('actions')->where('company_id', $company)->orderBy('id')
             ->when($lock, fn ($query) => $query->lockForUpdate())
             ->get(['id', 'name', 'corporate_code', 'owner_position_id', 'due_on', 'progress'])->keyBy('id');
-        $positions = Position::options()->pluck('name', 'id')->all();
+        $positions = Position::query()->orderBy('id')->when($lock, fn ($query) => $query->sharedLock())->pluck('name', 'id')->all();
         $byName = array_flip($positions);
         $codes = [];
         $names = [];
@@ -140,7 +140,11 @@ final class ImportPlan
         }
         unset($row);
 
-        return ['rows' => $rows, 'revision' => hash('sha256', json_encode($rows, JSON_THROW_ON_ERROR))];
+        // El mismo nombre podría pasar a designar otro cargo después de la previsualización.
+        $used = array_column(array_column($rows, 'fields'), 'owner_position');
+        $resolved = array_intersect_key($byName, array_flip($used));
+
+        return ['rows' => $rows, 'revision' => hash('sha256', json_encode([$rows, $resolved], JSON_THROW_ON_ERROR))];
     }
 
     private function invalid(array $fields, array $positions): ?string

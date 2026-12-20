@@ -161,6 +161,15 @@ it('corrige el nombre de cargo, revalida el catálogo y sustituye una asignació
     $this->assertDatabaseHas('actions', ['owner_id' => null, 'owner_position_id' => $this->position]);
 });
 
+it('impide aplicar una vista previa cuando otro cargo hereda el mismo nombre', function () {
+    $batch = loadActions([['Revisión del portal', 'OSI', 'REV', '', '2027-05-01']], exchangeTemplate());
+    $apply = ['rows' => [2], 'changes' => [], 'revision' => actionPreview($batch)['revision']];
+    $this->patch("/organizacion/catalogos/positions/$this->position", ['name' => 'Dirección de seguridad', 'revision' => 1])->assertValid();
+    $this->post('/organizacion/catalogos', ['type' => 'positions', 'name' => 'OSI'])->assertValid();
+    $this->postJson("/intercambio/cargas/$batch/aplicar", $apply)->assertInvalid('revision');
+    $this->assertDatabaseCount('actions', 0);
+});
+
 it('revalida empresa, persona y permiso de origen tras solicitar el Excel y antes de servirlo', function () {
     $reader = User::factory()->create();
     $url = "/intercambio/empresas/$this->company/exportar/actions";

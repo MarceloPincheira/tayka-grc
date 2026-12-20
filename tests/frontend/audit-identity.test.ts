@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { grantStatus, instant, period } from '../../resources/js/Pages/Identity/organization'
+import { catalogFromQuery, filterCatalog, grantStatus, instant, period } from '../../resources/js/Pages/Identity/organization'
 
 const start = '2026-11-10 12:00:00+00'
 const end = '2026-11-10 14:00:00+00'
@@ -21,5 +21,25 @@ describe('Vigencia de asignaciones y accesos', () => {
         expect(grantStatus({ ...grant, inventory_type: null }, instant(start))).toBe('ambiguous')
         expect(grantStatus({ ...grant, company_id: null }, instant(start))).toBe('ambiguous')
         expect(grantStatus({ ...grant, resource: 'tecnico', action: 'remove', ends_at: null })).toBe('removed')
+    })
+})
+
+describe('Catálogos del grupo', () => {
+    it('busca por nombre y por descripción ignorando acentos, espacios exteriores y mayúsculas', () => {
+        const entries = [
+            { id: 1, name: 'Auditoría', description: null, revision: 1 },
+            { id: 2, name: 'Dirección', description: 'Revisión mensual', revision: 2 },
+        ]
+        expect(filterCatalog(entries, ' AUDITORIA ')).toEqual([entries[0]])
+        expect(filterCatalog(entries, 'revision')).toEqual([entries[1]])
+        expect(filterCatalog(entries, '  ')).toEqual(entries)
+        expect(filterCatalog(entries, 'null')).toEqual([])
+    })
+
+    it('solo abre catálogos conocidos', () => {
+        expect(catalogFromQuery('positions')).toBe('positions')
+        expect(catalogFromQuery('functions')).toBe('functions')
+        expect(catalogFromQuery('users')).toBe('areas')
+        expect(catalogFromQuery(null)).toBe('areas')
     })
 })

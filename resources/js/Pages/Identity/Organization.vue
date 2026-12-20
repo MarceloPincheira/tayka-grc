@@ -1,31 +1,48 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Head, Link, useForm, usePage } from '@inertiajs/vue3'
-import { Building2, CalendarClock, ClipboardList, GitFork, KeyRound, ListChecks, Plus, Users } from 'lucide-vue-next'
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3'
+import { BookOpen, Building2, CalendarClock, ClipboardList, GitFork, KeyRound, ListChecks, Plus, Users } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
 import TStatus from '../../Design/TStatus.vue'
 import SelectEntry from './SelectEntry.vue'
 import Profiles from './Profiles.vue'
+import OrganizationCatalogs from './OrganizationCatalogs.vue'
 import Assignments from './Assignments.vue'
 import Activities from './Activities.vue'
 import Duties from './Duties.vue'
-import { nameOf, type Directory } from './organization'
+import { catalogFromQuery, nameOf, type Directory } from './organization'
 
 const data = defineProps<Directory>()
-const requested = new URL(usePage().url, 'https://tayka.local').searchParams.get('tab')
-const tab = ref(requested === 'empresas' ? 'Empresas' : requested === 'asignaciones' && data.functional ? 'Asignaciones' : 'Personas')
+const page = usePage()
+const params = new URL(page.url, 'https://tayka.local').searchParams
+const catalog = ref(catalogFromQuery(params.get('catalog')))
 const needsReview = computed(() => data.pending.length + data.vacancies.length)
 const sections = computed(() => [
-    { label: 'Personas', icon: Users },
-    { label: 'Empresas', icon: Building2 },
+    { key: 'personas', label: 'Personas', icon: Users },
+    { key: 'empresas', label: 'Empresas', icon: Building2 },
     ...(data.functional ? [
-        { label: 'Asignaciones', icon: GitFork },
-        { label: 'Matriz RACI', icon: ClipboardList },
-        { label: 'Guardias', icon: CalendarClock },
-        { label: 'Reasignación', icon: ListChecks },
+        { key: 'catalogos', label: 'Catálogos', icon: BookOpen },
+        { key: 'asignaciones', label: 'Asignaciones', icon: GitFork },
+        { key: 'raci', label: 'Matriz RACI', icon: ClipboardList },
+        { key: 'guardias', label: 'Guardias', icon: CalendarClock },
+        { key: 'reasignacion', label: 'Reasignación', icon: ListChecks },
     ] : []),
 ])
+const requested = params.get('tab') === 'asignaciones' && params.has('catalog') ? 'catalogos' : params.get('tab')
+const tab = ref(sections.value.find(item => item.key === requested)?.label ?? 'Personas')
+function openSection(label: string, kind = catalog.value) {
+    const section = sections.value.find(item => item.label === label)
+    if (!section) return
+    tab.value = label
+    catalog.value = kind
+    const url = new URL(page.url, 'https://tayka.local')
+    url.searchParams.set('tab', section.key)
+    if (section.key === 'catalogos') url.searchParams.set('catalog', kind)
+    else url.searchParams.delete('catalog')
+    const path = url.pathname + url.search
+    if (page.url !== path) router.replace({ url: path, preserveScroll: true, preserveState: true })
+}
 const company = useForm({ name: '', country: '' })
 const person = useForm({ name: '', contact: '', company_id: null as number | null })
 const showForm = ref(false)
@@ -56,7 +73,7 @@ function createPerson() {
         <button v-for="section in sections" :key="section.label" :aria-current="tab === section.label ? 'page' : undefined"
             class="flex items-center gap-2 border-b-2 py-2.5 text-sm font-semibold"
             :class="tab === section.label ? 'border-brand text-brand' : 'border-transparent text-muted hover:text-ink'"
-            @click="tab = section.label">
+            @click="openSection(section.label)">
             <component :is="section.icon" :size="16" aria-hidden="true" />{{ section.label }}
             <span v-if="section.label === 'Reasignación' && needsReview" class="rounded-full bg-warning-soft px-2 text-warning">{{ needsReview }}</span>
         </button>
@@ -109,7 +126,8 @@ function createPerson() {
             </ul>
         </section>
     </div>
-    <Assignments v-else-if="tab === 'Asignaciones'" :data="data" />
+    <OrganizationCatalogs v-else-if="tab === 'Catálogos'" :data="data" :kind="catalog" @select="openSection('Catálogos', $event)" />
+    <Assignments v-else-if="tab === 'Asignaciones'" :data="data" @manage="openSection('Catálogos')" />
     <Activities v-else-if="tab === 'Matriz RACI'" :data="data" />
     <Duties v-else-if="tab === 'Guardias'" :data="data" />
     <section v-else class="ds-panel">
@@ -122,7 +140,7 @@ function createPerson() {
                     <TStatus tone="warning">Sin titular</TStatus>
                 </li>
             </ul>
-            <TButton variant="secondary" size="sm" @click="tab='Asignaciones'">Gestionar asignaciones</TButton>
+            <TButton variant="secondary" size="sm" @click="openSection('Asignaciones')">Gestionar asignaciones</TButton>
         </div>
         <h2 v-if="pending.length || !needsReview" class="ds-title">Responsabilidades por reasignar</h2>
         <p v-if="pending.length" class="ds-description mb-4">Usa el identificador de cada registro para revisar la responsabilidad en su módulo de origen.</p>
@@ -131,8 +149,8 @@ function createPerson() {
             <li v-for="item in pending" :key="item.kind + item.id" class="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div><p class="ds-label">{{ item.kind }} #{{ item.id }}</p><strong>{{ item.name }}</strong></div>
                 <p class="text-muted">{{ item.owner_id ? nameOf(users, item.owner_id) : 'Cargo pendiente' }} <span v-if="item.due_on">· {{ item.due_on }}</span></p>
-                <TButton v-if="item.kind.startsWith('RACI')" size="sm" variant="secondary" @click="tab='Matriz RACI'">Ir a la matriz</TButton>
-                <TButton v-if="item.kind.startsWith('Guardia')" size="sm" variant="secondary" @click="tab='Guardias'">Ir a guardias</TButton>
+                <TButton v-if="item.kind.startsWith('RACI')" size="sm" variant="secondary" @click="openSection('Matriz RACI')">Ir a la matriz</TButton>
+                <TButton v-if="item.kind.startsWith('Guardia')" size="sm" variant="secondary" @click="openSection('Guardias')">Ir a guardias</TButton>
             </li>
         </ul>
     </section>

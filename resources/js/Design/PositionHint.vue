@@ -18,7 +18,7 @@ const vacant = computed(() => !!props.companyId && !!props.positionId
     <div v-if="!positions.length || vacant" role="status" class="grid gap-1 rounded-lg bg-soft p-3 text-sm font-normal text-muted">
         <template v-if="!positions.length">
             <p>El catálogo de cargos está vacío.</p>
-            <Link v-if="officer" href="/organizacion?tab=asignaciones&catalog=positions" class="font-semibold text-brand underline">Crear cargo en Organización</Link>
+            <Link v-if="officer" href="/organizacion?tab=catalogos&catalog=positions" class="font-semibold text-brand underline">Crear cargo en Organización</Link>
             <p v-else>Solicita al oficial de seguridad que registre el cargo en Organización.</p>
         </template>
         <template v-else>

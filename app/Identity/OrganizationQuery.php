@@ -29,8 +29,8 @@ final class OrganizationQuery
         if (! $functional) {
             return $data;
         }
-        foreach (['areas', 'positions', 'functions'] as $table) {
-            $data['catalogs'][$table] = DB::table($table)->orderBy('name')->get();
+        foreach (CatalogEntry::TYPES as $type) {
+            $data['catalogs'][$type] = CatalogEntry::forType($type)->orderBy('name')->get(['id', 'name', 'description', 'revision']);
         }
         foreach (['assets', 'clients', 'suppliers', 'services'] as $table) {
             $fields = in_array($table, ['assets', 'services'], true) ? ['id', 'name', 'company_id'] : ['id', 'name'];
