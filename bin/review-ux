@@ -31,4 +31,5 @@ docker compose run --rm -T node npm run build
 ux_compose up -d --wait test-web || { ux_compose logs test-web; exit 1; }
 ux_compose run --rm -T -e WORKSPACE_UX=1 browser npm run e2e -- ux-review.spec \
     --output=storage/framework/testing/ux-review --workers=1 --reporter=list
-echo "Capturas de revisión en storage/framework/testing/ux-review"
+docker compose run --rm -T node node tests/browser/ux-gallery.mjs
+echo "Galería local en storage/framework/testing/ux-review/index.html"

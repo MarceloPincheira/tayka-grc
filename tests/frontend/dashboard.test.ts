@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { controlLink } from '../../resources/js/Pages/Workspace/types'
+import { controlLink, searchText } from '../../resources/js/Pages/Workspace/types'
 
 describe('Detalle de cobertura', () => {
     it('conserva fecha de corte, país, empresa y alcance del panel, sin parámetros ajenos al control', () => {
@@ -9,5 +9,12 @@ describe('Detalle de cobertura', () => {
 
     it('omite filtros vacíos y trata la puntuación como texto', () => {
         expect(controlLink(7, { company: null, scope: '', country: 'A&B' })).toBe('/controles?control_id=7&country=A%26B')
+    })
+})
+
+describe('Búsqueda en inventario y comunicaciones', () => {
+    it('ignora acentos, espacios exteriores y diferencias de mayúsculas', () => {
+        expect(searchText('   APLICACIÓN #14 · Área TI ')).toBe('aplicacion #14 · area ti')
+        expect(searchText('   ')).toBe('')
     })
 })

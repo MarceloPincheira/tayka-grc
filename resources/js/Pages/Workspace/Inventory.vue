@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, nextTick } from 'vue'
-import { Link, router, useForm } from '@inertiajs/vue3'
-import { CirclePlus, GitFork, ArrowRight, ChevronRight, X } from 'lucide-vue-next'
+import { router, useForm, usePage } from '@inertiajs/vue3'
+import { CirclePlus, GitFork, ArrowRight, ChevronRight, Search, X } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TField from '../../Design/TField.vue'
 import PositionHint from '../../Design/PositionHint.vue'
 import PageTitle from './PageTitle.vue'
-import { calendarDate, lookup, type Company } from './types'
+import { calendarDate, lookup, searchText, type Company } from './types'
 
 type Named={id:number;name:string}
 type InventoryItem=Named & Record<string,string|number> & {evidence_ids?: number[]}
@@ -26,7 +26,17 @@ const fields:Record<string,string[]>={
     contracts:['company_id','supplier_id','service','service_id','owner_position_id','criticality','starts_on','ends_on','evaluation','document_version_id'],
     integrations:['company_id','client_id','service_id','api','environment','data','operations','permissions'],dependencias:['source','target','reason']
 }
-const tab=ref(props.origin?.split(':')[0] ?? 'assets')
+const initial = new URL(usePage().url, window.location.origin).searchParams.get('tab') ?? ''
+const tab = ref(props.origin?.split(':')[0] ?? (Object.hasOwn(types, initial) ? initial : 'assets'))
+const search = ref('')
+const company = ref('')
+const hasCompany = computed(() => fields[tab.value].includes('company_id'))
+const addTitle: Record<string,string> = {
+    assets:'Nuevo activo', services:'Nuevo servicio', processes:'Nuevo proceso', suppliers:'Nuevo proveedor',
+    contracts:'Nuevo contrato', clients:'Nuevo cliente', integrations:'Nueva integración', dependencias:'Vincular registros',
+}
+const formTitle = ref<HTMLElement>()
+const listTitle = ref<HTMLElement>()
 const impactTitle=ref<HTMLElement>()
 const closing=ref<number>()
 const assigning=ref<number>()
@@ -90,7 +100,27 @@ function available(field:string){
     if(['service_id','document_version_id'].includes(field))return entries.filter(row=>Number((row as Named & {company_id:number}).company_id)===Number(form.fields.company_id))
     return entries
 }
+function openCategory(key: string) {
+    if (key === tab.value && !props.origin) return
+    switchTab(key)
+    router.replace({
+        url: '/inventario?tab=' + key, preserveState: true, preserveScroll: true,
+        props: current => ({ ...current, origin: null, impact: [], success: null, errors: {} }),
+    })
+}
+async function toggleForm() {
+    active.value = !active.value
+    closing.value = assigning.value = attaching.value = undefined
+    form.resetAndClearErrors()
+    if (active.value && company.value && props.manageable.includes(Number(company.value))) {
+        form.fields.company_id = company.value
+    }
+    await nextTick()
+    const target = active.value ? formTitle : listTitle
+    target.value?.focus()
+}
 function switchTab(key:string){
+    search.value = company.value = ''
     closing.value=assigning.value=attaching.value=undefined
     tab.value=key
     active.value=false
@@ -99,7 +129,11 @@ function switchTab(key:string){
 }
 function save(){
     form.transform(data=>Object.fromEntries(fields[tab.value].map(k=>[k,data.fields[k]||null]))).post('/inventario/'+tab.value,{
-        preserveScroll:true,onSuccess:()=>switchTab(tab.value)
+        preserveScroll:true,onSuccess:async()=>{
+            switchTab(tab.value)
+            await nextTick()
+            listTitle.value?.focus({preventScroll:true})
+        }
     })
 }
 function nodeName(key:string){
@@ -125,20 +159,38 @@ function explore(key:string){
     }})
 }
 const heading=(type:string,row:InventoryItem)=>type==='contracts'?row.service:type==='integrations'?row.api:row.name
+const positionsById = computed(() => new Map(props.positions.map(p => [p.id, p.name])))
+const companyById = computed(() => new Map(props.companies.map(c => [c.id, c.name])))
+const term = computed(() => searchText(search.value))
+const entries = computed(() => props.rows[tab.value] ?? [])
+const matchingRows = computed(() => entries.value.filter(row => {
+    if (company.value && Number(company.value) !== row.company_id) return false
+    return !term.value || searchText([heading(tab.value,row), '#' + row.id, companyById.value.get(Number(row.company_id)),
+        positionsById.value.get(Number(row.owner_position_id)), positionsById.value.get(Number(row.custodian_position_id)),
+        row.criticality, row.environment, row.kind].join(' ')).includes(term.value)
+}))
+const matchingEdges = computed(() => props.edges.filter(edge => !term.value ||
+    searchText([nodeName(edge.source), nodeName(edge.target), edge.reason].join(' ')).includes(term.value)))
+const total = computed(() => tab.value === 'dependencias' ? props.edges.length : entries.value.length)
+const count = computed(() => tab.value === 'dependencias' ? matchingEdges.value.length : matchingRows.value.length)
+const dimension = computed(() => tab.value === 'contracts' ? 'Estado' : tab.value === 'integrations' ? 'Entorno' : tab.value === 'assets' ? 'Criticidad' : '')
+const columns = computed(() => !hasCompany.value ? '' : dimension.value
+    ? 'md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,.8fr)]'
+    : 'md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]')
 </script>
 <template>
 <PageTitle title="Inventario" description="Activos, relaciones comerciales y dependencias del grupo.">
-    <TButton v-if="canCreate" @click="active=!active" :variant="active?'secondary':'primary'">
-        <template #icon><X v-if="active"/><CirclePlus v-else/></template>{{ active?'Cancelar':'Nuevo registro' }}
+    <TButton v-if="canCreate && !active" @click="toggleForm">
+        <template #icon><CirclePlus/></template>Nuevo registro
     </TButton>
 </PageTitle>
-<div class="flex flex-wrap gap-2 pb-5">
-    <button v-for="(label,key) in types" :key="key" @click="switchTab(String(key))" :aria-pressed="tab===key"
-        class="rounded-lg border border-line bg-white px-3 py-2 font-medium text-muted hover:border-brand aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-white">{{ label }}</button>
-</div>
+<nav aria-label="Categorías del inventario" class="mb-5 flex flex-wrap gap-x-5 border-b border-line">
+    <button v-for="(label,key) in types" :key="key" :disabled="form.processing" @click="openCategory(String(key))" :aria-pressed="tab===key"
+        class="border-b-2 border-transparent py-3 font-semibold text-muted hover:text-ink aria-pressed:border-brand aria-pressed:text-brand">{{ label }}</button>
+</nav>
 <div class="grid min-w-0 gap-5 wrap-anywhere">
-    <form v-if="active && canCreate" class="ds-panel" @submit.prevent="save">
-        <h2 class="ds-title mb-4">{{ types[tab] }}</h2>
+    <form v-if="active && canCreate" class="ds-panel" @submit.prevent="save" @keydown.esc="!form.processing && toggleForm()">
+        <h2 ref="formTitle" tabindex="-1" class="ds-title mb-4 focus:outline-none">{{ addTitle[tab] }}</h2>
         <p v-if="tab==='dependencias'" class="ds-description mb-4">Elige dos registros que puedas administrar y explica por qué están relacionados. El recorrido funciona en ambas direcciones.</p>
         <p v-if="tab==='contracts' && !rows.suppliers.length" class="ds-description mb-4">Necesitas un proveedor registrado para el grupo. Solicita el alta al responsable de inventario del grupo.</p>
         <p v-if="tab==='integrations' && (!rows.clients.length || !rows.services.length)" class="ds-description mb-4">Registra un cliente del grupo y un servicio de la empresa para crear la integración.</p>
@@ -160,10 +212,13 @@ const heading=(type:string,row:InventoryItem)=>type==='contracts'?row.service:ty
                 <TField v-else v-model="form.fields[k]" :label="names[k]" :error="(form.errors as Record<string, string>)[k]" required/>
             </template>
         </div>
-        <TButton type="submit" class="mt-5" :disabled="missingPositions" :loading="form.processing">Guardar registro</TButton>
+        <div class="mt-5 flex gap-3">
+            <TButton type="submit" :disabled="missingPositions" :loading="form.processing">Guardar registro</TButton>
+            <TButton variant="ghost" :disabled="form.processing" @click="toggleForm">Cancelar</TButton>
+        </div>
     </form>
-    <section v-if="origin" class="ds-panel">
-        <div class="flex justify-between gap-2"><h2 ref="impactTitle" tabindex="-1" class="ds-title wrap-anywhere">Impacto y relaciones · {{ nodeName(origin) }}</h2><Link href="/inventario" aria-label="Cerrar recorrido"><X :size="18"/></Link></div>
+    <section v-else-if="origin" class="ds-panel">
+        <div class="flex justify-between gap-2"><h2 ref="impactTitle" tabindex="-1" class="ds-title wrap-anywhere">Impacto y relaciones · {{ nodeName(origin) }}</h2><button type="button" class="flex size-10 shrink-0 items-center justify-center rounded-lg text-brand hover:bg-soft" aria-label="Cerrar recorrido" @click="openCategory(tab)"><X :size="18"/></button></div>
         <p v-if="owner(origin)" class="mt-2 text-muted wrap-anywhere">{{ owner(origin) }}</p>
         <p v-if="!impact.length" class="ds-description">Este registro aún no tiene relaciones visibles.</p>
         <button class="block w-full border-b border-line py-3 text-left wrap-anywhere" v-for="item in impact" :key="item.key" @click="explore(item.key)">
@@ -171,11 +226,32 @@ const heading=(type:string,row:InventoryItem)=>type==='contracts'?row.service:ty
             <span v-if="owner(item.key)" class="text-sm text-muted">{{ owner(item.key) }}</span>
         </button>
     </section>
-    <section class="ds-panel">
-        <h2 class="ds-title mb-4">{{ types[tab] }} <span class="text-muted">· {{ tab==='dependencias'?edges.length:rows[tab].length }}</span></h2>
-        <template v-if="tab==='dependencias'">
+    <section v-if="!active" class="ds-panel">
+        <div class="mb-4 flex flex-wrap items-center gap-3">
+            <h2 ref="listTitle" tabindex="-1" class="ds-title mr-auto focus:outline-none">{{ types[tab] }}
+                <span role="status" class="text-sm font-medium text-muted">· {{ count }}{{ count!==total ? ' de '+total : '' }}</span>
+            </h2>
+            <template v-if="total">
+                <label class="relative w-full sm:w-72">
+                    <span class="sr-only">Buscar en {{ types[tab] }}</span>
+                    <Search class="absolute top-3.5 left-3 text-muted" :size="16" aria-hidden="true"/>
+                    <input type="search" class="ds-input w-full pl-9" v-model="search"
+                        :placeholder="tab==='dependencias'?'Origen, destino o motivo':fields[tab].includes('owner_position_id')?'Nombre, número o cargo':'Nombre o número'"/>
+                </label>
+                <label v-if="hasCompany && companies.length > 1" class="w-full sm:w-56">
+                    <span class="sr-only">Filtrar por empresa</span>
+                    <select v-model="company" class="ds-input w-full">
+                        <option value="">Todas las empresas</option>
+                        <option v-for="c in companies" :key="c.id" :value="String(c.id)">{{ c.name }}</option>
+                    </select>
+                </label>
+                <TButton v-if="term || company" size="sm" variant="ghost" @click="search=company=''">Limpiar filtros</TButton>
+            </template>
+        </div>
+        <p v-if="total && !count" class="border-t border-line py-6 text-center text-muted">Sin coincidencias. Cambia la búsqueda o limpia los filtros.</p>
+        <template v-else-if="tab==='dependencias'">
             <p v-if="!edges.length" class="ds-description">Vincula los registros para conocer los servicios y procesos afectados.</p>
-            <div class="flex flex-wrap items-center gap-3 border-t border-line py-4 wrap-anywhere" v-for="(edge,i) in edges" :key="i">
+            <div class="flex flex-wrap items-center gap-3 border-t border-line py-4 wrap-anywhere" v-for="(edge,i) in matchingEdges" :key="i">
                 <button class="font-medium text-brand" @click="explore(edge.source)">{{ nodeName(edge.source) }}</button><ArrowRight :size="15"/>
                 <button class="font-medium text-brand" @click="explore(edge.target)">{{ nodeName(edge.target) }}</button>
                 <span class="text-muted">{{ edge.reason }}</span>
@@ -183,14 +259,23 @@ const heading=(type:string,row:InventoryItem)=>type==='contracts'?row.service:ty
         </template>
         <template v-else>
             <p v-if="!rows[tab].length" class="ds-description">Aún no hay registros visibles en esta categoría.</p>
-            <details v-for="row in rows[tab]" :key="tab+':'+row.id" class="group border-t border-line">
-                <summary class="flex flex-wrap items-center gap-3 py-4">
-                    <ChevronRight class="shrink-0 group-open:rotate-90" :size="16"/>
-                    <strong class="grow wrap-anywhere">{{ heading(tab,row) }}</strong>
-                    <span class="text-xs text-muted">#{{ row.id }}</span>
-                    <TStatus v-if="tab==='contracts'" :tone="contractStatus(row)==='Vigente'?'success':'neutral'">{{ contractStatus(row) }}</TStatus>
-                    <span v-if="row.company_id" class="text-muted">{{ lookup(companies,row.company_id) }}</span>
-                    <span class="font-medium">{{ row.criticality??row.environment }}</span>
+            <div v-if="count && hasCompany" aria-hidden="true" class="ds-label hidden gap-3 rounded-t-lg bg-soft px-3 py-3 md:grid" :class="columns">
+                <span>Registro</span><span>Empresa</span>
+                <span>{{ tab==='assets'?'Propietario':tab==='integrations'?'Cliente':'Responsable' }}</span>
+                <span v-if="dimension">{{ dimension }}</span>
+            </div>
+            <details v-for="row in matchingRows" :key="tab+':'+row.id" class="group border-t border-line">
+                <summary class="flex flex-wrap items-center gap-3 px-3 py-3 hover:bg-soft group-open:bg-soft" :class="[columns,{'md:grid':hasCompany}]">
+                    <span class="flex items-center gap-2">
+                        <ChevronRight class="shrink-0 text-brand group-open:rotate-90" :size="16" aria-hidden="true"/>
+                        <strong class="text-brand wrap-anywhere">{{ heading(tab,row) }}</strong>
+                        <span class="text-xs text-muted">#{{ row.id }}</span>
+                    </span>
+                    <span v-if="hasCompany" class="text-muted">{{ companyById.get(Number(row.company_id)) }}</span>
+                    <span v-if="tab==='integrations'">{{ lookup(rows.clients,row.client_id) }}</span>
+                    <span v-else-if="hasCompany"><span class="sr-only">{{ title('owner_position_id') }} · </span>{{ positionsById.get(Number(row.owner_position_id)) ?? 'Sin asignar' }}</span>
+                    <TStatus v-if="tab==='contracts'" class="justify-self-start" :tone="contractStatus(row)==='Vigente'?'success':'neutral'">{{ contractStatus(row) }}</TStatus>
+                    <span v-else-if="dimension" class="font-medium">{{ row.criticality ?? row.environment ?? '—' }}</span>
                 </summary>
                 <dl class="grid gap-3 rounded-xl bg-soft p-4 sm:grid-cols-2 xl:grid-cols-3">
                     <div v-for="f in fields[tab]" :key="f">

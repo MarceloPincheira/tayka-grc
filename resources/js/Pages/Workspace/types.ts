@@ -5,6 +5,8 @@ export const dateTime = (input: string) => new Intl.DateTimeFormat('es-CL', { da
 export const calendarDate = (input: string | null) => input ? input.slice(0,10).split('-').reverse().join('/') : 'Sin fecha'
 export const lookup = (values: {id: number;name: string}[], id: number | string) => values.find(row=>row.id===Number(id))?.name ?? 'Sin asignar'
 
+export const searchText = (text: string) => text.trim().normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es')
+
 /** Solo preservamos los filtros aplicados. La presentación no decide los permisos. */
 export function controlLink(id: number, filters: Record<string, string | number | null>) {
     const query = new URLSearchParams({ control_id: String(id) })
