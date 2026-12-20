@@ -1,5 +1,6 @@
 <?php
 
+use App\Compliance\DocumentPolicy;
 use App\Compliance\VersionVault;
 use App\Models\User;
 use App\Support\Inbox;
@@ -357,4 +358,60 @@ it('identifica como sustituida la copia de un borrador anterior al descargar Wor
     } finally {
         unlink($path);
     }
+});
+
+it('mantiene permisos y plazos individuales al calcular por lotes las lecturas pendientes', function () {
+    $area = DB::table('areas')->insertGetId(['name' => 'Revisión']);
+    $position = DB::table('positions')->insertGetId(['name' => 'Analista']);
+    $v1 = libraryVersion(['organization_wide' => true, 'title' => 'General']);
+    $v2 = libraryVersion(['organization_wide' => true, 'title' => 'Por empleo', 'target_company_id' => $this->other]);
+    $v3 = libraryVersion(['organization_wide' => true, 'title' => 'Por cargo', 'position_id' => $position, 'area_id' => $area]);
+    $v4 = libraryVersion(['title' => 'Individual', 'reader_ids' => [$this->reader->id]]);
+    $v5 = libraryVersion(['title' => 'Permiso por empresa', 'company_id' => $this->other]);
+    $v6 = libraryVersion(['title' => 'Ficha restringida']);
+    User::factory()->count(10)->create();
+    $this->travel(2)->days();
+    DB::table('employments')->insert(['person_id' => $this->reader->person_id, 'company_id' => $this->other, 'starts_at' => now()]);
+    $this->travel(1)->day();
+    DB::table('assignments')->insert([
+        'company_id' => $this->company, 'area_id' => $area, 'position_id' => $position,
+        'function_id' => DB::table('functions')->insertGetId(['name' => 'Revisar el registro']),
+        'person_id' => $this->reader->person_id, 'starts_at' => now(),
+    ]);
+    $grant = libraryGrant('document', 'manage', null, $this->other);
+    libraryGrant('document', 'view', $v6->document_id, $this->other);
+    $this->actingAs($this->reader)->post("/evidencias/versiones/$v1->id/lectura")->assertValid();
+    $pending = function () {
+        $actual = DocumentPolicy::page($this->officer)['pending'];
+
+        return collect($actual)->map(fn ($rows) => collect($rows)->firstWhere('id', $this->reader->id)['due_on'] ?? null)
+            ->filter()->sortKeys()->all();
+    };
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    try {
+        $result = $pending();
+        $count = count(DB::getQueryLog());
+    } finally {
+        DB::disableQueryLog();
+    }
+    expect($result)->toBe([
+        $v2->id => '2026-08-19', $v3->id => '2026-08-20',
+        $v4->id => '2026-08-17', $v5->id => '2026-08-20',
+    ]);
+    $individual = [];
+    foreach (DocumentPolicy::current()->orderBy('v.id')->get() as $version) {
+        if ($version->id !== $v1->id && ($access = DocumentPolicy::granted($this->reader, $version))) {
+            $individual[$version->id] = DocumentPolicy::deadline($this->reader, $version, $access);
+        }
+    }
+    expect($result)->toBe($individual);
+    $readings = collect(DocumentPolicy::page($this->reader)['readings'])->whereNull('read_on')->pluck('due_on', 'id')->sortKeys()->all();
+    expect($readings)->toBe($individual);
+    DB::table('privilege_requests')->where('id', $grant)->update(['ends_at' => now()]);
+    DB::table('document_readers')->where('document_id', $v4->document_id)->update(['revoked_at' => now()]);
+    DB::table('assignments')->where('position_id', $position)->update(['ends_at' => now()->addDay()]);
+    $this->travel(1)->day();
+    expect($pending())->toBe([$v2->id => '2026-08-19']);
+    expect($count)->toBeLessThan(40);
 });

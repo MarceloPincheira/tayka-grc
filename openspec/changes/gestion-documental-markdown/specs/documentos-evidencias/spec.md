@@ -100,3 +100,13 @@ El sistema SHALL presentar una ficha por documento con identificador estable, ti
 - **WHEN** una persona autorizada abre Biblioteca desde el menú
 - **THEN** llega a Mis lecturas y la navegación identifica Biblioteca como sección activa. Al volver a Solicitudes se identifica Evidencias.
 - **AND** el menú del oficial conserva los destinos anteriores, con la primera y la última opción visibles a 1280 × 720. La revisión visual distingue las capturas de Biblioteca y Evidencias.
+
+### Requirement: Cálculo de pendientes por lote
+
+El sistema SHALL resolver los permisos y plazos de lectura de la biblioteca por lotes, manteniendo las decisiones individuales de la política de acceso y sin conservar permisos entre peticiones.
+
+#### Scenario: Pendientes de varias publicaciones y sociedades
+- **WHEN** el oficial consulta documentos vigentes con confirmación y hay varias cuentas internas
+- **THEN** el cálculo evita una consulta por cada par de cuenta y versión. Con doce cuentas y seis políticas o anexos vigentes la consulta de la biblioteca del oficial se mantiene por debajo de 40 consultas SQL.
+- **AND** cada plazo y destinatario coincide con la consulta individual tras aplicar permisos por empresa, ficha, cargo y área, afiliación, fecha de incorporación, revocaciones y lecturas ya realizadas.
+- **AND** se comprueban de nuevo los permisos al descargar, exportar o confirmar una lectura.

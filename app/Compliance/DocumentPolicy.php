@@ -63,9 +63,7 @@ final class DocumentPolicy
         $role = null;
         if ($user->hasRole('oficial')) {
             // La solicitud puede ser anterior a la concesión efectiva por el comité.
-            $role = DB::table('privilege_requests')->where([
-                'user_id' => $user->id, 'resource' => 'oficial', 'action' => 'grant', 'status' => 'granted',
-            ])->where('starts_at', '<=', now())->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+            $role = self::officerAppointments()->where('user_id', $user->id)
                 ->min(DB::raw('greatest(starts_at, granted_at)'))
                 ?? $user->created_at?->toDateTimeString() ?? $version->created_at;
         }
@@ -86,15 +84,32 @@ final class DocumentPolicy
         if (! $user->person_id || ! Position::eligibleUsers()->whereKey($user->id)->exists()) {
             return null;
         }
-        $employment = DB::table('employments as e')->join('people as p', 'p.id', 'e.person_id')
-            ->where('e.person_id', $user->person_id)->where('e.starts_at', '<=', now())
-            ->where(fn ($q) => $q->whereNull('e.ends_at')->orWhere('e.ends_at', '>', now()))
-            ->where(fn ($q) => $q->whereNull('p.terminated_at')->orWhere('p.terminated_at', '>', now()))
+        $employment = self::currentEmployments()->where('e.person_id', $user->person_id)
             ->min('e.starts_at');
         $assignment = Position::current()->where('a.person_id', $user->person_id)->min('a.starts_at');
         $since = collect([$employment, $assignment])->filter()->min();
 
         return $since ? max($since, $user->created_at?->toDateTimeString() ?? $since) : null;
+    }
+
+    public static function officerAppointments(): Builder
+    {
+        return DB::table('privilege_requests')->where([
+            'resource' => 'oficial', 'action' => 'grant', 'status' => 'granted',
+        ])->where('starts_at', '<=', now())->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()));
+    }
+
+    public static function currentEmployments(): Builder
+    {
+        return DB::table('employments as e')->join('people as p', 'p.id', 'e.person_id')
+            ->where('e.starts_at', '<=', now())->where(fn ($q) => $q->whereNull('e.ends_at')->orWhere('e.ends_at', '>', now()))
+            ->where(fn ($q) => $q->whereNull('p.terminated_at')->orWhere('p.terminated_at', '>', now()));
+    }
+
+    public static function targetMemberships(bool $assignment): Builder
+    {
+        return DB::table($assignment ? 'assignments' : 'employments')
+            ->where('starts_at', '<=', now())->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()));
     }
 
     public static function download(User $user, object $version): bool
@@ -134,7 +149,7 @@ final class DocumentPolicy
     }
 
     /** El inicio individual es el último de publicación, vigencia, acceso y pertenencia al grupo obligado. */
-    public static function deadline(User $user, object $version, string $granted): ?string
+    public static function deadline(User $user, object $version, string $granted, ?DocumentReadingBatch $batch = null): ?string
     {
         if (! $version->confirmation || ! in_array($version->kind, self::READING_KINDS, true)) {
             return null;
@@ -144,12 +159,11 @@ final class DocumentPolicy
         $position = $version->position_id;
         $company = $version->target_company_id;
         if ($company || $area || $position) {
-            $membership = DB::table($area || $position ? 'assignments' : 'employments')
+            $membership = $batch ? $batch->membership($user, $version) : self::targetMemberships($area || $position)
                 ->where('person_id', $user->person_id)
                 ->when($area, fn ($q) => $q->where('area_id', $area))
                 ->when($position, fn ($q) => $q->where('position_id', $position))
                 ->when($company, fn ($q) => $q->where('company_id', $company))
-                ->where('starts_at', '<=', now())->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
                 ->min('starts_at');
             if (! $membership) {
                 return null;
@@ -166,13 +180,14 @@ final class DocumentPolicy
         $active = self::current()->orderByDesc('v.id')->get();
         $readings = [];
         $records = DB::table('document_readings')->where('user_id', $user->id)->pluck('read_on', 'version_id');
+        $access = $active->isNotEmpty() ? new DocumentReadingBatch(collect([$user]), $active) : null;
         foreach ($active as $v) {
-            if ($grant = self::granted($user, $v)) {
+            if ($grant = $access?->granted($user, $v)) {
                 $readings[] = [
                     'id' => $v->id, 'document_id' => $v->document_id, 'number' => $v->number, 'title' => $v->title,
                     'kind' => $v->kind, 'mime' => $v->mime, 'organization_wide' => $v->organization_wide,
                     'valid_from' => $v->valid_from, 'valid_until' => $v->valid_until,
-                    'due_on' => self::deadline($user, $v, $grant), 'read_on' => $records->get($v->id),
+                    'due_on' => self::deadline($user, $v, $grant, $access), 'read_on' => $records->get($v->id),
                 ];
             }
         }
@@ -191,14 +206,18 @@ final class DocumentPolicy
         $pending = [];
         $required = $active->whereIn('id', $managed->pluck('id'))->whereIn('kind', self::READING_KINDS)->where('confirmation', true);
         if ($required->isNotEmpty()) {
-            foreach (Participants::eligible()->with('roles')->lazyById() as $reader) {
-                foreach ($required as $v) {
-                    if (! $history->get($v->id, collect())->contains('user_id', $reader->id)
-                        && ($grant = self::granted($reader, $v)) && ($deadline = self::deadline($reader, $v, $grant))) {
-                        $pending[$v->id][] = ['id' => $reader->id, 'name' => $reader->name, 'due_on' => $deadline];
+            $confirmed = $history->map(fn ($rows) => $rows->pluck('user_id')->filter()->flip());
+            Participants::eligible()->with('roles')->chunkById(250, function ($users) use ($required, $confirmed, &$pending) {
+                $batch = new DocumentReadingBatch($users, $required);
+                foreach ($users as $reader) {
+                    foreach ($required as $v) {
+                        if (! $confirmed->get($v->id)?->has($reader->id)
+                            && ($grant = $batch->granted($reader, $v)) && ($deadline = self::deadline($reader, $v, $grant, $batch))) {
+                            $pending[$v->id][] = ['id' => $reader->id, 'name' => $reader->name, 'due_on' => $deadline];
+                        }
                     }
                 }
-            }
+            });
         }
         $people = DB::table('people as p')->leftJoin('users as u', 'u.person_id', 'p.id')->whereNull('u.id')
             ->whereNull('p.terminated_at')->orderBy('p.name');

@@ -71,8 +71,14 @@ final class AccessPolicy
 
     public static function grants(User $user, string $action, string $resource): Query
     {
-        return DB::table('privilege_requests')->where('user_id', $user->id)->where('resource', $resource)
-            ->when(! $user->enabled(), fn ($q) => $q->whereRaw('false'))
+        return self::grantsForUsers([$user->id], $action, $resource)
+            ->when(! $user->enabled(), fn ($q) => $q->whereRaw('false'));
+    }
+
+    /** @param  list<int>  $ids */
+    public static function grantsForUsers(array $ids, string $action, string $resource): Query
+    {
+        return DB::table('privilege_requests')->whereIn('user_id', $ids)->where('resource', $resource)
             ->where('status', 'granted')->whereIn('action', [$action, 'manage'])
             ->where('starts_at', '<=', now())->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()));
     }
