@@ -31,7 +31,7 @@ Las tareas cubren la aplicación real y operable con sus 28 funciones y procesos
 - [x] 3.3 Aplicar autorización vigente y protección en tránsito y reposo para archivos; probar que una exportación solicitada con permiso válido se deniega si caduca antes de la descarga.
 - [x] 3.4 Despachar notificaciones después de confirmar transacciones e implementar reintentos idempotentes; probar que un aviso fallido no repite una aprobación ni su bitácora.
 - [x] 3.5 Configurar persistencia de colas, política que evite expulsión de trabajos y acceso restringido a Horizon; probar que vaciar caché mantiene trabajos y datos.
-- [ ] 3.6 Configurar Scheduler contra ejecuciones duplicadas y documentar supervisión de colas; probar ejecución y reintento sin duplicar trabajos programados.
+- [x] 3.6 Configurar Scheduler contra ejecuciones duplicadas y documentar supervisión de colas; probar ejecución y reintento sin duplicar trabajos programados.
 
 ## 4. Inventarios, relaciones y responsables (02–04, 10, 11, 14)
 
@@ -121,20 +121,20 @@ Las tareas cubren la aplicación real y operable con sus 28 funciones y procesos
 - [x] 12.3 Implementar indicadores de desempeño y riesgo, objetivos y resultados clave por empresa, con umbrales opcionales; probar persistencia y filtros.
 - [x] 12.4 Incorporar estado de acciones y compromisos externos; probar que el panel conserva la fecha externa al reprogramar el plazo interno.
 - [x] 12.5 Ejecutar pruebas integradas que recorran control, solicitud de evidencia, vencimiento, riesgo, acción y panel; verificar resultados, historia y restricciones entre módulos.
-- [ ] 12.6 Revisar la matriz de trazabilidad 01–28 contra especificaciones y pruebas ejecutadas; verificar que cada función y proceso transversal tiene evidencia de cumplimiento.
+- [x] 12.6 Revisar la matriz de trazabilidad 01–28 contra especificaciones y pruebas ejecutadas; verificar que cada función y proceso transversal tiene evidencia de cumplimiento.
 
 ## 13. Preparación operativa y restauración
 
 - [ ] 13.1 Definir con el usuario proveedor, ambientes, secretos, red, monitoreo y estrategia de despliegue antes de configurar la instalación; verificar que las decisiones quedan documentadas.
 - [ ] 13.2 Definir retención, frecuencia de respaldo, objetivos de recuperación, capacidad de workers, reintentos y alertas; verificar que existen criterios operativos aprobados para la instalación.
 - [ ] 13.3 Preparar el procedimiento de despliegue, migraciones y reversión acordado; comprobar arranque de servicios, conectividad y procesamiento después de aplicarlo en un entorno de prueba.
-- [ ] 13.4 Preparar respaldo coordinado de PostgreSQL y objetos y documentar la recuperación; verificar con una restauración conjunta que versiones y referencias son consistentes.
+- [x] 13.4 Preparar respaldo coordinado de PostgreSQL y objetos y documentar la recuperación; verificar con una restauración conjunta que versiones y referencias son consistentes.
 - [ ] 13.5 Probar recuperación ante una entrega fallida y tratamiento de trabajos pendientes según el procedimiento acordado; verificar que no se duplican efectos ya confirmados.
 
 ## 14. Validación de seguridad de Tayka
 
 - [ ] 14.1 Completar el modelo de amenazas de autenticación, permisos, documentos, trabajos y conexiones externas; vincular técnicas MITRE ATT&CK aplicables con prevención, detección y pruebas, y verificar su revisión por los responsables.
-- [ ] 14.2 Aplicar la matriz OWASP Top 10:2025 a las diez categorías; ejecutar y registrar pruebas de autorización, sesiones, validación de entradas, configuración, integridad, registros y fallos en los módulos correspondientes.
+- [x] 14.2 Aplicar la matriz OWASP Top 10:2025 a las diez categorías; ejecutar y registrar pruebas de autorización, sesiones, validación de entradas, configuración, integridad, registros y fallos en los módulos correspondientes.
 - [ ] 14.3 Seleccionar salvaguardas CIS Controls v8.1 aplicables al desarrollo y operación de Tayka, distinguiéndolas del catálogo para sus usuarios; verificar responsables, evidencias y excepciones documentadas.
 - [ ] 14.4 Revisar dependencias, secretos, imágenes y configuración de servicios; verificar que las alertas aplicables se evalúan, corrigen o aceptan con decisión y seguimiento documentados.
 - [ ] 14.5 Ejecutar las comprobaciones defensivas aplicables de ATT&CK y revisar configuraciones de infraestructura según el entorno elegido; registrar versión, entorno, fecha, resultado y evidencia en la matriz de seguridad.
