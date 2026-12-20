@@ -1,10 +1,21 @@
 import { expect, test } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { loginOfficer } from './auth'
 
 test('guarda una plantilla, descarga la matriz y valida el Excel generado', async ({ page }) => {
     test.setTimeout(90_000)
+    const panel = page.locator('main')
+    const check = async (name: string) => {
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
+        if (process.env.WORKSPACE_SNAPSHOTS) await page.screenshot({ path: test.info().outputPath(name + '.png'), fullPage: true })
+        if (process.env.WORKSPACE_A11Y) {
+            const report = await new AxeBuilder({ page }).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()
+            expect(report.violations.map(v => [v.id, v.nodes.map(n => n.target)])).toEqual([])
+        }
+    }
+    const tab = (name: string) => panel.getByRole('navigation').getByRole('button', { name, exact: true })
     const code = randomUUID().slice(0, 8)
     const company = 'Filial ' + code
     const action = 'Validar respaldo ' + code
@@ -33,24 +44,57 @@ test('guarda una plantilla, descarga la matriz y valida el Excel generado', asyn
         await expect(page).toHaveURL(/company=\d+/)
     }
     await expect(page.getByRole('combobox', { name: 'Empresa', exact: true }).locator('option:checked')).toHaveText(company)
+    await expect(panel.locator('input[type=file]')).toHaveCount(0)
+    await page.getByLabel('Módulo').selectOption('risks')
+    await expect(panel.getByText('Amenaza')).toBeVisible()
+    await expect(panel.getByText('Nueva plantilla')).toHaveCount(0)
+    await tab('Importar acciones').click()
+    await expect(panel.getByText('Crea la primera plantilla de ' + company)).toBeVisible()
+    await check('sin-plantillas')
+    const create = page.getByRole('button', { name: 'Nueva plantilla' })
+    await create.click()
+    await expect(page.getByLabel('Nombre de la plantilla')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(create).toBeFocused()
+    await create.click()
     await page.getByLabel('Nombre de la plantilla').fill('Matriz ' + code)
+    await page.getByText('Personalizar columnas').click()
     await page.getByLabel('Encabezado de Descripción').fill('Medida correctiva')
     await page.getByRole('button', { name: 'Subir Descripción' }).click()
     await page.getByRole('button', { name: 'Guardar plantilla' }).click()
-    await expect(page.getByText(/Identificador corporativo · Medida correctiva · Código local/)).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.getByLabel('1. Elige una plantilla').locator('option:checked')).toHaveText('Matriz ' + code)
+    await tab('Exportar').click()
+    await expect(page.getByText('Plantilla registrada.')).toHaveCount(0)
     await page.getByLabel('Módulo').selectOption('actions')
+    const headers = panel.getByRole('list', { name: 'Columnas del archivo' }).getByRole('listitem')
+    await expect(headers.nth(1)).toContainText('Medida correctiva')
+    await expect(headers.nth(2)).toContainText('Código local')
+    await check('exportar')
     const downloadEvent = page.waitForEvent('download')
     await page.getByRole('link', { name: 'Descargar Excel' }).click()
     const download = await downloadEvent
     expect(download.suggestedFilename()).toMatch(/^tayka-actions-\d+\.xlsx$/)
-    await page.getByLabel('Libro de acciones').setInputFiles({
+    await tab('Importar CIS').click()
+    await expect(page.getByText('Validar e importar')).toBeDisabled()
+    await expect(page.getByText('Revisar archivo')).toHaveCount(0)
+    await check('cis')
+    await tab('Importar acciones').click()
+    const file = page.getByLabel('2. Selecciona el archivo de acciones')
+    await file.setInputFiles({ name: 'lista.csv', mimeType: 'text/csv', buffer: Buffer.from('1') })
+    await expect(panel.getByRole('alert')).toContainText('extensión .xlsx')
+    await expect(page.getByRole('button', { name: 'Revisar archivo' })).toBeDisabled()
+    await file.setInputFiles({
         name: download.suggestedFilename(),
         mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         buffer: await readFile(await download.path()),
     })
+    await check('importar')
     await page.getByRole('button', { name: 'Revisar archivo' }).click()
-    await expect(page.getByRole('cell', { name: action })).toBeVisible()
+    await expect(page.getByRole('cell').filter({ hasText: action })).toBeVisible()
     await expect(page.getByRole('cell', { name: /OSI/ })).toBeVisible()
+    await expect(panel.getByText('Descargar Excel')).toHaveCount(0)
+    await check('revision')
     await page.getByRole('button', { name: 'Seleccionar válidas' }).click()
     await page.getByLabel('Corregir 1 fila').selectOption({ label: 'Responsable (cargo)' })
     await page.getByLabel('Nuevo cargo responsable').selectOption({ label: 'CFO' })
@@ -63,6 +107,10 @@ test('guarda una plantilla, descarga la matriz y valida el Excel generado', asyn
     await page.getByRole('button', { name: 'Seleccionar válidas' }).click()
     await page.getByRole('button', { name: 'Aplicar 1 fila' }).click()
     await expect(page.getByText(/Procesada · #/)).toBeVisible()
-    await expect(page.getByRole('cell', { name: 'CFO', exact: true })).toBeVisible()
+    await expect(page.getByRole('cell', { name: /CFO/ })).toBeVisible()
+    await page.getByRole('link', { name: 'Volver al historial' }).click()
+    await expect(page.getByRole('heading', { name: 'Mis cargas de acciones' })).toBeVisible()
+    await panel.getByRole('link', { name: /Carga #/ }).first().click()
+    await expect(page.getByText(/Procesada · #/)).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
 })

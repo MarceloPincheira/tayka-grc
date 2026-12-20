@@ -6,6 +6,21 @@ Permitir intercambios Excel configurables y revisables, preservando permisos, hi
 
 ## ADDED Requirements
 
+### Requirement: Operaciones independientes por empresa
+El sistema SHALL separar exportación, importación de acciones, importación de resultados CIS e historial personal según los permisos del usuario.
+
+#### Scenario: Empresa sin plantillas
+- **WHEN** el usuario importa acciones para una empresa sin plantillas
+- **THEN** puede crear una en un diálogo y continuar con ella seleccionada, sin perder de vista la empresa.
+
+#### Scenario: Comprobar el archivo antes de exportar
+- **WHEN** el usuario selecciona un módulo y formato permitido
+- **THEN** ve los encabezados del archivo en el orden de descarga sin consultar filas adicionales.
+
+#### Scenario: Retomar una carga
+- **WHEN** el usuario abre una carga de su historial
+- **THEN** ve los resultados y puede volver al historial de la misma empresa sin mezclar la revisión con otros formularios.
+
 ### Requirement: Plantillas por empresa
 El sistema SHALL permitir guardar el mapeo de columnas de cada empresa a campos del GRC y conservar nombres y orden al exportar la matriz.
 

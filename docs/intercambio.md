@@ -1,6 +1,13 @@
 # Intercambio Excel
 
-En **Excel** (`/intercambio`), elige la empresa y el módulo. **Descargar Excel** entrega un libro con los datos autorizados al momento de la descarga. Para cargar acciones, crea una plantilla de la empresa o usa una existente. Para resultados CIS usa la plantilla fija de **Importar CIS Benchmarks**.
+En **Excel** (`/intercambio`), confirma la empresa antes de elegir una operación. Solo se muestran las operaciones autorizadas. Al cambiar de empresa se descartan las selecciones de archivo.
+
+| Operación | Pasos |
+| --- | --- |
+| **Exportar** | Elige un módulo. Comprueba la empresa, las columnas y el orden del archivo antes de pulsar **Descargar Excel**. En Acciones puedes usar el formato predeterminado o una plantilla de la empresa. |
+| **Importar acciones** | Elige o crea una plantilla. Carga el archivo y pulsa **Revisar archivo**. Las acciones cambian cuando aplicas las filas seleccionadas. |
+| **Importar CIS** | Descarga la plantilla fija. **Validar e importar** guarda los resultados de todas las filas si pasan la validación. |
+| **Historial** | Abre una de tus cargas de acciones para retomar la revisión, consultar el resultado o solicitar una reversión. |
 
 ## Permisos y contenido de las 14 salidas
 
@@ -31,7 +38,7 @@ Cada solicitud de exportación genera una dirección firmada para esa cuenta, em
 
 ## Plantillas de acciones
 
-Usa **Nueva plantilla**, asigna un nombre único dentro de la empresa y ordena las columnas con las flechas. Los encabezados deben ser distintos y tener hasta 100 caracteres. El nombre de plantilla también admite hasta 100 caracteres. El encabezado `Motivo del rechazo` está reservado. Guarda una plantilla nueva si cambia el formato y conserva la anterior para las cargas que la usan.
+Usa **Nueva plantilla** y asigna un nombre único dentro de la empresa. Puedes guardar las columnas sugeridas o abrir **Personalizar columnas** para editar los encabezados y ordenarlos con las flechas. Los encabezados deben ser distintos y tener hasta 100 caracteres. El nombre de plantilla también admite hasta 100 caracteres. El encabezado `Motivo del rechazo` está reservado. Guarda una plantilla nueva si cambia el formato y conserva la anterior para las cargas que la usan.
 
 **Plantillas anteriores con cuentas.** Las plantillas con `owner_id` y sus cargas quedan archivadas en la base de datos. Desde Excel ya no se pueden abrir, aplicar ni revertir esas cargas. Crea una plantilla con un nombre nuevo y descarga la matriz actual para conservar los identificadores corporativos. Completa los cargos pendientes antes de importar. El sistema evita convertir automáticamente identificadores de cuentas en cargos.
 
@@ -51,7 +58,7 @@ Usa **Nueva plantilla**, asigna un nombre único dentro de la empresa y ordena l
 
 ## Revisar, corregir y aplicar
 
-Para guardar plantillas, cargar, corregir, aplicar o revertir acciones se requiere administración de Intercambio Excel y Acciones en la empresa. Cada persona retoma sus propias cargas desde **Mis cargas de acciones**.
+Para guardar plantillas, cargar, corregir, aplicar o revertir acciones se requiere administración de Intercambio Excel y Acciones en la empresa. Cada persona retoma sus propias cargas desde **Historial → Mis cargas de acciones**.
 
 1. Sube el archivo con **Revisar archivo**. La vista previa muestra los valores anteriores y propuestos. Las filas del mismo identificador corporativo se agrupan. Si difieren en descripción, responsable, plazo o avance, unifica esos campos.
 2. Si solo coinciden el código local o la descripción, elige el registro sugerido o **Mantener como acción distinta**. Los vínculos autorizados se conservan al agrupar. Si se pierde el permiso sobre un origen, su tipo, identificador y efecto se ocultan en la vista previa y en los rechazos. Revisa el vínculo antes de volver a cargar la fila.
