@@ -70,6 +70,7 @@ function apply() {
             </div>
             <div>
                 <h4 class="font-bold">Historia laboral</h4>
+                <p class="ds-description">La empresa contratante no limita los cargos que se pueden ejercer en el grupo.</p>
                 <p v-if="!history.length" class="ds-description">Sin empresa contratante.</p>
                 <ul class="mt-2 divide-y divide-line">
                     <li v-for="item in history" :key="item.id" class="grid gap-1 py-2">
@@ -94,8 +95,12 @@ function apply() {
                 </div>
             </form>
             <form v-else-if="action === 'trasladar'" class="grid gap-4" @submit.prevent="transfer.post(url + '/trasladar', { onSuccess: complete })">
-                <SelectEntry v-model="transfer.company_id" label="Nueva empresa" :options="companies.filter(c => c.id !== current)" />
-                <p class="text-muted">El cambio cierra las asignaciones en la empresa anterior y mantiene la cuenta y los roles del grupo.</p>
+                <SelectEntry v-model="transfer.company_id" label="Nueva empresa contratante" :options="companies.filter(c => c.id !== current)" />
+                <p v-if="transfer.errors.company_id" role="alert" class="text-xs leading-5 text-red-700">{{ transfer.errors.company_id }}</p>
+                <p class="text-muted">
+                    Se mantienen las asignaciones en todas las empresas del grupo.
+                    <template v-if="user">La persona conserva su cuenta, sus roles y sus permisos vigentes. El oficial deberá revisar los accesos.</template>
+                </p>
                 <div class="flex flex-wrap gap-3">
                     <TButton type="submit" :loading="transfer.processing">Confirmar empresa</TButton>
                     <TButton variant="secondary" @click="complete">Cancelar</TButton>

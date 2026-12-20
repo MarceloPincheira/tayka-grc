@@ -71,7 +71,13 @@ function createPerson() {
             <div class="grid gap-5 md:grid-cols-3">
                 <TField v-model="person.name" label="Nombre completo" required maxlength="255" :error="person.errors.name" />
                 <TField v-model="person.contact" label="Contacto" hint="Correo o teléfono de la persona." maxlength="255" />
-                <SelectEntry v-model="person.company_id" label="Empresa contratante" :options="companies" empty="Sin empresa" />
+                <div class="grid min-w-0 content-start gap-1.5">
+                    <SelectEntry v-model="person.company_id" label="Empresa contratante (opcional)" :options="companies" empty="Sin empresa contratante" />
+                    <p v-if="person.errors.company_id" role="alert" class="text-xs leading-5 text-red-700">{{ person.errors.company_id }}</p>
+                    <p v-else class="text-xs leading-5 text-muted">
+                        {{ companies.length ? 'Puedes elegir la razón social del grupo ahora o más adelante.' : 'Puedes crear la ficha ahora y registrar la razón social en Empresas más adelante.' }}
+                    </p>
+                </div>
             </div>
             <div class="flex flex-wrap gap-3">
                 <TButton type="submit" :loading="person.processing">Guardar ficha</TButton>
@@ -89,6 +95,12 @@ function createPerson() {
         </form>
         <section class="ds-panel">
             <h2 class="ds-title mb-3">Empresas del grupo</h2>
+            <p class="ds-description">
+                La certificación corresponde al grupo. Registrar una razón social no otorga la certificación.
+                <Link v-if="functional" href="/controles?tab=grupo" class="font-semibold text-brand">Gestionar la declaración de alcance del grupo</Link>
+                <span v-else>El oficial de seguridad gestiona la declaración de alcance en Controles.</span>
+            </p>
+            <p class="ds-description">Una persona contratada por una de estas sociedades puede ejercer cargos en otras empresas del grupo.</p>
             <p v-if="!companies.length" class="ds-description">Las empresas que registres aparecerán aquí.</p>
             <ul class="divide-y divide-line">
                 <li v-for="item in companies" :key="item.id" class="flex flex-wrap justify-between gap-2 py-3">

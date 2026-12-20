@@ -2,6 +2,44 @@ import { expect, test } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { loginOfficer } from './auth'
 
+test('la empresa contratante es opcional y puede diferir de la empresa donde se ejerce el cargo', async ({ page }) => {
+    const code = randomUUID().slice(0, 8)
+    const employer = 'Norte ' + code
+    const company = 'Sur ' + code
+    const person = 'Inés ' + code
+    const main = page.locator('main')
+    const button = (name: string) => main.getByRole('button', { name, exact: true })
+    await loginOfficer(page)
+    await page.goto('/organizacion?tab=empresas')
+    await expect(main.getByRole('link', { name: 'Gestionar la declaración de alcance del grupo' })).toHaveAttribute('href', '/controles?tab=grupo')
+    for (const name of [employer, company]) {
+        await main.getByLabel('Razón social').fill(name)
+        await main.getByLabel('País').fill('Chile')
+        await button('Guardar empresa').click()
+        await expect(main.getByText(name, { exact: true })).toBeVisible()
+    }
+    await button('Personas').click()
+    await button('Crear ficha').click()
+    const employerField = main.getByRole('combobox', { name: 'Empresa contratante' })
+    await expect(employerField.locator('option:checked')).toHaveText('Sin empresa contratante')
+    await main.getByLabel('Nombre completo').fill(person)
+    await employerField.selectOption({ label: employer })
+    await button('Guardar ficha').click()
+    await expect(button('Crear ficha')).toBeVisible()
+    await main.getByLabel('Buscar por nombre').fill(person)
+    await expect(main.locator('article').getByText(employer, { exact: true })).toBeVisible()
+
+    await button('Asignaciones').click()
+    const form = main.locator('form').filter({ hasText: 'Asignar titular' })
+    for (const [name, label] of Object.entries({
+        Empresa: company, Área: 'Área de pruebas', Cargo: 'CFO', Función: 'Función de pruebas', Persona: person,
+    })) {
+        await form.getByRole('combobox', { name, exact: true }).selectOption({ label })
+    }
+    await button('Guardar asignación').click()
+    await expect(main.getByText(person + ' · ' + company, { exact: true })).toBeVisible()
+})
+
 test('el oficial recorre con teclado el impacto de un proveedor hasta el servicio de una filial', async ({ page }) => {
     test.setTimeout(90_000)
     const code = randomUUID().slice(0, 8)

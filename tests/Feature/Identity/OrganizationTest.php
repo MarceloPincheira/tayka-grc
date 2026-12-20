@@ -1,9 +1,21 @@
 <?php
 
 use App\Identity\Duty;
+use App\Identity\Position;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
+
+it('permite dejar la empresa contratante sin indicar y rechaza una razón social ajena al catálogo', function () {
+    $this->actingAs(User::factory()->create()->assignRole('oficial'));
+    $this->post('/organizacion/personas', ['name' => 'Isabel', 'company_id' => null])->assertSessionHasNoErrors();
+    $this->post('/organizacion/personas', ['name' => 'Pedro'])->assertSessionHasNoErrors();
+    $this->postJson('/organizacion/personas', ['name' => 'Laura', 'company_id' => 9999])
+        ->assertUnprocessable()->assertJsonValidationErrors('company_id');
+    $this->assertDatabaseCount('people', 2);
+    $this->assertDatabaseCount('employments', 0);
+    $this->assertDatabaseCount('assignments', 0);
+});
 
 it('permite una ficha sin sesión y conserva la misma cuenta y rol al trasladarla', function () {
     $officer = User::factory()->create()->assignRole('oficial');
@@ -86,22 +98,44 @@ it('resuelve la guardia histórica por servicio y gravedad y evita turnos solapa
         ->and(Duty::at($service, 'alta', now()))->toBeNull();
 });
 
-it('limita el cierre al ámbito del traslado y cancela el resto al dar de baja con pendientes', function () {
+it('conserva los cargos y el alcance de los permisos al cambiar de contratante y los revoca en la baja global', function () {
     $officer = User::factory()->create()->assignRole('oficial');
-    $person = DB::table('people')->insertGetId(['name' => 'Ana']);
-    $owner = User::factory()->create(['person_id' => $person]);
     $first = DB::table('companies')->insertGetId(['name' => 'Norte', 'country' => 'Chile']);
     $second = DB::table('companies')->insertGetId(['name' => 'Sur', 'country' => 'Chile']);
-    DB::table('employments')->insert(['person_id' => $person, 'company_id' => $first, 'starts_at' => now()]);
+    $this->actingAs($officer)->post('/organizacion/personas', ['name' => 'Ana', 'company_id' => $first])->assertSessionHasNoErrors();
+    $person = DB::table('people')->value('id');
+    $owner = User::factory()->create(['person_id' => $person]);
     $fields = ['person_id' => $person, 'area_id' => DB::table('areas')->insertGetId(['name' => 'Ventas']),
         'position_id' => DB::table('positions')->insertGetId(['name' => 'Jefatura']), 'function_id' => DB::table('functions')->insertGetId(['name' => 'Operación'])];
-    $this->actingAs($officer)->postJson('/organizacion/asignaciones', $fields)->assertUnprocessable();
-    $this->post('/organizacion/asignaciones', $fields + ['company_id' => $first])->assertRedirect();
-    $this->post('/organizacion/asignaciones', $fields + ['company_id' => $second, 'starts_at' => now()->addDays(7)->toDateTimeString()])->assertRedirect();
-    $this->post("/organizacion/personas/$person/trasladar", ['company_id' => $second])->assertRedirect();
-    expect(DB::table('assignments')->where('company_id', $first)->value('ends_at'))->not->toBeNull()
-        ->and(DB::table('assignments')->where('company_id', $second)->value('ends_at'))->toBeNull();
-    expect($owner->refresh()->review_due_since)->not->toBeNull();
+    $this->postJson('/organizacion/asignaciones', $fields)->assertUnprocessable();
+    $this->post('/organizacion/asignaciones', $fields + ['company_id' => $first])->assertSessionHasNoErrors();
+    $this->post('/organizacion/asignaciones', $fields + ['company_id' => $second])->assertSessionHasNoErrors();
+    $future = DB::table('positions')->insertGetId(['name' => 'CTO']);
+    $this->post('/organizacion/asignaciones', [
+        ...$fields, 'company_id' => $first, 'position_id' => $future, 'starts_at' => now()->addDays(7)->toDateTimeString(),
+    ])->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('employments', ['person_id' => $person, 'company_id' => $first, 'ends_at' => null]);
+    expect(Position::holders($second, $fields['position_id']))->toBe([$owner->id])
+        ->and($owner->allows('view', 'actions', null, $first))->toBeFalse()
+        ->and($owner->allows('view', 'actions', null, $second))->toBeFalse();
+    $this->post('/accesos', [
+        'user_id' => $owner->id, 'resource' => 'actions', 'action' => 'view',
+        'company_id' => $first, 'reason' => 'Revisión de acciones de Norte',
+    ])->assertSessionHasNoErrors();
+    $this->post('/accesos/'.DB::table('privilege_requests')->value('id').'/aprobar')->assertSessionHasNoErrors();
+    $this->post("/organizacion/cuentas/$owner->id/revisar", ['reason' => 'Revisión inicial'])->assertSessionHasNoErrors();
+    expect($owner->refresh()->review_due_since)->toBeNull()
+        ->and($owner->allows('view', 'actions', null, $first))->toBeTrue();
+
+    $this->post("/organizacion/personas/$person/trasladar", ['company_id' => $second])->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('employments', ['person_id' => $person, 'company_id' => $second, 'ends_at' => null]);
+    expect($owner->refresh()->review_due_since)->not->toBeNull()
+        ->and(Position::holders($first, $fields['position_id']))->toBe([$owner->id])
+        ->and(Position::holders($second, $fields['position_id']))->toBe([$owner->id])
+        ->and(Position::holders($first, $future))->toBe([])
+        ->and(DB::table('assignments')->whereNull('ends_at')->count())->toBe(3)
+        ->and($owner->allows('view', 'actions', null, $first))->toBeTrue()
+        ->and($owner->allows('view', 'actions', null, $second))->toBeFalse();
     $this->post("/organizacion/cuentas/$owner->id/revisar", ['reason' => 'Mantener accesos'])->assertRedirect();
     expect($owner->refresh()->review_due_since)->toBeNull();
     DB::table('actions')->insert(['name' => 'Revisar contratos', 'company_id' => $second, 'owner_id' => $owner->id, 'due_on' => today()]);
@@ -109,7 +143,8 @@ it('limita el cierre al ámbito del traslado y cancela el resto al dar de baja c
     expect($owner->allows('manage', 'risks'))->toBeTrue();
     $this->post("/organizacion/personas/$person/baja", ['reason' => 'Término de contrato'])->assertRedirect();
     expect(DB::table('substitutions')->value('revoked_at'))->not->toBeNull()
-        ->and(DB::table('assignments')->whereNull('ends_at')->count())->toBe(0);
+        ->and(DB::table('assignments')->whereNull('ends_at')->count())->toBe(0)
+        ->and($owner->refresh()->allows('view', 'actions', null, $first))->toBeFalse();
     $this->get('/organizacion')->assertInertia(fn (Assert $page) => $page->where('pending.0.name', 'Revisar contratos'));
     $this->postJson("/organizacion/personas/$person/trasladar", ['company_id' => $first])->assertUnprocessable();
 });

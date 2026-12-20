@@ -50,7 +50,10 @@ function replace(item: Assignment) {
             <p class="mt-3 text-xs text-muted">{{ data.catalogs[entry.type].map(item => item.name).join(' · ') || 'Aún no hay registros en este catálogo.' }}</p>
         </section>
         <form ref="panel" class="ds-panel grid gap-5" @submit.prevent="form.post('/organizacion/asignaciones', { onSuccess: () => form.reset() })">
-            <h2 class="ds-title">{{ previous ? 'Sustituir a ' + nameOf(data.people, previous.person_id) : 'Asignar titular' }}</h2>
+            <header>
+                <h2 class="ds-title">{{ previous ? 'Sustituir a ' + nameOf(data.people, previous.person_id) : 'Asignar titular' }}</h2>
+                <p class="ds-description">La empresa indica dónde se ejerce el cargo. El titular puede trabajar para varias sociedades del grupo, incluso sin empresa contratante registrada.</p>
+            </header>
             <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
                 <SelectEntry v-model="form.company_id" label="Empresa" :options="data.companies" :disabled="!!previous" />
                 <SelectEntry v-model="form.area_id" label="Área" :options="data.catalogs.areas" :disabled="!!previous" />
