@@ -1,18 +1,6 @@
 import { test, expect } from '@playwright/test'
-import { createHmac, randomUUID } from 'node:crypto'
-import { loginOfficer } from './auth'
-
-/** Simula la aplicación del teléfono con el perfil TOTP de Fortify. */
-function currentOtp(base32: string) {
-    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
-    const bits = Array.from(base32, letter => alphabet.indexOf(letter).toString(2).padStart(5, '0')).join('')
-    const key = Buffer.from((bits.match(/.{8}/g) ?? []).map(byte => parseInt(byte, 2)))
-    const time = Buffer.alloc(8)
-    time.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)))
-    const hmac = createHmac('sha1', key).update(time).digest()
-    const number = hmac.readUInt32BE(hmac[19] & 15) & 0x7fffffff
-    return (number % 1000000).toString().padStart(6, '0')
-}
+import { randomUUID } from 'node:crypto'
+import { currentOtp, loginOfficer } from './auth'
 
 test('rechaza credenciales incorrectas sin abrir el panel', async ({ page }) => {
     await page.goto('/')

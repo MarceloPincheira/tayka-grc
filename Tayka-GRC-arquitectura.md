@@ -92,6 +92,8 @@ La interfaz web, los comandos y las tareas programadas reutilizan los mismos cas
 
 **Autenticación local.** Laravel Fortify gestiona el acceso. Todos los usuarios deben configurar un segundo factor TOTP antes de acceder al sistema en su primer ingreso. Se prevén códigos de recuperación de un solo uso y un restablecimiento administrativo auditado si se pierden ambos mecanismos. La autenticación funciona sin SSO ni proveedores externos.
 
+**Cambio de autenticador.** El [perfil](docs/operacion.md#perfil-y-notificaciones) exige contraseña y un segundo factor vigente. Fortify genera un secreto nuevo, que permanece cifrado en la sesión durante diez minutos como máximo de validez. La confirmación verifica el código nuevo, bloquea la cuenta y sustituye el secreto y los códigos de recuperación en la misma transacción que revoca las otras sesiones, registra la operación y deja el aviso en la bandeja de salida. Las respuestas JSON privadas quedan fuera del historial de Inertia. El segundo factor sigue siendo obligatorio.
+
 **Autorización.** Spatie Laravel Permission administra roles y permisos organizacionales. Laravel Policies aplica las condiciones de cada operación sobre su recurso, como la vigencia de una delegación, el alcance autorizado de una auditoría o la autoría de una evidencia. Las consultas y exportaciones aplican los mismos límites. Un filtro por empresa nunca concede privilegios.
 
 | Actor | Facultades y límites |

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
 import { Head, useForm } from '@inertiajs/vue3'
-import { KeyRound, Mail, Save, ShieldCheck } from 'lucide-vue-next'
+import { KeyRound, Mail, Save } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
 import ProfilePhoto from './ProfilePhoto.vue'
+import ProfileAuthenticator from './ProfileAuthenticator.vue'
 
 const props = defineProps<{ profile: { name: string, email: string } }>()
 const display = useForm({ name: props.profile.name })
@@ -77,7 +78,7 @@ function changePassword() {
                     </TButton>
                 </form>
             </div>
-            <section v-if="security" class="ds-panel grid grid-cols-1 items-start gap-6 @4xl:grid-cols-[3fr_2fr]" aria-labelledby="password-title">
+            <div v-if="security" class="ds-panel grid grid-cols-1 items-start gap-6 @4xl:grid-cols-[3fr_2fr]">
                 <form class="grid gap-5" aria-labelledby="password-title" @submit.prevent="changePassword">
                     <div>
                         <h2 id="password-title" class="ds-title">Contraseña</h2>
@@ -99,14 +100,8 @@ function changePassword() {
                         <template #icon><KeyRound /></template>Cambiar contraseña
                     </TButton>
                 </form>
-                <div class="flex items-start gap-3 rounded-lg bg-soft p-4">
-                    <ShieldCheck aria-hidden="true" class="mt-0.5 size-5 shrink-0 text-brand" />
-                    <div>
-                        <h3 class="text-sm font-semibold">Verificación en dos pasos activa</h3>
-                        <p class="mt-1 text-xs leading-5 text-muted">Podrás seguir usando tu aplicación de autenticación y los códigos de recuperación que aún no hayas usado.</p>
-                    </div>
-                </div>
-            </section>
+                <ProfileAuthenticator :disabled="credentials.processing || display.processing" />
+            </div>
         </div>
     </div>
 </template>

@@ -100,3 +100,16 @@ El equipo SHALL mantener la matriz de seguridad, enlazar controles con pruebas y
 #### Scenario: Control sin prueba ejecutada
 - **WHEN** se consulta un control planificado sin resultado verificable
 - **THEN** se muestra como pendiente, sin afirmar que se ha implementado o validado.
+
+### Requirement: Cambiar el autenticador personal
+El sistema SHALL permitir reemplazar el autenticador desde Mi perfil, Seguridad, sin dejar la cuenta sin segundo factor durante el cambio.
+
+#### Scenario: Verificar a quien solicita el cambio
+- **WHEN** una persona con segundo factor activo solicita un nuevo autenticador
+- **THEN** debe confirmar su contraseña y el código de la aplicación actual o un código de recuperación válido de un solo uso. Hay límite de intentos. El actor se identifica desde la sesión vigente y se rechazan identidades enviadas por el cliente.
+- **AND** la aplicación solo revela la nueva clave temporal y su QR a la sesión reautenticada, sin guardarlos en historial de navegación, caché ni bitácora.
+
+#### Scenario: Verificar el nuevo autenticador
+- **WHEN** se confirma con un código válido de la nueva aplicación dentro de los diez minutos y en la misma sesión
+- **THEN** se sustituyen el secreto y los códigos de recuperación en una transacción, se muestran los nuevos códigos una sola vez, se invalidan las otras sesiones y se registra y notifica el cambio sin secretos.
+- **AND** cancelar, introducir un código incorrecto, cambiar de cuenta, caducar la solicitud o intentar reutilizarla no sustituye el autenticador activo. El cambio de versión de sesión invalida la solicitud pendiente.

@@ -7,6 +7,7 @@ use App\Identity\MfaController;
 use App\Identity\OrganizationController;
 use App\Identity\PrivilegeController;
 use App\Identity\ProfileController;
+use App\Identity\ProfileMfaController;
 use App\Identity\ProfilePhotoController;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
@@ -33,6 +34,9 @@ Route::middleware(['auth', EnsureAccess::class])->group(function () {
     Route::get('/perfil', [ProfileController::class, 'show']);
     Route::patch('/perfil/nombre', [ProfileController::class, 'name']);
     Route::put('/perfil/contrasena', [ProfileController::class, 'password'])->middleware('throttle:5,1,profile-password');
+    Route::post('/perfil/2fa/iniciar', [ProfileMfaController::class, 'start'])->middleware('throttle:5,1,profile-mfa-start')->block();
+    Route::post('/perfil/2fa/confirmar', [ProfileMfaController::class, 'confirm'])->middleware('throttle:5,1,profile-mfa-confirm')->block();
+    Route::delete('/perfil/2fa', [ProfileMfaController::class, 'cancel'])->block();
     Route::get('/perfil/foto', [ProfilePhotoController::class, 'show']);
     Route::post('/perfil/foto', [ProfilePhotoController::class, 'store'])->middleware('throttle:10,1,profile-photo');
     Route::delete('/perfil/foto', [ProfilePhotoController::class, 'destroy']);
