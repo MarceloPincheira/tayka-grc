@@ -35,6 +35,17 @@ El sistema SHALL mostrar en un radar los niveles actual y objetivo de 0 a 5, bre
 - **WHEN** se calcula el promedio de madurez
 - **THEN** se muestran por separado los controles sin evaluar y se excluyen del promedio.
 
+#### Scenario: Consultar la evaluación desde el detalle del control
+- **WHEN** se abre una decisión aplicable desde Cobertura, Aplicabilidad o la tabla de Madurez
+- **THEN** el detalle muestra sin desplegar el formulario la última evaluación de esa decisión a la fecha consultada, con fecha, nivel actual, objetivo, brecha, justificación y referencias autorizadas.
+- **AND** el nivel cero cuenta como evaluación. Si la última evaluación carece de niveles, el detalle lo indica sin recuperar niveles de otra evaluación o alcance.
+
+#### Scenario: Registrar una nueva evaluación a partir de la anterior
+- **WHEN** una persona autorizada despliega el formulario de evaluación
+- **THEN** se proponen la implementación, cargo, medida, justificación y niveles de la última evaluación consultada. Solo se seleccionan el documento y la evidencia originales si siguen disponibles para el registro de hoy.
+- **AND** sin evaluación previa los campos de madurez quedan vacíos. Un respaldo ausente o vencido no se sustituye automáticamente por otro.
+- **AND** guardar añade una evaluación, conserva las anteriores y actualiza el detalle y la próxima precarga conforme a la fecha de consulta.
+
 ### Requirement: Alcance corporativo y aplicabilidad
 El sistema SHALL mantener un SGSI para el grupo, identificadores corporativos únicos y decisiones de aplicabilidad con procesos, partes interesadas, necesidades y exclusiones justificadas por empresa, servicio y período.
 

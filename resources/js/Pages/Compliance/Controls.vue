@@ -12,6 +12,7 @@ import Catalog from './Catalog.vue'
 import GroupDeclarations from './GroupDeclarations.vue'
 import IsoReference from './IsoReference.vue'
 import Maturity from './Maturity.vue'
+import {assessmentDraft} from './assessment'
 import LegalMatrix from './LegalMatrix.vue'
 import WorkDialog from './WorkDialog.vue'
 import PostForm from './PostForm.vue'
@@ -52,21 +53,24 @@ const obligations=computed(()=>props.obligations.filter(item=>cells.value.some(c
 const columns=computed(()=>props.companies.filter(c=>cells.value.some(cell=>cell.company_id===c.id)))
 const registration=ref<{mode:'scope'|'decide';editionId?:number}>()
 const selected=ref<number>(0)
-const cell=computed(()=>cells.value.find(item=>item.id===selected.value))
-const currentLevel=ref<number|''>('')
-const targetLevel=ref<number|''>('')
-const measure=ref('')
-const rating=computed(()=>currentLevel.value!=='' || targetLevel.value!=='')
+const cell=computed(()=>props.matrix.flatMap(row=>row.cells).find(item=>item.id===selected.value))
+const latest=computed(()=>cell.value?.history[0])
+const availableEvidence=computed(()=>cell.value?.documents.filter(file=>file.available_today) ?? [])
+function newAssessment() {
+    return assessmentDraft(latest.value, availableEvidence.value, props.policies)
+}
+const draft=ref(newAssessment())
+const rating=computed(()=>draft.value.current_level!=='' || draft.value.target_level!=='')
 const saved=ref(false)
 const assessmentNumber=ref(0)
 const result=ref<HTMLElement>()
 watch(selected,()=>{
-    measure.value=cell.value?.measure??''
-    currentLevel.value=targetLevel.value=''
+    draft.value=newAssessment()
     saved.value=false
 })
 async function assessed() {
-    currentLevel.value=targetLevel.value=''
+    await nextTick()
+    draft.value=newAssessment()
     assessmentNumber.value++
     saved.value=true
     await nextTick()
@@ -166,7 +170,7 @@ function apply(clear=false) {
             </form>
             <p v-if="failed" role="alert" class="text-danger">No se pudieron consultar los controles. Abre los filtros para reintentar.</p>
             <LegalMatrix v-if="tab===2" :cells :obligations :positions :staffed :manage @open="selected=$event"/>
-            <Maturity v-else-if="tab===3" :maturity/>
+            <Maturity v-else-if="tab===3" :maturity @open="selected=$event"/>
             <p v-else-if="!rows.length" class="empty">
                 <template v-if="search || activeFilters.length">Sin coincidencias. Cambia la búsqueda o limpia los filtros.</template>
                 <template v-else-if="manage">Registra la aplicabilidad de un control para ver su cobertura.
@@ -236,6 +240,25 @@ function apply(clear=false) {
                     <p class="ds-description">{{framework[cell.framework]}} · {{cell.edition}} · {{cell.period_from}} al {{cell.period_until}}</p>
                 </div>
                 <p><strong>{{cell.applicable?'Aplica':'No aplica'}}</strong> · {{cell.justification}}</p>
+                <section v-if="cell.applicable" aria-label="Madurez del control" class="grid gap-3 rounded-lg border border-line bg-soft p-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h3>Madurez del control</h3>
+                        <span v-if="latest" class="text-sm text-muted">Evaluación del {{latest.created_at.slice(0,10)}}</span>
+                    </div>
+                    <template v-if="latest && latest.current_level!==null && latest.target_level!==null">
+                        <dl class="grid grid-cols-3 gap-2 tabular-nums">
+                            <div><dt class="ds-label">Actual</dt><dd class="text-lg font-bold text-brand">{{latest.current_level}} de 5</dd></div>
+                            <div><dt class="ds-label">Objetivo</dt><dd class="text-lg font-bold">{{latest.target_level}} de 5</dd></div>
+                            <div><dt class="ds-label">Brecha</dt><dd class="text-lg font-bold">{{latest.target_level-latest.current_level}}</dd></div>
+                        </dl>
+                        <p class="whitespace-pre-line">{{latest.justification}}</p>
+                        <div v-if="latest.version_id || latest.document_version_id" class="flex flex-wrap gap-x-5 gap-y-1">
+                            <a v-if="latest.version_id" :href="'/evidencias/versiones/'+latest.version_id">Evidencia #{{latest.version_id}}</a>
+                            <a v-if="latest.document_version_id" :href="'/evidencias/versiones/'+latest.document_version_id">Versión documental #{{latest.document_version_id}}</a>
+                        </div>
+                    </template>
+                    <p v-else class="text-muted">Sin evaluar</p>
+                </section>
                 <section v-if="manage && !cell.owner_position_id && cell.period_until>=today && (!props.filters.date || props.filters.date===today)" class="grid gap-3 rounded-lg border border-line p-4">
                     <h3>Asignar cargo responsable</h3>
                     <p class="ds-description">Completa el cargo de esta decisión. Se conservan la justificación, la autoría y las evaluaciones anteriores.</p>
@@ -272,21 +295,24 @@ function apply(clear=false) {
                     </details>
                     <details v-if="cell.editable" :key="assessmentNumber" name="control-task" @toggle="($event.target as HTMLDetailsElement).open && (saved=false)">
                         <summary>Registrar evaluación y madurez</summary>
+                        <p v-if="latest" class="mb-3 text-muted">Revisa los datos de la última evaluación. Al guardar se añadirá una nueva al historial.</p>
                         <p v-if="props.filters.date && props.filters.date!==today" class="mb-3 text-muted">La consulta usa otra fecha. La evaluación se registrará con fecha de hoy, {{today}}.</p>
                         <PostForm :disabled="!positions.length" :action="'/controles/decisiones/'+cell.id+'/evaluaciones'" submit="Guardar evaluación" @saved="assessed">
                             <label>Implementación<select name="implemented"><option value="0">En proceso</option><option value="1" :selected="cell.implemented">Implementado</option></select></label>
                             <PositionField :positions :staffed :company-id="cell.company_id" :value="cell.owner_position_id"/>
-                            <label>Medida implementada<textarea v-model="measure" name="measure" required maxlength="4000"/></label>
-                            <label>Justificación<textarea name="justification" required maxlength="4000"/></label>
-                            <label class="col-span-full">Documento asociado<select name="document_version_id">
+                            <label>Medida implementada<textarea v-model="draft.measure" name="measure" required maxlength="4000"/></label>
+                            <label>Justificación<textarea v-model="draft.justification" name="justification" required maxlength="4000"/></label>
+                            <label class="col-span-full">Documento asociado<select v-model="draft.document_version_id" name="document_version_id">
                                 <option value="">Sin documento</option><option v-for="p in policies" :key="p.id" :value="p.id">{{p.title}} · v{{p.number}}</option>
                             </select></label>
-                            <p v-if="!cell.documents.length" class="col-span-full rounded-lg bg-soft p-3 text-muted">Puedes guardar la implementación. Para evaluar la madurez necesitas una evidencia aprobada y vigente de este alcance.</p>
+                            <p v-if="latest?.document_version_id && !policies.some(p=>p.id===latest?.document_version_id)" class="col-span-full text-muted">La versión documental anterior ya no está disponible para esta evaluación.</p>
+                            <p v-if="!availableEvidence.length" class="col-span-full rounded-lg bg-soft p-3 text-muted">Puedes guardar la implementación. Para evaluar la madurez necesitas una evidencia aprobada y vigente de este alcance.</p>
+                            <p v-else-if="latest?.current_level!=null && !availableEvidence.some(v=>v.id===latest?.version_id)" class="col-span-full text-muted">La evidencia anterior ya no está disponible para esta evaluación. Selecciona una evidencia vigente para registrar la madurez.</p>
                             <p v-else class="col-span-full text-muted">Para evaluar madurez indica ambos niveles de 0 a 5 y elige una evidencia vigente.</p>
-                            <label>Nivel actual<input v-model="currentLevel" type="number" name="current_level" min="0" max="5" :disabled="!cell.documents.length" :required="rating"></label>
-                            <label>Nivel objetivo<input v-model="targetLevel" type="number" name="target_level" min="0" max="5" :disabled="!cell.documents.length" :required="rating"></label>
-                            <label class="col-span-full">Evidencia{{rating?' (obligatoria)':''}}<select name="version_id" :disabled="!cell.documents.length" :required="rating"><option value="">{{rating?'Selecciona una evidencia':'Sin evidencia'}}</option>
-                                <option v-for="v in cell.documents" :key="v.id" :value="v.id">{{v.title}} · v{{v.number}}</option>
+                            <label>Nivel actual<input v-model="draft.current_level" type="number" name="current_level" min="0" max="5" :disabled="!availableEvidence.length" :required="rating"></label>
+                            <label>Nivel objetivo<input v-model="draft.target_level" type="number" name="target_level" min="0" max="5" :disabled="!availableEvidence.length" :required="rating"></label>
+                            <label class="col-span-full">Evidencia{{rating?' (obligatoria)':''}}<select v-model="draft.version_id" name="version_id" :disabled="!availableEvidence.length" :required="rating"><option value="">{{rating?'Selecciona una evidencia':'Sin evidencia'}}</option>
+                                <option v-for="v in availableEvidence" :key="v.id" :value="v.id">{{v.title}} · v{{v.number}}</option>
                             </select></label>
                         </PostForm>
                     </details>

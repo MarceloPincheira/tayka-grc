@@ -4,6 +4,7 @@ import {Chart,RadarController,RadialLinearScale,PointElement,LineElement,Filler,
 import {colors} from '../../Design/tokens'
 import type {Controls} from './types'
 const props=defineProps<{maturity:Controls['maturity']}>()
+defineEmits<{open:[decisionId:number]}>()
 Chart.register(RadarController,RadialLinearScale,PointElement,LineElement,Filler,Tooltip,Legend)
 const canvas=ref<HTMLCanvasElement>()
 let chart:Chart<'radar'>|undefined
@@ -36,8 +37,12 @@ onBeforeUnmount(()=>chart?.destroy())
             <div class="matrix-scroll" tabindex="0" role="region" aria-label="Niveles de madurez por control">
                 <table class="record-table">
                     <thead><tr><th>Control y alcance</th><th>Actual</th><th>Objetivo</th><th>Brecha</th><th>Justificación y evidencia</th></tr></thead>
-                    <tbody><tr v-for="(point,i) in maturity.radar" :key="i">
-                        <td>{{i+1}}. {{point.label}}</td><td data-label="Actual">{{point.current}}</td><td data-label="Objetivo">{{point.target}}</td><td data-label="Brecha">{{point.gap}}</td>
+                    <tbody><tr v-for="(point,i) in maturity.radar" :key="point.decision_id">
+                        <td>
+                            <button type="button" class="text-left font-semibold text-brand hover:underline" aria-haspopup="dialog" @click="$emit('open',point.decision_id)">
+                                {{i+1}}. {{point.label}}
+                            </button>
+                        </td><td data-label="Actual">{{point.current}}</td><td data-label="Objetivo">{{point.target}}</td><td data-label="Brecha">{{point.gap}}</td>
                         <td data-label="Justificación y evidencia">{{point.reason}} <a v-if="point.version_id" :href="'/evidencias/versiones/'+point.version_id">Evidencia #{{point.version_id}}</a></td>
                     </tr></tbody>
                 </table>
