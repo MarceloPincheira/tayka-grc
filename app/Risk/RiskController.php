@@ -158,7 +158,7 @@ final class RiskController
         DB::transaction(function () use ($request, $id) {
             $audit = $this->policy->manage($request->user(), 'audits', $id);
             $data = $request->validate(['reader_id' => 'required|integer|min:1', 'revoke' => 'required|boolean']);
-            $this->cases->authorizeReader($request->user(),$audit,$data['reader_id'],(bool) $data['revoke']);
+            $this->cases->authorizeReader($request->user(), $audit, $data['reader_id'], (bool) $data['revoke']);
         });
 
         return back();

@@ -158,6 +158,6 @@ it('muestra el vencimiento externo aunque haya cambiado el plazo interno y limit
         ->where('commitments.0.internal', $internal)->where('commitments.0.due_on', $external)->where('records.actions.0.progress', 50));
     $reader = User::factory()->create();
     grantWorkspace($reader, $company, 'dashboard');
-    grantWorkspace($reader,$company,'actions');
-    $this->actingAs($reader)->get('/')->assertInertia(fn (Page $p) => $p->has('records.actions',1)->has('commitments',0));
+    grantWorkspace($reader, $company, 'actions');
+    $this->actingAs($reader)->get('/')->assertInertia(fn (Page $p) => $p->has('records.actions', 1)->has('commitments', 0));
 });

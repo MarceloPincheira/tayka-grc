@@ -2,6 +2,7 @@
 
 namespace App\Exchange;
 
+use App\Compliance\Coverage;
 use App\Compliance\DocumentPolicy;
 use App\Models\User;
 use App\Risk\RiskPolicy;
@@ -25,7 +26,10 @@ final class ExportQuery
         $columns = DB::table('exchange_templates')->where(['id' => $template, 'company_id' => $company])->value('columns');
         abort_if($columns === null, 404);
 
-        return array_column(json_decode($columns, true, 512, JSON_THROW_ON_ERROR), 'header', 'field');
+        $mapping = array_column(json_decode($columns, true, 512, JSON_THROW_ON_ERROR), 'header', 'field');
+        abort_if(array_diff_key($mapping, TemplateData::FIELDS) !== [], 403);
+
+        return $mapping;
     }
 
     public function export(User $user, int $company, string $module, ?int $template): array
@@ -53,7 +57,8 @@ final class ExportQuery
                 'status' => 'Estado', 'valid_from' => 'Desde', 'valid_until' => 'Hasta', 'code' => 'Control'];
             $rows = DB::table('legal_obligations as l')->join('control_decisions as d', 'd.id', 'l.decision_id')
                 ->join('control_scopes as s', 's.id', 'd.scope_id')->join('controls as c', 'c.id', 'd.control_id')
-                ->where('s.company_id', $company)->orderBy('l.id')->get(['l.*', 'c.code']);
+                ->where('s.company_id', $company)->whereIn('d.id', $this->visibleDecisions($user, $company))->orderBy('l.id')
+                ->get(['l.regulation', 'l.article', 'l.duty', 'l.owner_id', 'l.status', 'l.valid_from', 'l.valid_until', 'c.code']);
 
             return [$mapping, $rows->map(fn ($row) => (array) $row)];
         }
@@ -79,7 +84,7 @@ final class ExportQuery
                 'edition' => 'Edición', 'applicable' => 'Aplicable', 'justification' => 'Justificación', 'review_on' => 'Revisión'];
             $rows = DB::table('control_decisions as d')->join('control_scopes as s', 's.id', 'd.scope_id')
                 ->join('controls as c', 'c.id', 'd.control_id')->join('control_editions as e', 'e.id', 'd.edition_id')
-                ->where('s.company_id', $company)->orderBy('d.id')
+                ->where('s.company_id', $company)->whereIn('d.id', $this->visibleDecisions($user, $company))->orderBy('d.id')
                 ->get(['c.code', 'c.name', 's.service', 'e.framework', 'e.edition', 'd.applicable', 'd.justification', 'd.review_on']);
 
             return [$mapping, $rows->map(fn ($row) => ['applicable' => $row->applicable ? 'Sí' : 'No'] + (array) $row)];
@@ -95,6 +100,11 @@ final class ExportQuery
         $rows = DB::table($module)->where('company_id', $company)->orderBy('id')->get(array_keys($fields));
 
         return [$fields, $rows->map(fn ($row) => (array) $row)];
+    }
+
+    private function visibleDecisions(User $user, int $company): array
+    {
+        return collect(Coverage::matrix($user, $company))->flatMap(fn ($row) => $row['cells'])->pluck('id')->all();
     }
 
     private function actions(User $user, int $company): iterable

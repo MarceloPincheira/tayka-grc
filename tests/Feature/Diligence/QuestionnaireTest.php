@@ -213,3 +213,71 @@ it('revalida la autorización temporal del encargado de descarga y confirmación
     $this->post("$url/confirmar", ['sent_at' => now()->toDateTimeString(), 'confirmed' => true])->assertForbidden();
     expect(DB::table('diligence_packages')->sole()->sent_at)->toBeNull();
 });
+
+it('separa la consulta de una versión de la lectura de preguntas anteriores y la descarga de entregas', function () {
+    $reader = User::factory()->create();
+    $data = questionnaireFixture($this->company);
+    $this->post('/terceros', $data)->assertValid();
+    $old = Questionnaire::sole()->id;
+    $this->post('/terceros', ['previous_id' => $old, 'questions' => 'A01 | ¿Hay indicadores?'] + $data)->assertValid();
+    $new = Questionnaire::max('id');
+    $answer = Answer::max('id');
+    $this->post("/terceros/preguntas/$answer/responder", ['answer' => 'Sí'])->assertValid();
+    $this->post("/terceros/$new/revisar")->assertValid();
+    $this->post("/terceros/$new/perfiles", ['name' => 'Respuestas', 'fields' => ['answer']])->assertValid();
+    foreach (['view', 'update'] as $permission) {
+        DB::table('privilege_requests')->insert(['company_id' => $this->company, 'user_id' => $reader->id, 'requested_by' => $this->officer->id,
+            'resource' => 'diligence', 'resource_id' => $new, 'action' => $permission, 'status' => 'granted', 'reason' => 'Entrega',
+            'starts_at' => now(), 'ends_at' => $permission === 'view' ? null : now()->addHour()]);
+    }
+    $this->post("/terceros/$new/paquetes", ['sender_id' => $reader->id, 'profile_id' => DB::table('diligence_profiles')->sole()->id])->assertValid();
+    $url = '/terceros/paquetes/'.DB::table('diligence_packages')->sole()->id;
+    $this->actingAs($reader)->get($url)->assertOk();
+    $this->get("/terceros?id=$old")->assertForbidden();
+    $this->get("/terceros?id=$new")->assertInertia(fn (AssertableInertia $p) => $p->has('records', 1)
+        ->has('packages', 1)->where('records.0.previous_id', null)->missing('answers.0.previous_id')->where('answers.0.previous_question', null));
+    $this->travel(2)->hours();
+    $this->get("/terceros?id=$new")->assertInertia(fn (AssertableInertia $p) => $p->has('packages', 0)->has('answers', 1));
+    $this->get($url)->assertForbidden();
+    $this->post("$url/confirmar", ['sent_at' => now()->toDateTimeString(), 'confirmed' => true])->assertForbidden();
+});
+
+it('bloquea descargas de respuestas con respaldo vencido aunque el perfil no lleve adjuntos', function () {
+    $version = sharedPolicy($this->company, $this->officer, 'Texto');
+    $this->post('/terceros', questionnaireFixture($this->company))->assertValid();
+    $item = Questionnaire::sole();
+    $answer = Answer::sole();
+    $this->post("/terceros/preguntas/$answer->id/responder", ['answer' => 'Sí', 'versions' => [$version]])->assertValid();
+    $this->post("/terceros/$item->id/revisar")->assertValid();
+    $this->post("/terceros/$item->id/perfiles", ['name' => 'Solo respuestas', 'fields' => ['answer']])->assertValid();
+    $this->post("/terceros/$item->id/paquetes", ['sender_id' => $this->officer->id, 'profile_id' => DB::table('diligence_profiles')->sole()->id])->assertValid();
+    $package = DB::table('diligence_packages')->sole();
+    expect(json_decode($package->versions, true))->toBe([]);
+    $url = '/terceros/paquetes/'.$package->id;
+    $this->get($url)->assertOk();
+    $this->travel(3)->days();
+    $this->get("/terceros?id=$item->id")->assertInertia(fn (AssertableInertia $p) => $p->where('packages.0.stale.0', $version));
+    $this->get($url)->assertForbidden();
+    $this->post("$url/confirmar", ['sent_at' => now()->toDateTimeString(), 'confirmed' => true])->assertForbidden();
+    expect(DB::table('diligence_packages')->sole()->sent_at)->toBeNull();
+});
+
+it('audita una descarga denegada y bloquea la confirmación de un archivo que falló en la comprobación de integridad', function () {
+    $this->post('/terceros', questionnaireFixture($this->company))->assertValid();
+    $item = Questionnaire::sole();
+    $answer = Answer::sole();
+    $this->post("/terceros/preguntas/$answer->id/responder", ['answer' => 'En revisión'])->assertValid();
+    $this->post("/terceros/$item->id/revisar")->assertValid();
+    $this->post("/terceros/$item->id/perfiles", ['name' => 'Solo respuestas', 'fields' => ['answer']])->assertValid();
+    $this->post("/terceros/$item->id/paquetes", ['sender_id' => $this->officer->id, 'profile_id' => DB::table('diligence_profiles')->sole()->id])->assertValid();
+    $package = DB::table('diligence_packages')->sole();
+    $url = '/terceros/paquetes/'.$package->id;
+    $unauthorized = User::factory()->create();
+    $this->actingAs($unauthorized)->get($url)->assertForbidden();
+    $this->assertDatabaseHas('audit_events', ['event' => 'entrega.descarga.denied', 'object_id' => (string) $package->id, 'user_id' => $unauthorized->id]);
+    Storage::disk('private')->put($package->object_key, Crypt::encryptString(base64_encode('Contenido no coincidente')));
+    $this->actingAs($this->officer)->get($url)->assertStatus(409);
+    $this->post("$url/confirmar", ['sent_at' => now()->toDateTimeString(), 'confirmed' => true])->assertStatus(409);
+    $this->assertDatabaseHas('audit_events', ['event' => 'entrega.descarga.damaged', 'object_id' => (string) $package->id, 'user_id' => $this->officer->id]);
+    $this->assertDatabaseHas('diligence_packages', ['id' => $package->id, 'downloaded_at' => null, 'sent_at' => null]);
+});

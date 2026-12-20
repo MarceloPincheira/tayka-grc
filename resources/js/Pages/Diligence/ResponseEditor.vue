@@ -30,7 +30,7 @@ const useSuggestion = (s: Suggestion) => {
             <TStatus v-if="item.stale.length" tone="danger">Revalidar respaldo</TStatus>
         </div>
         <h2 class="ds-title">{{ item.question }}</h2>
-        <p v-if="item.comparison === 'modificada'" class="text-muted">Pregunta anterior · {{ item.previous_question }}</p>
+        <p v-if="item.comparison === 'modificada' && item.previous_question" class="text-muted">Pregunta anterior · {{ item.previous_question }}</p>
         <p v-if="item.owner">{{ item.area }} · {{ item.owner }} · Plazo {{ date(item.due_on) }}</p>
         <details v-if="page.manage && !record.reviewed_at">
             <summary class="font-semibold text-brand">Asignar al área y fijar plazo</summary>

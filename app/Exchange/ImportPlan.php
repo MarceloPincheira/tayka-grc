@@ -70,6 +70,17 @@ final class ImportPlan
             $choices = [];
             $error = null;
             $key = 'row:'.$number;
+            // La carga puede sobrevivir al permiso sobre su origen. Omitirlo también
+            // en filas procesadas y rechazadas, aun si otra validación falla antes.
+            if (($fields['origin_type'] ?? '') !== '' && ($fields['origin_id'] ?? '') !== ''
+                && ! $this->risk->origin($actor, $fields['origin_type'], (int) $fields['origin_id'], $company)) {
+                $error = 'El origen no está disponible en el alcance autorizado. Revisa el vínculo antes de recargar.';
+                foreach (['origin_type', 'origin_id', 'effect'] as $attribute) {
+                    if (array_key_exists($attribute, $row['fields'])) {
+                        $row['fields'][$attribute] = '';
+                    }
+                }
+            }
             if (isset($row['done'])) {
                 $rows[] = $row + ['key' => $key, 'before' => null, 'choices' => [], 'error' => null];
 
@@ -77,7 +88,7 @@ final class ImportPlan
             }
             if ($corporate !== '') {
                 $key = $codes[$corporate];
-                if (in_array($corporate, $reserved, true) || (! isset($targets[$key]) && str_starts_with($corporate, 'TAYKA-'))) {
+                if (in_array($corporate, $reserved, true) || (! isset($targets[$key]) && preg_match('/^TAYKA-[1-9]\d*$/', $corporate) === 1)) {
                     $error = 'Usa un identificador corporativo válido para esta empresa.';
                 }
             } else {
@@ -100,7 +111,7 @@ final class ImportPlan
             }
             $target = $targets[$key] ?? null;
             $before = $target ? array_intersect_key((array) $target, array_flip(self::VALUES)) : null;
-            $error ??= $this->invalid($fields, $actor, $company);
+            $error ??= $this->invalid($fields);
             $values = array_intersect_key($fields, array_flip(self::VALUES));
             if (($values['progress'] ?? '') === '') {
                 $values['progress'] = $target->progress ?? 0;
@@ -127,7 +138,7 @@ final class ImportPlan
         return ['rows' => $rows, 'revision' => hash('sha256', json_encode($rows, JSON_THROW_ON_ERROR))];
     }
 
-    private function invalid(array $fields, User $user, int $company): ?string
+    private function invalid(array $fields): ?string
     {
         $check = Validator::make($fields, [
             'corporate_code' => 'sometimes|string|max:100',
@@ -159,9 +170,6 @@ final class ImportPlan
         }
         if (($fields['effect'] ?? '') !== '' && ($fields['origin_type'] ?? '') !== 'risk') {
             return 'El efecto solo puede informarse para un riesgo.';
-        }
-        if (($fields['origin_type'] ?? '') !== '' && ! $this->risk->origin($user, $fields['origin_type'], (int) $fields['origin_id'], $company)) {
-            return 'El origen no está disponible en el alcance autorizado.';
         }
 
         return null;

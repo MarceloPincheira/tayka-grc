@@ -99,7 +99,7 @@ final class RiskPolicy
             return null;
         }
         $source = $type === 'finding' ? DB::table('audits')->find($row->audit_id) : $row;
-        if (! $this->view($user,$type === 'finding' ? 'audits' : $table,$source)) {
+        if (! $this->view($user, $type === 'finding' ? 'audits' : $table, $source)) {
             return null;
         }
 

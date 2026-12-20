@@ -88,3 +88,14 @@ it('omite credenciales en la bitácora y rechaza enlaces fuera del sitio en la b
         expect(fn () => Inbox::send($user->id, 'external', 'Mensaje', $url))->toThrow(InvalidArgumentException::class);
     }
 });
+
+it('rechaza HTTP y cabeceras reenviadas sin confianza y evita guardar respuestas privadas en caché', function () {
+    $this->actingAs(User::factory()->create());
+    app()->instance('env', 'production');
+    $this->withHeader('X-Forwarded-Proto', 'https')->get('http://localhost/bandeja')->assertForbidden();
+    $response = $this->get('https://localhost/bandeja');
+    $response->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff')
+        ->assertHeader('Strict-Transport-Security', 'max-age=31536000')
+        ->assertHeader('Referrer-Policy', 'same-origin')->assertHeader('X-Frame-Options', 'DENY');
+    expect($response->headers->hasCacheControlDirective('no-store'))->toBeTrue();
+});

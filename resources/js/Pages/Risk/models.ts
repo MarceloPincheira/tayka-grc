@@ -52,7 +52,7 @@ export interface Entry extends Snapshot, Finding {
     history: (Score & { kind: string; justification: string; author: string })[]
     due_on: string; progress: number; origins: Source[]; commitments: {id: number; recipient: string; due_on: string}[]
     service?: string; severity: string; occurred_at: string; measures: string; contacts: Record<string, Option>; risks: Option[]
-    findings: Finding[]; starts_on: string; ends_on: string; readers?: Option[]
+    findings: Finding[]; starts_on: string; ends_on: string; readers?: Option[]; certification?: boolean
 }
 export const scoped = (list: Option[] | undefined, company: number | null) =>
     (list ?? []).filter(option => !option.company_id || option.company_id === company)

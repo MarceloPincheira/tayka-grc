@@ -145,7 +145,7 @@ final class DiligenceController
             }
             DB::table('action_origins')->insertOrIgnore(['action_id' => $action->id, 'origin_type' => 'answer', 'origin_id' => $id, 'created_at' => now()]);
             DB::table('action_commitments')->insertOrIgnore($key + ['due_on' => $data['external_due'], 'created_at' => now()]);
-            Audit::record('accion.comprometida','actions',$action->id,['answer_id' => $id, 'external_due' => $data['external_due']]);
+            Audit::record('accion.comprometida', 'actions', $action->id, ['answer_id' => $id, 'external_due' => $data['external_due']]);
             Treatment::checkCommitments($action->id);
         });
 

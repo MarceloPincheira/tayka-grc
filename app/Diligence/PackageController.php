@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
 final class PackageController
@@ -87,8 +88,19 @@ final class PackageController
     {
         $actor = $request->user();
         $package = DB::table('diligence_packages')->where('id', $id)->firstOrFail();
-        $this->archive->authorized($actor, $package);
-        $bytes = $this->archive->bytes($package);
+        try {
+            $this->archive->authorized($actor, $package);
+        } catch (HttpExceptionInterface $e) {
+            Audit::record('entrega.descarga.denied', 'diligence_packages', $id);
+            throw $e;
+        }
+        try {
+            $bytes = $this->archive->bytes($package);
+        } catch (Throwable $e) {
+            report($e);
+            Audit::record('entrega.descarga.damaged', 'diligence_packages', $id);
+            abort(409, 'No se pudo verificar la integridad del paquete.');
+        }
         DB::transaction(function () use ($package, $actor, $id) {
             if ($package->sender_id === $actor->id) {
                 DB::table('diligence_packages')->where('id', $id)->whereNull('downloaded_at')->update(['downloaded_at' => now()]);
@@ -96,7 +108,8 @@ final class PackageController
             Audit::record('entrega.descarga', 'diligence_packages', $id);
         });
 
-        return response($bytes, 200, ['Content-Type' => 'application/zip', 'Content-Disposition' => "attachment; filename=entrega-$id.zip", 'Cache-Control' => 'private, no-store']);
+        return response($bytes, 200, ['Content-Type' => 'application/zip', 'Content-Disposition' => "attachment; filename=entrega-$id.zip",
+            'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     public function confirm(Request $request, int $id): RedirectResponse
@@ -106,10 +119,10 @@ final class PackageController
             $package = DB::table('diligence_packages')->lockForUpdate()->where('id', $id)->firstOrFail();
             abort_unless($actor->id === $package->sender_id, 403);
             abort_if($package->sent_at !== null || ! $package->downloaded_at, 409);
-            abort_unless($this->archive->authorized($actor, $package)->accessible($actor, 'update'), 403);
+            $this->archive->authorized($actor, $package);
             $data = $request->validate(['sent_at' => 'required|date|before_or_equal:now|after_or_equal:'.$package->created_at, 'confirmed' => 'accepted']);
             DB::table('diligence_packages')->where('id', $id)->update(['sent_at' => $data['sent_at'], 'confirmed_by' => $actor->id, 'updated_at' => now()]);
-            Audit::record('entrega.confirmada','diligence_packages',$id,['sent_at' => $data['sent_at'], 'versions' => json_decode($package->versions,true)]);
+            Audit::record('entrega.confirmada', 'diligence_packages', $id, ['sent_at' => $data['sent_at'], 'versions' => json_decode($package->versions, true)]);
         });
 
         return back();

@@ -12,7 +12,7 @@ final class WorkspaceController
     public function home(Request $r)
     {
         $user = $r->user();
-        $filter = $r->validate(['company' => 'nullable|integer', 'country' => 'nullable|string|max:120', 'scope' => 'nullable|integer', 'from' => 'nullable|date_format:Y-m-d', 'until' => 'nullable|date_format:Y-m-d'.($r->filled('from') ? '|after_or_equal:from' : '')]);
+        $filter = $r->validate(['critical' => 'nullable|integer|between:1,100', 'company' => 'nullable|integer', 'country' => 'nullable|string|max:120', 'scope' => 'nullable|integer', 'from' => 'nullable|date_format:Y-m-d', 'until' => 'nullable|date_format:Y-m-d'.($r->filled('from') ? '|after_or_equal:from' : '')]);
         $inbox = DB::table('inbox_messages')->where('user_id', $user->id)->whereNull('read_at')->latest('id')->limit(5)->get(['id', 'message', 'url', 'created_at']);
         $companies = Scope::companies($user, 'dashboard');
         $data = $companies->isEmpty() ? [] : (new DashboardQuery)->read($user, $companies, $filter);
@@ -53,6 +53,6 @@ final class WorkspaceController
             ->select('a.*', 'u.name as actor')->orderByDesc('a.id')->simplePaginate(40)->withQueryString();
         Audit::record('audit.read', 'audit_events', 'list', ['page' => $rows->currentPage()]);
 
-        return Inertia::render('Workspace/Audit',compact('rows','filters'));
+        return Inertia::render('Workspace/Audit', compact('rows', 'filters'));
     }
 }

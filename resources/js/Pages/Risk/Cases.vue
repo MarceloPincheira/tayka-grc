@@ -40,7 +40,8 @@ const roles = { primary_id: 'Titular', substitute_id: 'Suplente', escalation_id:
     <template v-else>
         <section class="ds-panel grid gap-4">
             <h2 class="ds-title">Período · {{ date(entry.starts_on) }} – {{ date(entry.ends_on) }}</h2>
-            <Files :versions="entry.versions" />
+            <p v-if="entry.certification" class="text-muted">Acceso individual de certificación. Puedes consultar este expediente y sus hallazgos durante el período indicado.</p>
+            <Files v-else :versions="entry.versions" />
             <details v-if="officer">
                 <summary class="font-semibold text-brand">Acceso individual de certificación</summary>
                 <p class="ds-description">Solo lectura del expediente y sus hallazgos durante el período de la auditoría.</p>
@@ -80,9 +81,9 @@ const roles = { primary_id: 'Titular', substitute_id: 'Suplente', escalation_id:
                 <h3 class="font-bold">{{ f.kind === 'no_conformidad' ? 'No conformidad' : 'Hallazgo' }} #{{ f.id }} · {{ f.name }}</h3>
                 <TStatus :tone="f.status === 'cerrado' ? 'success' : 'warning'">{{ descriptions[f.status] }}</TStatus>
             </div>
-            <Files :versions="f.versions" />
+            <Files v-if="!entry.certification" :versions="f.versions" />
             <FollowUp v-if="entry.manage" :item="f" :company="entry.company_id" :options="options" />
-            <Related :entry="f" :officer="officer" kind="finding" :company="entry.company_id" :actionable="entry.actionable" />
+            <Related v-if="!entry.certification" :entry="f" :officer="officer" kind="finding" :company="entry.company_id" :actionable="entry.actionable" />
         </article>
     </template>
 </template>

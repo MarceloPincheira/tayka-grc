@@ -11,22 +11,25 @@ import { calendarDate, type Company, type Notice } from './types'
 
 type Cell={company:string;service:string;implemented:boolean;applicable:boolean;verified:boolean;history:{date:string;level:number|null;implemented:boolean}[]}
 type Control={id:number;name:string;code:string;coverage:number|null;verified:boolean;cells:Cell[]}
-type Risk={id:number;name:string;score:number|null;scale:number;date:string|null;pending:boolean}
+type Risk={id:number;name:string;score:number|null;scale:number;date:string|null;pending:boolean;critical:boolean|null}
 type Item={id:number;name:string;date:string;status:string;progress:number|null}
 type Due={id:number;action_id:number;name:string;recipient:string;due_on:string;internal:string;overdue:boolean}
 type Indicator={id:number;company_id:number;name:string;unit:string;kind:string;threshold:string|null;direction:string;objective:string;editable:boolean;history:{period:string;value:string}[]}
 
 const props=defineProps<{
     companies:Company[];inbox:Notice[];filter:Record<string,string>;controls?:Control[];risks?:Risk[];
-    records?:Record<string,Item[]>;commitments?:Due[];indicators?:Indicator[];editable?:number[];scopes?:Record<string,string>
+    records?:Record<string,Item[]>;commitments?:Due[];indicators?:Indicator[];editable?:number[];scopes?:Record<string,{company:number;name:string}>
 }>()
 const auth=usePage().props.auth as {name:string;nav:string[];roles:string[]}
-const form=useForm({company:props.filter.company??'',country:props.filter.country??'',scope:props.filter.scope??'',from:props.filter.from??'',until:props.filter.until??''})
+const form=useForm({critical:props.filter.critical??'',company:props.filter.company??'',country:props.filter.country??'',scope:props.filter.scope??'',from:props.filter.from??'',until:props.filter.until??''})
 const allowedCompanies=computed(()=>props.companies.filter(c=>!form.country || form.country===c.country))
+const scopeOptions=computed(()=>Object.entries(props.scopes??{}).filter(([,s])=>
+    (!form.company||s.company===Number(form.company)) && allowedCompanies.value.some(c=>c.id===s.company)
+))
 const active=ref('controls')
 const summaries=computed(()=>[
     {key:'controls',name:'Controles',value:props.controls?.length,icon:ClipboardCheck,note:(props.controls?.filter(i=>!i.verified && i.coverage!==null).length??0)+' por verificar'},
-    {key:'risks',name:'Riesgos',value:props.risks?.length,icon:ShieldAlert,note:'Por exposición residual'},
+    {key:'risks',name:'Riesgos',value:props.risks?.length,icon:ShieldAlert,note:props.filter.critical?(props.risks?.filter(r=>r.critical).length??0)+' críticos':'Por exposición residual'},
     {key:'incidents',name:'Incidentes',value:props.records?.incidents.length,icon:CircleAlert,note:(props.records?.findings.length??0)+' hallazgos'},
     {key:'actions',name:'Acciones',value:props.records?.actions.length,icon:ListChecks,note:(props.commitments?.filter(c=>c.overdue).length??0)+' compromisos vencidos'}
 ])
@@ -54,9 +57,10 @@ const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias'
         <form @submit.prevent="form.get('/')" class="ds-panel flex flex-wrap items-end gap-3">
             <label class="ds-label grid grow gap-2">País<select class="ds-input" v-model="form.country" @change="form.company='';form.scope=''"><option value="">Todos</option><option v-for="c in new Set(companies.map(c=>c.country))" :key="c">{{ c }}</option></select></label>
             <label class="ds-label grid min-w-0 grow gap-2">Empresa<select class="ds-input min-w-0" v-model="form.company" @change="form.scope=''"><option value="">Grupo</option><option v-for="c in allowedCompanies" :key="c.id" :value="c.id">{{ c.name }}</option></select></label>
-            <label class="ds-label grid min-w-0 grow gap-2">Alcance<select class="ds-input min-w-0" v-model="form.scope"><option value="">Todos</option><option v-for="(name,id) in scopes" :key="id" :value="id">{{ name }}</option></select></label>
+            <label class="ds-label grid min-w-0 grow gap-2">Alcance<select class="ds-input min-w-0" v-model="form.scope"><option value="">Todos</option><option v-for="[id,scope] in scopeOptions" :key="id" :value="id">{{ scope.name }}</option></select></label>
             <label class="ds-label grid grow gap-2">Desde<input type="date" v-model="form.from" class="ds-input"/></label>
             <label class="ds-label grid grow gap-2">Hasta<input type="date" v-model="form.until" class="ds-input"/></label>
+            <label class="ds-label grid grow gap-2">Umbral crítico residual (%)<input type="number" v-model="form.critical" min="1" max="100" placeholder="Sin definir" class="ds-input"/></label>
             <TButton type="submit" :loading="form.processing"><template #icon><Filter/></template>Aplicar</TButton><Link href="/" class="px-2 py-2.5 font-medium text-brand">Limpiar</Link>
         </form>
         <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -89,9 +93,11 @@ const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias'
         <section v-else-if="active==='risks'" class="ds-panel">
             <h2 class="ds-title">Última evaluación residual</h2>
             <p class="ds-description">Abre cada riesgo para consultar sus decisiones y acciones vinculadas.</p>
+            <p class="mt-2 text-xs text-muted">{{ filter.critical?'Crítico a partir del '+filter.critical+' % del puntaje máximo de cada escala.':'Define un umbral en los filtros para identificar riesgos críticos según su escala.' }}</p>
             <p v-if="!risks?.length" class="pt-5 text-muted">Sin riesgos en este alcance.</p>
             <Link v-for="r in risks" :key="r.id" :href="'/riesgos?id='+r.id" class="mt-3 flex flex-wrap items-center gap-3 border-t border-line py-3">
                 <strong class="grow text-brand">{{ r.name }} ↗</strong>
+                <TStatus v-if="r.critical" tone="danger">Crítico</TStatus>
                 <TStatus v-if="r.pending" tone="warning">Verificación pendiente</TStatus>
                 <span>{{ calendarDate(r.date) }}</span>
                 <strong>{{ r.score===null?'Sin evaluar':r.score+' / '+r.scale**2 }}</strong>

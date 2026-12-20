@@ -90,15 +90,23 @@ final class RiskQuery
             return (array) $row + self::snapshot($id);
         }
         if ($resource === 'audits') {
+            // La autorización individual de certificación cubre el expediente y los hallazgos.
+            // Los acuerdos, acciones y referencias documentales requieren sus propios permisos.
+            $certification = ! $user->allows('view', 'audits', $id, $row->company_id);
+            if ($certification) {
+                $row->versions = [];
+                $row->actionable = false;
+            }
             if ($user->hasRole('oficial')) {
                 $row->readers = DB::table('audit_readers as r')->join('users as u', 'u.id', 'r.user_id')
                     ->where('r.audit_id', $id)->whereNull('r.revoked_at')->get(['u.id', 'u.name']);
             }
-            $row->findings = DB::table('findings')->where('audit_id', $id)->orderBy('id')->get()->each(function ($finding) use ($user) {
-                $finding->actions = $this->linkedActions($user, 'finding', $finding->id);
-                $finding->topics = $this->topics('finding', $finding->id);
-                $finding->versions = json_decode($finding->versions, true);
+            $row->findings = DB::table('findings')->where('audit_id', $id)->orderBy('id')->get()->each(function ($finding) use ($user, $certification) {
+                $finding->actions = $certification ? [] : $this->linkedActions($user, 'finding', $finding->id);
+                $finding->topics = $certification ? [] : $this->topics('finding', $finding->id);
+                $finding->versions = $certification ? [] : json_decode($finding->versions, true);
             });
+            $row->certification = $certification;
         }
         if ($resource === 'incidents') {
             $row->service = $user->allows('view', 'inventory', $row->service_id, $row->company_id) ? DB::table('services')->where('id', $row->service_id)->value('name') : null;
@@ -187,8 +195,8 @@ final class RiskQuery
 
             return $files;
         })->unique();
-        $files = DocumentPolicy::versions()->whereIn('v.id',$ids)->get()
-            ->filter(fn ($file) => DocumentPolicy::download($user,$file))
+        $files = DocumentPolicy::versions()->whereIn('v.id', $ids)->get()
+            ->filter(fn ($file) => DocumentPolicy::download($user, $file))
             ->mapWithKeys(fn ($file) => [$file->id => $file->title.' · v'.$file->number]);
 
         return ['resource' => $resource, 'records' => $rows, 'companies' => $companies, 'options' => $options, 'officer' => $user->hasRole('oficial'), 'files' => $files];

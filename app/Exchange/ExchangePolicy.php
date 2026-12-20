@@ -17,7 +17,8 @@ final class ExchangePolicy
 
         return $user->allows($action, 'exchange', null, $company)
             && $user->allows($action, $resource, null, $company)
-            && ($module !== 'benchmarks' || $user->allows('view', 'inventory', null, $company));
+            // El catálogo de resultados de ControlController requiere gestión corporativa de controles.
+            && ($module !== 'benchmarks' || ($user->allows('manage', 'control') && $user->allows('view', 'inventory', null, $company)));
     }
 
     public function authorize(User $user, int $company, string $module, bool $write = false): void
