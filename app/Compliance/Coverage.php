@@ -112,8 +112,28 @@ final class Coverage
 
     public static function matrix(User $user, ?int $companyId = null, ?string $date = null, array $filters = []): array
     {
+        $cells = self::cells($date ?? today()->toDateString(), isset($filters['control_id']) ? (int) $filters['control_id'] : null);
+
+        return self::project($user, $cells->groupBy('control_id'), $companyId, $filters);
+    }
+
+    /** La verificación interna se usa para calcular el estado del riesgo. Solo la matriz filtrada se puede proyectar al usuario. */
+    public static function dashboard(User $user, string $date): array
+    {
+        $groups = self::cells($date)->groupBy('control_id');
+        $verified = [];
+        foreach ($groups as $control => $cells) {
+            foreach ($cells->where('applicable', true)->groupBy('company_id') as $company => $applicable) {
+                $verified[$company][$control] = $applicable->every('verified', true);
+            }
+        }
+
+        return [self::project($user, $groups, null, []), $verified];
+    }
+
+    private static function project(User $user, Collection $groups, ?int $companyId, array $filters): array
+    {
         $rows = [];
-        $groups = self::cells($date ?? today()->toDateString(), isset($filters['control_id']) ? (int) $filters['control_id'] : null)->groupBy('control_id');
         foreach ($groups as $id => $group) {
             // Una filial que tenga varios servicios cuenta una vez, al completarlos todos.
             $companies = $group->where('applicable', true)->groupBy('company_id');

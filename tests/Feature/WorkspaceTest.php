@@ -161,3 +161,46 @@ it('muestra el vencimiento externo aunque haya cambiado el plazo interno y limit
     grantWorkspace($reader, $company, 'actions');
     $this->actingAs($reader)->get('/')->assertInertia(fn (Page $p) => $p->has('records.actions', 1)->has('commitments', 0));
 });
+
+it('separa tipos de inventario con números iguales y prioriza coincidencias entre módulos', function () {
+    $company = $this->company;
+    $reader = User::factory()->create();
+    $base = ['company_id' => $company, 'owner_id' => $this->officer->id];
+    $id = DB::table('assets')->insertGetId($base + ['name' => 'Contabilidad central']);
+    DB::table('services')->insert($base + ['id' => $id, 'name' => 'Contabilidad privada']);
+    grantWorkspace($reader, $company, 'inventory');
+    DB::table('privilege_requests')->where('user_id', $reader->id)->update(['resource_id' => $id, 'inventory_type' => 'assets']);
+    $this->actingAs($reader)->get('/buscar?q=Contabilidad')->assertInertia(fn (Page $p) => $p
+        ->has('results', 1)->where('results.0.name', 'Contabilidad central'));
+    DB::table('assets')->insert(array_map(fn ($i) => $base + ['name' => "Contabilidad sucursal $i"], range(1, 105)));
+    DB::table('actions')->insert($base + ['name' => 'Contabilidad', 'due_on' => today()]);
+    $this->actingAs($this->officer)->get('/buscar?q=Contabilidad')->assertInertia(fn (Page $p) => $p
+        ->has('results', 100)->where('results.0.label', 'Acción')->where('results.0.name', 'Contabilidad'));
+});
+
+it('mantiene la última evaluación del corte sin consultas por riesgo ni datos fuera del permiso', function () {
+    $reader = User::factory()->create();
+    grantWorkspace($reader, $this->company, 'dashboard');
+    grantWorkspace($reader, $this->company, 'risks');
+    $base = ['company_id' => $this->company, 'owner_id' => $this->officer->id, 'threat' => 'Incendio', 'vulnerability' => 'Sede única',
+        'asset_id' => DB::table('assets')->insertGetId(['company_id' => $this->company, 'name' => 'Sala'])];
+    $id = DB::table('risks')->insertGetId($base + ['name' => 'Continuidad']);
+    DB::table('risks')->insert(array_map(fn ($i) => $base + ['name' => "Sede $i"], range(1, 50)));
+    foreach ([['2026-04-30', 10], ['2026-04-30', 20], ['2026-05-01', 25]] as [$day, $score]) {
+        DB::table('risk_assessments')->insert(['risk_id' => $id, 'kind' => 'residual', 'assessed_on' => $day,
+            'scale' => 5, 'impact' => 5, 'likelihood' => $score / 5, 'score' => $score, 'support' => '[]',
+            'user_id' => $this->officer->id, 'justification' => 'Revisión']);
+    }
+    $this->actingAs($reader);
+    DB::enableQueryLog();
+    $this->get('/?country=CL&until=2026-04-30&critical=80')->assertInertia(fn (Page $p) => $p
+        ->has('risks', 51)->where('risks.0.score', 20)->where('risks.0.date', '2026-04-30')->where('risks.0.critical', true));
+    $queries = collect(DB::getQueryLog())->pluck('query');
+    DB::disableQueryLog();
+    expect($queries->filter(fn ($sql) => str_contains($sql, 'risk_assessments'))->count())->toBe(1);
+    DB::table('privilege_requests')->where('resource', 'risks')->update(['resource_id' => $id]);
+    $this->get('/?critical=100')->assertInertia(fn (Page $p) => $p->has('risks', 1)->where('risks.0.score', 25));
+    $this->get('/?country=PE')->assertInertia(fn (Page $p) => $p->has('risks', 0));
+    $this->travel(2)->hours();
+    $this->get('/')->assertInertia(fn (Page $p) => $p->missing('risks'));
+});

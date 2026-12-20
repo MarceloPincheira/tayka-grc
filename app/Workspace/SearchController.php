@@ -21,11 +21,11 @@ final class SearchController
             'audits' => ['Auditoría', 'audits', 'auditorias'], 'evidence_requests' => ['Solicitud', 'evidence', 'evidencias'],
             'controls' => ['Control', 'control', 'controles'], 'findings' => ['Hallazgo', 'audits', 'auditorias'],
         ];
-        $inventory = Scope::companies($user, 'inventory')->pluck('id');
         foreach ($resources as $table => [$label,$resource,$page]) {
             $field = $table === 'evidence_requests' ? 'title' : 'name';
             $name = "unaccent(lower($table.$field))";
-            $query = DB::table($table)->select("$table.id", "$table.$field as title")
+            $source = $resource === 'inventory' ? InventoryQuery::visible($user, $table) : DB::table($table);
+            $query = $source->select("$table.id", "$table.$field as title")
                 ->selectRaw("similarity($name,unaccent(lower(?))) as rank", [$q])
                 ->whereRaw("(strpos($name,unaccent(lower(?))) > 0 OR word_similarity(unaccent(lower(?)),$name) >= 0.52)", [$q, $q]);
             if ($table === 'controls') {
@@ -33,20 +33,17 @@ final class SearchController
             } else {
                 $query->addSelect('company_id');
             }
-            if ($resource === 'inventory') {
-                $query->whereIn('company_id', $inventory);
+            if ($resource !== 'inventory') {
+                Scope::restrict($query, $user, $resource, $table === 'findings' ? 'findings.audit_id' : "$table.id",
+                    $table === 'controls' ? 's.company_id' : "$table.company_id",
+                    $table === 'evidence_requests' ? 'evidence_requests.owner_id' : null);
             }
             if ($table === 'findings') {
                 $query->addSelect('audit_id');
             }
-            if ($table === 'evidence_requests') {
-                $query->addSelect('owner_id');
-            }
-            foreach ($query->orderByDesc('rank')->cursor() as $item) {
+            // Ningún resultado posterior al 100 de su tabla puede entrar en los 100 primeros globales.
+            foreach ($query->orderByDesc('rank')->orderBy("$table.id")->orderBy('company_id')->limit(100)->get() as $item) {
                 $id = $item->audit_id ?? $item->id;
-                if (($item->owner_id ?? null) !== $user->id && ! $user->allows('view', $resource, $id, $item->company_id)) {
-                    continue;
-                }
                 $url = match ($resource) {
                     'inventory' => '/inventario?impact='.$table.':'.$id,
                     'evidence' => '/evidencias?request_id='.$id,
@@ -54,12 +51,9 @@ final class SearchController
                     default => '/'.$page.'?id='.$id,
                 };
                 $results[] = ['label' => $label, 'name' => $item->title, 'url' => $url, 'rank' => $item->rank];
-                if (count($results) >= 100) {
-                    break 2;
-                }
             }
         }
-        $results = collect($results)->sortByDesc('rank')->values();
+        $results = collect($results)->sortByDesc('rank')->take(100)->values();
         Audit::record('search.read', 'search', 'query', ['length' => mb_strlen($q), 'matches' => $results->count()]);
 
         return Inertia::render('Workspace/Search', compact('q', 'results'));

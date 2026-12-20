@@ -85,15 +85,24 @@ it('filtra antes de paginar y elimina el voto pendiente de quien ya participó',
 it('retira la invitación al reasignar una pregunta aunque permanezca el acceso a la empresa', function () {
     $actor = $this->member;
     $actor->assignRole('oficial');
+    $actor->update(['person_id' => DB::table('people')->insertGetId(['name' => 'Revisora'])]);
+    $area = DB::table('areas')->insertGetId(['name' => 'Operaciones']);
+    DB::table('assignments')->insert(['area_id' => $area, 'person_id' => $actor->person_id,
+        'position_id' => DB::table('positions')->insertGetId(['name' => 'Analista']),
+        'function_id' => DB::table('functions')->insertGetId(['name' => 'Revisión']), 'company_id' => $this->company,
+        'starts_at' => now()->subHour(), 'ends_at' => now()->addHour()]);
     $questionnaire = DB::table('diligence_questionnaires')->insertGetId([
         'company_id' => $this->company, 'recipient' => 'Banco', 'title' => 'Revisión', 'direction' => 'recibido',
         'scope' => 'Servicio', 'period_from' => today(), 'period_until' => today(), 'author_id' => $actor->id,
     ]);
     $due = today()->addDay()->toDateString();
-    $question = DB::table('diligence_answers')->insertGetId(['questionnaire_id' => $questionnaire, 'code' => 'A1',
+    $question = DB::table('diligence_answers')->insertGetId(['questionnaire_id' => $questionnaire, 'code' => 'A1', 'area_id' => $area,
         'question' => '¿Existe un control?', 'comparison' => 'nueva', 'owner_id' => $actor->id, 'due_on' => $due]);
     Inbox::send($actor->id, "pregunta.$question.$actor->id.$due", 'Pregunta A1 asignada', "/terceros?id=$questionnaire");
     $this->get('/bandeja')->assertInertia(fn (Page $p) => $p->has('messages.data', 1));
+    $this->travel(2)->hours();
+    $this->get('/')->assertInertia(fn (Page $p) => $p->has('inbox', 0)->where('auth.unread', 0));
+    $this->travelBack();
     DB::table('diligence_answers')->update(['owner_id' => User::factory()->create()->id]);
     $this->get('/bandeja')->assertInertia(fn (Page $p) => $p->has('messages.data', 0));
 });
