@@ -1,0 +1,14 @@
+@import "@fontsource-variable/inter/index.css";
+@import "@fontsource-variable/manrope/index.css";
+@import "tailwindcss";
+@source "../js";
+@theme {
+    --font-sans: "Inter Variable", system-ui, sans-serif;
+    --font-display: "Manrope Variable", system-ui, sans-serif;
+}
+@layer base {
+    body { @apply antialiased text-[#102f3c] bg-[#f6f8fa] text-sm; }
+    h1,h2,h3 { @apply font-display tracking-tight; }
+    button:not(:disabled),summary { @apply cursor-pointer; }
+    :focus-visible { @apply outline-2 outline-offset-4 outline-teal-700; }
+}

@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+umask 077
+if [ ! -e .env ]; then
+  password=$(openssl rand -hex 24)
+  key=$(openssl rand -base64 32)
+  sed -e "s/^DB_PASSWORD=$/DB_PASSWORD=$password/" -e "s|^APP_KEY=$|APP_KEY=base64:$key|" .env.example > .env
+fi

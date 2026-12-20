@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+if [ ! -x vendor/bin/phpstan ]; then
+    echo 'Falta Larastan. Instala las dependencias de desarrollo en el contenedor web.' >&2
+    exit 1
+fi
+# Git puede preparar partes de un archivo. Analizar el índice aísla el commit
+# de esos cambios y de los archivos que otros agentes están editando.
+snapshot=$(mktemp -d "${TMPDIR:-/tmp}/tayka-index.XXXXXXXX")
+trap 'rm -rf "$snapshot"' EXIT
+git checkout-index --all --prefix="$snapshot/"
+test -f "$snapshot/artisan" && test -f "$snapshot/composer.lock" || {
+    echo 'No hay una aplicación Laravel completa en el índice.' >&2
+    exit 1
+}
+cmp -s composer.lock "$snapshot/composer.lock" || {
+    echo 'El composer.lock local y el preparado deben coincidir para analizar las mismas dependencias.' >&2
+    exit 1
+}
+echo 'Ejecutando Larastan en el contenedor web sobre los archivos del commit…'
+docker compose run --rm --no-deps -T -v "$snapshot:/app" -v "$PWD/vendor:/app/vendor:ro" web \
+    vendor/bin/phpstan analyse --configuration=phpstan.neon.dist --memory-limit=1G --no-progress --no-ansi
