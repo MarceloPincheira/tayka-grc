@@ -72,6 +72,7 @@ test('consulta las referencias ISO bajo demanda y conserva la evaluación al con
     await expect(dialog).toContainText('Nota de prueba.')
     await checkAccessibility('Control y guía')
     expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+    expect(await dialog.locator('.ds-dialog-body').evaluate(body => body.scrollWidth <= body.clientWidth)).toBe(true)
     await page.keyboard.press('Escape')
     await expect(control).toBeFocused()
     expect(requests).toHaveLength(2)

@@ -48,8 +48,8 @@ onUnmounted(() => window.removeEventListener('keydown', shortcutKey))
         <span class="hidden sm:block">Buscar en la guía</span>
         <kbd class="ml-auto hidden rounded border border-line bg-white px-1.5 py-0.5 font-sans text-xs sm:block">{{ shortcut }}</kbd>
     </button>
-    <dialog ref="dialog" aria-label="Buscar en la guía" class="mx-auto mt-[12dvh] w-[min(34rem,100%_-_2rem)] rounded-2xl bg-white text-ink shadow-xl backdrop:bg-ink/45">
-        <div class="flex items-center gap-3 border-b border-line px-4 py-3">
+    <dialog ref="dialog" aria-label="Buscar en la guía" class="ds-dialog mx-auto mt-[12dvh] max-h-[76dvh] w-[min(34rem,100%_-_2rem)] rounded-2xl bg-white text-ink shadow-xl backdrop:bg-ink/45">
+        <div class="ds-dialog-header border-b border-line px-4 py-3">
             <Search :size="20" class="text-muted" aria-hidden="true"/>
             <input ref="input" v-model="query" type="search" aria-label="Buscar sección" placeholder="Buscar sección o componente"
                    class="min-w-0 grow py-2 text-base focus:outline-none"
@@ -57,14 +57,16 @@ onUnmounted(() => window.removeEventListener('keydown', shortcutKey))
                    @input="position = 0" @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)" @keydown.enter.prevent="select(position)"/>
             <button aria-label="Cerrar búsqueda" class="p-2 text-muted" @click="dialog?.close()"><X :size="18"/></button>
         </div>
-        <div id="options" role="listbox" aria-label="Secciones" class="max-h-[52dvh] overflow-auto p-2">
-            <div v-for="(item, index) in results" :id="'option-' + item.id" :key="item.id"
-                 role="option" :aria-selected="index === position" @click="select(index)" @mousemove="position = index"
-                 class="flex cursor-pointer items-center gap-3 rounded-lg p-3 font-medium aria-selected:bg-teal-50 aria-selected:text-brand-hover">
-                <component :is="item.icon" :size="18" aria-hidden="true" />{{ item.name }}
-                <CornerDownLeft v-if="index === position" :size="15" class="ml-auto" aria-hidden="true"/>
+        <div class="ds-dialog-body max-h-[52dvh] p-2">
+            <div id="options" role="listbox" aria-label="Secciones">
+                <div v-for="(item, index) in results" :id="'option-' + item.id" :key="item.id"
+                     role="option" :aria-selected="index === position" @click="select(index)" @mousemove="position = index"
+                     class="flex cursor-pointer items-center gap-3 rounded-lg p-3 font-medium aria-selected:bg-teal-50 aria-selected:text-brand-hover">
+                    <component :is="item.icon" :size="18" aria-hidden="true" />{{ item.name }}
+                    <CornerDownLeft v-if="index === position" :size="15" class="ml-auto" aria-hidden="true"/>
+                </div>
             </div>
+            <p v-if="!results.length" role="status" class="px-4 pt-2 pb-4 text-muted">Sin coincidencias. Prueba con «botones» o «colores».</p>
         </div>
-        <p v-if="!results.length" role="status" class="px-6 pb-6 text-muted">Sin coincidencias. Prueba con «botones» o «colores».</p>
     </dialog>
 </template>

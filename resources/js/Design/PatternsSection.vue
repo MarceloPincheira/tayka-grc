@@ -151,9 +151,9 @@ function reset() {
         <TCode :code="example" />
 
         <dialog ref="dialog" aria-labelledby="evidence-title" @close="!dialog?.open && (selected = undefined)"
-                class="m-auto max-h-[90dvh] w-[min(32rem,100%_-_2rem)] overflow-auto rounded-2xl bg-white p-5 text-ink shadow-xl backdrop:bg-ink/45 sm:p-6">
+                class="ds-dialog m-auto max-h-[90dvh] w-[min(32rem,100%_-_2rem)] rounded-2xl bg-white text-ink shadow-xl backdrop:bg-ink/45">
             <template v-if="selected">
-                <div class="flex items-start justify-between gap-3">
+                <div class="ds-dialog-header">
                     <div>
                         <p class="text-xs font-medium text-slate-600">{{ selected.format }} · Versión 2 · Ana Soto</p>
                         <h3 id="evidence-title" class="mt-1 text-lg font-bold">{{ selected.title }}</h3>
@@ -162,36 +162,38 @@ function reset() {
                         <X aria-hidden="true" />
                     </TButton>
                 </div>
-                <div class="my-5 rounded-lg bg-slate-50 p-4 text-[13px] leading-5">
-                    <h4 class="font-semibold">Observación de la versión 1</h4>
-                    <p class="mt-1 text-slate-600">{{ selected.observation }}</p>
-                    <h4 class="mt-3 font-semibold">Corrección presentada</h4>
-                    <p class="mt-1 text-slate-600">{{ selected.update }}</p>
-                </div>
-                <template v-if="selected.decision">
-                    <TStatus :tone="selected.decision.outcome === 'Aprobada' ? 'success' : 'warning'">
-                        {{ selected.decision.outcome }}
-                    </TStatus>
-                    <p class="mt-3 whitespace-pre-wrap wrap-anywhere">{{ selected.decision.reason }}</p>
-                </template>
-                <template v-else>
-                    <label for="decision-reason" class="block font-medium">Justificación de la decisión</label>
-                    <textarea id="decision-reason" ref="textarea" v-model="reason" rows="3" required
-                              :aria-invalid="invalid" :aria-describedby="invalid ? 'reason-error' : undefined"
-                              class="mt-2 block w-full rounded-lg border border-slate-300 px-3 py-2 text-base focus:border-teal-700 aria-invalid:border-red-700 sm:text-sm"
-                              @input="invalid = false" />
-                    <p v-if="invalid" id="reason-error" role="alert" class="mt-2 text-[13px] text-red-700">
-                        Escribe una justificación para continuar.
-                    </p>
-                    <div class="mt-5 flex flex-wrap justify-end gap-2">
-                        <TButton variant="secondary" @click="decide('Observada')">
-                            <template #icon><MessageSquareText /></template>Observar
-                        </TButton>
-                        <TButton @click="decide('Aprobada')">
-                            <template #icon><Check /></template>Aprobar
-                        </TButton>
+                <div class="ds-dialog-body">
+                    <div class="mb-5 rounded-lg bg-slate-50 p-4 text-[13px] leading-5">
+                        <h4 class="font-semibold">Observación de la versión 1</h4>
+                        <p class="mt-1 text-slate-600">{{ selected.observation }}</p>
+                        <h4 class="mt-3 font-semibold">Corrección presentada</h4>
+                        <p class="mt-1 text-slate-600">{{ selected.update }}</p>
                     </div>
-                </template>
+                    <template v-if="selected.decision">
+                        <TStatus :tone="selected.decision.outcome === 'Aprobada' ? 'success' : 'warning'">
+                            {{ selected.decision.outcome }}
+                        </TStatus>
+                        <p class="mt-3 whitespace-pre-wrap wrap-anywhere">{{ selected.decision.reason }}</p>
+                    </template>
+                    <template v-else>
+                        <label for="decision-reason" class="block font-medium">Justificación de la decisión</label>
+                        <textarea id="decision-reason" ref="textarea" v-model="reason" rows="3" required
+                                  :aria-invalid="invalid" :aria-describedby="invalid ? 'reason-error' : undefined"
+                                  class="mt-2 block w-full rounded-lg border border-slate-300 px-3 py-2 text-base focus:border-teal-700 aria-invalid:border-red-700 sm:text-sm"
+                                  @input="invalid = false" />
+                        <p v-if="invalid" id="reason-error" role="alert" class="mt-2 text-[13px] text-red-700">
+                            Escribe una justificación para continuar.
+                        </p>
+                        <div class="mt-5 flex flex-wrap justify-end gap-2">
+                            <TButton variant="secondary" @click="decide('Observada')">
+                                <template #icon><MessageSquareText /></template>Observar
+                            </TButton>
+                            <TButton @click="decide('Aprobada')">
+                                <template #icon><Check /></template>Aprobar
+                            </TButton>
+                        </div>
+                    </template>
+                </div>
             </template>
         </dialog>
     </section>

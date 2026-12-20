@@ -60,6 +60,7 @@ test('revisa el alcance del grupo y protege la cobertura durante una ampliación
         await company(first).check()
         await expect(dialog).toBeVisible()
         expect(await dialog.evaluate(d => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1)
+        expect(await dialog.locator('.ds-dialog-body').evaluate(body => body.scrollWidth - body.clientWidth)).toBeLessThanOrEqual(1)
         await dialog.getByRole('button', { name: 'Cerrar', exact: true }).click()
         await expect(dialog).toBeHidden()
         await expect(declaration).not.toContainText(group)

@@ -58,11 +58,18 @@ function dismiss() {
 const example = `<TButton variant="danger" aria-haspopup="dialog" @click="dialog.showModal()">
     Eliminar borrador
 </TButton>
-<dialog ref="dialog" aria-labelledby="title" aria-describedby="detail">
-    <h3 id="title">¿Eliminar el borrador?</h3>
-    <p id="detail">Esta acción no se puede deshacer.</p>
-    <TButton variant="secondary" autofocus @click="dialog.close()">Cancelar</TButton>
-    <TButton variant="danger" @click="confirm">Eliminar borrador</TButton>
+<dialog ref="dialog" class="ds-dialog m-auto" aria-labelledby="title" aria-describedby="detail">
+    <div class="ds-dialog-header">
+        <h3 id="title">¿Eliminar el borrador?</h3>
+        <TButton variant="ghost" aria-label="Cerrar diálogo" @click="dialog.close()">
+            <X aria-hidden="true" />
+        </TButton>
+    </div>
+    <div class="ds-dialog-body">
+        <p id="detail">Esta acción no se puede deshacer.</p>
+        <TButton variant="secondary" autofocus @click="dialog.close()">Cancelar</TButton>
+        <TButton variant="danger" @click="confirm">Eliminar borrador</TButton>
+    </div>
 </dialog>
 <p role="status">{{ message }}</p>`
 </script>
@@ -106,15 +113,24 @@ const example = `<TButton variant="danger" aria-haspopup="dialog" @click="dialog
         </section>
 
         <dialog ref="dialog" aria-labelledby="confirmation-title" aria-describedby="confirmation-detail"
-                class="m-auto max-h-[90dvh] w-[min(28rem,100%_-_2rem)] overflow-auto rounded-2xl bg-white p-5 text-ink shadow-xl backdrop:bg-ink/45 sm:p-6">
-            <span class="grid size-10 place-items-center rounded-xl" :class="selected.variant === 'danger' ? 'bg-danger-soft text-danger' : 'bg-success-soft text-brand'">
-                <component :is="selected.icon" :size="20" aria-hidden="true" />
-            </span>
-            <h3 id="confirmation-title" class="ds-title mt-4">{{ selected.title }}</h3>
-            <p id="confirmation-detail" class="ds-description mt-2">{{ selected.description }}</p>
-            <div class="mt-6 flex flex-wrap justify-end gap-2">
-                <TButton variant="secondary" autofocus @click="dialog?.close()">Cancelar</TButton>
-                <TButton :variant="selected.variant" @click="confirm">{{ selected.action }}</TButton>
+                class="ds-dialog m-auto max-h-[90dvh] w-[min(28rem,100%_-_2rem)] rounded-2xl bg-white text-ink shadow-xl backdrop:bg-ink/45">
+            <div class="ds-dialog-header pb-0">
+                <div class="flex items-center gap-3">
+                    <span class="grid size-10 shrink-0 place-items-center rounded-xl" :class="selected.variant === 'danger' ? 'bg-danger-soft text-danger' : 'bg-success-soft text-brand'">
+                        <component :is="selected.icon" :size="20" aria-hidden="true" />
+                    </span>
+                    <h3 id="confirmation-title" class="ds-title">{{ selected.title }}</h3>
+                </div>
+                <TButton variant="ghost" aria-label="Cerrar diálogo" @click="dialog?.close()">
+                    <X aria-hidden="true" />
+                </TButton>
+            </div>
+            <div class="ds-dialog-body">
+                <p id="confirmation-detail" class="ds-description">{{ selected.description }}</p>
+                <div class="mt-6 flex flex-wrap justify-end gap-2">
+                    <TButton variant="secondary" autofocus @click="dialog?.close()">Cancelar</TButton>
+                    <TButton :variant="selected.variant" @click="confirm">{{ selected.action }}</TButton>
+                </div>
             </div>
         </dialog>
     </div>
