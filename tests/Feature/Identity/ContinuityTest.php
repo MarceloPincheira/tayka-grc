@@ -1,6 +1,5 @@
 <?php
 
-use App\Identity\Duty;
 use App\Identity\Position;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -80,16 +79,13 @@ it('cierra un cargo y cancela una asignación futura conservando la cuenta y los
     $this->assertDatabaseHas('audit_events', ['event' => 'assignment.ended', 'user_id' => $this->officer->id]);
 });
 
-it('identifica responsabilidades pendientes después de la baja y releva la guardia sin reescribir el pasado', function () {
+it('conserva los pendientes del SGSI tras una baja sin exponer ni alterar las guardias anteriores', function () {
     $base = ['company_id' => $this->company, 'owner_id' => $this->holder->id];
-    $service = DB::table('services')->insertGetId($base + ['name' => 'Banca']);
-    $contact = User::factory()->create();
-    $replacement = User::factory()->create();
-    $shift = ['service_id' => $service, 'severity' => 'critica', 'starts_at' => now()->subHours(2)->toDateTimeString(),
-        'ends_at' => now()->addHours(2)->toDateTimeString(), 'primary_id' => $this->holder->id,
-        'substitute_id' => $contact->id, 'escalation_id' => $this->officer->id];
-    $this->post('/organizacion/guardias', $shift)->assertValid();
-    $id = Duty::sole()->id;
+    $service = DB::table('services')->insertGetId($base + ['name' => 'Portal']);
+    $shift = ['service_id' => $service, 'severity' => 'critica', 'starts_at' => now()->subHours(2),
+        'ends_at' => now()->addHours(2), 'primary_id' => $this->holder->id,
+        'substitute_id' => User::factory()->create()->id, 'escalation_id' => $this->officer->id];
+    DB::table('duties')->insert($shift);
     $supplier = DB::table('suppliers')->insertGetId(['name' => 'Soporte de redes']);
     DB::table('contracts')->insert($base + ['supplier_id' => $supplier, 'service' => 'Revisión de permisos',
         'criticality' => 'Alta', 'starts_on' => today(), 'evaluation' => 'Conforme']);
@@ -100,22 +96,15 @@ it('identifica responsabilidades pendientes después de la baja y releva la guar
     DB::table('diligence_answers')->insert(['questionnaire_id' => $questionnaire, 'code' => 'C-1', 'question' => 'Pregunta',
         'comparison' => 'nueva', 'owner_id' => $this->holder->id, 'due_on' => today()->addDay()]);
     $this->post("/organizacion/personas/$this->person/baja", ['reason' => 'Salida del grupo'])->assertValid();
-    $this->get('/organizacion')->assertInertia(fn (Page $page) => $page->has('pending', 6)
+    $this->get('/organizacion')->assertInertia(fn (Page $page) => $page
+        ->missing('duties')->missing('eligibleContacts')->missing('resources.services')
+        ->has('pending', 5)
         ->where('pending', fn ($rows) => collect($rows)->pluck('kind')->sort()->values()->all() === [
-            'Activo', 'Contrato', 'Custodia', 'Guardia · Titular', 'Pregunta', 'Servicio',
+            'Activo', 'Contrato', 'Custodia', 'Pregunta', 'Servicio',
         ]));
-    $url = "/organizacion/guardias/$id/relevar";
-    $change = ['primary_id' => $replacement->id] + $shift;
-    $this->actingAs($this->tech)->post($url, $change)->assertForbidden();
-    $this->get('/organizacion')->assertInertia(fn (Page $p) => $p->has('pending', 0)->has('eligibleContacts', 0));
-    $this->actingAs($this->officer)->postJson($url, ['primary_id' => $contact->id] + $change)->assertInvalid('primary_id');
-    $this->post($url, $change)->assertValid();
-    expect(Duty::at($service, 'critica', now()->subSecond())?->primary_id)->toBe($this->holder->id)
-        ->and(Duty::at($service, 'critica', now())?->primary_id)->toBe($replacement->id)
-        ->and(Duty::at($service, 'critica', now()->addHours(2)))->toBeNull();
-    $this->postJson($url, $change)->assertInvalid('primary_id');
-    $this->get('/organizacion')->assertInertia(fn (Page $page) => $page->has('pending', 5));
-    $this->assertDatabaseHas('audit_events', ['event' => 'duty.reassigned']);
+    $this->actingAs($this->tech)->get('/organizacion')->assertInertia(fn (Page $page) => $page
+        ->has('pending', 0)->missing('duties')->missing('eligibleContacts'));
+    $this->assertDatabaseHas('duties', $shift);
 });
 
 it('reemplaza cada actividad RACI y detecta la baja de una ficha sin cuenta', function (string $type) {

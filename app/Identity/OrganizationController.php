@@ -184,22 +184,6 @@ final class OrganizationController
         return back()->with('success', 'Responsabilidades registradas en la matriz.');
     }
 
-    public function duty(Request $request): RedirectResponse
-    {
-        $this->officer($request);
-        Responsibilities::duty(DutyData::validateAndCreate($request->all()));
-
-        return back()->with('success', 'Turno registrado.');
-    }
-
-    public function relieve(Request $request, int $duty): RedirectResponse
-    {
-        $this->officer($request);
-        Responsibilities::relieve($duty, DutyContactsData::validateAndCreate($request->all()));
-
-        return back()->with('success', 'Relevo registrado. Se conserva el turno anterior.');
-    }
-
     private function administrator(Request $request): User
     {
         $actor = $request->user();

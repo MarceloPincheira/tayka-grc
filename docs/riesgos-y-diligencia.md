@@ -10,7 +10,7 @@ Usa tu cuenta individual con segundo factor. El oficial concede los permisos fun
 | --- | --- | --- |
 | Riesgos | `/riesgos` | Registrar escenarios, evaluar, simular y consultar decisiones. |
 | Acciones | `/acciones` | Mantener un único plan de tratamiento y sus vínculos. |
-| Incidentes | `/incidentes` | Registrar el momento, el servicio, la guardia y las medidas adoptadas. |
+| Incidentes | `/incidentes` | Registrar el momento, el servicio, la gravedad y las medidas adoptadas. |
 | Auditorías | `/auditorias` | Revisar expedientes, hallazgos y no conformidades. |
 | Comité | `/comite` | Preparar sesiones, votar, firmar actas y gestionar suplencias. |
 | Terceros | `/terceros` | Preparar cuestionarios, revisar respuestas y autorizar entregas. |
@@ -31,7 +31,7 @@ En **Auditorías**, abre el expediente y registra el hallazgo o la no conformida
 
 Mantén el cargo responsable, progreso y plazo interno en la acción. El cierre al 100 % exige seleccionar un respaldo aprobado, vigente y accesible de la empresa. Cambiar el plazo interno conserva los compromisos externos. Si el nuevo plazo supera la fecha prometida, el oficial recibe un aviso.
 
-En **Incidentes**, selecciona servicio, gravedad y fecha y hora del hecho. El expediente conserva las personas de guardia en ese momento. Si no existía un turno aplicable, el detalle lo indica. Usa **Registrar seguimiento** para actualizar las medidas y el estado o añadir riesgos y respaldos.
+En **Incidentes**, selecciona el servicio, la gravedad y la fecha y hora del hecho. Usa **Registrar seguimiento** para actualizar las medidas y el estado o añadir riesgos y respaldos.
 
 ## Autorizar una auditoría de certificación
 

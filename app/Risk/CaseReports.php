@@ -2,7 +2,6 @@
 
 namespace App\Risk;
 
-use App\Identity\Duty;
 use App\Models\User;
 use App\Support\Audit;
 use Carbon\CarbonImmutable;
@@ -69,22 +68,12 @@ final class CaseReports
         $company = (int) $base['company_id'];
         $this->policy->inventory($user, 'services', $data['service_id'], $company);
         $data['occurred_at'] = CarbonImmutable::parse($data['occurred_at'])->setTimezone(config('app.timezone'));
-        $duty = Duty::at($data['service_id'], $data['severity'], $data['occurred_at']);
-        $contacts = [];
-        if ($duty) {
-            foreach (['primary_id', 'substitute_id', 'escalation_id'] as $role) {
-                $contacts[$role] = ['id' => $duty->$role, 'name' => User::whereKey($duty->$role)->value('name')];
-            }
-        }
         $risks = $data['risks'] ?? [];
         unset($data['risks']);
         $data['versions'] = $this->policy->attach($user, $company, $data['versions'] ?? []);
-        $id = DB::table('incidents')->insertGetId($base + $data + [
-            'duty_id' => $duty?->id, 'contacts' => json_encode($contacts, JSON_THROW_ON_ERROR),
-            'created_at' => now(), 'updated_at' => now(),
-        ]);
+        $id = DB::table('incidents')->insertGetId($base + $data + ['created_at' => now(), 'updated_at' => now()]);
         $this->linkRisks($user, $id, $company, $risks);
-        Audit::record('incidente.registrado', 'incidents', $id, ['risks' => $risks, 'duty_id' => $duty?->id, 'versions' => $data['versions']]);
+        Audit::record('incidente.registrado', 'incidents', $id, ['risks' => $risks, 'versions' => $data['versions']]);
     }
 
     private function linkRisks(User $user, int $id, int $company, array $risks): void

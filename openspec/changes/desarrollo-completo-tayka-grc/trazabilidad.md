@@ -27,8 +27,8 @@ El [recorrido integrado](../../../tests/Feature/Compliance/IntegratedTest.php) r
 | 07. CIS Controls | [Salvaguardas por alcance][marcos] | 5.3 | [Edición, grupo y progreso solo sobre las salvaguardas seleccionadas con exclusiones justificadas][cumplimiento]. |
 | 08. CIS Benchmarks | [Pruebas de configuración][marcos] | 5.4, 11.6 | [Carga manual y clasificación en cuatro estados][cumplimiento]. [Validación del libro y rechazo de fórmulas][excel]. |
 | 09. Madurez inspirada en COBIT | [Madurez por control][marcos] | 5.5 | [Niveles entre 0 y 5, brecha, justificación, evidencia y promedio sin controles pendientes][cumplimiento]. [Radar y tabla de datos][navegador-cumplimiento]. |
-| 10. Matriz RACI | [RACI y guardias][org] | 4.5 | [Cuatro responsabilidades diferenciadas en una actividad del proveedor][organizacion]. |
-| 11. Guardias y escalamiento | [Turnos por servicio][org] | 4.6, 7.6 | [Resolución histórica y rechazo de turnos solapados][organizacion]. [Guardia que atendía el incidente][riesgos]. |
+| 10. Matriz RACI | [RACI por cargo][org] | 4.5 | [Cuatro responsabilidades diferenciadas en una actividad del proveedor][organizacion]. |
+| 11. Guardias y escalamiento | [Retirada por decisión del propietario][org] | 4.6 | [Rutas retiradas y conservación de turnos previos][organizacion]. [Incidente independiente de los turnos][riesgos]. |
 | 12. Organización | [Asignaciones con vigencia][org] | 2.2, 2.3 | [Catálogos separados, asignación por empresa, cambio de titular y cierre de vigencias][organizacion]. |
 | 13. Alcance del SGSI | [Aplicabilidad corporativa][marcos] | 5.6, 5.10 | [Control único con procesos, partes interesadas, necesidades, servicio, período y exclusión motivada][cumplimiento]. |
 | 14. Dependencias | [Recorrido de dependencias][inventario] | 4.4 | [Cadena de impactos con causa y terminación incluso cuando hay ciclos][espacio]. |
@@ -42,7 +42,7 @@ El [recorrido integrado](../../../tests/Feature/Compliance/IntegratedTest.php) r
 | 22. Ciclo de vida documental | [Versiones y aprobaciones][documentos] | 3.2, 3.3, 6.1 | [Aprobación por tipo, acceso restringido al historial y vínculo inalterado tras una corrección][cumplimiento]. |
 | 23. Solicitudes y revisión de evidencias | [Revisión, segregación y prórrogas][documentos] | 6.2–6.6 | [Recurrencia, ocho aprobaciones de diez, suplencia, promesas, prórrogas y avisos sin duplicar][cumplimiento]. [Verificación por filial][integrada]. |
 | 24. Distribución y toma de conocimiento | [Lecturas por versión][documentos] | 6.7, 6.8 | [Aviso al aprobar, acceso tardío, empresa, área y cargo, vigencia futura y constancia de una persona sin cuenta][cumplimiento]. |
-| 25. Incidentes | [Incidente y respuesta][incidentes] | 4.6, 7.6 | [Incidente con guardia, riesgo, evidencia y medida de respuesta][riesgos]. |
+| 25. Incidentes | [Incidente y respuesta][incidentes] | 7.6 | [Incidente con riesgo, evidencia y medida de respuesta][riesgos]. |
 | 26. Auditorías | [Hallazgos y certificación][incidentes] | 7.7, 7.8 | [Alcance individual, lectura temporal y revocación del auditor][riesgos]. [Bloqueo de privilegios funcionales][permisos]. |
 | 27. Planes de acción | [Acción compartida][riesgo] | 7.4–7.7, 8.3, 10.7 | [Hallazgo de origen, efecto por riesgo, avance y evidencia de cierre][riesgos]. [Fechas de compromiso independientes por destinatario][cuestionarios]. |
 | 28. Panel ejecutivo | [Indicadores y detalle autorizado][direccion] | 12.1–12.5 | [Filtros, objetivos, evolución y plazos externos][espacio]. [Cobertura de grupo, riesgo histórico y restricciones de detalle][integrada]. |

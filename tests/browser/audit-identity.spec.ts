@@ -2,6 +2,19 @@ import { expect, test } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { loginOfficer } from './auth'
 
+test('el acceso antiguo de guardias vuelve al directorio y mantiene las asignaciones del SGSI', async ({ page }) => {
+    await loginOfficer(page)
+    await page.goto('/organizacion?tab=guardias')
+    await expect(page).toHaveURL(/organizacion\?tab=personas$/)
+    const main = page.locator('main')
+    await expect(main.getByRole('heading', { name: /^Directorio/ })).toBeVisible()
+    await expect(main.getByText(/guardia/i)).toHaveCount(0)
+    await main.getByRole('button', { name: 'Matriz RACI' }).click()
+    await expect(page).toHaveURL(/tab=raci/)
+    await main.getByRole('button', { name: /Reasignación/ }).click()
+    await expect(main.getByText(/guardia/i)).toHaveCount(0)
+})
+
 test('la empresa contratante es opcional y puede diferir de la empresa donde se ejerce el cargo', async ({ page }) => {
     const code = randomUUID().slice(0, 8)
     const employer = 'Norte ' + code

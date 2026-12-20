@@ -131,15 +131,10 @@ final class RiskSeeder extends Seeder
 
     private function incidents(ReviewContext $c, int $orphan, int $pending, string $versions): void
     {
-        $duty = DB::table('duties')->where('id', $c->duty)->firstOrFail();
-        $roles = ['primary_id' => $c->author, 'substitute_id' => $c->reviewer, 'escalation_id' => $c->staff];
-        $names = DB::table('users')->whereIn('id', $roles)->pluck('name', 'id');
-        $contacts = array_map(fn ($id) => ['id' => $id, 'name' => $names[$id]], $roles);
         $incident = DB::table('incidents')->insertGetId([
-            'company_id' => $c->companies[0], 'service_id' => $c->services[0], 'duty_id' => $c->duty,
-            'severity' => $duty->severity, 'contacts' => json_encode($contacts, JSON_THROW_ON_ERROR),
+            'company_id' => $c->companies[0], 'service_id' => $c->services[0], 'severity' => 'alta',
             'name' => '[Ejemplo] Perfil de aprobación activo después de un traslado',
-            'measures' => 'Se retiró el permiso y se inició la revisión de las operaciones del turno.',
+            'measures' => 'Se retiró el permiso y se inició la revisión de las operaciones posteriores al traslado.',
             'occurred_at' => now(), 'status' => 'en_proceso', 'versions' => $versions,
             'created_at' => now(), 'updated_at' => now(),
         ]);
@@ -150,7 +145,7 @@ final class RiskSeeder extends Seeder
             'company_id' => $c->companies[1], 'service_id' => $c->services[1], 'severity' => 'media',
             'name' => '[Ejemplo] Actividad de una integración retirada',
             'measures' => 'Se suspendió la cuenta técnica y se está identificando al responsable del proceso.',
-            'occurred_at' => now()->subDays(2), 'status' => 'abierto', 'versions' => '[]', 'contacts' => '[]',
+            'occurred_at' => now()->subDays(2), 'status' => 'abierto', 'versions' => '[]',
             'created_at' => now()->subDays(2), 'updated_at' => now(),
         ]);
         DB::table('incident_risks')->insert(['incident_id' => $incident, 'risk_id' => $orphan]);

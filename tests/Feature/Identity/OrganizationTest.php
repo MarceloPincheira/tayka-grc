@@ -1,6 +1,5 @@
 <?php
 
-use App\Identity\Duty;
 use App\Identity\Position;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -84,18 +83,23 @@ it('asocia las cuatro responsabilidades de RACI a una actividad del proveedor', 
     $this->get('/organizacion')->assertInertia(fn (Assert $page) => $page->has('raci', 1)->where('raci.0.accountable_position_id', $activity['accountable_position_id']));
 });
 
-it('resuelve la guardia histórica por servicio y gravedad y evita turnos solapados', function () {
+it('retira las rutas de alta y relevo de guardias incluso para el oficial', function () {
     $officer = User::factory()->create()->assignRole('oficial');
     $company = DB::table('companies')->insertGetId(['name' => 'Grupo', 'country' => 'Chile']);
     $service = DB::table('services')->insertGetId(['name' => 'Mesa', 'company_id' => $company]);
-    $shift = ['service_id' => $service, 'severity' => 'alta', 'starts_at' => now()->subHour()->toDateTimeString(), 'ends_at' => now()->addHour()->toDateTimeString(), 'primary_id' => $officer->id, 'substitute_id' => User::factory()->create()->id, 'escalation_id' => User::factory()->create()->id];
-    $this->actingAs($officer)->post('/organizacion/guardias', $shift)->assertRedirect();
-    $this->postJson('/organizacion/guardias', $shift)->assertUnprocessable();
-    $time = now();
-    $this->travel(1)->day();
-    expect(Duty::at($service, 'alta', $time)?->primary_id)->toBe($officer->id)
-        ->and(Duty::at($service, 'baja', $time))->toBeNull()
-        ->and(Duty::at($service, 'alta', now()))->toBeNull();
+    $contacts = ['primary_id' => $officer->id, 'substitute_id' => User::factory()->create()->id, 'escalation_id' => User::factory()->create()->id];
+    $shift = $contacts + ['service_id' => $service, 'severity' => 'alta',
+        'starts_at' => now()->subHour()->toDateTimeString(), 'ends_at' => now()->addHour()->toDateTimeString()];
+
+    $this->actingAs($officer)->postJson('/organizacion/guardias', $shift)->assertNotFound();
+    $this->assertDatabaseCount('duties', 0);
+
+    $id = DB::table('duties')->insertGetId($shift);
+    $this->postJson("/organizacion/guardias/$id/relevar", ['primary_id' => User::factory()->create()->id] + $contacts)->assertNotFound();
+    $this->assertDatabaseCount('duties', 1);
+    $this->assertDatabaseHas('duties', ['id' => $id] + $shift);
+    $this->assertDatabaseMissing('audit_events', ['event' => 'duty.created']);
+    $this->assertDatabaseMissing('audit_events', ['event' => 'duty.reassigned']);
 });
 
 it('conserva los cargos y el alcance de los permisos al cambiar de contratante y los revoca en la baja global', function () {
@@ -154,7 +158,6 @@ it('protege catálogos, asignaciones y restablecimientos privilegiados ante el a
     $tech = User::factory()->create()->assignRole('tecnico');
     $this->actingAs($tech)->get('/organizacion')->assertInertia(fn (Assert $page) => $page->where('functional', false)->where('resources', [])->where('raci', []));
     $this->post('/organizacion/asignaciones')->assertForbidden();
-    $this->post('/organizacion/guardias')->assertForbidden();
     $this->post("/organizacion/cuentas/$officer->id/restablecer", ['reason' => 'Cambio de teléfono'])->assertForbidden();
     $this->actingAs(User::factory()->create())->get('/organizacion')->assertForbidden();
 });

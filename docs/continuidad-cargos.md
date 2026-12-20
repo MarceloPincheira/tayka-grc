@@ -1,6 +1,6 @@
 # Continuidad de las responsabilidades
 
-El registro conserva el cargo y la empresa del recurso. Si cambia el titular del cargo de OSI en una filial, los activos y controles de esa filial siguen bajo responsabilidad del OSI. Las firmas, revisiones, votos, actuaciones en bitácora y contactos de un turno conservan la identidad de la persona que intervino.
+El registro conserva el cargo y la empresa del recurso. Si cambia el titular del cargo de OSI en una filial, los activos y controles de esa filial siguen bajo responsabilidad del OSI. Las firmas, revisiones, votos y actuaciones en bitácora conservan la identidad de la persona que intervino.
 
 ## Asignar o sustituir a un titular
 

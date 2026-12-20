@@ -42,13 +42,6 @@ export type Activity = Period & {
     informed_position_id: number | null
     informed_id: number | null
 }
-export type Shift = Period & {
-    service_id: number
-    severity: string
-    primary_id: number
-    substitute_id: number
-    escalation_id: number
-}
 export type Pending = Entry & { owner_id: number | null, due_on: string | null, kind: string }
 export interface Directory {
     people: Person[]
@@ -59,10 +52,8 @@ export interface Directory {
     bootstrap: boolean
     assignments: Assignment[]
     catalogs: Record<Catalog, CatalogEntry[]>
-    resources: Record<Kind | 'services', Resource[]>
+    resources: Record<Kind, Resource[]>
     raci: Activity[]
-    duties: Shift[]
-    eligibleContacts: number[]
     pending: Pending[]
     vacancies: { company_id: number | null, company: string | null, position_id: number, position: string }[]
 }

@@ -48,7 +48,7 @@ La tabla agrupa las funciones por los datos que mantienen. Los números remiten 
 
 | Módulo | Funciones | Responsabilidad |
 | --- | --- | --- |
-| Identidad y organización | 01, 10, 11, 12, 15 | Separar personas y cuentas. Mantener estructura, asignaciones, RACI, guardias, accesos y sus vigencias. |
+| Identidad y organización | 01, 10, 12, 15 | Separar personas y cuentas. Mantener estructura, asignaciones, RACI, accesos y sus vigencias. La gestión operativa de turnos (11) queda en cada área. Se preservan las referencias históricas y la bitácora. |
 | Inventarios y dependencias | 02, 03, 04, 14 | Relacionar activos, proveedores, clientes, servicios e integraciones. Permitir recorrer dependencias y rastrear impactos. |
 | Marcos, alcance y cumplimiento | 05, 06, 07, 08, 09, 13, 19, 20, 21 | Versionar catálogos, definir aplicabilidad, mantener obligaciones y correspondencias, calcular madurez y cobertura. |
 | Riesgos y acciones | 16, 17, 27 | Conservar evaluaciones históricas, simulaciones, tratamiento y acciones compartidas entre distintos orígenes. |

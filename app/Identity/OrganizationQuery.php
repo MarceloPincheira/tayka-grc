@@ -24,7 +24,7 @@ final class OrganizationQuery
             'companies' => DB::table('companies')->orderBy('name')->get(['id', 'name', 'country']),
             'employments' => DB::table('employments')->latest('id')->get(),
             'users' => $users, 'functional' => $functional, 'bootstrap' => $actor->hasRole('arranque'),
-            'catalogs' => [], 'assignments' => [], 'raci' => [], 'resources' => [], 'duties' => [], 'pending' => [], 'vacancies' => [], 'eligibleContacts' => [],
+            'catalogs' => [], 'assignments' => [], 'raci' => [], 'resources' => [], 'pending' => [], 'vacancies' => [],
         ];
         if (! $functional) {
             return $data;
@@ -32,14 +32,12 @@ final class OrganizationQuery
         foreach (CatalogEntry::TYPES as $type) {
             $data['catalogs'][$type] = CatalogEntry::forType($type)->orderBy('name')->get(['id', 'name', 'description', 'revision']);
         }
-        foreach (['assets', 'clients', 'suppliers', 'services'] as $table) {
-            $fields = in_array($table, ['assets', 'services'], true) ? ['id', 'name', 'company_id'] : ['id', 'name'];
+        foreach (RaciData::TYPES as $table) {
+            $fields = $table === 'assets' ? ['id', 'name', 'company_id'] : ['id', 'name'];
             $data['resources'][$table] = DB::table($table)->orderBy('name')->get($fields);
         }
         $data['assignments'] = DB::table('assignments')->latest('id')->get();
         $data['raci'] = DB::table('raci')->latest('id')->get();
-        $data['duties'] = DB::table('duties')->latest('starts_at')->get();
-        $data['eligibleContacts'] = Position::eligibleUsers()->pluck('id');
         $data['vacancies'] = PositionVacancies::get();
         $inactive = $users->where('active', false)->pluck('id');
         // Los registros anteriores requieren revisión aunque la cuenta todavía esté habilitada.
@@ -77,16 +75,11 @@ final class OrganizationQuery
             $pending->unionAll(DB::table($table)->whereNotNull('owner_id')->selectRaw('id,owner_id,name,NULL,? AS kind', [$label]));
         }
         $pending->unionAll(DB::table('assets')->whereNotNull('custodian_id')->selectRaw("id,custodian_id,name,NULL,'Custodia' AS kind"));
-        foreach (['primary_id' => 'Titular', 'substitute_id' => 'Suplente', 'escalation_id' => 'Escalamiento'] as $field => $label) {
-            $pending->unionAll(DB::table('duties as d')->join('services as s', 's.id', 'd.service_id')
-                ->whereIn('d.'.$field, $inactive)->where('d.ends_at', '>', now())
-                ->selectRaw("d.id,d.$field,s.name,d.starts_at::date,? AS kind", ['Guardia · '.$label]));
-        }
         $pending->unionAll(DB::table('raci')->whereNull('ends_at')->whereNotNull('responsible_id')
             ->selectRaw("id,NULL,activity,NULL,'RACI' AS kind"));
         $data['pending'] = $pending->orderBy('due_on')->orderBy('kind')->orderBy('id')->get()
             ->each(function ($row) {
-                if (! str_starts_with($row->kind, 'Guardia') && $row->kind !== 'Entrega pendiente') {
+                if ($row->kind !== 'Entrega pendiente') {
                     $row->owner_id = null;
                 }
             });

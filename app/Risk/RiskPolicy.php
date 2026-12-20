@@ -83,7 +83,8 @@ final class RiskPolicy
 
     public function manage(User $user, string $table, int $id): object
     {
-        $row = DB::table($table)->lockForUpdate()->find($id);
+        $columns = $table === 'incidents' ? ['id', 'company_id', 'versions'] : ['*'];
+        $row = DB::table($table)->lockForUpdate()->find($id, $columns);
         abort_unless(is_object($row) && $user->allows('manage', $table, $id, $row->company_id), 403);
 
         return $row;
@@ -108,7 +109,8 @@ final class RiskPolicy
         if (! $table) {
             return null;
         }
-        $row = DB::table($table)->where('company_id', $company)->find($id);
+        $columns = $type === 'finding' ? ['id', 'company_id', 'name', 'audit_id'] : ['id', 'company_id', 'name'];
+        $row = DB::table($table)->where('company_id', $company)->find($id, $columns);
         if (! is_object($row)) {
             return null;
         }

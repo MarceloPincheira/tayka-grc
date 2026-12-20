@@ -169,7 +169,6 @@ final class RiskQuery
             if (! $row->service) {
                 unset($row->service_id);
             }
-            $row->contacts = json_decode($row->contacts ?? 'null', true);
             $row->actions = $this->linkedActions($user, 'incident', $id);
             $row->risks = DB::table('risks')->join('incident_risks', 'incident_risks.risk_id', 'risks.id')->where('incident_id', $id)
                 ->get(['risks.id', 'risks.name', 'risks.company_id'])->filter(fn ($risk) => $this->policy->view($user, 'risks', $risk))->values();
@@ -201,6 +200,7 @@ final class RiskQuery
         $query = match ($resource) {
             'actions' => self::actions()->addSelect('actions.owner_position_id', 'actions.versions'),
             'risks' => DB::table('risks')->select(['id', 'name', 'company_id', 'asset_id', 'threat', 'vulnerability']),
+            'incidents' => DB::table('incidents')->select(['id', 'name', 'company_id', 'service_id', 'severity', 'occurred_at', 'status', 'measures', 'versions']),
             default => DB::table($resource),
         };
         $records = $query->when($id, fn ($q) => $q->where("$resource.id", $id))
