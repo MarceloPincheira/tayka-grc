@@ -19,10 +19,14 @@ export type Activity = Period & {
     type: Kind
     activity: string
     resource_id: number
-    responsible_id: number
-    accountable_id: number
-    consulted_id: number
-    informed_id: number
+    responsible_position_id: number | null
+    responsible_id: number | null
+    accountable_position_id: number | null
+    accountable_id: number | null
+    consulted_position_id: number | null
+    consulted_id: number | null
+    informed_position_id: number | null
+    informed_id: number | null
 }
 export type Shift = Period & {
     service_id: number
@@ -46,6 +50,7 @@ export interface Directory {
     duties: Shift[]
     eligibleContacts: number[]
     pending: Pending[]
+    vacancies: { company_id: number | null, company: string | null, position_id: number, position: string }[]
 }
 
 export const roles: Record<string, string> = {

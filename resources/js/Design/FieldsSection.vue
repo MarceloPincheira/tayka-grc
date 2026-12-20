@@ -15,7 +15,7 @@ const submitted = ref(false)
 const evidenceError = computed(() => submitted.value && !evidence.value.trim() ? 'Indica qué evidencia necesitas.' : '')
 const emailError = computed(() => {
     if (!submitted.value) return ''
-    if (!email.value) return 'Indica el correo del responsable.'
+    if (!email.value) return 'Indica el correo de contacto.'
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value) ? '' : 'Usa un correo con el formato nombre@empresa.com.'
 })
 
@@ -28,7 +28,7 @@ function reset() {
 const code = `<TField
     v-model="email"
     type="email"
-    label="Correo del responsable"
+    label="Correo de contacto"
     placeholder="nombre@empresa.com"
     :error="emailError"
     required
@@ -65,7 +65,7 @@ const code = `<TField
                         hint="Nombra el documento que necesitas revisar." :error="evidenceError" required
                     />
                     <TField
-                        v-model="email" label="Correo del responsable" placeholder="nombre@empresa.com"
+                        v-model="email" label="Correo de contacto" placeholder="nombre@empresa.com"
                         type="email" :error="emailError" required
                     >
                         <template #icon><Mail /></template>

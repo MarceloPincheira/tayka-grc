@@ -18,12 +18,12 @@ interface Control {
 }
 
 const controls: Control[] = [
-    { id: 'CT-001', name: 'Gestión de accesos', owner: 'Ana Vidal', coverage: 80, verification: 'Pendiente', evidence: 'Falta la revisión de permisos de México.' },
-    { id: 'CT-002', name: 'Copias de seguridad', owner: 'Leo Paz', coverage: 100, verification: 'Verificado', evidence: 'Las cinco filiales acreditaron la restauración de sus copias.' },
-    { id: 'CT-003', name: 'Inventario de activos', owner: 'Sofía Díaz', coverage: 60, verification: 'Pendiente', evidence: 'Tres filiales presentaron su inventario actualizado.' },
-    { id: 'CT-004', name: 'Monitoreo de eventos', owner: 'Nicolás Soto', coverage: 100, verification: 'Pendiente', evidence: 'Venció el único respaldo de México. Se conserva la implementación.' },
-    { id: 'CT-005', name: 'Gestión de cambios', owner: 'Ana Vidal', coverage: 100, verification: 'Verificado', evidence: 'Todas las filiales presentaron sus registros de aprobación.' },
-    { id: 'CT-006', name: 'Continuidad operativa', owner: 'Leo Paz', coverage: 40, verification: 'Pendiente', evidence: 'Dos filiales completaron el ejercicio de continuidad.' },
+    { id: 'CT-001', name: 'Gestión de accesos', owner: 'OSI', coverage: 80, verification: 'Pendiente', evidence: 'Falta la revisión de permisos de México.' },
+    { id: 'CT-002', name: 'Copias de seguridad', owner: 'CTO', coverage: 100, verification: 'Verificado', evidence: 'Las cinco filiales acreditaron la restauración de sus copias.' },
+    { id: 'CT-003', name: 'Inventario de activos', owner: 'CFO', coverage: 60, verification: 'Pendiente', evidence: 'Tres filiales presentaron su inventario actualizado.' },
+    { id: 'CT-004', name: 'Monitoreo de eventos', owner: 'Jefe de monitoreo', coverage: 100, verification: 'Pendiente', evidence: 'Venció el único respaldo de México. Se conserva la implementación.' },
+    { id: 'CT-005', name: 'Gestión de cambios', owner: 'OSI', coverage: 100, verification: 'Verificado', evidence: 'Todas las filiales presentaron sus registros de aprobación.' },
+    { id: 'CT-006', name: 'Continuidad operativa', owner: 'CTO', coverage: 40, verification: 'Pendiente', evidence: 'Dos filiales completaron el ejercicio de continuidad.' },
 ]
 
 const query = ref('')
@@ -87,7 +87,7 @@ const example = `<DataTable unstyled :value="controles" dataKey="id">
             <label class="relative min-w-0 basis-full @lg:max-w-96 @lg:flex-1">
                 <Search :size="17" class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-500" aria-hidden="true" />
                 <input ref="search" v-model="query" type="search" aria-label="Buscar controles" class="ds-input w-full pl-10"
-                    placeholder="Buscar control o responsable" />
+                    placeholder="Buscar control o cargo" />
             </label>
             <select v-model="verification" aria-label="Filtrar por verificación" class="ds-input min-w-0 grow @lg:grow-0">
                 <option value="">Toda verificación</option>
@@ -109,7 +109,7 @@ const example = `<DataTable unstyled :value="controles" dataKey="id">
                     </div>
                 </template>
             </Column>
-            <Column field="owner" header="Responsable" sortable class="hidden @3xl:table-cell" />
+            <Column field="owner" header="Cargo responsable" sortable class="hidden @3xl:table-cell" />
             <Column field="coverage" header="Avance" sortable class="hidden @xl:table-cell">
                 <template #body="{ data }">
                     <TProgress class="min-w-24" :value="data.coverage" :label="'Avance de ' + data.name" />
@@ -154,7 +154,7 @@ const example = `<DataTable unstyled :value="controles" dataKey="id">
                     </button>
                 </div>
                 <dl class="my-5 grid grid-cols-2 items-center gap-y-4 border-y border-slate-200 py-5">
-                    <dt>Responsable</dt><dd>{{ selected.owner }}</dd>
+                    <dt>Cargo responsable</dt><dd>{{ selected.owner }}</dd>
                     <dt>Implementación</dt>
                     <dd>
                         <TStatus v-if="selected.coverage === 100" tone="success">Implementado</TStatus>

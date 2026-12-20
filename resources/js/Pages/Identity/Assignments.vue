@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useForm } from '@inertiajs/vue3'
+import { useForm, usePage } from '@inertiajs/vue3'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
 import TStatus from '../../Design/TStatus.vue'
@@ -9,7 +9,9 @@ import { interval, nameOf, period, type Assignment, type Catalog, type Directory
 
 const props = defineProps<{ data: Directory }>()
 const kinds: Record<Catalog, string> = { areas: 'Área', positions: 'Cargo', functions: 'Función' }
-const entry = useForm({ type: 'areas' as Catalog, name: '' })
+const requested = new URL(usePage().url, 'https://tayka.local').searchParams.get('catalog')
+const initial: Catalog = requested === 'positions' ? 'positions' : 'areas'
+const entry = useForm<{ type: Catalog; name: string }>({ type: initial, name: '' })
 const form = useForm({
     company_id: null as number | null, area_id: null as number | null, position_id: null as number | null,
     function_id: null as number | null, person_id: null as number | null, replaces_id: null as number | null,

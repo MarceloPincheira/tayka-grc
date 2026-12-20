@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Head, Link, useForm } from '@inertiajs/vue3'
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3'
 import { Building2, CalendarClock, ClipboardList, GitFork, KeyRound, ListChecks, Plus, Users } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
@@ -13,7 +13,9 @@ import Duties from './Duties.vue'
 import { nameOf, type Directory } from './organization'
 
 const data = defineProps<Directory>()
-const tab = ref('Personas')
+const requested = new URL(usePage().url, 'https://tayka.local').searchParams.get('tab')
+const tab = ref(requested === 'empresas' ? 'Empresas' : requested === 'asignaciones' && data.functional ? 'Asignaciones' : 'Personas')
+const needsReview = computed(() => data.pending.length + data.vacancies.length)
 const sections = computed(() => [
     { label: 'Personas', icon: Users },
     { label: 'Empresas', icon: Building2 },
@@ -56,7 +58,7 @@ function createPerson() {
             :class="tab === section.label ? 'border-brand text-brand' : 'border-transparent text-muted hover:text-ink'"
             @click="tab = section.label">
             <component :is="section.icon" :size="16" aria-hidden="true" />{{ section.label }}
-            <span v-if="section.label === 'Reasignación' && pending.length" class="rounded-full bg-warning-soft px-2 text-warning">{{ pending.length }}</span>
+            <span v-if="section.label === 'Reasignación' && needsReview" class="rounded-full bg-warning-soft px-2 text-warning">{{ needsReview }}</span>
         </button>
     </nav>
     <div v-if="tab === 'Personas'" class="grid gap-5">
@@ -99,13 +101,24 @@ function createPerson() {
     <Activities v-else-if="tab === 'Matriz RACI'" :data="data" />
     <Duties v-else-if="tab === 'Guardias'" :data="data" />
     <section v-else class="ds-panel">
-        <h2 class="ds-title">Responsabilidades por reasignar</h2>
-        <p class="ds-description mb-4">Usa el identificador de cada registro para revisar la responsabilidad en su módulo de origen.</p>
-        <TStatus v-if="!pending.length" tone="success">Sin tareas pendientes de reasignación</TStatus>
+        <div v-if="vacancies.length" class="mb-6">
+            <h2 class="ds-title">Cargos sin titular</h2>
+            <p class="ds-description">Las responsabilidades se mantienen en el cargo. Registra una asignación vigente para cubrir la vacante.</p>
+            <ul class="divide-y divide-line wrap-anywhere">
+                <li v-for="item in vacancies" :key="item.company_id + '-' + item.position_id" class="flex flex-wrap items-center justify-between gap-3 py-3">
+                    <div><strong>{{ item.position }}</strong><p class="text-muted">{{ item.company ?? 'Grupo · RACI corporativa' }}</p></div>
+                    <TStatus tone="warning">Sin titular</TStatus>
+                </li>
+            </ul>
+            <TButton variant="secondary" size="sm" @click="tab='Asignaciones'">Gestionar asignaciones</TButton>
+        </div>
+        <h2 v-if="pending.length || !needsReview" class="ds-title">Responsabilidades por reasignar</h2>
+        <p v-if="pending.length" class="ds-description mb-4">Usa el identificador de cada registro para revisar la responsabilidad en su módulo de origen.</p>
+        <TStatus v-if="!needsReview" tone="success">Sin tareas pendientes de reasignación</TStatus>
         <ul class="divide-y divide-line wrap-anywhere">
             <li v-for="item in pending" :key="item.kind + item.id" class="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div><p class="ds-label">{{ item.kind }} #{{ item.id }}</p><strong>{{ item.name }}</strong></div>
-                <p class="text-muted">{{ item.owner_id ? nameOf(users, item.owner_id) : 'Ficha sin cuenta' }} <span v-if="item.due_on">· {{ item.due_on }}</span></p>
+                <p class="text-muted">{{ item.owner_id ? nameOf(users, item.owner_id) : 'Cargo pendiente' }} <span v-if="item.due_on">· {{ item.due_on }}</span></p>
                 <TButton v-if="item.kind.startsWith('RACI')" size="sm" variant="secondary" @click="tab='Matriz RACI'">Ir a la matriz</TButton>
                 <TButton v-if="item.kind.startsWith('Guardia')" size="sm" variant="secondary" @click="tab='Guardias'">Ir a guardias</TButton>
             </li>
