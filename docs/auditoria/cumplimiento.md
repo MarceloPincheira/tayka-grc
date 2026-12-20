@@ -42,7 +42,11 @@ La [migración aditiva](../../database/migrations/2026_01_02_030001_authorize_ev
 
 La prioridad defensiva fue impedir la emisión de trabajos y la entrega de archivos sin autorización vigente. En segundo lugar se protegieron la continuidad de la versión vigente, los vínculos históricos, el tratamiento de Excel y la visibilidad de las prórrogas. En la [matriz de seguridad](../../openspec/changes/desarrollo-completo-tayka-grc/seguridad-validacion.md) estos casos aportan evidencia local a OWASP A01, A05, A06, A08 y A09, a los escenarios ATT&CK T1078 y T1565 y a los controles CIS 16.8 y 16.12. Los códigos de control de seguridad del proyecto son independientes de los que una empresa registre en su catálogo.
 
-Quedan a cargo de operación y seguridad la comprobación de las políticas de almacenamiento real, la custodia de claves, la restauración conjunta de objetos y metadatos y la revalidación con colas y usuarios del entorno objetivo. Las pruebas de privacidad usan perfiles simulados. El titular funcional debe revisar los catálogos, licencias, equivalencias, criterios de suficiencia y obligaciones que usará su organización.
+Quedan a cargo de operación y seguridad la comprobación de las políticas de almacenamiento real, la custodia de claves, la restauración conjunta de objetos y metadatos y la revalidación con colas y usuarios del entorno objetivo. Las pruebas de privacidad usan perfiles simulados. El titular funcional debe revisar equivalencias, criterios de suficiencia, obligaciones y autorizaciones para el entorno de destino.
+
+### Actualización de las funciones 05 y 06
+
+Se instalaron localmente las [referencias autorizadas de 27001 y 27002](../catalogo-iso.md). Las [pruebas de carga](../../tests/Feature/Compliance/IsoImportTest.php) cubren integridad, historial y repetición. Las [pruebas de consulta](../../tests/Feature/Compliance/IsoReferenceTest.php) verifican la autorización de cada edición y la caducidad incluso para fechas históricas. El [recorrido de navegador](../../tests/browser/iso-catalog.spec.ts) reproduce la consulta con datos sintéticos y comprueba que sea posible volver a la evaluación.
 
 ## Reproducción y resultados
 

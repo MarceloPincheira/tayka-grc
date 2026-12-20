@@ -78,9 +78,22 @@ final class Coverage
         return false;
     }
 
+    public static function onDate(string $date): Builder
+    {
+        return self::decisions()->whereDate('d.created_at', '<=', $date)
+            ->where('s.period_from', '<=', $date)->where('s.period_until', '>=', $date);
+    }
+
+    public static function visibleTo(User $user, int $control, int $company): bool
+    {
+        return $user->allows('view', 'control', $control, $company) || $user->allows('update', 'control', $control, $company);
+    }
+
     private static function cells(string $date, ?int $controlId = null, ?int $companyId = null): Collection
     {
-        $decisions = self::decisions()->whereDate('d.created_at', '<=', $date)->where('s.period_from', '<=', $date)->where('s.period_until', '>=', $date)
+        $decisions = self::onDate($date)
+            ->leftJoin('iso_references as iso', 'iso.edition_id', 'e.id')
+            ->addSelect(DB::raw('iso.edition_id IS NOT NULL AS iso'))
             ->when($controlId, fn ($q) => $q->where('d.control_id', $controlId))
             ->when($companyId, fn ($q) => $q->where('s.company_id', $companyId))->get();
         $ids = $decisions->pluck('id');
@@ -142,7 +155,7 @@ final class Coverage
             $visible = $group->filter(fn ($cell) => ($companyId === null || $cell['company_id'] === $companyId)
                 && (! isset($filters['scope_id']) || $cell['scope_id'] === (int) $filters['scope_id'])
                 && (! isset($filters['country']) || $cell['country'] === $filters['country'])
-                && ($user->allows('view', 'control', $id, $cell['company_id']) || $user->allows('update', 'control', $id, $cell['company_id'])));
+                && self::visibleTo($user, $id, $cell['company_id']));
             if ($visible->isEmpty()) {
                 continue;
             }

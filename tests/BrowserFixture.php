@@ -1,10 +1,12 @@
 <?php
 
+use App\Compliance\IsoCatalog;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use Tests\Support\IsoExamples;
 
 if (PHP_SAPI !== 'cli' || getenv('APP_ENV') !== 'testing' || getenv('DB_DATABASE') !== 'tayka_test_browser' || getenv('DB_HOST') !== 'test-postgres') {
     throw new RuntimeException('Las cuentas de navegador solo se generan dentro de test-web.');
@@ -58,4 +60,32 @@ foreach (['Norte' => 'CL', 'Sur' => 'PE'] as $region => $country) {
 }
 foreach ($reader->recoveryCodes() as $index => $recovery) {
     File::put("$directory/reader-$index.json", json_encode(compact('email', 'password', 'recovery'), JSON_THROW_ON_ERROR));
+}
+
+// Referencias sintéticas para probar la paginación sin distribuir las fuentes locales.
+foreach (IsoExamples::codes() as $code) {
+    $annex = str_starts_with($code, 'A.');
+    $chapter = explode('.', $code)[$annex ? 1 : 0];
+    $page = $annex ? 19 : 8;
+    [$name, $section, $statement] = match ($code) {
+        '4.1' => ['Contexto de prueba', '4 · Contexto de prueba', 'Determinar el contexto del ejercicio.'],
+        'A.5.1' => ['Política de prueba', '5 · Organización de prueba', 'Registrar una política de ejemplo.'],
+        default => ["Ejercicio $code", $annex
+            ? ($chapter === '5' ? '5 · Organización de prueba' : "$chapter · Familia de prueba")
+            : ($chapter === '4' ? '4 · Contexto de prueba' : "$chapter · Capítulo de prueba"), 'Referencia ficticia.'],
+    };
+    $purpose = $annex ? 'Aclarar responsabilidades.' : null;
+    DB::table('controls')->updateOrInsert(['code' => $code], ['name' => $name]);
+    $edition = [
+        'control_id' => DB::table('controls')->where('code', $code)->sole()->id,
+        'framework' => $annex ? 'annex' : 'requirement', 'edition' => IsoCatalog::EDITION,
+    ];
+    DB::table('control_editions')->updateOrInsert($edition, ['guidance' => $purpose]);
+    DB::table('iso_references')->updateOrInsert(['edition_id' => DB::table('control_editions')->where($edition)->sole()->id], [
+        'section' => $section, 'statement' => $statement, 'page' => $page, 'end_page' => $page,
+        'guide_title' => $annex ? 'Guía de ejemplo' : null, 'purpose' => $purpose,
+        'guidance' => $annex ? "Pasos de prueba\n\na) Definir responsables.\nb) Revisar los acuerdos." : null,
+        'additional' => $annex ? 'Nota de prueba.' : null, 'guide_page' => $annex ? 21 : null, 'guide_end_page' => $annex ? 24 : null,
+        'sha27001' => str_repeat('a', 64), 'sha27002' => str_repeat('b', 64),
+    ]);
 }

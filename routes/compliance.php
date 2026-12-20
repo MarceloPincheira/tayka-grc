@@ -4,11 +4,13 @@ use App\Compliance\BenchmarkController;
 use App\Compliance\ControlController;
 use App\Compliance\DocumentController;
 use App\Compliance\EvidenceController;
+use App\Compliance\IsoReferenceController;
 use App\Compliance\LegalController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('controles')->group(function () {
     Route::get('/', [ControlController::class, 'index']);
+    Route::get('referencias/{edition}', IsoReferenceController::class)->where('edition', '[1-9][0-9]{0,17}');
     Route::post('/', [ControlController::class, 'catalog']);
     Route::post('alcances', [ControlController::class, 'scope']);
     Route::post('decisiones', [ControlController::class, 'decide']);

@@ -6,14 +6,23 @@ export type Scope = Period & {
     cis_edition:string|null; cis_group:number|null; extension_role?:string|null
 }
 export const framework = {requirement:'ISO 27001 · Requisito',annex:'ISO 27001 · Anexo A',cis:'CIS Controls'}
-export type Edition = Name & {code:string; control_id:number; framework:keyof typeof framework; edition:string; guidance:string|null}
+export type Edition = Name & {
+    code:string; control_id:number; framework:keyof typeof framework; edition:string; guidance:string|null
+    iso:boolean; section:string|null
+}
+export type IsoReference = {
+    code:string; name:string; framework:'requirement'|'annex'; edition:string; section:string
+    statement:string; page:number; end_page:number
+    guide_title:string|null; purpose:string|null; guidance:string|null; additional:string|null
+    guide_page:number|null; guide_end_page:number|null
+}
 export type Attachment = {id:number; title:string; number:number}
 export type Assessment = {
     owner:string|null; owner_id:number; implemented:boolean; current_level:number|null; target_level:number|null
     measure:string|null; justification:string
 }
-export type Cell = Assessment & Scope & Edition & {
-    scope_id:number; country:string; company:string; applicable:boolean; verified:boolean; editable:boolean
+export type Cell = Assessment & Scope & Omit<Edition, 'section'> & {
+    scope_id:number; edition_id:number; country:string; company:string; applicable:boolean; verified:boolean; editable:boolean
     requestable:boolean; review_on:string; documents:(Attachment & Period)[]
     topics:{id:number; title:string; resolved_at:string; status:string; actions:{id:number; name:string; progress:number; due_on:string}[]}[]
     history:(Assessment & {id:number; version_id:number|null; document_version_id:number|null; created_at:string; edition:string})[]
@@ -75,4 +84,44 @@ export const nameFor = (options:Name[],id:number) => options.find(item=>item.id=
 export const matches = (label:string,search:string) => {
     const clean=(value:string)=>value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim()
     return clean(label).includes(clean(search))
+}
+
+export type IsoGroup = 'all' | IsoReference['framework']
+export function isoEntries(editions:Edition[], group:IsoGroup, section:string, search:string) {
+    const code = search.trim().toUpperCase()
+    const order = new Intl.Collator('es', { numeric: true })
+    const entries = editions.filter(item => item.iso && (group === 'all' || item.framework === group)
+        && (!section || item.section === section) && matches(item.code+' '+item.name, search))
+    const exact = entries.filter(item => item.code.toUpperCase() === code
+        || (group === 'annex' && item.code.toUpperCase() === 'A.'+code))
+    return (exact.length ? exact : entries).sort((a,b) => order.compare(a.code, b.code))
+}
+
+type IsoBlock = { text:string } | { items:{ marker:string; text:string }[] }
+/** Conserva los marcadores originales de las listas y trata todo el contenido como texto. */
+export function isoBlocks(source:string):IsoBlock[] {
+    const blocks:IsoBlock[] = []
+    for (const paragraph of source.replaceAll('\r', '').split(/\n\s*\n/)) {
+        let current:IsoBlock | undefined
+        for (const raw of paragraph.split('\n')) {
+            const line = raw.trim()
+            if (!line) continue
+            const item = line.match(/^([a-zA-Z]\)|\d+\)|[–—•●▪◦-])\s+(.+)$/)
+            if (item) {
+                if (!current || !('items' in current)) {
+                    current = { items: [] }
+                    blocks.push(current)
+                }
+                current.items.push({ marker:item[1], text:item[2] })
+            } else if (current && 'items' in current) {
+                current.items[current.items.length - 1].text += ' ' + line
+            } else if (current) {
+                current.text += '\n' + line
+            } else {
+                current = { text:line }
+                blocks.push(current)
+            }
+        }
+    }
+    return blocks
 }
