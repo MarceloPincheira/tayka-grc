@@ -9,12 +9,12 @@ final class OrganizationQuery
 {
     public function data(User $actor): array
     {
-        $policy = app(AccessPolicy::class);
+        $resettable = app(AccessPolicy::class)->resettableUsers($actor)->pluck('id')->flip();
         $functional = $actor->hasRole('oficial');
         $users = User::with('roles')->orderBy('name')->get()->map(fn (User $user) => [
             ...$user->only(['id', 'name', 'person_id', 'email', 'review_due_since']),
             'active' => $user->enabled(),
-            'can_reset' => $policy->canReset($actor, $user),
+            'can_reset' => $resettable->has($user->id),
             'can_terminate' => ! $actor->is($user) && (! $user->hasRole('oficial') || $functional),
             'roles' => $user->getRoleNames(),
             'confirmed' => $user->hasEnabledTwoFactorAuthentication(),

@@ -123,3 +123,42 @@ it('protege catálogos, asignaciones y restablecimientos privilegiados ante el a
     $this->post("/organizacion/cuentas/$officer->id/restablecer", ['reason' => 'Cambio de teléfono'])->assertForbidden();
     $this->actingAs(User::factory()->create())->get('/organizacion')->assertForbidden();
 });
+
+it('reserva al oficial el restablecimiento de cuentas con permisos sin rol, suplencias y auditorías externas', function () {
+    $officer = User::factory()->create()->assignRole('oficial');
+    $tech = User::factory()->create()->assignRole('tecnico');
+    $company = DB::table('companies')->insertGetId(['name' => 'Norte', 'country' => 'Chile']);
+    [$grantee, $delegate, $auditor, $reader, $assignee] = User::factory()->count(5)->create();
+    $this->actingAs($officer)->post('/accesos', [
+        'user_id' => $grantee->id, 'resource' => 'actions', 'action' => 'view',
+        'company_id' => $company, 'reason' => 'Revisar pendientes',
+    ])->assertSessionHasNoErrors();
+    $this->post('/accesos/'.DB::table('privilege_requests')->value('id').'/aprobar')->assertSessionHasNoErrors();
+    DB::table('substitutions')->insert([
+        'holder_id' => $officer->id, 'delegate_id' => $delegate->id, 'starts_at' => now()->addDay(),
+        'ends_at' => now()->addWeek(), 'permissions' => '["risks"]', 'approved_at' => now(),
+    ]);
+    $audit = DB::table('audits')->insertGetId([
+        'company_id' => $company, 'name' => 'Certificación', 'starts_on' => today(), 'ends_on' => today()->addDay(), 'versions' => '[]',
+    ]);
+    DB::table('audit_readers')->insert(['audit_id' => $audit, 'user_id' => $auditor->id]);
+    $document = DB::table('documents')->insertGetId(['company_id' => $company, 'title' => 'Política', 'kind' => 'policy']);
+    DB::table('document_readers')->insert(['document_id' => $document, 'user_id' => $reader->id, 'granted_at' => now()]);
+    DB::table('evidence_schedules')->insert([
+        'owner_id' => $assignee->id, 'title' => 'Informe', 'decision_ids' => '[]', 'interval_days' => 30,
+        'next_start' => today()->addMonth(), 'period_from' => today(), 'period_until' => today()->addWeek(), 'due_on' => today()->addDays(10),
+    ]);
+    $this->actingAs($tech)->get('/organizacion')->assertInertia(fn (Assert $page) => $page->has('users', 7)
+        ->where('users', fn ($users) => collect($users)->every(fn ($u) => ! $u['can_reset'])));
+    $reason = ['reason' => 'Teléfono perdido'];
+    foreach ([$grantee, $delegate, $auditor, $reader, $assignee] as $user) {
+        $this->post("/organizacion/cuentas/$user->id/restablecer", $reason)->assertForbidden();
+        expect($user->refresh()->two_factor_confirmed_at)->not->toBeNull()->and($user->session_version)->toBe(0);
+    }
+    $this->assertDatabaseMissing('audit_events', ['event' => 'mfa.reset']);
+    $this->actingAs($officer)->post("/organizacion/cuentas/$grantee->id/restablecer", $reason)->assertRedirect();
+    expect($grantee->refresh()->two_factor_confirmed_at)->toBeNull();
+    DB::table('audit_readers')->where('user_id', $auditor->id)->update(['revoked_at' => now()]);
+    $this->actingAs($tech)->post("/organizacion/cuentas/$auditor->id/restablecer", $reason)->assertRedirect();
+    expect($auditor->refresh()->two_factor_confirmed_at)->toBeNull();
+});

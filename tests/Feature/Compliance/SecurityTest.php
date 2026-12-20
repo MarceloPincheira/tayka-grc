@@ -64,5 +64,5 @@ it('trata caracteres de marcado como datos y descarta propiedades que el cliente
     $entry = DB::table('audit_events')->where('event', 'control.edition')->sole();
     expect($entry->user_id)->toBe($user->id)->and(DB::table('controls')->sole()->id)->toBeGreaterThan(0);
     $this->post('/controles', ['name' => $text, 'code' => ['CONTROL-01'], 'framework' => 'annex', 'edition' => '2022'])->assertInvalid('code');
-    $this->assertDatabaseCount('control_editions',1);
+    $this->assertDatabaseCount('control_editions', 1);
 });

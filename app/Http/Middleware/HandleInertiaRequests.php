@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\Inbox;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Middleware;
@@ -17,10 +18,10 @@ class HandleInertiaRequests extends Middleware
         return [...parent::share($request),
             'auth' => function () use ($request) {
                 $u = $request->user();
-                if (! $u || ! $u->active || ! $u->two_factor_confirmed_at) {
+                if (! $u || ! $u->enabled() || ! $u->two_factor_confirmed_at) {
                     return null;
                 }
-                $nav = ['/', '/bandeja', '/evidencias', '/auditorias', '/accesos'];
+                $nav = ['/', '/bandeja', '/evidencias', '/accesos'];
                 if ($u->hasAnyRole(['tecnico', 'oficial', 'arranque'])) {
                     $nav[] = '/organizacion';
                 }
@@ -29,14 +30,24 @@ class HandleInertiaRequests extends Middleware
                 }
                 $grants = DB::table('privilege_requests')->where('user_id', $u->id)->where('status', 'granted')
                     ->whereIn('action', ['view', 'manage'])->where('starts_at', '<=', now())
+                    ->where(fn ($q) => $q->where('resource', '!=', 'audits')->orWhereNull('resource_id')
+                        ->orWhereExists(DB::table('audits as a')->whereColumn('a.id', 'privilege_requests.resource_id')
+                            ->where(fn ($s) => $s->whereNull('privilege_requests.company_id')->orWhereColumn('a.company_id', 'privilege_requests.company_id'))))
                     ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))->pluck('resource')->all();
+                $day = today()->toDateString();
+                if ($u->allows('view', 'audits') || in_array('audits', $grants, true)
+                    || DB::table('audit_readers as r')->join('audits as a', 'a.id', 'r.audit_id')
+                        ->where('r.user_id', $u->id)->whereNull('r.revoked_at')
+                        ->where('a.starts_on', '<=', $day)->where('a.ends_on', '>=', $day)->exists()) {
+                    $nav[] = '/auditorias';
+                }
                 foreach (['inventory' => '/inventario', 'control' => '/controles', 'risks' => '/riesgos', 'actions' => '/acciones', 'incidents' => '/incidentes', 'diligence' => '/terceros', 'communication' => '/comunicaciones', 'exchange' => '/intercambio', 'audit_events' => '/bitacora'] as $resource => $url) {
                     if ($u->allows('view', $resource) || in_array($resource, $grants, true)) {
                         $nav[] = $url;
                     }
                 }
 
-                return ['nav' => $nav, 'id' => $u->id, 'name' => $u->name, 'roles' => $u->getRoleNames(), 'unread' => DB::table('inbox_messages')->where('user_id', $u->id)->whereNull('read_at')->count()];
+                return ['nav' => $nav, 'id' => $u->id, 'name' => $u->name, 'roles' => $u->getRoleNames(), 'unread' => Inbox::visible($u, true)->count()];
             },
             'success' => fn () => $request->session()->get('success')];
     }

@@ -10,6 +10,8 @@ use Illuminate\Validation\ValidationException;
 
 final class Account
 {
+    public const PASSWORD_RULES = ['required', 'string', 'min:14', 'regex:/^[^\x00]{14,72}\z/'];
+
     public static function activePerson(int $personId): object
     {
         $person = DB::table('people')->lockForUpdate()->find($personId);
@@ -92,6 +94,6 @@ final class Account
             ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))->where('starts_at', '<=', now())->update(['ends_at' => now()]);
         DB::table('assignments')->where('person_id', $personId)
             ->when($companyId, fn ($q) => $q->where('company_id', $companyId))
-            ->where('starts_at','>',now())->update(['ends_at' => DB::raw('starts_at')]);
+            ->where('starts_at', '>', now())->update(['ends_at' => DB::raw('starts_at')]);
     }
 }

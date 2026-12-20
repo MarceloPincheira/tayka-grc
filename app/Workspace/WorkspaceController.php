@@ -3,6 +3,7 @@
 namespace App\Workspace;
 
 use App\Support\Audit;
+use App\Support\Inbox;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -13,7 +14,7 @@ final class WorkspaceController
     {
         $user = $r->user();
         $filter = $r->validate(['critical' => 'nullable|integer|between:1,100', 'company' => 'nullable|integer', 'country' => 'nullable|string|max:120', 'scope' => 'nullable|integer', 'from' => 'nullable|date_format:Y-m-d', 'until' => 'nullable|date_format:Y-m-d'.($r->filled('from') ? '|after_or_equal:from' : '')]);
-        $inbox = DB::table('inbox_messages')->where('user_id', $user->id)->whereNull('read_at')->latest('id')->limit(5)->get(['id', 'message', 'url', 'created_at']);
+        $inbox = Inbox::visible($user, true)->latest('id')->limit(5)->get(['id', 'message', 'url', 'created_at']);
         $companies = Scope::companies($user, 'dashboard');
         $data = $companies->isEmpty() ? [] : (new DashboardQuery)->read($user, $companies, $filter);
 
@@ -22,8 +23,7 @@ final class WorkspaceController
 
     public function inbox(Request $r)
     {
-        $messages = DB::table('inbox_messages')->where('user_id', $r->user()->id)
-            ->when($r->boolean('unread'), fn ($q) => $q->whereNull('read_at'))
+        $messages = Inbox::visible($r->user(), $r->boolean('unread'))
             ->orderByDesc('id')->select('id', 'message', 'url', 'created_at', 'read_at')->simplePaginate(30)->withQueryString();
 
         return Inertia::render('Workspace/Inbox', ['messages' => $messages, 'unread' => $r->boolean('unread')]);
@@ -32,7 +32,7 @@ final class WorkspaceController
     public function read(Request $r, int $id)
     {
         DB::transaction(function () use ($r, $id) {
-            $q = DB::table('inbox_messages')->where('id', $id)->where('user_id', $r->user()->id);
+            $q = Inbox::visible($r->user(), id: $id);
             abort_unless($q->exists(), 404);
             if ($q->whereNull('read_at')->update(['read_at' => now()])) {
                 Audit::record('notice.read', 'notice', $id);

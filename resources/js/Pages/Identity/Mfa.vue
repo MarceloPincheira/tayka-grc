@@ -7,7 +7,10 @@ import TField from '../../Design/TField.vue'
 import TStatus from '../../Design/TStatus.vue'
 import SessionShell from './SessionShell.vue'
 
+const props = defineProps<{ changePassword: boolean }>()
 const code = ref('')
+const password = ref('')
+const confirmation = ref('')
 const enrollment = ref<{ key: string, qr: string }>()
 const codes = ref<string[]>([])
 const busy = ref(false)
@@ -23,12 +26,13 @@ async function register() {
     busy.value = true
     error.value = ''
     const action = enrollment.value ? 'confirmar' : 'activar'
+    const credentials = props.changePassword ? { password: password.value, password_confirmation: confirmation.value } : {}
     try {
         const token = document.cookie.split('; ').find(row => row.startsWith('XSRF-TOKEN='))?.slice('XSRF-TOKEN='.length)
         const response = await fetch('/mfa/' + action, {
             method: 'POST',
             headers: { 'X-XSRF-TOKEN': decodeURIComponent(token ?? ''), Accept: 'application/json', 'Content-Type': 'application/json' },
-            body: JSON.stringify(action === 'confirmar' ? { code: code.value } : {}),
+            body: JSON.stringify(action === 'confirmar' ? { code: code.value, ...credentials } : {}),
             cache: 'no-store',
         })
         if (response.redirected || [401, 403, 419].includes(response.status)) {
@@ -36,7 +40,8 @@ async function register() {
             return
         }
         if (response.status === 422) {
-            error.value = 'Código incorrecto o vencido. Comprueba la hora del teléfono y prueba el siguiente código.'
+            const result = await response.json()
+            error.value = result.errors?.password?.[0] ?? 'Código incorrecto o vencido. Comprueba la hora del teléfono y prueba el siguiente código.'
         } else if (response.status === 429) {
             error.value = 'Espera un minuto antes de volver a intentarlo.'
         } else if (!response.ok) {
@@ -51,6 +56,8 @@ async function register() {
         error.value = 'No hay conexión. Comprueba la red e inténtalo otra vez.'
     } finally {
         code.value = ''
+        password.value = ''
+        confirmation.value = ''
         busy.value = false
     }
 }
@@ -68,7 +75,13 @@ async function register() {
             </TButton>
         </div>
         <form v-else class="mt-6 grid gap-5" @submit.prevent="register">
+            <p v-if="changePassword && !enrollment">También deberás elegir una contraseña personal distinta de la que usaste para entrar.</p>
             <template v-if="enrollment">
+                <template v-if="changePassword">
+                    <TField v-model="password" label="Nueva contraseña personal" type="password" required autocomplete="new-password"
+                        hint="Usa al menos 14 caracteres y un máximo de 72 bytes." minlength="14" maxlength="72" />
+                    <TField v-model="confirmation" label="Repetir contraseña" type="password" required autocomplete="new-password" minlength="14" maxlength="72" />
+                </template>
                 <p>Escanea el código QR y escribe los seis dígitos que muestra la aplicación.</p>
                 <img :src="'data:image/svg+xml;base64,' + enrollment.qr" alt="Código QR para vincular tu cuenta" width="192" height="192" class="mx-auto">
                 <details>
