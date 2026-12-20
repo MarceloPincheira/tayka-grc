@@ -110,6 +110,7 @@ final class Coverage
             ->whereIn('a.decision_id', $ids)->whereDate('a.created_at', '<=', $date)
             ->orderByDesc('a.id')->get(['a.id', 'a.decision_id', 'a.version_id', 'a.document_version_id',
                 'a.implemented', 'a.current_level', 'a.target_level', 'a.measure', 'a.justification',
+                'a.projected_level', 'a.projected_reason', 'a.target_reason',
                 'a.created_at', 'a.owner_position_id', DB::raw(self::OWNER)])->groupBy('decision_id');
 
         return $decisions->map(function (object $cell) use ($support, $assessments, $date) {

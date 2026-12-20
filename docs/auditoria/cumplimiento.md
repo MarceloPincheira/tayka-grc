@@ -82,3 +82,11 @@ El [cambio documental](../../openspec/changes/gestion-documental-markdown/specs/
 | Pendientes de lectura | El escenario con doce cuentas y seis publicaciones ejecutaba 187 consultas SQL. La [prueba por lotes](../../tests/Feature/Compliance/DocumentLibraryTest.php) exige menos de 40 y contrasta los plazos con los permisos individuales. Se vuelve a resolver el acceso en cada petición y al descargar o confirmar. |
 
 Se usaron pruebas de regresión para el código inicial que ya estaba escrito antes de cerrar los criterios del editor visual. Para los ajustes posteriores se actualizó la especificación y se reprodujeron los fallos antes de corregirlos. Las pruebas de rendimiento delimitan el número de consultas de la biblioteca en datos sintéticos. La capacidad con volúmenes y usuarios de producción queda por medir.
+
+## Análisis GAP por control y alcance
+
+En **Controles → Madurez**, abre la decisión y activa **Análisis detallado** en **Registrar evaluación y madurez**. Documenta los niveles actual, proyectado tras las mejoras y objetivo final, con un motivo por nivel y evidencia vigente. La escala orienta el juicio de quien evalúa. La brecha se calcula restando el nivel actual al objetivo final.
+
+El radar y los promedios siguen el tema y los controles seleccionados. Cero es un nivel válido. Los pendientes no entran en los promedios y las evaluaciones anteriores sin proyección siguen sin aportarla. El total pondera cada decisión evaluada una vez. Las agrupaciones usan la familia del control del Anexo A cuando se reconoce y separan requisitos y CIS Controls.
+
+Se verificaron la recuperación del registro y la selección en [escritorio](../../tests/browser/ux-gap.spec.ts), los [promedios y empates](../../tests/frontend/maturity-gap.test.ts) y las [denegaciones y la vigencia](../../tests/Feature/Compliance/ComplianceTest.php). En la matriz de seguridad del proyecto esto cubre la validación de entradas y el acceso por alcance (OWASP A01 y A04, ATT&CK T1078, CIS 6 y 16). Falta contrastar las clasificaciones con el criterio de cada organización. Las pruebas locales usan datos ficticios.
