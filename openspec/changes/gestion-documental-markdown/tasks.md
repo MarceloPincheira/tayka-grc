@@ -18,3 +18,4 @@
 - [ ] 3.4 Impedir transiciones de una edición de trabajo sustituida y comprobar que una publicación ya vigente sigue disponible.
 - [ ] 3.5 Mantener el control de concurrencia al cambiar del editor al adjunto y probar los conflictos antes y durante la carga.
 - [ ] 3.6 Comprobar el acceso directo, el destino activo y la visibilidad del menú en escritorio con la biblioteca.
+- [ ] 3.7 Probar el límite de consultas para pendientes de lectura y la equivalencia con las comprobaciones individuales.
