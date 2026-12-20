@@ -1,9 +1,29 @@
 export interface Option { id: number; name: string; company_id?: number }
 export const modules = {
-    risks: { title: 'Matriz de riesgos', url: '/riesgos', singular: 'riesgo', hint: 'Compara la exposición inherente, la última evaluación y tus simulaciones.' },
-    actions: { title: 'Plan de tratamiento', url: '/acciones', singular: 'acción', hint: 'Consulta el avance, los orígenes y las fechas internas y comprometidas.' },
-    incidents: { title: 'Incidentes', url: '/incidentes', singular: 'incidente', hint: 'Consulta los riesgos afectados, las evidencias y las medidas de respuesta.' },
-    audits: { title: 'Auditorías', url: '/auditorias', singular: 'auditoría', hint: 'Revisa hallazgos, no conformidades y acciones correctivas por período.' },
+    risks: {
+        title: 'Matriz de riesgos', url: '/riesgos', singular: 'riesgo', column: 'Escenario', filter: 'Riesgo residual',
+        task: 'Evaluar', anchor: 'evaluacion',
+        empty: 'Vincula el escenario a un activo del inventario y asigna un cargo propietario.',
+        hint: 'Compara la exposición inherente, la última evaluación y tus simulaciones.',
+    },
+    actions: {
+        title: 'Plan de tratamiento', url: '/acciones', singular: 'acción', column: 'Acción', filter: 'Estado',
+        task: 'Actualizar', anchor: 'avance',
+        empty: 'Define el responsable y el plazo interno. Puedes añadir el origen más adelante.',
+        hint: 'Consulta el avance, los orígenes y las fechas internas y comprometidas.',
+    },
+    incidents: {
+        title: 'Incidentes', url: '/incidentes', singular: 'incidente', column: 'Incidente', filter: 'Estado',
+        task: 'Registrar seguimiento', anchor: 'seguimiento',
+        empty: 'Elige un servicio del inventario e indica qué ocurrió y cómo se respondió.',
+        hint: 'Consulta los riesgos afectados, las evidencias y las medidas de respuesta.',
+    },
+    audits: {
+        title: 'Auditorías', url: '/auditorias', singular: 'auditoría', column: 'Auditoría', filter: 'Período',
+        task: 'Añadir hallazgo', anchor: 'nuevo-hallazgo',
+        empty: 'Define el período de la auditoría. Después podrás añadir hallazgos y no conformidades.',
+        hint: 'Revisa hallazgos, no conformidades y acciones correctivas por período.',
+    },
 }
 export const origins: Record<string, string> = {
     control: 'Control', risk: 'Riesgo', action: 'Acción', incident: 'Incidente', finding: 'Hallazgo', topic: 'Acuerdo',
@@ -57,6 +77,23 @@ export interface Entry extends Snapshot, Finding {
     due_on: string; progress: number; origins: Source[]; commitments: {id: number; recipient: string; due_on: string}[]
     service?: string; severity: string; occurred_at: string; measures: string; risks: Option[]
     findings: Finding[]; starts_on: string; ends_on: string; readers?: Option[]; certification?: boolean
+}
+export const severityRank = (item: Entry) => String(['baja', 'media', 'alta', 'critica'].indexOf(item.severity))
+export const states = {
+    risks: ['Sin evaluar', 'Verificación pendiente', 'Evaluado'],
+    actions: ['Vencida', 'En plazo', 'Completada'],
+    incidents: ['Abierto', 'En proceso', 'Cerrado'],
+    audits: ['Programada', 'En curso', 'Finalizada'],
+}
+
+type StateFields = Pick<Entry, 'residual' | 'pending' | 'progress' | 'due_on' | 'status' | 'starts_on' | 'ends_on'>
+export function recordState(resource: Module, entry: StateFields, today: string) {
+    switch (resource) {
+        case 'risks': return !entry.residual ? 'Sin evaluar' : entry.pending ? 'Verificación pendiente' : 'Evaluado'
+        case 'actions': return entry.progress === 100 ? 'Completada' : entry.due_on < today ? 'Vencida' : 'En plazo'
+        case 'incidents': return descriptions[entry.status]
+        case 'audits': return entry.starts_on > today ? 'Programada' : entry.ends_on < today ? 'Finalizada' : 'En curso'
+    }
 }
 export const scoped = (list: Option[] | undefined, company: number | null) =>
     (list ?? []).filter(option => !option.company_id || option.company_id === company)

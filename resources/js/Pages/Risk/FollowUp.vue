@@ -5,7 +5,7 @@ import Choices from './Choices.vue'
 defineProps<{ item: Finding; options: Options; incident?: Entry; company: number }>()
 </script>
 <template>
-    <details>
+    <details :id="incident ? 'seguimiento' : undefined" name="editar-registro" class="scroll-mt-4 target:rounded-lg target:bg-soft target:p-4">
         <summary class="font-semibold text-brand">Registrar seguimiento</summary>
         <TaskForm class="mt-4" :action="(incident ? '/incidentes/' : '/hallazgos/') + item.id + '/seguimiento'" submit="Guardar seguimiento">
             <label class="grid content-start gap-1.5 font-medium">Estado
