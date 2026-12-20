@@ -2,6 +2,8 @@
 
 Aplicación de gobierno, riesgo y cumplimiento para una organización con una o varias empresas. El entorno local permite trabajar con identidad y segundo factor, organización, inventarios, cumplimiento, evidencias, riesgos, auditorías, comité, terceros, Excel, comunicaciones y panel ejecutivo. La [trazabilidad](openspec/changes/desarrollo-completo-tayka-grc/trazabilidad.md) vincula cada función con su prueba. La instalación de producción sigue pendiente de las decisiones de [operación](docs/operacion.md). El proyecto conserva las 28 funciones del [alcance funcional](GRC-alcance-funcional.md) y la [arquitectura acordada](Tayka-GRC-arquitectura.md).
 
+Consulta la [guía de la biblioteca documental](docs/gestion-documental.md) para consolidar originales, redactar sin escribir Markdown, revisar versiones y distribuir políticas o anexos al grupo.
+
 ## Primer arranque local
 
 Necesitas Git, Docker con Compose, una terminal POSIX y OpenSSL. Desde la raíz del repositorio, ejecuta en orden los siguientes comandos.
