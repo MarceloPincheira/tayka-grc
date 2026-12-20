@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
@@ -33,7 +34,7 @@ final class PackageController
             'redactions' => 'nullable|string|max:3000',
         ]);
         $terms = array_values(array_filter(array_map('trim', preg_split('/\R/u', $data['redactions'] ?? '') ?: []), fn ($term) => $term !== ''));
-        DB::transaction(function () use ($item, $data, $actor, $terms) {
+        $profileId = DB::transaction(function () use ($item, $data, $actor, $terms) {
             $profile = DB::table('diligence_profiles')->insertGetId([
                 'company_id' => $item->company_id, 'recipient' => $item->recipient, 'author_id' => $actor->id, 'name' => $data['name'], 'created_at' => now(),
                 'fields' => json_encode($data['fields']), 'exclude_codes' => json_encode($data['exclude_codes'] ?? []),
@@ -41,7 +42,10 @@ final class PackageController
                 'redactions' => Crypt::encryptString(json_encode($terms, JSON_THROW_ON_ERROR)),
             ]);
             Audit::record('entrega.perfil', 'diligence_profiles', $profile, ['fields' => $data['fields'], 'redactions' => count($terms)]);
+
+            return $profile;
         });
+        Inertia::flash('created_delivery_profile_id', $profileId);
 
         return back();
     }

@@ -53,10 +53,10 @@ const firstPending = computed(() => {
     return (pending.find(a => current.hash === '#pregunta-' + a.id) ?? pending[0])?.id
 })
 
-async function toggleForm(open: boolean, created = false) {
+async function toggleForm(open: boolean, created = false, source: number | '' = '') {
     if (busy.value && !created) return
     creating.value = open
-    packageId.value = ''
+    packageId.value = source
     if (created) {
         filter.value = ''
         query.value = ''
@@ -183,8 +183,8 @@ async function resetSearch() {
                     <component :is="item.icon" :size="16" aria-hidden="true" />{{ item.label }}
                 </button>
             </nav>
-            <section class="ds-panel grid grid-cols-1 gap-3">
-                <div class="flex flex-wrap items-center justify-between gap-4">
+            <section v-if="tab !== 'entregas' || alerts.length || active.previous_id" class="ds-panel grid grid-cols-1 gap-3">
+                <div v-if="tab !== 'entregas'" class="flex flex-wrap items-center justify-between gap-4">
                     <h2 class="ds-title">Respuestas confirmadas · {{ answered }} de {{ answers.length }}</h2>
                     <TProgress v-if="answers.length" class="w-52" label="Preguntas respondidas" :value="100 * answered / answers.length" />
                 </div>
@@ -233,7 +233,8 @@ async function resetSearch() {
                 </TaskForm>
                 <p v-else class="text-muted">{{ answers.length && answered === answers.length ? 'Pendiente de revisión por el oficial.' : 'El oficial podrá revisar el conjunto cuando se hayan confirmado todas las respuestas.' }}</p>
             </section>
-            <Packages v-if="active.reviewed_at" :key="active.id" v-show="tab === 'entregas'" :page="props" :record="active" />
+            <Packages v-if="active.reviewed_at" :key="active.id" v-show="tab === 'entregas'" :page="props" :record="active"
+                @repeat="toggleForm(true, false, $event)" />
         </div>
     </div>
 </template>
