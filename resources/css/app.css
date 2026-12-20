@@ -2,13 +2,44 @@
 @import "@fontsource-variable/manrope/index.css";
 @import "tailwindcss";
 @source "../js";
-@theme {
+
+@theme static {
     --font-sans: "Inter Variable", system-ui, sans-serif;
     --font-display: "Manrope Variable", system-ui, sans-serif;
+    --color-ink: #102f3c;
+    --color-brand: #08796b;
+    --color-brand-hover: #066458;
+    --color-brand-active: #075048;
+    --color-mint: #51d2b4;
+    --color-sun: #f5c065;
+    --color-coral: #ec785f;
+    --color-muted: #526775;
+    --color-line: #e1e7ec;
+    --color-soft: #f6f8fa;
+    --color-white: #ffffff;
+    --color-success: #086547;
+    --color-success-soft: #e1f8ee;
+    --color-info: #165c9a;
+    --color-info-soft: #e8f3ff;
+    --color-warning: #8d4d09;
+    --color-warning-soft: #fff3d6;
+    --color-danger: #b42336;
+    --color-danger-soft: #ffebed;
+    --radius-panel: 14px;
 }
+
 @layer base {
-    body { @apply antialiased text-[#102f3c] bg-[#f6f8fa] text-sm; }
+    body { @apply bg-soft text-sm text-ink antialiased; }
     h1,h2,h3 { @apply font-display tracking-tight; }
     button:not(:disabled),summary { @apply cursor-pointer; }
-    :focus-visible { @apply outline-2 outline-offset-4 outline-teal-700; }
+    :focus-visible { @apply outline-2 outline-offset-4 outline-brand; }
+    html:has(dialog[open]) { overflow: hidden; }
+}
+
+@layer components {
+    .ds-panel { @apply min-w-0 rounded-panel border border-line bg-white p-4 shadow-[0_2px_3px_rgba(16,47,60,0.025)] sm:p-6; }
+    .ds-title { @apply font-display text-lg leading-7 font-bold tracking-tight text-ink; }
+    .ds-description { @apply mt-1 text-sm leading-relaxed text-muted; }
+    .ds-label { @apply text-xs font-semibold text-muted; }
+    .ds-input { @apply h-11 rounded-lg border border-slate-300 bg-white px-3 text-base text-ink placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-hidden sm:text-sm; }
 }

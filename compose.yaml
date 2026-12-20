@@ -56,13 +56,35 @@ services:
     volumes:
       - .:/app
     profiles: ["tools"]
+  test-web:
+    image: tayka-grc-web
+    profiles: ["tools"]
+    network_mode: none
+    command: php artisan serve --no-reload --host=127.0.0.1 --port=8000
+    environment:
+      APP_ENV: testing
+      APP_URL: http://localhost:8000
+      DB_DATABASE: tayka_test
+      SESSION_DRIVER: array
+      CACHE_STORE: array
+      QUEUE_CONNECTION: sync
+    volumes:
+      - .:/app
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 8000) ? 0 : 1);"]
+      interval: 1s
+      timeout: 3s
+      retries: 20
   browser:
     image: mcr.microsoft.com/playwright:v1.66.1-noble
     profiles: ["tools"]
     working_dir: /app
     volumes:
       - .:/app
-    network_mode: service:web
+    network_mode: service:test-web
+    depends_on:
+      test-web:
+        condition: service_healthy
     shm_size: 1gb
 volumes:
   database:
