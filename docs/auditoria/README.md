@@ -6,6 +6,21 @@ Se revisaron las **28 funciones** del [alcance original](../../GRC-alcance-funci
 
 Los problemas de mayor impacto local afectaban a permisos de inventario, reasignaciones, elegibilidad de suplentes, acceso a documentos, recurrencias tras una baja y repetición de entregas confidenciales. Se corrigieron y se añadieron casos de regresión. Las [comprobaciones de seguridad](seguridad.md) identifican los riesgos residuales y responsables propuestos. La [revisión de experiencia](experiencia.md) incluye navegación, teclado, anchos de pantalla y pruebas automáticas. El [ensayo de carga](carga.md) permite repetir la lectura del panel y comprobar que los reintentos de un aviso no generan mensajes duplicados.
 
+## Resultado de la verificación local
+
+El 20 de diciembre de 2026, `sh bin/verify` terminó con código 0 en la revisión `18140ad`. La aplicación pasó Larastan, Pint sobre 176 archivos, TypeScript y la compilación con Vite. El verificador de fuentes aceptó el archivo original y rechazó una copia alterada.
+
+| Comprobación | Resultado observado |
+| --- | --- |
+| Pest con PostgreSQL aislado | 170 pruebas y 4.585 aserciones |
+| Vitest | 34 pruebas en cuatro archivos |
+| Playwright con Chromium | 62 casos, 24 de aplicación y 38 del catálogo de diseño, sumando escritorio y móvil |
+| Accesibilidad automática | 16 destinos del oficial examinados en cada tamaño y comprobaciones específicas de menú, bandeja e inventario restringido |
+| Recuperación | La cola sobrevivió al reinicio y al vaciado de caché. Se cotejaron dos versiones y un único aviso en la base original de prueba y en la restaurada |
+| Concurrencia | Dos ejecuciones de 40 lecturas. Un aviso por ejecución pese a los reintentos |
+
+Los casos anteriores incluyen denegaciones, permisos y verificaciones de documentación. Para comprobar los hallazgos y riesgos pendientes consulta la [matriz de seguridad](seguridad.md).
+
 ## Evidencia por función
 
 | Función del alcance | Hallazgo corregido o comportamiento verificado | Guía | Prueba |
