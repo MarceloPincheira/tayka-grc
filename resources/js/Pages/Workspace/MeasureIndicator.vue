@@ -1,14 +1,47 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import { useForm } from '@inertiajs/vue3'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
-defineProps<{ id: number }>()
-const record=useForm({period:'',value:''})
+import { calendarDate, decimalValue } from './types'
+
+const props = defineProps<{ id: number; history: { period: string }[]; from?: string; until?: string; unit: string }>()
+const record = useForm({ period: '', value: '' })
+const today = new Date().toISOString().slice(0, 10)
+const duplicate = computed(() => props.history.some(item => item.period === record.period))
+const outside = computed(() => record.period && (
+    (props.from && record.period < props.from) || (props.until && record.period > props.until)
+))
+const saved = ref('')
+function measure() {
+    if (duplicate.value || record.processing) return
+    const result = calendarDate(record.period) + ' · ' + record.value + ' ' + props.unit
+    const filtered = outside.value
+    record.transform(data => ({ ...data, value: decimalValue(data.value) }))
+        .post('/indicadores/' + props.id + '/mediciones', {
+            preserveScroll: true,
+            onSuccess: () => {
+                saved.value = 'Medición registrada · ' + result + (filtered ? '. Amplía el período del panel para verla.' : '')
+                record.reset()
+            },
+        })
+}
 </script>
 <template>
-    <form class="my-4 flex flex-wrap items-end gap-4" @submit.prevent="record.post('/indicadores/'+id+'/mediciones',{preserveScroll:true,onSuccess:()=>record.reset()})">
-            <label class="grid gap-2">Fecha<input type="date" class="ds-input" v-model="record.period" required/></label>
-            <TField label="Valor" v-model="record.value" inputmode="decimal" required/>
-            <TButton type="submit" :loading="record.processing">Registrar medición</TButton>
-        </form>
+    <form class="my-4 rounded-xl bg-soft p-4" @submit.prevent="measure" @input="saved = ''; record.clearErrors()">
+        <div class="flex flex-wrap items-end gap-4">
+            <label class="grid gap-2 font-medium">Fecha
+                <input type="date" class="ds-input" v-model="record.period" :max="today" required
+                    :aria-invalid="duplicate || !!record.errors.period" :aria-describedby="'medicion-' + id"/>
+            </label>
+            <TField :label="'Valor (' + unit + ')'" v-model="record.value" inputmode="decimal" required :error="record.errors.value"/>
+            <TButton type="submit" :loading="record.processing" :disabled="duplicate">Registrar medición</TButton>
+        </div>
+        <div :id="'medicion-' + id" role="status" class="text-sm">
+            <p v-if="duplicate" class="mt-3 text-danger">Ya hay una medición para esa fecha. Elige otro día.</p>
+            <p v-else-if="record.errors.period" class="mt-3 text-danger">{{ record.errors.period }}</p>
+            <p v-else-if="outside" class="mt-3 text-amber-900">La fecha queda fuera del período del panel. La medición se guardará en el historial.</p>
+            <p v-else-if="saved" class="mt-3 font-medium text-brand">{{ saved }}</p>
+        </div>
+    </form>
 </template>
