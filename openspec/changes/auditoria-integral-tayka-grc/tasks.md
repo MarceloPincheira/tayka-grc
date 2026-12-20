@@ -24,7 +24,7 @@
 ## 5. Operación y seguridad
 
 - [x] 5.1 Incorporar y ejecutar una prueba aislada de carga y concurrencia. Documentar volumen, distribución de latencia, reintentos y reproducción.
-- [ ] 5.2 Contrastar controles con OWASP Top 10, MITRE ATT&CK y CIS Controls, ejecutar análisis locales y registrar hallazgos, correcciones y riesgos pendientes con evidencia.
+- [x] 5.2 Contrastar controles con OWASP Top 10, MITRE ATT&CK y CIS Controls, ejecutar análisis locales y registrar hallazgos, correcciones y riesgos pendientes con evidencia.
 
 ## 6. Integración local
 

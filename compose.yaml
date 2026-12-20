@@ -57,7 +57,10 @@ services:
       - jobs:/data
     healthcheck: *redischeck
   node:
-    image: node:24-trixie-slim
+    image: tayka-grc-node
+    build:
+      context: .
+      dockerfile: docker/node.Dockerfile
     working_dir: /app
     volumes:
       - .:/app

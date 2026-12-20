@@ -9,5 +9,5 @@ docker compose run --rm -T node npm run check
 docker compose run --rm -T node npm test
 docker compose run --rm -T node npm run build
 docker compose up -d --wait --force-recreate test-web
-docker compose run --rm -T browser npm run e2e -- --workers=3
+docker compose run --rm -T -e WORKSPACE_A11Y=1 browser npm run e2e -- --workers=3
 sh bin/verify-recovery

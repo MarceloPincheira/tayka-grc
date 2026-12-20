@@ -18,7 +18,7 @@ jobs:
       - name: Preparar servicios y dependencias bloqueadas
         run: |
           sh bin/init-env
-          docker compose build web postgres queue
+          docker compose build web postgres queue node
           docker compose run --rm --no-deps -T web composer install --no-interaction --prefer-dist
           docker compose run --rm -T node npm ci
           docker compose up -d --wait web
