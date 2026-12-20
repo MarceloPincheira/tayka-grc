@@ -1,14 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
-import AxeBuilder from '@axe-core/playwright'
+import { expect, test } from '@playwright/test'
+import { reviewPage } from './reviewPage'
 import { loginOfficer, loginReader } from './auth'
-
-async function reviewPage(page: Page) {
-    await page.evaluate(() => document.fonts.ready)
-    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), page.url()).toBeLessThanOrEqual(1)
-    const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
-    const failures = results.violations.map(v => [v.id, ...v.nodes.map(n => n.target.join(' '))])
-    expect.soft(failures, page.url()).toEqual([])
-}
 
 test('el teclado permite saltar al contenido, cerrar el menú y entrar a la bandeja', async ({ page }, info) => {
     test.setTimeout(90_000)

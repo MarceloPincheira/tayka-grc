@@ -2,6 +2,7 @@
 
 use App\Compliance\IsoCatalog;
 use App\Models\User;
+use Database\Seeders\ReviewSeeder;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -31,6 +32,10 @@ foreach (range(0, 15) as $slot) {
     $user = User::where('email', $email)->first() ?? new User;
     $user->forceFill($account->getAttributes())->save();
     $user->syncRoles(['oficial']);
+    // Los ejemplos se vinculan al primer oficial antes de crear las demás cuentas.
+    if ($slot === 0 && getenv('WORKSPACE_UX') === '1') {
+        (new ReviewSeeder)->run();
+    }
     foreach ($user->recoveryCodes() as $index => $recovery) {
         File::put("$directory/$slot-$index.json", json_encode(compact('email', 'password', 'recovery'), JSON_THROW_ON_ERROR));
     }

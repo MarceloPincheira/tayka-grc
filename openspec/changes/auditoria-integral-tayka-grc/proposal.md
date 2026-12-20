@@ -9,6 +9,7 @@ La primera implementación cubre las 28 funciones en distintos niveles y conserv
 - Contrastar cada función de GRC-alcance-funcional.md con sus flujos, denegaciones, persistencia y pruebas. Incluir comité, suplencias, comunicaciones, búsqueda e intercambio.
 - Corregir accesos y vigencias al consultar información derivada, cambiar responsables, ejecutar recurrencias y descargar o importar archivos.
 - Hacer operable la navegación por teclado y en pantallas estrechas. Verificar flujos de negocio y documentar su uso.
+- Simplificar el trabajo diario en todos los módulos. Separar consulta, registro y configuración, y repetir la inspección visual con ejemplos en escritorio y móvil.
 - Medir carga y concurrencia en instalaciones aisladas, revisar controles defensivos y registrar los hallazgos pendientes por gravedad y dependencia.
 
 ## Capabilities

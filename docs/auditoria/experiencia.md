@@ -15,7 +15,11 @@ La inspección visual complementó las mediciones. El primer panel móvil oculta
 
 ## Repetir la revisión
 
-Con el proyecto iniciado, ejecuta desde la raíz
+Con las imágenes y dependencias locales instaladas, ejecuta `sh bin/review-ux`. El comando compila la interfaz, crea un proyecto de Docker Compose temporal y carga ejemplos con el primer oficial. La base, los objetos privados y las credenciales de prueba quedan aislados. Al finalizar se elimina ese proyecto. Cada ejecución reemplaza las imágenes anteriores de `storage/framework/testing/ux-review`. Las capturas quedan fuera de Git.
+
+Compara las carpetas de escritorio y móvil. Comprueba que se reconoce dónde empezar, que el contenido principal aparece antes de los ajustes y que la longitud de nombres y cifras no tapa las acciones. El proceso falla ante un desbordamiento horizontal de la página, un error de JavaScript, una ruta inaccesible o infracciones de las reglas automáticas seleccionadas. El primer ensayo con registros de ejemplo descubrió un desbordamiento de 67 px en Controles en móvil que la vista sin esos datos no revelaba.
+
+Para probar también las operaciones con cuentas de distintos perfiles, ejecuta desde la raíz
 
 ```sh
 docker compose run --rm -T node npm run build

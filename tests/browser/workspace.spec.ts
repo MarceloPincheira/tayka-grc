@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test'
-import AxeBuilder from '@axe-core/playwright'
+import { reviewPage } from './reviewPage'
 import { randomUUID } from 'node:crypto'
 import { loginOfficer } from './auth'
 
@@ -147,16 +147,7 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
         const response = await page.goto(path)
         expect(response?.status(), path).toBe(200)
         await expect(page.locator('main h1').first(), path).toBeVisible()
-        await page.evaluate(() => document.fonts.ready)
-        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-        expect.soft(overflow, path).toBeLessThanOrEqual(1)
-        if (process.env.WORKSPACE_A11Y) {
-            const report = await new AxeBuilder({ page }).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()
-            for (const violation of report.violations) {
-                console.log('Accesibilidad', path, violation.id, violation.nodes.map(n => n.target.join(' ')).join(' | '))
-            }
-            expect.soft(report.violations.map(v => v.id), path).toEqual([])
-        }
+        await reviewPage(page, Boolean(process.env.WORKSPACE_A11Y))
         if (process.env.WORKSPACE_SNAPSHOTS) {
             await page.screenshot({ path: info.outputPath((path.slice(1) || 'panel') + '.png') })
         }
