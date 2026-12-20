@@ -6,5 +6,7 @@ const input=ref(props.value ?? '')
 </script>
 
 <template>
-    <TField v-model="input" :label :required="!optional" :hint :error :name maxlength="255"/>
+    <div>
+        <TField v-model="input" :label :required="!optional" :hint :error :name maxlength="255"/>
+    </div>
 </template>

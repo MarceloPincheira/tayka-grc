@@ -13,14 +13,22 @@ import TextInput from './TextInput.vue'
 const props=defineProps<{data:Evidence}>()
 const creating=ref(false)
 const search=ref('')
+const filter=ref('')
+const confirmation=ref('1')
+const from=ref(props.data.today)
+const readerSearch=ref('')
 const kind=ref<keyof typeof documentKinds>('procedure')
 const prior=ref<DocumentVersion>()
 const selected=ref<number>()
 const version=computed(()=>props.data.versions.find(v=>v.id===selected.value))
-const files=computed(()=>props.data.versions.filter(v=>matches(v.title+' '+documentKinds[v.kind],search.value)))
+const availableStates=computed(()=>[...new Set(props.data.versions.map(state))])
+const files=computed(()=>props.data.versions.filter(v=>(!filter.value || filter.value===state(v)) && matches([v.title,documentKinds[v.kind],nameFor(props.data.companies,v.company_id)].join(' '),search.value)))
 const readers=computed(()=>version.value?props.data.readers[version.value.document_id]??[]:[])
 function create(item?:DocumentVersion) {
     prior.value=item
+    from.value=props.data.today
+    confirmation.value='1'
+    readerSearch.value=''
     kind.value=item?.kind??(props.data.officer?'policy':'procedure')
     creating.value=true
 }
@@ -38,18 +46,29 @@ function state(v:DocumentVersion){
 <template>
     <section class="ds-panel grid gap-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <div><h2>Versiones documentales</h2><p role="status" class="ds-description">{{files.length}} versiones disponibles para tu función</p></div>
+            <div><h2>Versiones documentales</h2><p role="status" class="ds-description">{{files.length===1?'1 versión disponible':files.length+' versiones disponibles'}}</p></div>
             <TButton v-if="data.manage" @click="create()"><template #icon><Plus/></template>Crear documento</TButton>
         </div>
-        <TField v-model="search" label="Buscar por nombre o tipo"><template #icon><Search/></template></TField>
-        <p v-if="!files.length" class="empty">Sin versiones para esta consulta.</p>
-        <ul class="divide-y divide-line">
+        <div v-if="data.versions.length" class="flex flex-wrap items-end gap-3">
+            <div class="w-full sm:max-w-md sm:flex-1">
+                <TField v-model="search" type="search" label="Buscar documento" placeholder="Nombre, tipo o empresa"><template #icon><Search/></template></TField>
+            </div>
+            <label class="min-w-44">Estado
+                <select v-model="filter">
+                    <option value="">Todos</option>
+                    <option v-for="option in availableStates" :key="option">{{option}}</option>
+                </select>
+            </label>
+            <TButton v-if="search || filter" variant="ghost" @click="search='';filter=''">Limpiar filtros</TButton>
+        </div>
+        <p v-if="!files.length" class="empty">{{data.versions.length?'Sin coincidencias. Cambia la búsqueda o limpia los filtros.':'No hay versiones disponibles para tu función.'}}</p>
+        <ul v-else class="divide-y divide-line">
             <li v-for="v in files" :key="v.id" class="flex flex-wrap items-center gap-3 py-4">
                 <div class="mr-auto"><h3>{{v.title}} · v{{v.number}}</h3>
-                    <p class="ds-description">{{documentKinds[v.kind]}} · {{v.valid_from}} al {{v.valid_until}}</p>
+                    <p class="ds-description">{{documentKinds[v.kind]}} · <template v-if="data.companies.length">{{nameFor(data.companies,v.company_id)}} · </template>{{v.valid_from}} al {{v.valid_until}}</p>
                 </div>
                 <TStatus :tone="v.damaged_at?'danger':v.current?'success':v.status==='review'?'info':'neutral'">{{state(v)}}</TStatus>
-                <TButton variant="secondary" size="sm" @click="selected=v.id">Ver versión</TButton>
+                <TButton variant="secondary" size="sm" aria-haspopup="dialog" :aria-label="'Ver versión '+v.number+' de '+v.title" @click="selected=v.id">Ver versión</TButton>
                 <TButton v-if="data.manage && (v.kind!=='policy' || data.officer)" variant="ghost" size="sm" @click="create(v)">Nueva versión</TButton>
             </li>
         </ul>
@@ -71,21 +90,30 @@ function state(v:DocumentVersion){
                 </select></label>
             </template>
             <UploadField/>
-            <label>Vigente desde<input type="date" name="valid_from" :value="data.today" required></label>
-            <label>Vigente hasta<input type="date" name="valid_until" :min="data.today" required></label>
+            <label>Vigente desde<input v-model="from" type="date" name="valid_from" required></label>
+            <label>Vigente hasta<input type="date" name="valid_until" :min="from>data.today?from:data.today" required></label>
             <template v-if="kind==='policy'">
                 <h3 class="col-span-full">Confirmación de lectura</h3>
-                <label>Exigencia de esta versión<select name="confirmation"><option value="1">Requerir confirmación</option><option value="0">Solo avisar</option></select></label>
-                <label>Plazo en días<input type="number" name="reading_days" required min="1" max="3650" :value="prior?.reading_days??10"></label>
-                <p class="col-span-full text-muted">El aviso llega a todos los lectores al aprobar. Solo deben confirmar quienes cumplan los filtros indicados.</p>
-                <label>Empresa<select name="target_company_id"><option value="">Todas</option><option v-for="c in data.companies" :key="c.id" :value="c.id" :selected="c.id===prior?.target_company_id">{{c.name}}</option></select></label>
-                <label>Área<select name="area_id"><option value="">Todas</option><option v-for="c in data.areas" :key="c.id" :value="c.id" :selected="c.id===prior?.area_id">{{c.name}}</option></select></label>
-                <label>Cargo<select name="position_id"><option value="">Todos</option><option v-for="c in data.positions" :key="c.id" :value="c.id" :selected="c.id===prior?.position_id">{{c.name}}</option></select></label>
+                <label>Exigencia de esta versión<select v-model="confirmation" name="confirmation"><option value="1">Requerir confirmación</option><option value="0">Solo avisar</option></select></label>
+                <p v-if="confirmation==='0'" class="text-muted">Todos los lectores recibirán el aviso de aprobación sin tener que confirmar la lectura.</p>
+                <template v-if="confirmation==='1'">
+                    <label>Plazo en días<input type="number" name="reading_days" required min="1" max="3650" :value="prior?.reading_days??10"></label>
+                    <p class="col-span-full text-muted">Todos los lectores recibirán un aviso al aprobar la versión. Solo deben confirmar quienes cumplan estos filtros.</p>
+                    <label>Empresa de los destinatarios<select name="target_company_id"><option value="">Todas</option><option v-for="c in data.companies" :key="c.id" :value="c.id" :selected="c.id===prior?.target_company_id">{{c.name}}</option></select></label>
+                    <label>Área<select name="area_id"><option value="">Todas</option><option v-for="c in data.areas" :key="c.id" :value="c.id" :selected="c.id===prior?.area_id">{{c.name}}</option></select></label>
+                    <label>Cargo<select name="position_id"><option value="">Todos</option><option v-for="c in data.positions" :key="c.id" :value="c.id" :selected="c.id===prior?.position_id">{{c.name}}</option></select></label>
+                </template>
+                <input v-else type="hidden" name="reading_days" :value="prior?.reading_days??10">
             </template>
-            <fieldset v-if="!prior" class="col-span-full max-h-48 overflow-y-auto rounded-lg border border-line p-3">
-                <legend class="font-medium">Conceder acceso de lectura</legend>
-                <label v-for="u in data.users" :key="u.id"><input type="checkbox" name="reader_ids[]" :value="u.id">{{u.name}}</label>
-            </fieldset>
+            <details v-if="!prior && data.users.length" class="col-span-full">
+                <summary>Conceder acceso de lectura individual</summary>
+                <TField v-if="data.users.length>5" v-model="readerSearch" type="search" label="Buscar lectores" @keydown.enter.prevent/>
+                <fieldset class="mt-2 max-h-48 overflow-y-auto rounded-lg border border-line p-3">
+                    <legend class="sr-only">Personas con acceso al documento</legend>
+                    <p v-if="readerSearch && !data.users.some(u=>matches(u.name,readerSearch))" class="text-muted" role="status">Sin coincidencias. La selección se conserva.</p>
+                    <label v-for="u in data.users" v-show="matches(u.name,readerSearch)" :key="u.id"><input type="checkbox" name="reader_ids[]" :value="u.id">{{u.name}}</label>
+                </fieldset>
+            </details>
         </PostForm>
     </WorkDialog>
     <WorkDialog v-if="version" :title="version.title+' · v'+version.number" @close="selected=undefined">
@@ -109,7 +137,7 @@ function state(v:DocumentVersion){
                 <PostForm v-else-if="version.can_manage && version.status==='approved'" :action="'/evidencias/versiones/'+version.id+'/transicion'" submit="Publicar versión">
                     <input type="hidden" name="action" value="publish">
                 </PostForm>
-                <details v-else-if="version.can_manage && version.status==='published' && !obsolete(version)">
+                <details name="version-task" v-else-if="version.can_manage && version.status==='published' && !obsolete(version)">
                     <summary>Retirar versión</summary>
                     <PostForm danger :action="'/evidencias/versiones/'+version.id+'/transicion'" submit="Marcar como obsoleta">
                         <p class="col-span-full">{{version.valid_from>data.today?'Se cancelará la entrada en vigor. La versión vigente conservará su plazo hasta el siguiente reemplazo.':'Los lectores dejarán de tener acceso a esta versión de inmediato.'}} Se conservará el historial.</p>
@@ -118,7 +146,7 @@ function state(v:DocumentVersion){
                 </details>
             </template>
             <template v-if="version.can_manage">
-                <details>
+                <details name="version-task">
                     <summary>Accesos individuales al documento</summary>
                     <ul class="mb-4 divide-y divide-line">
                         <li v-for="reader in readers" :key="reader.user_id" class="flex items-center justify-between gap-3 py-2">
@@ -128,22 +156,24 @@ function state(v:DocumentVersion){
                             </PostForm>
                         </li>
                     </ul>
-                    <PostForm :action="'/evidencias/documentos/'+version.document_id+'/acceso'" submit="Conceder lectura">
+                    <PostForm v-if="data.users.some(u=>!readers.some(r=>r.user_id===u.id))" :action="'/evidencias/documentos/'+version.document_id+'/acceso'" submit="Conceder lectura">
                         <input type="hidden" name="enabled" value="1">
                         <label class="col-span-full">Persona con cuenta<select name="user_id" required>
+                            <option value="" disabled selected>Selecciona una persona</option>
                             <option v-for="u in data.users.filter(u=>!readers.some(r=>r.user_id===u.id))" :key="u.id" :value="u.id">{{u.name}}</option>
                         </select></label>
                     </PostForm>
+                    <p v-else class="text-muted">No hay más personas disponibles para conceder acceso.</p>
                 </details>
                 <template v-if="version.kind==='policy' && version.published_at">
-                    <details v-if="data.pending[version.id]?.length">
+                    <details name="version-task" v-if="data.pending[version.id]?.length">
                         <summary>Lecturas pendientes · {{data.pending[version.id].length}}</summary>
                         <p v-for="recipient in data.pending[version.id]" :key="recipient.id" class="flex flex-wrap items-center justify-between gap-3 py-2">
                             {{recipient.name}}
                             <TStatus :tone="recipient.due_on<data.today?'danger':'warning'">Plazo {{recipient.due_on}}</TStatus>
                         </p>
                     </details>
-                    <details>
+                    <details name="version-task">
                         <summary>Confirmaciones y constancias externas</summary>
                         <p v-if="!data.history[version.id]?.length" class="text-muted">Sin lecturas registradas.</p>
                         <p v-for="event in data.history[version.id]" :key="event.id" class="mb-2">{{event.reader||event.person}} · {{event.read_on}} {{event.proof}}</p>

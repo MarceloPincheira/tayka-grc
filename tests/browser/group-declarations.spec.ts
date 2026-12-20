@@ -20,6 +20,7 @@ test('revisa el alcance del grupo y protege la cobertura durante una ampliación
 
     async function registerCompany(name: string) {
         await page.goto('/organizacion?tab=empresas')
+        await page.getByRole('button', { name: 'Registrar empresa', exact: true }).click()
         await page.getByLabel('Razón social').fill(name)
         await page.getByLabel('País').fill('CL')
         await page.getByRole('button', { name: 'Guardar empresa' }).click()

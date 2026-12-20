@@ -2,11 +2,12 @@
 @layer components {
     .compliance { @apply grid min-w-0 grid-cols-1 gap-5 text-ink; }
     .compliance :is(article,section,details,fieldset,form,nav,dialog,div) { @apply min-w-0; }
-    .compliance :is(p,li,summary,label,h2,h3,td) { overflow-wrap:anywhere; }
+    .compliance :is(p,li,summary,label,h1,h2,h3,td,dd,a) { overflow-wrap:anywhere; }
     .compliance h1 { @apply font-display text-[2rem] leading-10 font-extrabold; }
     .compliance h2 { @apply font-display text-xl leading-7 font-bold; }
     .compliance h3 { @apply font-display text-base font-bold; }
     .compliance label { @apply grid min-w-0 content-start gap-1.5 font-medium; }
+    .compliance label[for] { @apply block; }
     .compliance label:has(>input[type=checkbox]) { @apply flex items-start gap-2 py-1; }
     .compliance :is(input[type=date],input[type=number],select,textarea,input[type=file]) {
         @apply min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base font-normal text-ink focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-hidden sm:text-sm;
@@ -19,11 +20,35 @@
     .compliance th { @apply bg-soft text-xs font-semibold text-muted; }
     .compliance :is(th,td) { @apply border-b border-line px-4 py-3 align-top; }
     .compliance a { @apply inline-flex items-center gap-1 font-semibold text-brand hover:underline; }
-    .compliance nav { @apply flex flex-wrap gap-x-2 gap-y-1 border-b border-line sm:gap-x-5; }
+    .compliance nav { @apply flex flex-wrap gap-x-2 gap-y-1 border-b border-line sm:gap-x-4; }
     .compliance nav button {
-        @apply min-h-11 grow rounded-t-lg border-b-2 border-transparent px-2 py-2 text-[13px] font-medium text-muted
-            hover:bg-white focus-visible:outline-2 focus-visible:outline-brand sm:grow-0 sm:px-1 sm:text-sm;
+        @apply flex min-h-11 grow items-center justify-center gap-1.5 border-b-2 border-transparent px-1 py-2 text-[13px] font-semibold text-muted
+            hover:text-ink focus-visible:outline-2 focus-visible:outline-brand sm:grow-0 sm:text-sm;
     }
-    .compliance nav button[aria-current=page] { @apply border-brand bg-white font-semibold text-brand; }
+    .compliance nav button[aria-current=page] { @apply border-brand text-brand; }
+    .compliance .matrix-scroll { @apply relative min-w-0 max-w-full overflow-auto rounded-lg focus-visible:outline-brand sm:max-h-[65dvh]; }
+    @media (width >= 40rem) {
+        .compliance .matrix-scroll { scroll-padding-top: 4rem; }
+        .compliance .record-table th { @apply sticky top-0 z-10; }
+        .compliance .record-table tbody tr:hover { @apply bg-soft; }
+        .compliance .coverage-table :is(td,th):first-child { @apply sticky left-0 border-r border-line; }
+        .compliance .coverage-table td:first-child { @apply bg-white; }
+        .compliance .coverage-table th:first-child { @apply z-20; }
+        .compliance .matrix-scroll:has(.coverage-table) { scroll-padding-left: 12rem; }
+    }
+    @media (width < 40rem) {
+        .compliance .record-table thead { @apply sr-only; }
+        .compliance .record-table,
+        .compliance .record-table tbody,
+        .compliance .record-table tbody tr { @apply grid min-w-0 grid-cols-1; }
+        .compliance .record-table tbody { @apply gap-4; }
+        .compliance .record-table tbody tr { @apply gap-3 rounded-lg border border-line p-3; }
+        .compliance .record-table td { @apply block min-w-0 border-b-0 p-0; }
+        .compliance .record-table td:first-child { @apply border-b border-line pb-3 font-semibold; }
+        .compliance .record-table td[data-label]::before {
+            content: attr(data-label);
+            @apply mb-1 block text-xs font-semibold whitespace-normal text-muted;
+        }
+    }
     .compliance .empty { @apply rounded-lg border border-dashed border-slate-300 bg-white p-6 text-muted; }
 }

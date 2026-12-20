@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed,ref} from 'vue'
 import {Head,Link,router,usePage} from '@inertiajs/vue3'
-import {Search,Plus,ChevronRight,BookOpen,Building2} from 'lucide-vue-next'
+import {Search,Plus,ChevronRight,BookOpen,Building2,SlidersHorizontal,Grid2X2,ListChecks,Scale,ChartNoAxesCombined,Library,ShieldCheck} from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TProgress from '../../Design/TProgress.vue'
@@ -19,20 +19,29 @@ import {framework,matches,nameFor,type Controls} from './types'
 import './compliance.css'
 
 const props=defineProps<Controls>()
-const tabs=computed(()=>['Cobertura','Aplicabilidad','Matriz legal','Madurez','Marcos y alcances',...(props.manage?['Benchmarks']:[])])
+const views = [
+    {id:'cobertura', label:'Cobertura', icon:Grid2X2},
+    {id:'aplicabilidad', label:'Aplicabilidad', icon:ListChecks},
+    {id:'legal', label:'Matriz legal', icon:Scale},
+    {id:'madurez', label:'Madurez', icon:ChartNoAxesCombined},
+    {id:'marcos', label:'Marcos y alcances', icon:Library},
+    {id:'benchmarks', label:'Benchmarks', icon:ShieldCheck},
+]
+const tabs = computed(() => props.manage ? views : views.slice(0,5))
 const isoTab=6
 const groupTab=7
 const page=usePage()
 const requested=new URL(page.url,'https://tayka.local').searchParams
-const tab=ref(!props.manage ? 0 : requested.get('tab')==='grupo' ? groupTab :
+const viewIndex = tabs.value.findIndex(view => view.id === requested.get('tab'))
+const tab = ref(viewIndex >= 0 ? viewIndex : !props.manage ? 0 : requested.get('tab')==='grupo' ? groupTab :
     requested.get('catalog')==='iso' || (!props.scopes.length && props.editions.some(e=>e.iso)) ? isoTab : 0)
 function openTab(index:number) {
     tab.value=index
     const url=new URL(page.url,'https://tayka.local')
     if(index===isoTab) url.searchParams.set('catalog','iso')
     else url.searchParams.delete('catalog')
-    if(index===groupTab) url.searchParams.set('tab','grupo')
-    else url.searchParams.delete('tab')
+    if(index===isoTab) url.searchParams.delete('tab')
+    else url.searchParams.set('tab',index===groupTab ? 'grupo' : views[index].id)
     const path=url.pathname+url.search
     if(page.url!==path) router.replace({url:path,preserveScroll:true,preserveState:true})
 }
@@ -57,12 +66,28 @@ const reusable=computed(()=>{
         && v.period_from<=target.period_from && v.period_until>=until && v.valid_until>=until && !target.documents.some(file=>file.id===v.id))
 })
 const filters=ref({...props.filters})
+const expanded = ref(false)
+const activeFilters = computed(() => {
+    const f = props.filters
+    const scope = props.scopes.find(item=>item.id===Number(f.scope_id))
+    return [
+        f.country,
+        f.company_id && nameFor(props.companies, Number(f.company_id)),
+        scope ? scope.service + ' · ' + scope.period_from : f.scope_id && 'Alcance #' + f.scope_id,
+        f.control_id && (props.matrix.find(row=>row.id===Number(f.control_id))?.code ?? 'Control #' + f.control_id),
+        f.date && f.date !== props.today && f.date,
+    ].filter(Boolean)
+})
+const companiesInCountry = computed(() => props.companies.filter(c=>!filters.value.country || c.country===filters.value.country))
+const availableScopes = computed(() => props.scopes.filter(s=>filters.value.company_id
+    ? Number(filters.value.company_id)===s.company_id : companiesInCountry.value.some(c=>c.id===s.company_id)))
 const loading=ref(false)
 const failed=ref(false)
 function apply(clear=false) {
     failed.value=false
     if(clear){filters.value={};search.value=''}
-    router.get('/controles',filters.value,{preserveState:true,preserveScroll:true,
+    router.get('/controles',{...filters.value,tab:views[tab.value].id},{preserveState:true,preserveScroll:true,
+        onSuccess(){expanded.value=false;filters.value={...props.filters}},
         onStart(){loading.value=true},onFinish(){loading.value=false},onNetworkError(){failed.value=true},onHttpException(){failed.value=true}})
 }
 </script>
@@ -72,61 +97,77 @@ function apply(clear=false) {
         <header class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h1>Controles</h1>
-                <p class="ds-description">Un SGSI para el grupo. Seguimiento por sociedad, servicio y período.</p>
+                <p class="ds-description">Seguimiento por empresa, servicio y período.</p>
             </div>
-            <div v-if="manage" class="flex flex-wrap gap-2">
-                <TButton variant="secondary" :aria-pressed="tab===groupTab" @click="openTab(groupTab)"><template #icon><Building2/></template>Alcance del grupo</TButton>
-                <TButton :aria-pressed="tab===isoTab" @click="openTab(isoTab)"><template #icon><BookOpen/></template>Catálogo ISO</TButton>
-                <TButton v-if="tab!==4" variant="secondary" @click="openTab(4)"><template #icon><Plus/></template>Gestionar catálogo</TButton>
+            <div v-if="manage" class="flex flex-wrap gap-2" role="group" aria-label="Alcance y referencias">
+                <TButton :variant="tab===groupTab?'primary':'secondary'" :aria-pressed="tab===groupTab" :disabled="loading" @click="openTab(groupTab)"><template #icon><Building2/></template>Alcance del grupo</TButton>
+                <TButton :variant="tab===isoTab?'primary':'secondary'" :aria-pressed="tab===isoTab" :disabled="loading" @click="openTab(isoTab)"><template #icon><BookOpen/></template>Catálogo ISO</TButton>
             </div>
         </header>
         <nav aria-label="Vistas de controles">
-            <button v-for="(name,index) in tabs" :key="name" :aria-current="tab===index?'page':undefined" @click="openTab(index)">{{name}}</button>
+            <button v-for="(view,index) in tabs" :key="view.id" :aria-current="tab===index?'page':undefined" :disabled="loading" @click="openTab(index)">
+                <component :is="view.icon" :size="16" class="hidden shrink-0 sm:block" aria-hidden="true"/>{{view.label}}
+            </button>
         </nav>
-        <form v-if="tab<4" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1.5fr_1fr_auto] xl:items-end" @submit.prevent="apply()">
-            <label>País<select v-model="filters.country">
-                <option :value="undefined">Todos</option>
-                <option v-for="country in new Set(companies.map(c=>c.country))" :key="country">{{country}}</option>
-            </select></label>
-            <label>Empresa<select v-model="filters.company_id">
-                <option :value="undefined">Todas</option>
-                <option v-for="company in companies" :key="company.id" :value="company.id">{{company.name}}</option>
-            </select></label>
-            <label>Alcance<select v-model="filters.scope_id">
-                <option :value="undefined">Todos</option>
-                <option v-for="scope in scopes" :key="scope.id" :value="scope.id">{{nameFor(companies,scope.company_id)}} · {{scope.service}} · {{scope.period_from}}</option>
-            </select></label>
-            <label>Fecha de consulta<input type="date" :value="filters.date??today" @input="filters.date=($event.target as HTMLInputElement).value"></label>
-            <div class="flex flex-wrap items-center">
-                <TButton type="submit" :loading>{{failed?'Reintentar':'Filtrar'}}</TButton>
-                <TButton variant="ghost" @click="apply(true)">Limpiar</TButton>
-            </div>
-            <p v-if="failed" role="alert" class="col-span-full text-danger">No se pudieron consultar los controles.</p>
-        </form>
-        <section v-if="tab===0 || tab===1" class="ds-panel grid gap-5">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <div>
+        <section v-if="tab<4" class="ds-panel grid grid-cols-1 gap-4">
+            <div class="flex flex-wrap items-end gap-3">
+                <div v-if="tab<2" class="mr-auto w-full lg:w-auto">
                     <h2>{{tab?'Declaración de aplicabilidad (SoA)':'Cobertura del grupo'}}</h2>
-                    <p class="ds-description" role="status">{{loading?'Consultando…':rows.length+' controles · '+cells.length+' decisiones'}} · {{props.filters.date||today}}</p>
+                    <p class="ds-description" role="status">{{loading?'Consultando…':(rows.length===1?'1 control':rows.length+' controles')+' · '+(cells.length===1?'1 decisión':cells.length+' decisiones')}} · {{props.filters.date||today}}</p>
                 </div>
-                <TField v-model="search" label="Buscar por código o nombre" placeholder="Buscar control"><template #icon><Search/></template></TField>
-                <TButton v-if="manage && (tab===1 || !rows.length)" @click="registration={mode:'decide'}">
+                <div v-if="tab!==3" class="flex-1 sm:max-w-xs lg:min-w-56">
+                    <TField v-model="search" type="search" label="Buscar por código o nombre" placeholder="Buscar control"><template #icon><Search/></template></TField>
+                </div>
+                <TButton variant="secondary" aria-controls="control-filters" :aria-expanded="expanded" :disabled="loading" @click="expanded=!expanded">
+                    <template #icon><SlidersHorizontal/></template>Filtros{{activeFilters.length?' · '+activeFilters.length:''}}
+                </TButton>
+                <TButton v-if="manage && (tab===1 || (tab===0 && !matrix.length))" @click="registration={mode:'decide'}">
                     <template #icon><Plus/></template>Registrar aplicabilidad
                 </TButton>
             </div>
-            <p v-if="!rows.length" class="empty">
-                No hay controles para esta consulta.
-                <button class="font-semibold text-brand" @click="apply(true)">Limpiar filtros</button>
-                <span v-if="manage && !scopes.length" class="mt-2 block">Al registrar la primera decisión podrás crear el alcance del SGSI.</span>
+            <div v-if="activeFilters.length || (tab!==3 && search)" class="flex flex-wrap items-center gap-3">
+                <span class="text-sm font-medium wrap-anywhere text-muted">{{activeFilters.join(' · ')}}</span>
+                <TButton size="sm" variant="ghost" :disabled="loading" @click="apply(true)">Limpiar filtros</TButton>
+            </div>
+            <form id="control-filters" v-show="expanded" class="grid gap-3 rounded-xl border border-line bg-white p-4 sm:grid-cols-2 xl:grid-cols-[1fr_1.3fr_1.5fr_1fr_auto] xl:items-end" @submit.prevent="apply()">
+                <label>País<select v-model="filters.country" @change="filters.company_id=undefined;filters.scope_id=undefined">
+                    <option :value="undefined">Todos</option>
+                    <option v-for="country in new Set(companies.map(c=>c.country))" :key="country">{{country}}</option>
+                </select></label>
+                <label>Empresa<select v-model="filters.company_id" @change="filters.scope_id=undefined">
+                    <option :value="undefined">Todas</option>
+                    <option v-for="company in companiesInCountry" :key="company.id" :value="company.id">{{company.name}}</option>
+                </select></label>
+                <label>Alcance<select v-model="filters.scope_id">
+                    <option :value="undefined">Todos</option>
+                    <option v-for="scope in availableScopes" :key="scope.id" :value="scope.id">{{nameFor(companies,scope.company_id)}} · {{scope.service}} · {{scope.period_from}}</option>
+                </select></label>
+                <label>Fecha de consulta<input type="date" :value="filters.date||today" @input="filters.date=($event.target as HTMLInputElement).value||undefined"></label>
+                <TButton type="submit" :loading>{{failed?'Reintentar':'Filtrar'}}</TButton>
+            </form>
+            <p v-if="failed" role="alert" class="text-danger">No se pudieron consultar los controles. Abre los filtros para reintentar.</p>
+            <LegalMatrix v-if="tab===2" :cells :obligations :positions :staffed :manage @open="selected=$event"/>
+            <Maturity v-else-if="tab===3" :maturity/>
+            <p v-else-if="!rows.length" class="empty">
+                <template v-if="search || activeFilters.length">Sin coincidencias. Cambia la búsqueda o limpia los filtros.</template>
+                <template v-else-if="manage">Registra la aplicabilidad de un control para ver su cobertura.
+                    <span v-if="!scopes.length">Podrás crear el primer alcance durante el registro.</span>
+                </template>
+                <template v-else>No hay controles disponibles para esta fecha. Prueba otra fecha de consulta.</template>
             </p>
             <template v-else-if="!tab">
-                <p class="text-muted">El avance incluye a todas las filiales que deben implementar el control. Abre una celda para consultar su respaldo.</p>
-                <div class="overflow-auto">
-                    <table>
+                <p class="text-sm text-muted">El avance incluye a todas las filiales donde aplica el control. Abre un servicio para ver sus evidencias.</p>
+                <div class="matrix-scroll" role="region" aria-label="Cobertura por empresa" tabindex="0">
+                    <table class="record-table coverage-table">
                         <thead><tr><th>Control corporativo</th><th>Grupo</th><th v-for="company in columns" :key="company.id">{{company.name}}</th></tr></thead>
                         <tbody><tr v-for="row in rows" :key="row.id">
-                            <td class="min-w-44"><span class="ds-label">{{row.code}}</span><p class="mt-1 font-semibold">{{row.name}}</p></td>
-                            <td class="min-w-52">
+                            <td class="sm:min-w-44"><span class="ds-label">{{row.code}}</span><p class="mt-1 font-semibold">{{row.name}}</p>
+                                <details v-if="columns.some(company=>!row.cells.some(c=>c.company_id===company.id))" class="mt-2 sm:hidden">
+                                    <summary>Empresas sin decisión</summary>
+                                    <ul><li v-for="company in columns.filter(company=>!row.cells.some(c=>c.company_id===company.id))" :key="company.id">{{company.name}}</li></ul>
+                                </details>
+                            </td>
+                            <td data-label="Grupo" class="sm:min-w-52">
                                 <template v-if="row.coverage!==null">
                                     <p class="mb-1 font-medium">{{row.implemented_count}} de {{row.company_count}} · {{row.coverage===100?'Implementado':'En proceso'}}</p>
                                     <TProgress :value="row.coverage" :label="'Implementación corporativa de '+row.name"/>
@@ -134,14 +175,14 @@ function apply(clear=false) {
                                 </template>
                                 <span v-else>No aplica</span>
                             </td>
-                            <td v-for="company in columns" :key="company.id" class="min-w-48">
-                                <button v-for="entry in row.cells.filter(c=>c.company_id===company.id)" :key="entry.id" class="mb-2 grid w-full gap-1.5 rounded-lg border border-line p-3 text-left hover:border-brand hover:bg-teal-50" @click="selected=entry.id">
-                                    <span class="flex items-center justify-between gap-3 font-semibold text-brand">{{entry.service}}<ChevronRight :size="15" aria-hidden="true"/></span>
+                            <td v-for="company in columns" :key="company.id" :data-label="company.name" class="sm:min-w-48" :class="{'max-sm:hidden':!row.cells.some(c=>c.company_id===company.id)}">
+                                <button v-for="entry in row.cells.filter(c=>c.company_id===company.id)" :key="entry.id" class="relative grid w-full gap-1 rounded-lg border border-line p-2 text-left hover:border-brand hover:bg-teal-50 sm:border-transparent sm:px-0 sm:py-0 sm:hover:border-transparent [&+button]:mt-2" aria-haspopup="dialog" @click="selected=entry.id">
+                                    <span class="flex items-center justify-between gap-3 font-semibold text-brand"><span><span class="sr-only">{{row.code}} · {{company.name}} · </span>{{entry.service}}</span><ChevronRight class="shrink-0" :size="15" aria-hidden="true"/></span>
                                     <span v-if="!entry.applicable">No aplica</span>
-                                    <template v-else>
+                                    <span v-else class="flex flex-wrap items-center gap-2">
                                         <span>{{entry.implemented?'Implementado':'En proceso'}}</span>
-                                        <TStatus class="justify-self-start" :tone="entry.verified?'success':'warning'">{{entry.verified?'Verificado':'Pendiente'}}</TStatus>
-                                    </template>
+                                        <TStatus :tone="entry.verified?'success':'warning'">{{entry.verified?'Verificado':'Pendiente'}}</TStatus>
+                                    </span>
                                 </button>
                                 <span v-if="!row.cells.some(c=>c.company_id===company.id)" class="text-muted">Sin decisión</span>
                             </td>
@@ -149,27 +190,22 @@ function apply(clear=false) {
                     </table>
                 </div>
             </template>
-            <div v-else class="overflow-auto">
-                <table>
+            <div v-else class="matrix-scroll" role="region" aria-label="Decisiones de aplicabilidad" tabindex="0">
+                <table class="record-table">
                     <thead><tr><th>Control</th><th>Alcance</th><th>Decisión y motivo</th><th>Implementación</th><th>Responsable</th><th>Evidencia</th><th>Revisión</th><th>Normativa</th></tr></thead>
                     <tbody><tr v-for="c in cells" :key="c.id">
-                        <td><button class="text-left font-semibold text-brand" @click="selected=c.id">{{c.code}} · {{c.name}}</button></td>
-                        <td>{{c.country}} · {{c.company}} · {{c.service}}</td>
-                        <td class="min-w-48"><strong>{{c.applicable?'Aplica':'No aplica'}}</strong><p>{{c.justification}}</p></td>
-                        <td>{{!c.applicable?'—':c.implemented?'Implementado':'En proceso'}}</td>
-                        <td>{{c.owner||'Por asignar'}}</td>
-                        <td><a v-for="file in c.documents" :key="file.id" :href="'/evidencias/versiones/'+file.id">{{file.title}} · v{{file.number}}</a><span v-if="!c.documents.length">—</span></td>
-                        <td class="whitespace-nowrap">{{c.review_on}}</td>
-                        <td><button v-for="legal in obligations.filter(i=>i.decision_id===c.id)" :key="legal.id" class="text-left text-brand" @click="tab=2">{{legal.regulation}} · {{legal.article}}</button></td>
+                        <td class="sm:min-w-44"><button class="text-left font-semibold text-brand" aria-haspopup="dialog" @click="selected=c.id">{{c.code}} · {{c.name}}</button></td>
+                        <td data-label="Alcance" class="sm:min-w-44">{{c.country}} · {{c.company}} · {{c.service}}</td>
+                        <td data-label="Decisión y motivo" class="sm:min-w-48"><strong>{{c.applicable?'Aplica':'No aplica'}}</strong><p>{{c.justification}}</p></td>
+                        <td data-label="Implementación">{{!c.applicable?'—':c.implemented?'Implementado':'En proceso'}}</td>
+                        <td data-label="Responsable">{{c.owner||'Por asignar'}}</td>
+                        <td data-label="Evidencia"><a v-for="file in c.documents" :key="file.id" :href="'/evidencias/versiones/'+file.id">{{file.title}} · v{{file.number}}</a><span v-if="!c.documents.length">—</span></td>
+                        <td data-label="Revisión" class="whitespace-nowrap">{{c.review_on||'Sin fecha'}}</td>
+                        <td data-label="Normativa"><button v-for="legal in obligations.filter(i=>i.decision_id===c.id)" :key="legal.id" class="text-left text-brand" @click="openTab(2)">{{legal.regulation}} · {{legal.article}}</button><span v-if="!obligations.some(i=>i.decision_id===c.id)">—</span></td>
                     </tr></tbody>
                 </table>
             </div>
         </section>
-        <template v-else-if="tab===2">
-            <TField v-model="search" label="Buscar por código o nombre" placeholder="Buscar control"><template #icon><Search/></template></TField>
-            <LegalMatrix :cells :obligations :positions :staffed :manage @open="selected=$event"/>
-        </template>
-        <Maturity v-else-if="tab===3" :maturity/>
         <GroupDeclarations v-else-if="manage && tab===groupTab" :companies :declarations/>
         <Catalog v-else :data="props" :benchmarks="tab===5" :iso="tab===isoTab"
             @scope="registration={mode:'scope'}" @decide="registration={mode:'decide',editionId:$event}"/>
@@ -206,7 +242,7 @@ function apply(clear=false) {
                     :toggle-label="cell.framework==='annex'?'Consultar control y guía ISO 27002':'Consultar requisito ISO 27001'"/>
                 <template v-if="cell.applicable">
                     <p v-if="cell.period_until<today" class="text-muted">El alcance terminó. Las evaluaciones y sus vínculos quedan disponibles para consulta.</p>
-                    <details v-else-if="manage">
+                    <details v-else-if="manage" name="control-task">
                         <summary>Reutilizar respaldo de un control equivalente</summary>
                         <p v-if="!reusable.length" class="text-muted">No hay otro respaldo vigente de un control vinculado que cubra esta empresa, servicio y período.</p>
                         <PostForm v-else :action="'/controles/decisiones/'+cell.id+'/reutilizar'" submit="Vincular evidencia">
@@ -215,7 +251,7 @@ function apply(clear=false) {
                             </select></label>
                         </PostForm>
                     </details>
-                    <details v-if="cell.editable">
+                    <details v-if="cell.editable" name="control-task">
                         <summary>Registrar evaluación y madurez</summary>
                         <p v-if="props.filters.date && props.filters.date!==today" class="mb-3 text-muted">La consulta usa otra fecha. La evaluación se registrará con fecha de hoy, {{today}}.</p>
                         <PostForm :disabled="!positions.length" :action="'/controles/decisiones/'+cell.id+'/evaluaciones'" submit="Guardar evaluación">
