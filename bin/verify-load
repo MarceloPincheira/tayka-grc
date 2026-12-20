@@ -1,0 +1,18 @@
+#!/bin/sh
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+umask 077
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/tayka-load.XXXXXXXX")
+project=$(basename "$tmp" | tr '[:upper:].' '[:lower:]-')
+stack() {
+    docker compose --project-name "$project" -f compose.yaml -f docker/recovery.yaml "$@"
+}
+cleanup() {
+    stack --profile tools down --volumes --remove-orphans
+    rmdir "$tmp"
+}
+trap cleanup EXIT
+stack up --wait -d test-postgres cache queue
+stack exec -T test-postgres createdb -U tayka tayka_test_load
+# Base nueva en memoria, almacenamiento y red sin puertos publicados.
+stack run --rm -T --no-deps -e TAYKA_LOAD_TEST=1 -e DB_DATABASE=tayka_test_load test-web php tests/LoadFixture.php
