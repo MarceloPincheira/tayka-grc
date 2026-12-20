@@ -39,11 +39,13 @@ La copia desde una entrega toma los códigos y preguntas internos de los requisi
 
 ## 25. Incidentes
 
-**Criterio y recorrido.** Registra el servicio, fecha y hora, gravedad, medidas y riesgos. Abre el incidente para consultar la guardia que correspondía en ese momento. **Registrar seguimiento** permite actualizar las medidas y vincular nuevos respaldos.
+**Criterio y recorrido.** Registra el servicio, fecha y hora, gravedad, medidas y riesgos. **Registrar seguimiento** permite actualizar las medidas y vincular nuevos respaldos.
 
-**Revisión y corrección.** Un permiso sobre un activo podía coincidir por número con un servicio. [RiskPolicy](../../app/Risk/RiskPolicy.php) y [RiskQuery](../../app/Risk/RiskQuery.php) usan la [consulta tipada de inventario](../../app/Workspace/InventoryQuery.php) al seleccionar, guardar y mostrar el servicio. [CaseReports](../../app/Risk/CaseReports.php) conserva la guardia histórica, las medidas y los vínculos.
+**Revisión y corrección.** Un permiso sobre un activo podía coincidir por número con un servicio. [RiskPolicy](../../app/Risk/RiskPolicy.php) y [RiskQuery](../../app/Risk/RiskQuery.php) usan la [consulta tipada de inventario](../../app/Workspace/InventoryQuery.php) al seleccionar, guardar y mostrar el servicio. [CaseReports](../../app/Risk/CaseReports.php) conserva las medidas y los vínculos.
 
-**Pruebas y límites.** [RiskTest][risk] usa un servicio y un activo con el mismo número. Comprueba la ocultación del servicio, el rechazo del alta y el acceso con el permiso correcto. También comprueba guardia pasada, riesgo, evidencia y acción. La ficha conserva las últimas medidas registradas. No reconstruye cada edición del texto de medidas.
+**Pruebas y límites.** [RiskTest][risk] usa un servicio y un activo con el mismo número. Comprueba la ocultación del servicio, el rechazo del alta y el acceso con el permiso correcto. También comprueba los vínculos con riesgos, evidencias y acciones. La ficha conserva las últimas medidas registradas. No reconstruye cada edición del texto de medidas.
+
+**Cambio posterior a la auditoría.** La revisión original comprobó la guardia que correspondía al momento del incidente. Tras retirar la [función 11](personas.md), los incidentes nuevos se registran sin consultar turnos ni copiar contactos. El seguimiento conserva los datos históricos en la base y la consulta de incidentes los omite.
 
 ## 26. Auditorías
 

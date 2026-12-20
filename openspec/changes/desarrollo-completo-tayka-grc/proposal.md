@@ -18,7 +18,7 @@ Tayka GRC necesita convertir el alcance funcional acordado y su arquitectura en 
 
 ### New Capabilities
 
-- `organizacion-accesos`: personas, cuentas, organización, RACI, guardias, permisos y accesos temporales (01, 10, 11, 12, 15).
+- `organizacion-accesos`: personas, cuentas, organización, RACI, permisos y accesos temporales (01, 10, 12, 15). La gestión de guardias (11) queda retirada por decisión del propietario.
 - `inventarios-dependencias`: activos, proveedores, clientes, integraciones y relaciones de impacto (02–04, 14).
 - `marcos-cumplimiento`: catálogos, madurez, alcance, SoA, obligaciones, correspondencias y cobertura (05–09, 13, 19–21).
 - `riesgos-acciones`: evaluaciones, tratamiento, simulaciones, excepciones y acciones compartidas (16, 17, 27).

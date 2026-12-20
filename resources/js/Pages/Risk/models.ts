@@ -2,7 +2,7 @@ export interface Option { id: number; name: string; company_id?: number }
 export const modules = {
     risks: { title: 'Matriz de riesgos', url: '/riesgos', singular: 'riesgo', hint: 'Compara la exposición inherente, la última evaluación y tus simulaciones.' },
     actions: { title: 'Plan de tratamiento', url: '/acciones', singular: 'acción', hint: 'Consulta el avance, los orígenes y las fechas internas y comprometidas.' },
-    incidents: { title: 'Incidentes', url: '/incidentes', singular: 'incidente', hint: 'Consulta la guardia al ocurrir el incidente y las medidas de respuesta.' },
+    incidents: { title: 'Incidentes', url: '/incidentes', singular: 'incidente', hint: 'Consulta los riesgos afectados, las evidencias y las medidas de respuesta.' },
     audits: { title: 'Auditorías', url: '/auditorias', singular: 'auditoría', hint: 'Revisa hallazgos, no conformidades y acciones correctivas por período.' },
 }
 export const origins: Record<string, string> = {
@@ -55,7 +55,7 @@ export interface Entry extends Snapshot, Finding {
     asset?: string; threat: string; vulnerability: string; projected?: Score; controls: Option[]; decisions: Decision[]
     history: (Score & { kind: string; justification: string; author: string })[]
     due_on: string; progress: number; origins: Source[]; commitments: {id: number; recipient: string; due_on: string}[]
-    service?: string; severity: string; occurred_at: string; measures: string; contacts: Record<string, Option>; risks: Option[]
+    service?: string; severity: string; occurred_at: string; measures: string; risks: Option[]
     findings: Finding[]; starts_on: string; ends_on: string; readers?: Option[]; certification?: boolean
 }
 export const scoped = (list: Option[] | undefined, company: number | null) =>

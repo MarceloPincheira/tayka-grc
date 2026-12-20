@@ -19,14 +19,13 @@ const previous: Activity = {
 function directory(...raci: Activity[]): Directory {
     return {
         raci, functional: true, bootstrap: false,
-        users: [], employments: [], assignments: [], duties: [], eligibleContacts: [], pending: [], vacancies: [],
+        users: [], employments: [], assignments: [], pending: [], vacancies: [],
         people: [{ id: 8, name: 'Persona anterior', contact: null, terminated_at: null }],
         companies: [{ id: 2, name: 'Filial ficticia del Pacífico', country: 'CL' }],
         resources: {
             assets: [{ id: 1, name: 'Repositorio técnico', company_id: 2 }],
             suppliers: [{ id: 1, name: 'Proveedor de prueba' }],
             clients: [{ id: 1, name: 'Cliente de prueba' }],
-            services: [],
         },
         catalogs: {
             areas: [], functions: [],

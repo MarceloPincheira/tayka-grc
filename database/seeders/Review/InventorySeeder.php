@@ -2,7 +2,6 @@
 
 namespace Database\Seeders\Review;
 
-use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -61,7 +60,6 @@ final class InventorySeeder extends Seeder
         }
 
         $this->raci($c, $supplier, $client);
-        $this->duties($c);
     }
 
     private function raci(ReviewContext $c, int $supplier, int $client): void
@@ -87,22 +85,5 @@ final class InventorySeeder extends Seeder
                 'consulted_position_id' => $consulted, 'informed_position_id' => $informed,
             ]);
         }
-    }
-
-    private function duties(ReviewContext $c): void
-    {
-        $start = CarbonImmutable::yesterday('UTC')->setTime(8, 0);
-        $north = ['service_id' => $c->services[0], 'severity' => 'alta', 'escalation_id' => $c->staff];
-        $rotation = ['primary_id' => $c->reviewer, 'substitute_id' => $c->author];
-        DB::table('duties')->insert($north + $rotation + ['starts_at' => $start->subWeek(), 'ends_at' => $start]);
-        $c->duty = DB::table('duties')->insertGetId($north + [
-            'primary_id' => $c->author, 'substitute_id' => $c->reviewer,
-            'starts_at' => $start, 'ends_at' => $start->addWeek(),
-        ]);
-        DB::table('duties')->insert($north + $rotation + ['starts_at' => $start->addWeek(), 'ends_at' => $start->addWeeks(2)]);
-        DB::table('duties')->insert($rotation + [
-            'service_id' => $c->services[1], 'severity' => 'critica', 'escalation_id' => $c->staff,
-            'starts_at' => $start, 'ends_at' => $start->addWeek(),
-        ]);
     }
 }

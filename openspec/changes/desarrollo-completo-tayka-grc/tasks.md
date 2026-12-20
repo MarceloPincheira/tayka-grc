@@ -40,7 +40,7 @@ Las tareas cubren la aplicación real y operable con sus 28 funciones y procesos
 - [x] 4.3 Implementar clientes e integraciones con entidad, servicio, API, entorno, datos, operaciones y permisos expuestos; probar consulta por integración.
 - [x] 4.4 Implementar recorrido de dependencias entre procesos, clientes, servicios, activos y proveedores; probar que se muestran impactos y causa del vínculo.
 - [x] 4.5 Implementar RACI sobre actividades y sus activos, proveedores y clientes; probar conservación y consulta de cada responsabilidad.
-- [x] 4.6 Implementar guardias, suplentes y escalamiento por servicio, gravedad y turno; probar consulta de turnos históricos y completar su enlace con incidentes en 7.6.
+- [x] 4.6 Gestión de guardias retirada del alcance operativo por decisión del propietario. Conservar el historial y la numeración original de la función 11.
 
 ## 5. Marcos, alcance y cumplimiento (05–09, 13, 19–21)
 
@@ -73,7 +73,7 @@ Las tareas cubren la aplicación real y operable con sus 28 funciones y procesos
 - [x] 7.3 Implementar aceptación y excepciones con límites, controles compensatorios y revisión; probar aviso por vencimiento o cambio de condiciones y ausencia de renovación automática; integrar aprobación del comité en 8.7.
 - [x] 7.4 Implementar plan de tratamiento y acciones con identidad única, responsable, plazo, avance y evidencias; probar acción originada en hallazgo sin riesgo asociado.
 - [x] 7.5 Vincular una acción a varios riesgos y otros orígenes manteniendo una sola identidad; probar evaluación independiente del efecto en cada riesgo y consulta de impacto de control compartido.
-- [x] 7.6 Implementar incidentes con riesgos, evidencias y medidas; probar la consulta de sus relaciones y de la guardia histórica.
+- [x] 7.6 Implementar incidentes con riesgos, evidencias y medidas. Probar la consulta de sus relaciones sin resolver turnos.
 - [x] 7.7 Implementar auditorías, hallazgos y no conformidades con evidencias y acciones; probar trazabilidad del hallazgo a una acción posteriormente vinculada a riesgos.
 - [x] 7.8 Implementar acceso individual de lectura para auditor externo de certificación, restringido por período y alcance; probar vencimiento y ausencia de acceso implícito para consultores y proveedores.
 

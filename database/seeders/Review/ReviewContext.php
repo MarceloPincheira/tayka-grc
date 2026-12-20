@@ -27,8 +27,6 @@ final class ReviewContext
 
     public int $contract;
 
-    public int $duty;
-
     public int $version;
 
     public int $finding;

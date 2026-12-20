@@ -16,7 +16,7 @@ La clasificación sigue [OWASP Top 10 de 2025](https://owasp.org/Top10/2025/). C
 | A06 Diseño | [Decisiones](../../tests/Feature/Risk/CommitteeTest.php) revalidan elegibilidad. [Recurrencias](../../tests/Feature/Compliance/ComplianceTest.php) se pausan si se pierde autorización. | Definir voto del candidato integrante del comité. |
 | A07 Identidad | [Autenticación](../../tests/Feature/Identity/AuthenticationTest.php), [recuperación](../../tests/Feature/Identity/BootstrapRecoveryTest.php) y [sesión en navegador](../../tests/browser/login.spec.ts) ejercitan segundo factor, revocación y códigos. | Ensayar custodia de recuperación con el equipo designado. |
 | A08 Integridad | [Comprobación del TAR](../../bin/test-source) rechaza la alteración. [Cuestionarios](../../tests/Feature/Diligence/QuestionnaireTest.php) verifican el paquete al repetir una entrega. | Verificar la procedencia del artefacto desplegado y las copias remotas. |
-| A09 Registro | [Alertas](../../tests/Feature/SecurityAlertsTest.php) y [operación](../../tests/Feature/OperationsTest.php) verifican trazas, umbrales y omisión de campos sensibles. | Acordar retención, respuesta y responsables de guardia. |
+| A09 Registro | [Alertas](../../tests/Feature/SecurityAlertsTest.php) y [operación](../../tests/Feature/OperationsTest.php) verifican trazas, umbrales y omisión de campos sensibles. | Acordar la retención y definir quién responde a las alertas y en qué plazo. |
 | A10 Excepciones | [Operación](../../tests/Feature/OperationsTest.php) cubre reversión ante fallos de bitácora. [Concurrencia](carga.md) comprueba idempotencia. [Recuperación](../../bin/verify-recovery) contrasta respaldos y trabajos. | Ensayo de recuperación de la entrega en su destino y tiempos aprobados. |
 
 ## MITRE ATT&CK y CIS Controls
@@ -24,6 +24,17 @@ La clasificación sigue [OWASP Top 10 de 2025](https://owasp.org/Top10/2025/). C
 Ampliación de los escenarios de la matriz del primer cambio. La revisión de [T1098, manipulación de cuentas](https://attack.mitre.org/techniques/T1098/) incluye el cambio de elegibilidad durante una suplencia y la caducidad de una asignación. La [prueba de privilegios](../../tests/Feature/Identity/PrivilegeTest.php) comprueba denegación y la [prueba de alertas](../../tests/Feature/SecurityAlertsTest.php) comprueba señales de cambios de acceso. Para [T1565, manipulación de datos](https://attack.mitre.org/techniques/T1565/) se comprueban copias de referencias, paquetes y conservación de evidencia tras cambios de permisos. Falta correlacionar las señales con el monitoreo y las identidades externas que se elijan.
 
 Se usa la selección de [CIS Controls v8.1](https://www.cisecurity.org/controls/v8-1) para [seguridad del software de aplicación](https://www.cisecurity.org/controls/application-software-security). Para 16.1 y 16.14 se registran requisitos, escenarios, revisión y regresiones. Para 16.2 y 16.4 se conservan los resultados de dependencias e imágenes. Para 16.8 y 16.12 se usan redes y bases de prueba separadas y Larastan antes de cada commit. La propuesta asigna revisión de código a desarrollo, parcheo a operación y aceptación residual al propietario con el oficial. Estos roles de seguimiento necesitan confirmación operativa.
+
+## Retirada de la función 11
+
+Tras la auditoría se retiró la gestión de guardias. Estas pruebas de regresión complementan la revisión original.
+
+| Referencias de la matriz | Evidencia y límite |
+| --- | --- |
+| OWASP A01, ATT&CK T1078, CIS 6 | [Organización](../../tests/Feature/Identity/OrganizationTest.php) verifica que las antiguas rutas devuelvan 404 incluso al oficial. [Continuidad](../../tests/Feature/Identity/ContinuityTest.php) comprueba que una baja no exponga los turnos ni genere tareas para sustituir a sus contactos. |
+| OWASP A08, ATT&CK T1565, CIS 16 | [Incidentes](../../tests/Feature/Risk/RiskTest.php) comprueba que el seguimiento conserve los datos históricos sin devolverlos al navegador. Los incidentes nuevos y los [ejemplos locales](../../tests/Feature/ReviewSeederTest.php) se registran sin turno ni contactos. |
+
+La retirada conserva los datos existentes. Queda pendiente definir su plazo de retención y el de las copias de respaldo.
 
 ## Catálogos y ejemplos locales
 

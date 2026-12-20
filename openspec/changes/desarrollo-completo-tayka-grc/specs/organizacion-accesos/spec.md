@@ -61,12 +61,23 @@ El sistema SHALL limitar el superadministrador de arranque a habilitar la instal
 - **WHEN** se habilita excepcionalmente el acceso de arranque
 - **THEN** se registra la recuperación y se limita su vigencia.
 
-### Requirement: RACI y guardias
-El sistema SHALL relacionar actividades con activos, proveedores y clientes mediante RACI, y conservar titular, suplente y escalamiento por servicio, gravedad y turno.
+### Requirement: RACI por cargo
+El sistema SHALL relacionar actividades con activos, proveedores y clientes mediante los cargos que ejecutan, responden por el resultado, se consultan y se informan.
 
-#### Scenario: Incidente durante un turno
-- **WHEN** se registra un incidente
-- **THEN** puede identificarse quién estaba de guardia en el momento del incidente.
+#### Scenario: Cambio de titular
+- **WHEN** cambia el titular de un cargo asignado en la matriz
+- **THEN** la actividad conserva el cargo y la historia de sus responsabilidades.
+
+### Requirement: Retirada de la gestión de guardias
+El sistema SHALL mantener fuera del SGSI los turnos y su escalamiento operativo, conservando los registros históricos y su bitácora.
+
+#### Scenario: Acceso anterior
+- **WHEN** el oficial usa un enlace antiguo a Guardias
+- **THEN** llega al directorio y las rutas de alta y relevo permanecen retiradas.
+
+#### Scenario: Turno preexistente
+- **WHEN** existe un turno para el servicio y la hora de un incidente
+- **THEN** el incidente se registra sin resolver el turno ni copiar sus contactos y el turno queda fuera de los pendientes de reasignación.
 
 ### Requirement: Verificación de concesión externa
 El sistema SHALL conservar pendiente de verificación una solicitud de acceso aprobada externamente hasta confirmar que la concesión se hizo efectiva.

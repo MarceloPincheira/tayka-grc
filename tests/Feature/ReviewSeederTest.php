@@ -24,7 +24,9 @@ it('carga escenarios relacionados y permite al oficial recorrer los módulos', f
     $this->assertDatabaseCount('control_decisions', 10);
     $this->assertDatabaseCount('assignments', 8);
     $this->assertDatabaseCount('raci', 5);
-    $this->assertDatabaseCount('duties', 4);
+    $this->assertDatabaseCount('duties', 0);
+    $this->assertDatabaseCount('incidents', 2);
+    expect(DB::table('incidents')->whereNotNull('duty_id')->orWhereNotNull('contacts')->exists())->toBeFalse();
     $this->assertDatabaseCount('risk_assessments', 8);
     $this->assertDatabaseCount('minute_signatures', 2);
     $this->assertDatabaseCount('legal_obligations', 4);

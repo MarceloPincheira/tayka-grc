@@ -165,23 +165,67 @@ it('limita la lectura de certificación al registro, al período y al auditor in
     $this->actingAs($auditor)->get('/auditorias')->assertForbidden();
 });
 
-it('relaciona el incidente con guardia histórica, medida, evidencia y riesgo', function () {
+function legacyIncident(int $company): array
+{
+    $service = DB::table('services')->insertGetId(['name' => 'Pagos', 'company_id' => $company]);
+    $contact = User::factory()->create(['name' => 'Contacto histórico']);
+    $duty = DB::table('duties')->insertGetId([
+        'service_id' => $service, 'severity' => 'alta', 'starts_at' => now()->subDays(2), 'ends_at' => now()->subHour(),
+        'primary_id' => $contact->id, 'substitute_id' => User::factory()->create()->id, 'escalation_id' => User::factory()->create()->id,
+    ]);
+
+    return [
+        'company_id' => $company, 'name' => 'Acceso', 'severity' => 'alta', 'service_id' => $service,
+        'occurred_at' => now()->subDay()->toDateTimeString(), 'measures' => 'Retirar permiso', 'duty_id' => $duty,
+        'contacts' => json_encode(['primary_id' => $contact->only('id', 'name')], JSON_THROW_ON_ERROR),
+    ];
+}
+
+it('registra medidas, evidencias, riesgos y acciones sin consultar ni asignar una guardia coincidente', function () {
+    $incident = legacyIncident($this->company);
     [, $version] = riskEvidence($this->company, $this->officer);
-    $service = DB::table('services')->insertGetId(['name' => 'Pagos', 'company_id' => $this->company]);
-    $duty = DB::table('duties')->insertGetId(['service_id' => $service, 'severity' => 'alta', 'starts_at' => now()->subDays(2), 'ends_at' => now()->subHour(), 'primary_id' => $this->officer->id, 'substitute_id' => User::factory()->create()->id, 'escalation_id' => User::factory()->create()->id]);
     $this->post('/riesgos', $this->risk)->assertRedirect()->assertValid();
     $risk = DB::table('risks')->sole()->id;
-    $this->post('/incidentes', ['company_id' => $this->company, 'name' => 'Acceso', 'severity' => 'alta', 'service_id' => $service, 'occurred_at' => now()->subDay()->toDateTimeString(), 'measures' => 'Retirar permiso', 'risks' => [$risk], 'versions' => [$version]])->assertRedirect()->assertValid();
+    DB::enableQueryLog();
+    $this->post('/incidentes', $incident + ['risks' => [$risk], 'versions' => [$version]])->assertRedirect()->assertValid();
+    $queries = collect(DB::getQueryLog())->pluck('query');
+    DB::disableQueryLog();
+    expect($queries->implode(' '))->not->toContain('duties');
     $id = DB::table('incidents')->sole()->id;
+    $this->assertDatabaseHas('incidents', ['id' => $id, 'duty_id' => null, 'contacts' => null]);
+    $changes = DB::table('audit_events')->where('event', 'incidente.registrado')->sole()->changes;
+    $audit = json_decode($changes, true, flags: JSON_THROW_ON_ERROR);
+    expect($audit)->not->toHaveKey('duty_id');
+    expect($audit)->not->toHaveKey('contacts');
     $this->post('/acciones', $this->action + ['origin_type' => 'incident', 'origin_id' => $id])->assertRedirect()->assertValid();
-    $this->get('/incidentes')->assertInertia(fn (AssertableInertia $page) => $page->where('records.0.duty_id', $duty)->where('records.0.risks.0.id', $risk)->has('records.0.actions', 1)->where('records.0.versions.0', $version));
+    $this->get('/incidentes')->assertInertia(fn (AssertableInertia $page) => $page
+        ->missing('records.0.duty_id')->missing('records.0.contacts')
+        ->where('records.0.service', 'Pagos')->where('records.0.severity', 'alta')->where('records.0.measures', 'Retirar permiso')
+        ->where('records.0.risks.0.id', $risk)->has('records.0.actions', 1)->where('records.0.versions.0', $version));
+});
+
+it('permite seguir incidentes históricos sin exponer ni modificar sus antiguos contactos', function () {
+    $incident = legacyIncident($this->company);
+    $id = DB::table('incidents')->insertGetId($incident + ['versions' => '[]']);
+    $this->post("/incidentes/$id/seguimiento", [
+        'status' => 'cerrado', 'measures' => 'Permiso retirado', 'duty_id' => null, 'contacts' => '[]',
+    ])->assertRedirect()->assertValid();
+
+    foreach (['/incidentes', "/incidentes?id=$id"] as $path) {
+        $this->get($path)->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('records.0.id', $id)->where('records.0.status', 'cerrado')->where('records.0.measures', 'Permiso retirado')
+            ->missing('records.0.duty_id')->missing('records.0.contacts'));
+    }
+    $stored = DB::table('incidents')->sole();
+    expect($stored->duty_id)->toBe($incident['duty_id'])
+        ->and(json_decode($stored->contacts, true))->toBe(json_decode($incident['contacts'], true));
 });
 
 it('somete las excepciones al comité y nunca renueva al vencer', function (string $vote, string $status) {
     $member = User::factory()->create()->assignRole('comite');
     $this->post('/riesgos', $this->risk)->assertRedirect()->assertValid();
     $risk = DB::table('risks')->sole()->id;
-    $data = ['conditions' => 'Acceso de guardia', 'limits' => 'Solo consultas', 'compensation' => 'Registro diario', 'review_on' => today()->addDay()->toDateString(), 'expires_on' => today()->addDays(2)->toDateString()];
+    $data = ['conditions' => 'Acceso temporal', 'limits' => 'Solo consultas', 'compensation' => 'Registro diario', 'review_on' => today()->addDay()->toDateString(), 'expires_on' => today()->addDays(2)->toDateString()];
     $this->post("/riesgos/$risk/decisiones", ['kind' => 'aceptacion'] + $data)->assertRedirect()->assertValid();
     $this->post("/riesgos/$risk/decisiones", ['kind' => 'excepcion'] + $data)->assertRedirect()->assertValid();
     $topic = DB::table('committee_topics')->sole()->id;

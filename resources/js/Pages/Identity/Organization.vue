@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3'
-import { BookOpen, Building2, CalendarClock, ClipboardList, GitFork, KeyRound, ListChecks, Plus, Users } from 'lucide-vue-next'
+import { BookOpen, Building2, ClipboardList, GitFork, KeyRound, ListChecks, Plus, Users } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
 import TStatus from '../../Design/TStatus.vue'
@@ -10,7 +10,6 @@ import Profiles from './Profiles.vue'
 import OrganizationCatalogs from './OrganizationCatalogs.vue'
 import Assignments from './Assignments.vue'
 import Activities from './Activities.vue'
-import Duties from './Duties.vue'
 import { catalogFromQuery, nameOf, type Directory } from './organization'
 
 const data = defineProps<Directory>()
@@ -25,7 +24,6 @@ const sections = computed(() => [
         { key: 'catalogos', label: 'Catálogos', icon: BookOpen },
         { key: 'asignaciones', label: 'Asignaciones', icon: GitFork },
         { key: 'raci', label: 'Matriz RACI', icon: ClipboardList },
-        { key: 'guardias', label: 'Guardias', icon: CalendarClock },
         { key: 'reasignacion', label: 'Reasignación', icon: ListChecks },
     ] : []),
 ])
@@ -43,6 +41,9 @@ function openSection(label: string, kind = catalog.value) {
     const path = url.pathname + url.search
     if (page.url !== path) router.replace({ url: path, preserveScroll: true, preserveState: true })
 }
+onMounted(() => {
+    if (requested && !sections.value.some(item => item.key === requested)) openSection('Personas')
+})
 const company = useForm({ name: '', country: '' })
 const person = useForm({ name: '', contact: '', company_id: null as number | null })
 const showForm = ref(false)
@@ -129,7 +130,6 @@ function createPerson() {
     <OrganizationCatalogs v-else-if="tab === 'Catálogos'" :data="data" :kind="catalog" @select="openSection('Catálogos', $event)" />
     <Assignments v-else-if="tab === 'Asignaciones'" :data="data" @manage="openSection('Catálogos')" />
     <Activities v-else-if="tab === 'Matriz RACI'" :data="data" />
-    <Duties v-else-if="tab === 'Guardias'" :data="data" />
     <section v-else class="ds-panel">
         <div v-if="vacancies.length" class="mb-6">
             <h2 class="ds-title">Cargos sin titular</h2>
@@ -150,7 +150,6 @@ function createPerson() {
                 <div><p class="ds-label">{{ item.kind }} #{{ item.id }}</p><strong>{{ item.name }}</strong></div>
                 <p class="text-muted">{{ item.owner_id ? nameOf(users, item.owner_id) : 'Cargo pendiente' }} <span v-if="item.due_on">· {{ item.due_on }}</span></p>
                 <TButton v-if="item.kind.startsWith('RACI')" size="sm" variant="secondary" @click="openSection('Matriz RACI')">Ir a la matriz</TButton>
-                <TButton v-if="item.kind.startsWith('Guardia')" size="sm" variant="secondary" @click="openSection('Guardias')">Ir a guardias</TButton>
             </li>
         </ul>
     </section>

@@ -2,6 +2,8 @@
 
 Se revisaron las **28 funciones** del [alcance original](../../GRC-alcance-funcional.md) con la [arquitectura](../../Tayka-GRC-arquitectura.md) y la [segunda propuesta](../../openspec/changes/auditoria-integral-tayka-grc/proposal.md). La tabla funciona como índice. Cada guía describe el criterio, el recorrido de negocio, los cambios y las restricciones de su revisión. La última columna abre una prueba representativa por función. La cobertura por número no expresa un porcentaje de preparación para producción.
 
+Después de la auditoría se retiró la función 11 del SGSI. El área responsable gestiona las guardias fuera de Tayka GRC. Los resultados de la revisión original se conservan y las pruebas enlazadas para las funciones 11 y 25 reflejan el alcance vigente.
+
 ## Resumen para el responsable
 
 Los problemas de mayor impacto local afectaban a permisos de inventario, reasignaciones, elegibilidad de suplentes, acceso a documentos, recurrencias tras una baja y repetición de entregas confidenciales. Se corrigieron y se añadieron casos de regresión. Las [comprobaciones de seguridad](seguridad.md) identifican los riesgos residuales y responsables propuestos. La [revisión de experiencia](experiencia.md) incluye navegación, teclado, anchos de pantalla y pruebas automáticas. El [ensayo de carga](carga.md) permite repetir la lectura del panel y comprobar que los reintentos de un aviso no generan mensajes duplicados.
@@ -37,7 +39,7 @@ Los casos anteriores incluyen denegaciones, permisos y verificaciones de documen
 | 08. CIS Benchmarks | Validación común de XLSX y rechazo de fórmulas | [Marcos](cumplimiento.md) | [Pest](../../tests/Feature/Compliance/ComplianceTest.php) |
 | 09. Madurez inspirada en COBIT | Escala, brecha, evaluaciones ausentes y evidencia al corte | [Madurez](cumplimiento.md) | [Pest](../../tests/Feature/Compliance/ComplianceTest.php) |
 | 10. Matriz RACI | Cuatro responsabilidades, sustitución y trazabilidad | [Organización](personas.md) | [Pest](../../tests/Feature/Identity/OrganizationTest.php) |
-| 11. Guardias y escalamiento | Turnos, cambios, suplentes y continuidad histórica | [Guardias](personas.md) | [Pest](../../tests/Feature/Identity/ContinuityTest.php) |
+| 11. Guardias y escalamiento | Función retirada. Las antiguas rutas de alta y relevo ya no están disponibles | [Retirada](personas.md) | [Pest](../../tests/Feature/Identity/OrganizationTest.php) |
 | 12. Organización | Tres catálogos separados, asignación por empresa y vigencia | [Organización](personas.md) | [Pest](../../tests/Feature/Identity/OrganizationTest.php) |
 | 13. Alcance del SGSI | Servicios y cómputo de filiales con filtros | [Alcance](cumplimiento.md) | [Pest](../../tests/Feature/Compliance/ComplianceTest.php) |
 | 14. Dependencias | Impacto, responsables y recorrido de relaciones sin exponer nodos ajenos | [Inventario](personas.md) | [Playwright](../../tests/browser/audit-identity.spec.ts) |
@@ -51,7 +53,7 @@ Los casos anteriores incluyen denegaciones, permisos y verificaciones de documen
 | 22. Ciclo de vida documental | Versiones, vigencia futura, retirada, integridad y permisos de descarga | [Documentos](cumplimiento.md) | [Pest](../../tests/Feature/Compliance/ComplianceTest.php) |
 | 23. Solicitudes y revisión de evidencias | Revisión parcial, prórrogas, pausa y reanudación autorizada | [Evidencias](cumplimiento.md) | [Playwright](../../tests/browser/audit-compliance.spec.ts) |
 | 24. Distribución y toma de conocimiento | Plazo desde el acceso efectivo y lectura por versión | [Lectura](cumplimiento.md) | [Pest](../../tests/Feature/Compliance/ComplianceTest.php) |
-| 25. Incidentes | Guardia al ocurrir el evento, riesgos y planes vinculados | [Incidentes](riesgo.md) | [Pest](../../tests/Feature/Risk/RiskTest.php) |
+| 25. Incidentes | Servicio, gravedad, medidas, riesgos y planes vinculados | [Incidentes](riesgo.md) | [Pest](../../tests/Feature/Risk/RiskTest.php) |
 | 26. Auditorías | Restricción del auditor de certificación a su expediente y plazo | [Auditorías](riesgo.md) | [Pest](../../tests/Feature/Risk/RiskTest.php) |
 | 27. Planes de acción | Orígenes, fechas externas, progreso y evidencias | [Acciones](riesgo.md) | [Pest](../../tests/Feature/Risk/RiskTest.php) |
 | 28. Panel ejecutivo | Filtros, corte, fecha de medición, cálculo del umbral y detalle restringido | [Dirección](panel.md) | [Pest](../../tests/Feature/WorkspaceTest.php) |

@@ -12,7 +12,7 @@ Las decisiones de infraestructura siguen abiertas. Antes de asignar un entorno d
 | Identidad y claves | Custodia de secretos, acceso del operador a Artisan, rotación de claves y recuperación de claves históricas | Pendiente |
 | Documentos | Bucket privado, versionado, política de acceso, cifrado, restauración y eliminación | Pendiente |
 | Continuidad | Frecuencia, retención y ubicación de copias, pérdida de datos tolerable (RPO) y plazo máximo para recuperar el servicio (RTO) | Pendiente |
-| Capacidad | Concurrencia, memoria y tiempos de trabajos, reintentos operativos, pruebas de carga y responsables de guardia | Pendiente |
+| Capacidad | Concurrencia, memoria y tiempos de trabajos, reintentos operativos, pruebas de carga y responsables del soporte operativo | Pendiente |
 | Entrega | Aprobación de la versión, construcción del artefacto, firma, promoción, reversión y monitoreo | Pendiente |
 
 El despliegue de producción debe entregar HTTPS al servidor de la aplicación o terminar TLS en un proxy expresamente identificado y confiable. La aplicación rechaza HTTP en producción, no acepta que el cliente declare por sí solo el protocolo y exige una conexión segura al endpoint configurado para almacenamiento. La configuración local guarda objetos privados cifrados en disco. Está disponible el adaptador S3, cuya conexión y permisos se deben validar contra el proveedor elegido. Conservar las claves necesarias para leer documentos y TOTP junto al plan de recuperación, con custodia separada de las copias de datos.

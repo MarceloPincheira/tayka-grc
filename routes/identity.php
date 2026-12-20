@@ -43,8 +43,6 @@ Route::middleware(['auth', EnsureAccess::class])->group(function () {
         Route::post('/asignaciones', 'assign');
         Route::post('/asignaciones/{assignment}/finalizar', 'finishAssignment')->whereNumber('assignment');
         Route::post('/raci', 'raci');
-        Route::post('/guardias', 'duty');
-        Route::post('/guardias/{duty}/relevar', 'relieve')->whereNumber('duty');
     });
     Route::prefix('accesos')->whereNumber('id')->controller(PrivilegeController::class)->group(function () {
         Route::get('/', 'index');

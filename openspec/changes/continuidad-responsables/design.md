@@ -4,7 +4,7 @@ Los catálogos de área, cargo y función son independientes. Una persona puede 
 
 ## Goals / Non-Goals
 
-Conservar la responsabilidad ante un cambio de titular. Mantener la identidad individual en actos ejecutados, firmas, turnos, auditoría y concesiones.
+Conservar la responsabilidad ante un cambio de titular. Mantener la identidad individual en actos ejecutados, firmas, auditoría y concesiones.
 
 ## Decisions
 

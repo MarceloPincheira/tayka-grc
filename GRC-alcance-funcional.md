@@ -2,7 +2,7 @@
 
 **20 de diciembre de 2026.** Primera ronda de definición funcional, actualizada tras la revisión de los cinco hallazgos prioritarios. Este Markdown es el documento principal del proyecto.
 
-La primera ronda cubre **28 funciones** de gobierno, riesgo y cumplimiento. El producto debe servir tanto a una empresa como a un grupo con varias filiales. El grupo define los controles aplicables dentro de un único sistema de gestión de seguridad de la información (SGSI). Cada filial registra su avance y las evidencias que respaldan la implementación.
+El inventario original reúne **28 funciones** de gobierno, riesgo y cumplimiento. La función 11 quedó retirada por decisión del propietario y conserva su número para trazabilidad. El producto debe servir tanto a una empresa como a un grupo con varias filiales. El grupo define los controles aplicables dentro de un único sistema de gestión de seguridad de la información (SGSI). Cada filial registra su avance y las evidencias que respaldan la implementación.
 
 La integración con inteligencia artificial se identifica como una evolución futura. La numeración conserva el inventario original y no fija el orden de desarrollo.
 
@@ -23,7 +23,7 @@ La integración con inteligencia artificial se identifica como una evolución fu
   - [09. Madurez inspirada en COBIT](#09-madurez-inspirada-en-cobit)
 - [Organización y permisos](#organización-y-permisos)
   - [10. Matriz RACI](#10-matriz-raci)
-  - [11. Guardias y escalamiento](#11-guardias-y-escalamiento)
+  - [11. Guardias y escalamiento](#11-guardias-y-escalamiento) (retirada)
   - [12. Organización](#12-organización)
   - [13. Alcance del SGSI](#13-alcance-del-sgsi)
   - [14. Dependencias](#14-dependencias)
@@ -117,7 +117,7 @@ Relacionar activos, proveedores y clientes con sus actividades. Distinguir quié
 
 ### 11. Guardias y escalamiento
 
-Identificar al titular, su suplente y el siguiente contacto según el servicio, la gravedad y el turno. Conservar quién estaba de guardia cuando ocurrió un incidente.
+**Retirada del SGSI.** Cada área organiza sus turnos y escalamiento fuera de Tayka GRC. Se conserva el historial anterior. Los incidentes se registran sin consultar turnos ni asignar contactos de guardia. Las suplencias del oficial siguen vigentes.
 
 ### 12. Organización
 

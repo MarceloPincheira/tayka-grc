@@ -12,7 +12,7 @@ Los trece modelos Eloquent se cubren con los siguientes datos. El resto de los r
 
 | Capacidad | Modelos | Resultado de la primera carga |
 | --- | --- | --- |
-| Organización | User, CatalogEntry, Position, Duty | Cuatro fichas, tres cuentas, cuatro cargos, ocho asignaciones y cuatro turnos |
+| Organización | User, CatalogEntry, Position | Cuatro fichas, tres cuentas, cuatro cargos y ocho asignaciones. La validación original incluía cuatro turnos, retirados del alcance y de las nuevas cargas. |
 | Cumplimiento | Control, GroupDeclaration, GroupDeclarationCompany, EvidenceSchedule | Cinco controles propios, diez decisiones, dos sociedades de ejemplo y cuatro solicitudes. La primera declaración solo se crea si el historial está vacío |
 | Riesgos y comité | Risk, Topic | Tres riesgos, ocho evaluaciones y tres asuntos |
 | Terceros | Questionnaire, Answer | Tres cuestionarios con respuestas vinculadas y una entrega preparada |

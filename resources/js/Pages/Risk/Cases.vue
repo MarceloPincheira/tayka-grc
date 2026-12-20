@@ -8,7 +8,6 @@ import TaskForm from './TaskForm.vue'
 import Related from './Related.vue'
 import { date, descriptions, scoped, type Entry, type Options } from './models'
 defineProps<{ entry: Entry; options: Options; officer: boolean; audit: boolean; today: string }>()
-const roles = { primary_id: 'Titular', substitute_id: 'Suplente', escalation_id: 'Escalamiento' }
 </script>
 
 <template>
@@ -17,15 +16,6 @@ const roles = { primary_id: 'Titular', substitute_id: 'Suplente', escalation_id:
             <h2 class="ds-title">{{ entry.service ?? 'Servicio restringido' }}</h2>
             <TStatus :tone="entry.status === 'cerrado' ? 'success' : 'warning'">{{ descriptions[entry.status] }}</TStatus>
             <span>{{ date(entry.occurred_at) }} UTC · Gravedad {{ descriptions[entry.severity]?.toLowerCase() }}</span>
-        </div>
-        <div>
-            <h3 class="font-bold">Guardia al ocurrir el incidente</h3>
-            <dl v-if="entry.contacts.primary_id" class="mt-2 grid gap-3 rounded-lg bg-soft p-4 sm:grid-cols-3">
-                <div v-for="(role, key) in roles" :key="key">
-                    <dt class="ds-label">{{ role }}</dt><dd class="mt-1 font-medium">{{ entry.contacts[key].name }} · #{{ entry.contacts[key].id }}</dd>
-                </div>
-            </dl>
-            <p v-else class="text-muted">No había un turno registrado para este servicio y gravedad.</p>
         </div>
         <div><h3 class="font-bold">Medidas de respuesta</h3><p class="mt-1 whitespace-pre-wrap">{{ entry.measures }}</p></div>
         <div class="grid gap-1">

@@ -17,7 +17,7 @@ Se requiere consulta de **Intercambio Excel** (`exchange`) y del módulo de orig
 | Documentos vigentes | Documentos | Título, tipo, versión, publicación y vigencia. Se comprueba el permiso de descarga de cada versión publicada, confirmada, vigente e íntegra. Se omiten archivos, rutas privadas y huellas. |
 | Contratos de proveedores | Inventario | ID del contrato, proveedor, servicio, criticidad, responsable, fechas y evaluación. Se omiten las referencias a evidencias. |
 | Integraciones de clientes | Inventario | ID de la integración, cliente, servicio, API, entorno, datos, operaciones y permisos expuestos. |
-| Incidentes | Incidentes | ID, nombre, gravedad, estado, momento en UTC y medidas. Se omiten contactos de guardia, riesgos asociados y evidencias. |
+| Incidentes | Incidentes | ID, nombre, gravedad, estado, momento en UTC y medidas. Se omiten contactos históricos, riesgos asociados y evidencias. |
 | Activos | Inventario | ID, nombre, cargos de propietario y custodio, tipo, sensibilidad y criticidad. |
 | Aplicabilidad | Controles | Código, control, servicio, marco, edición, aplicabilidad, justificación, revisión y cargo responsable de la última evaluación o de la decisión inicial. Solo decisiones visibles en la matriz de cobertura de hoy. |
 | Servicios | Inventario | ID, nombre y responsable. |
