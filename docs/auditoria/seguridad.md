@@ -35,6 +35,16 @@ Se usa la selección de [CIS Controls v8.1](https://www.cisecurity.org/controls/
 
 Las pruebas cubren el entorno local. Quedan pendientes la política de retención de imágenes en respaldos y la verificación de los límites de peticiones en el despliegue final.
 
+## Revisión de la interfaz de escritorio
+
+| Referencias de la matriz | Alcance y evidencia local |
+| --- | --- |
+| OWASP A01, MITRE ATT&CK T1078, CIS 6 | [Búsqueda](../../tests/Feature/WorkspaceTest.php) distingue registros homónimos de dos sociedades. Un lector solo recibe la sociedad de su resultado autorizado. La consulta de nombres se limita a empresas presentes tras aplicar permisos, orden y límite. El [recorrido restringido](../../tests/browser/audit-navigation.spec.ts) comprueba la denegación directa de la bitácora. |
+| OWASP A01 y A09, MITRE ATT&CK T1078, CIS 3 y 8 | [Comunicaciones](../../tests/Feature/WorkspaceTest.php) comprueba el aislamiento de notas y la consulta del historial. La [prueba de interfaz](../../tests/browser/ux-review.spec.ts) abre un borrador privado, comprueba que el editor compartido esté vacío y recupera el borrador al volver. No se almacena el borrador en el navegador de forma persistente. |
+| OWASP A08, MITRE ATT&CK T1565, CIS 16 | [Entregas](../../tests/browser/audit-delivery.spec.ts) recorre la selección y exclusión de datos, descarga y confirmación separadas. El [entorno de revisión](../../bin/review-ux) usa credenciales, base y archivos privados de prueba aislados. Las imágenes se generan con datos ficticios y quedan fuera del repositorio. |
+
+Estas pruebas son locales. Quedan pendientes la validación de los permisos asignados por la organización en el despliegue y la comprobación del monitoreo externo.
+
 ## Retirada de la función 11
 
 Tras la auditoría se retiró la gestión de guardias. Estas pruebas de regresión complementan la revisión original.

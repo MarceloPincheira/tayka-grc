@@ -4,6 +4,13 @@
 
 La [ruta `/diseno`](../routes/web.php) está disponible en desarrollo local y pruebas. En producción queda deshabilitada. Los ejemplos usan datos ficticios y las decisiones de revisión se simulan en el navegador. Usa información inventada al probarlos.
 
+## Trabajo en escritorio
+
+- A 1280 × 720, reserva la primera pantalla para datos y la acción principal del módulo. Usa el espacio adicional a 1440 × 900 para comparar columnas. Si hay muchos filtros, muestra los valores aplicados al plegarlos.
+- Usa pestañas para tareas independientes, como en Excel. Ofrece el alta desde el listado y deja una salida clara para cancelar. Distingue las decisiones que requieren confirmación de las consultas de solo lectura.
+- Mantén los títulos de columna y el identificador de la fila a la vista en matrices anchas. El desplazamiento debe quedar dentro de la matriz. En listas, usa el nombre del registro y el cargo correspondiente para que se puedan comparar sin abrir fichas.
+- Revisa el [recorrido de cada módulo](auditoria/experiencia.md) con `sh bin/review-ux`. Inspecciona las dos resoluciones de escritorio antes de comprobar regresiones en pantallas pequeñas.
+
 ## Fundamentos
 
 ### [Colores](http://localhost:8080/diseno#colores)

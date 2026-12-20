@@ -34,6 +34,6 @@
 ## 7. Revisión de uso por tarea
 
 - [x] 7.1 Preparar la revisión visual repetible con datos sintéticos aislados y registrar los obstáculos observados.
-- [ ] 7.2 Simplificar el panel, la búsqueda, los avisos, el inventario, la bitácora y las comunicaciones.
-- [ ] 7.3 Separar tareas de administración, terceros, controles, evidencias, riesgos y decisiones. Revisar la coherencia con Excel y el perfil.
-- [ ] 7.4 Probar los recorridos en ambos tamaños, revisar capturas y documentar resultados y límites.
+- [x] 7.2 Simplificar el panel, la búsqueda, los avisos, el inventario, la bitácora y las comunicaciones.
+- [x] 7.3 Separar tareas de administración, terceros, controles, evidencias, riesgos y decisiones. Revisar la coherencia con Excel y el perfil.
+- [x] 7.4 Probar los recorridos en ambos tamaños, revisar capturas y documentar resultados y límites.
