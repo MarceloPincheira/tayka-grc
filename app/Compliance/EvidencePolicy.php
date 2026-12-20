@@ -2,7 +2,9 @@
 
 namespace App\Compliance;
 
+use App\Identity\Position;
 use App\Models\User;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 final class EvidencePolicy
@@ -14,9 +16,31 @@ final class EvidencePolicy
             || $user->allows('update', 'control', $cell->control_id, $cell->company_id));
     }
 
+    public static function assign(User $user, object $item): bool
+    {
+        return $user->allows('manage', 'evidence', $item->id, $item->company_id)
+            && Coverage::visibleTo($user, $item->control_id, $item->company_id);
+    }
+
+    public static function owns(User $user, object $item): bool
+    {
+        return $user->enabled() && ($item->owner_position_id !== null
+            ? Position::holds($user, $item->company_id, $item->owner_position_id)
+            : $user->id === $item->owner_id);
+    }
+
+    public static function ownedBy(User $user): Builder
+    {
+        return DB::table('evidence_requests as r')->where(fn ($query) => $query
+            ->where(fn ($legacy) => $legacy->whereNull('r.owner_position_id')->where('r.owner_id', $user->id))
+            ->orWhereExists(Position::assignmentsFor($user)
+                ->whereColumn('a.company_id', 'r.company_id')->whereColumn('a.position_id', 'r.owner_position_id')))
+            ->when(! $user->enabled(), fn ($query) => $query->whereRaw('false'));
+    }
+
     public static function submit(User $user, object $item): bool
     {
-        return $user->enabled() && ($user->id === $item->owner_id || $user->allows('upload', 'evidence', $item->id, $item->company_id));
+        return self::owns($user, $item) || $user->allows('upload', 'evidence', $item->id, $item->company_id);
     }
 
     public static function file(User $user, object $item): bool

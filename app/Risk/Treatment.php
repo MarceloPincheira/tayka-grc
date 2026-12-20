@@ -2,32 +2,50 @@
 
 namespace App\Risk;
 
+use App\Identity\Position;
 use App\Models\User;
 use App\Support\Audit;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 
 final class Treatment
 {
     public function __construct(private RiskPolicy $policy) {}
 
-    public function create(User $actor, array $data): object
+    public function create(User $actor, ActionData|array $input): object
     {
+        $data = is_array($input) ? ActionData::validateAndCreate($input) : $input;
+
         return DB::transaction(function () use ($actor, $data) {
-            $attributes = Validator::make($data, [
-                'company_id' => 'required|integer|min:1', 'owner_id' => 'required|integer|min:1',
-                'name' => 'required|string|max:255', 'due_on' => 'required|date_format:Y-m-d',
-            ])->validate();
-            abort_unless($actor->allows('manage', 'actions', null, $attributes['company_id']), 403);
-            $this->policy->ensureOwner($attributes['owner_id']);
+            abort_unless($actor->allows('manage', 'actions', null, $data->company_id) && DB::table('companies')->where('id', $data->company_id)->exists(), 403);
+            Position::require($data->owner_position_id);
+            $attributes = $data->only('company_id', 'name', 'owner_position_id', 'due_on')->toArray();
             $id = DB::table('actions')->insertGetId($attributes + ['created_at' => now(), 'updated_at' => now()]);
             $action = DB::table('actions')->where('id', $id)->firstOrFail();
             Audit::record('accion.creada', 'actions', $id, $attributes);
-            if (isset($data['origin_type'])) {
-                $this->link($actor, $action, array_intersect_key($data, array_flip(['origin_type', 'origin_id', 'effect'])));
+            if ($data->origin_type !== null) {
+                $this->link($actor, $action, $data->only('origin_type', 'origin_id', 'effect')->toArray());
             }
 
             return $action;
+        });
+    }
+
+    public function progress(User $actor, int $id, ActionProgressData $data): void
+    {
+        DB::transaction(function () use ($actor, $id, $data) {
+            $action = $this->policy->manage($actor, 'actions', $id);
+            if ($action->owner_position_id !== $data->previous_owner_position_id) {
+                throw ValidationException::withMessages(['previous_owner_position_id' => 'El cargo responsable cambió. Revisa la acción antes de guardar.']);
+            }
+            Position::require($data->owner_position_id);
+            $changes = $data->only('progress', 'owner_position_id', 'due_on')->toArray();
+            $changes['versions'] = $this->policy->attach($actor, $action->company_id, $data->versions, $action->versions);
+            DB::table('actions')->where('id', $id)->update($changes + ['owner_id' => null, 'updated_at' => now()]);
+            Audit::record('accion.avance', 'actions', $id, $changes + [
+                'previous_owner_position_id' => $action->owner_position_id, 'legacy_owner_removed' => $action->owner_id !== null,
+            ]);
+            self::checkCommitments($id);
         });
     }
 

@@ -79,9 +79,10 @@ foreach (['dashboard', 'risks', 'actions'] as $resource) {
         'reason' => 'Prueba de lectura por filial', 'starts_at' => now()->subHour(),
     ]);
 }
+$position = DB::table('positions')->insertGetId(['name' => 'OSI de prueba']);
 foreach ([$company, $other] as $id) {
     $asset = DB::table('assets')->insertGetId(['company_id' => $id, 'name' => 'Servicios']);
-    $base = ['company_id' => $id, 'owner_id' => $actor->id];
+    $base = ['company_id' => $id, 'owner_position_id' => $position];
     $risk = $base + ['asset_id' => $asset, 'threat' => 'Interrupción', 'vulnerability' => 'Proveedor único'];
     if ($id === $other) {
         DB::table('risks')->insert($risk + ['name' => 'Restringido']);

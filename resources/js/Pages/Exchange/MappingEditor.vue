@@ -31,7 +31,7 @@ function persist() {
         <ul class="divide-y divide-line">
             <li v-for="(item, index) in mapping.columns" :key="item.field" class="grid items-center gap-3 py-3 sm:grid-cols-[1fr_2fr_auto]">
                 <label class="flex items-center gap-3 text-sm font-medium">
-                    <input v-model="item.enabled" type="checkbox" class="size-4 shrink-0 accent-brand" :disabled="['name','due_on','owner_id'].includes(item.field)">{{ fields[item.field] }}
+                    <input v-model="item.enabled" type="checkbox" class="size-4 shrink-0 accent-brand" :disabled="['name','due_on','owner_position'].includes(item.field)">{{ fields[item.field] }}
                 </label>
                 <input v-model="item.header" :aria-label="'Encabezado de ' + fields[item.field]" required maxlength="100" :disabled="!item.enabled" class="ds-input min-w-0 disabled:opacity-40">
                 <div class="flex gap-2">

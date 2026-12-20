@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import PositionField from '../../Design/PositionField.vue'
 import TStatus from '../../Design/TStatus.vue'
 import PostForm from './PostForm.vue'
 import {pauseReasons,type Evidence} from './types'
 
-const props=defineProps<Pick<Evidence,'schedules'|'users'|'decisions'>>()
+const props=defineProps<Pick<Evidence,'schedules'|'positions'|'staffed'|'decisions'>>()
 const decisionLabel=(id:number)=>props.decisions.find(d=>d.id===Number(id))?.label??'Alcance no disponible'
 </script>
 
@@ -23,15 +24,10 @@ const decisionLabel=(id:number)=>props.decisions.find(d=>d.id===Number(id))?.lab
                 <p>Responsable · {{s.owner}}. Se repite cada {{s.interval_days}} días.</p>
                 <p>Autorizada por {{s.creator??'una cuenta sin identificar'}}.</p>
                 <ul class="grid gap-2 text-muted"><li v-for="id in s.decision_ids" :key="id">{{decisionLabel(id)}}</li></ul>
-                <PostForm v-if="s.paused_reason" :action="'/evidencias/programaciones/'+s.id" submit="Autorizar y reanudar">
+                <PostForm v-if="s.paused_reason" :action="'/evidencias/programaciones/'+s.id" submit="Autorizar y reanudar" :disabled="!positions.length">
                     <input type="hidden" name="action" value="resume">
                     <p class="col-span-full">{{pauseReasons[s.paused_reason]}} Al reanudar autorizas con tu cuenta las solicitudes desde el período indicado. Se conservan las entregas y asignaciones anteriores.</p>
-                    <label>Responsable de las próximas solicitudes
-                        <select name="owner_id" required>
-                            <option value="">Elige una persona</option>
-                            <option v-for="u in users" :key="u.id" :value="u.id" :selected="u.id===s.owner_id">{{u.name}}</option>
-                        </select>
-                    </label>
+                    <PositionField :positions :staffed label="Cargo responsable de las próximas solicitudes" :value="s.owner_position_id" task/>
                 </PostForm>
                 <PostForm v-else :action="'/evidencias/programaciones/'+s.id" submit="Pausar programación" inline>
                     <input type="hidden" name="action" value="pause">

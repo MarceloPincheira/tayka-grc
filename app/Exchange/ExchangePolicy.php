@@ -3,6 +3,7 @@
 namespace App\Exchange;
 
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 final class ExchangePolicy
 {
@@ -30,6 +31,11 @@ final class ExchangePolicy
     {
         $batch = Batch::where('user_id', $user->id)->when($lock, fn ($q) => $q->lockForUpdate())->findOrFail($id);
         $this->authorize($user, $batch->company_id, 'actions', true);
+        $columns = DB::table('exchange_templates')->where(['id' => $batch->template_id, 'company_id' => $batch->company_id])->value('columns');
+        abort_unless($columns && TemplateData::compatible(json_decode($columns, true, 512, JSON_THROW_ON_ERROR)), 409, 'Esta carga usa una plantilla de cuentas archivada.');
+        foreach ($batch->rows as $row) {
+            abort_if(array_key_exists('owner_id', $row['fields']) || ! isset($row['fields']['owner_position']), 409, 'Carga anterior al uso de cargos.');
+        }
 
         return $batch;
     }

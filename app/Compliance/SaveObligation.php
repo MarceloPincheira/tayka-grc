@@ -2,6 +2,7 @@
 
 namespace App\Compliance;
 
+use App\Identity\Position;
 use App\Models\User;
 use App\Support\Audit;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +14,7 @@ final class SaveObligation
     {
         DB::transaction(function () use ($id, $data, $actor) {
             abort_unless($actor->allows('manage', 'control'), 403);
-            Participants::require($data->owner_id);
+            Position::require($data->owner_position_id);
             $decision = Coverage::decisions()->where('d.id', $data->decision_id)->firstOrFail();
             if ($decision->period_until < $data->valid_from || $decision->period_from > $data->valid_until) {
                 throw ValidationException::withMessages(['valid_from' => 'La vigencia debe coincidir al menos en parte con el período del alcance.']);
@@ -31,7 +32,7 @@ final class SaveObligation
                 $values['version_id'] = $before->version_id;
             }
             if ($before) {
-                $query->update($values);
+                $query->update($values + ['owner_id' => null]);
             } else {
                 $id = DB::table('legal_obligations')->insertGetId($values + ['created_at' => now()]);
             }

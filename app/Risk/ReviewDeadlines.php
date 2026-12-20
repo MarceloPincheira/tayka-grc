@@ -62,7 +62,7 @@ final class ReviewDeadlines
             ->where(fn ($q) => $q->where('object_type', '!=', 'document_version')->orWhere('event', 'like', 'evidence.%'))
             ->orderBy('id')->get(['object_type', 'object_id', 'event', 'created_at']);
         $actions = $events->where('object_type', 'actions')->pluck('object_id')->filter(fn ($value) => is_numeric($value));
-        $pending = DB::table('actions')->whereIn('id', $actions)->where('progress', '<', 100)->get(['id', 'name', 'due_on', 'progress']);
+        $pending = RiskQuery::actions()->whereIn('actions.id', $actions)->where('progress', '<', 100)->get();
         $report = ['id' => $id, 'delegate_id' => $sub->delegate_id, 'from' => $start, 'until' => $end, 'events' => $events, 'pending' => $pending];
         DB::table('substitutions')->where('id', $id)->update(['reported_at' => now(), 'report' => json_encode($report, JSON_THROW_ON_ERROR)]);
         Audit::record('suplencia.informe', 'substitutions', $id);

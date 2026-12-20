@@ -18,7 +18,7 @@ export type IsoReference = {
 }
 export type Attachment = {id:number; title:string; number:number}
 export type Assessment = {
-    owner:string|null; owner_id:number; implemented:boolean; current_level:number|null; target_level:number|null
+    owner:string|null; owner_position_id:number|null; implemented:boolean; current_level:number|null; target_level:number|null
     measure:string|null; justification:string
 }
 export type Cell = Assessment & Scope & Omit<Edition, 'section'> & {
@@ -32,10 +32,10 @@ export type Row = Name & {
 }
 export const resultNames = {pass:'Conformidad',fail:'Fallo',exception:'Excepción',untested:'Sin evaluar'}
 export const legalStatus = {pending:'Pendiente',partial:'Parcial',compliant:'Cumplida',non_compliant:'Incumplida'}
-export type Legal = { id:number; decision_id:number; regulation:string; article:string; duty:string; owner_id:number
+export type Legal = { id:number; decision_id:number; regulation:string; article:string; duty:string; owner_position_id:number|null
     owner:string; status:keyof typeof legalStatus; version_id:number|null; valid_from:string; valid_until:string }
 export type Controls = {
-    company_id?:number; manage:boolean; today:string; companies:Company[]; scopes:Scope[]; matrix:Row[]; users:Name[]
+    company_id?:number; manage:boolean; today:string; companies:Company[]; scopes:Scope[]; matrix:Row[]; positions:Name[]; staffed:Record<number,number[]>
     editions:Edition[]; obligations:Legal[]; policies:Attachment[]
     evidence:(Attachment & Period & {company_id:number; control_id:number; service:string; valid_until:string})[]
     links:{id:number; control_id:number; equivalent_id:number}[]; assets:(Name & {company_id:number})[]
@@ -53,11 +53,11 @@ export const documentKinds = {policy:'Política',procedure:'Procedimiento'}
 export const pauseReasons = {
     legacy:'Falta identificar a la persona que autorizó la serie.',
     permission:'La persona que programó la serie ya no tiene los permisos necesarios.',
-    owner:'La cuenta responsable ya no está habilitada para recibir solicitudes.',
+    owner:'El cargo responsable necesita un titular habilitado en cada empresa.',
     manual:'El oficial pausó esta serie.',
 }
 export type EvidenceSchedule = {
-    id:number; title:string; owner_id:number; owner:string; creator:string|null; next_start:string
+    id:number; title:string; owner_position_id:number|null; owner:string; creator:string|null; next_start:string
     interval_days:number; paused_reason:keyof typeof pauseReasons|null; decision_ids:number[]
 }
 export type DocumentVersion = Attachment & {
@@ -66,15 +66,16 @@ export type DocumentVersion = Attachment & {
     comment:string|null; target_company_id:number|null; position_id:number|null; area_id:number|null; reading_days:number|null; confirmation:boolean
 }
 export type EvidenceItem = Period & {
+    company_id:number; owner_position_id:number|null; can_assign:boolean
     id:number; schedule_id:number; decision_id:number; company:string; service:string; code:string; title:string; owner:string; status:keyof typeof stateNames
     due_on:string; original_due_on:string; late:boolean; can_submit:boolean; can_follow:boolean; can_review:boolean; versions:DocumentVersion[]
     events:{id:number; note:string; kind:keyof typeof eventNames; can_decide:boolean; date:string|null; created_at:string; approved:boolean|null; comment:string|null}[]
 }
 export type Evidence = {
-    schedules:EvidenceSchedule[]
+    schedules:EvidenceSchedule[]; staffed:Record<number,number[]>
     manage:boolean; officer:boolean; companies:Name[]; users:Name[]; people:Name[]; areas:Name[]; positions:Name[]; roles:string[]
     rules:{company_id:number; extension_role:string; segregation:boolean}[]; scopes:Scope[]; today:string
-    items:EvidenceItem[]; decisions:{id:number; label:string}[]; versions:DocumentVersion[]
+    items:EvidenceItem[]; decisions:{id:number; label:string; company_id:number}[]; versions:DocumentVersion[]
     readers:Record<number,{user_id:number; granted_at:string}[]>
     readings:(Attachment & {kind:keyof typeof documentKinds; valid_from:string; valid_until:string; due_on:string|null; read_on:string|null})[]
     pending:Record<number,(Name & {due_on:string})[]>

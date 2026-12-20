@@ -6,6 +6,8 @@ import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TProgress from '../../Design/TProgress.vue'
 import TField from '../../Design/TField.vue'
+import ApplicabilityDialog from './ApplicabilityDialog.vue'
+import PositionField from '../../Design/PositionField.vue'
 import Catalog from './Catalog.vue'
 import IsoReference from './IsoReference.vue'
 import Maturity from './Maturity.vue'
@@ -34,6 +36,7 @@ const rows=computed(()=>props.matrix.filter(row=>matches(row.code+' '+row.name,s
 const cells=computed(()=>rows.value.flatMap(row=>row.cells))
 const obligations=computed(()=>props.obligations.filter(item=>cells.value.some(c=>c.id===item.decision_id)))
 const columns=computed(()=>props.companies.filter(c=>cells.value.some(cell=>cell.company_id===c.id)))
+const registration=ref<{mode:'scope'|'decide';editionId?:number}>()
 const selected=ref<number>(0)
 const cell=computed(()=>cells.value.find(item=>item.id===selected.value))
 const reusable=computed(()=>{
@@ -101,11 +104,14 @@ function apply(clear=false) {
                     <p class="ds-description" role="status">{{loading?'Consultando…':rows.length+' controles · '+cells.length+' decisiones'}} · {{props.filters.date||today}}</p>
                 </div>
                 <TField v-model="search" label="Buscar por código o nombre" placeholder="Buscar control"><template #icon><Search/></template></TField>
+                <TButton v-if="manage && (tab===1 || !rows.length)" @click="registration={mode:'decide'}">
+                    <template #icon><Plus/></template>Registrar aplicabilidad
+                </TButton>
             </div>
             <p v-if="!rows.length" class="empty">
                 No hay controles para esta consulta.
                 <button class="font-semibold text-brand" @click="apply(true)">Limpiar filtros</button>
-                <button v-if="manage" class="ml-3 font-semibold text-brand" @click="tab=4">Registrar aplicabilidad</button>
+                <span v-if="manage && !scopes.length" class="mt-2 block">Al registrar la primera decisión podrás crear el alcance del SGSI.</span>
             </p>
             <template v-else-if="!tab">
                 <p class="text-muted">El avance incluye a todas las filiales que deben implementar el control. Abre una celda para consultar su respaldo.</p>
@@ -155,10 +161,12 @@ function apply(clear=false) {
         </section>
         <template v-else-if="tab===2">
             <TField v-model="search" label="Buscar por código o nombre" placeholder="Buscar control"><template #icon><Search/></template></TField>
-            <LegalMatrix :cells :obligations :users :manage @open="selected=$event"/>
+            <LegalMatrix :cells :obligations :positions :staffed :manage @open="selected=$event"/>
         </template>
         <Maturity v-else-if="tab===3" :maturity/>
-        <Catalog v-else :data="props" :benchmarks="tab===5" :iso="tab===isoTab"/>
+        <Catalog v-else :data="props" :benchmarks="tab===5" :iso="tab===isoTab"
+            @scope="registration={mode:'scope'}" @decide="registration={mode:'decide',editionId:$event}"/>
+        <ApplicabilityDialog v-if="manage && registration" v-bind="registration" :data="props" @close="registration=undefined"/>
         <WorkDialog v-if="cell" :key="cell.id" :title="cell.code+' · '+cell.name" @close="selected=0">
             <article class="grid gap-5">
                 <div>
@@ -166,6 +174,14 @@ function apply(clear=false) {
                     <p class="ds-description">{{framework[cell.framework]}} · {{cell.edition}} · {{cell.period_from}} al {{cell.period_until}}</p>
                 </div>
                 <p><strong>{{cell.applicable?'Aplica':'No aplica'}}</strong> · {{cell.justification}}</p>
+                <section v-if="manage && !cell.owner_position_id && cell.period_until>=today && (!props.filters.date || props.filters.date===today)" class="grid gap-3 rounded-lg border border-line p-4">
+                    <h3>Asignar cargo responsable</h3>
+                    <p class="ds-description">Completa el cargo de esta decisión. Se conservan la justificación, la autoría y las evaluaciones anteriores.</p>
+                    <PostForm :action="'/controles/decisiones/'+cell.id+'/cargo'" submit="Asignar cargo" :disabled="!positions.length">
+                        <PositionField :positions :staffed :company-id="cell.company_id"/>
+                    </PostForm>
+                </section>
+                <p v-if="!cell.applicable"><strong>Cargo responsable</strong> · {{cell.owner}}</p>
                 <div v-if="!cell.iso && cell.guidance" class="rounded-lg bg-soft p-4">
                     <h3>Orientación ISO 27002</h3><p class="mt-1 whitespace-pre-line">{{cell.guidance}}</p>
                 </div>
@@ -195,9 +211,9 @@ function apply(clear=false) {
                     <details v-if="cell.editable">
                         <summary>Registrar evaluación y madurez</summary>
                         <p v-if="props.filters.date && props.filters.date!==today" class="mb-3 text-muted">La consulta usa otra fecha. La evaluación se registrará con fecha de hoy, {{today}}.</p>
-                        <PostForm :action="'/controles/decisiones/'+cell.id+'/evaluaciones'" submit="Guardar evaluación">
+                        <PostForm :disabled="!positions.length" :action="'/controles/decisiones/'+cell.id+'/evaluaciones'" submit="Guardar evaluación">
                             <label>Implementación<select name="implemented"><option value="0">En proceso</option><option value="1" :selected="cell.implemented">Implementado</option></select></label>
-                            <label>Responsable<select name="owner_id" required><option v-for="u in users" :key="u.id" :value="u.id" :selected="cell.owner_id===u.id">{{u.name}}</option></select></label>
+                            <PositionField :positions :staffed :company-id="cell.company_id" :value="cell.owner_position_id"/>
                             <label>Medida implementada<textarea name="measure" required maxlength="4000" :value="cell.measure"/></label>
                             <label>Justificación<textarea name="justification" required maxlength="4000"/></label>
                             <label class="col-span-full">Documento asociado<select name="document_version_id">

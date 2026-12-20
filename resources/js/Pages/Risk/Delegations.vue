@@ -62,7 +62,7 @@ const holder = ref(props.committee.officer ? props.committee.actor : null)
             <h3 class="mt-3 mb-1 font-bold">Acciones y decisiones · {{ report.events.length }}</h3>
             <p v-for="(event, i) in report.events" :key="i">{{ date(event.created_at) }} · {{ descriptions[event.object_type] }} #{{ event.object_id }} · {{ event.event }}</p>
             <h3 class="mt-3 mb-1 font-bold">Pendientes · {{ report.pending.length }}</h3>
-            <p v-for="task in report.pending" :key="task.id">{{ task.name }} · {{ date(task.due_on) }} · {{ task.progress }} %</p>
+            <p v-for="task in report.pending" :key="task.id">{{ task.name }} · <span v-if="task.owner">{{ task.owner }} · </span>{{ date(task.due_on) }} · {{ task.progress }} %</p>
         </details>
     </section>
 </template>

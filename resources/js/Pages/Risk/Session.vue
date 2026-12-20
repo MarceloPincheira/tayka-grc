@@ -22,6 +22,7 @@ const signature = (v: Minute, id: number) => v.signatures.find(s => s.user_id ==
                 <div v-for="t in v.agreements" :key="t.id" class="rounded-lg bg-soft p-3">
                     <strong>{{ t.title }} · {{ descriptions[t.status] }}</strong>
                     <p class="whitespace-pre-wrap">{{ t.details }}</p>
+                    <p v-if="t.snapshot?.owner">Cargo propietario al decidir · {{ t.snapshot.owner }}</p>
                     <p v-for="vote in t.votes" :key="vote.user_id">{{ title(committee.users, vote.user_id) }} · {{ descriptions[vote.vote] }} · {{ date(vote.created_at) }}</p>
                 </div>
                 <div v-for="id in v.signers" :key="id" class="flex flex-wrap items-center gap-3">

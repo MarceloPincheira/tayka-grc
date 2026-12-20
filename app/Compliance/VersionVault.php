@@ -102,8 +102,8 @@ final class VersionVault
             $request = DB::table('documents')->where('id', $version->document_id)->value('request_id');
             if ($request && $version->status === 'review') {
                 DB::table('evidence_requests')->where('id', $request)->where('status', 'review')->update(['status' => 'observed']);
-                $owner = DB::table('evidence_requests')->where('id', $request)->value('owner_id');
-                Inbox::send($owner, "evidence.damaged.$version->id", "No se pudo comprobar la integridad de la versión $version->number. Presenta una corrección.", "/evidencias?request_id=$request");
+                $task = DB::table('evidence_requests')->where('id', $request)->firstOrFail();
+                EvidenceNotices::notify($task, "evidence.damaged.$version->id", "No se pudo comprobar la integridad de la versión $version->number. Presenta una corrección.");
             }
             foreach (User::role('oficial')->where('active', true)->get() as $officer) {
                 if ($officer->enabled()) {

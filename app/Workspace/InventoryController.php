@@ -2,7 +2,7 @@
 
 namespace App\Workspace;
 
-use App\Compliance\Participants;
+use App\Identity\Position;
 use App\Support\Audit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,14 +23,15 @@ final class InventoryController
         $edges = InventoryQuery::edges($rows, $nodes);
         $key = $request->validate(['impact' => 'nullable|string|max:64'])['impact'] ?? null;
         $impact = $key !== null ? InventoryQuery::trace($key, $edges, $nodes) : [];
-        $owners = collect($nodes)->pluck('owner_id')->merge($rows['assets']->pluck('custodian_id'))->filter()->unique();
-        $eligible = $manageable->isEmpty() ? collect() : Participants::eligible()
-            ->whereDoesntHave('roles', fn ($q) => $q->where('name', 'arranque'))->pluck('id');
-        $actors = DB::table('users')->whereIn('id', $owners->merge($eligible))->orderBy('name')->get(['id', 'name']);
+        $positions = Position::options($manageable->isEmpty() ? collect($nodes)->pluck('owner_position_id')
+            ->merge($rows['assets']->pluck('custodian_position_id'))->filter()->unique()->all() : null);
         $versions = InventoryQuery::contractVersions($user, $rows['contracts'], $manageable);
         Audit::record('inventory.view', 'inventory', $key ?? 'list');
 
-        return Inertia::render('Workspace/Inventory', compact('companies', 'rows', 'edges', 'actors', 'eligible', 'nodes', 'impact', 'versions', 'manageable') + ['origin' => $key] + ['global' => $user->allows('manage', 'inventory')]);
+        return Inertia::render('Workspace/Inventory', compact('companies', 'rows', 'edges', 'positions', 'nodes', 'impact', 'versions', 'manageable') + [
+            'origin' => $key, 'global' => $user->allows('manage', 'inventory'),
+            'staffed' => Position::staffed($manageable->all()),
+        ]);
     }
 
     public function store(Request $request, string $type, InventoryRegistration $action)

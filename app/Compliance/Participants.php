@@ -2,6 +2,7 @@
 
 namespace App\Compliance;
 
+use App\Identity\Position;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +17,14 @@ final class Participants
             ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
             ->whereNotIn('id', DB::table('audit_readers as ar')->join('audits as a', 'a.id', 'ar.audit_id')
                 ->whereNull('ar.revoked_at')->where('a.ends_on', '>=', today()->toDateString())->select('ar.user_id'));
+    }
+
+    /** Evita que el relevo o el alta de un lector externo se intercalen con la asignación. */
+    public static function lockPositionHolders(?int $position, array $companies, ?int $requester = null): void
+    {
+        $people = Position::current()->whereIn('a.company_id', $companies)->where('a.position_id', $position)
+            ->sharedLock()->select('a.person_id');
+        User::whereIn('person_id', $people)->orWhere('id', $requester)->orderBy('id')->lockForUpdate()->get(['id']);
     }
 
     /** @param int|array<int|string, int|string> $ids */

@@ -2,6 +2,7 @@
 
 namespace App\Compliance;
 
+use App\Identity\Position;
 use App\Models\User;
 use App\Support\Audit;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +18,7 @@ final class AssessControl
             if ($decision->period_until < today()->toDateString()) {
                 throw ValidationException::withMessages(['measure' => 'El alcance ya terminó. Selecciona un período abierto para registrar la evaluación.']);
             }
-            Participants::require($data->owner_id);
+            Position::require($data->owner_position_id);
             if ($data->version_id !== null) {
                 Coverage::requireSupport($actor, $id, $data->version_id);
             }

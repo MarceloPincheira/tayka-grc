@@ -17,6 +17,7 @@ Route::prefix('comite')->controller(CommitteeController::class)->group(function 
 });
 
 Route::controller(RiskController::class)->group(function () {
+    Route::post('riesgos/{id}/propietario', 'assignOwner')->whereNumber('id');
     foreach (['riesgos' => 'risks', 'acciones' => 'actions', 'incidentes' => 'incidents', 'auditorias' => 'audits'] as $path => $table) {
         Route::get($path, 'index')->defaults('resource', $table);
         Route::post($path, 'store')->defaults('resource', $table);

@@ -14,6 +14,7 @@ Route::prefix('controles')->group(function () {
     Route::post('/', [ControlController::class, 'catalog']);
     Route::post('alcances', [ControlController::class, 'scope']);
     Route::post('decisiones', [ControlController::class, 'decide']);
+    Route::post('decisiones/{id}/cargo', [ControlController::class, 'assignOwner'])->whereNumber('id');
     Route::post('obligaciones/{id?}', [LegalController::class, 'save'])->whereNumber('id');
     Route::post('correspondencias', [ControlController::class, 'equivalent']);
     Route::post('decisiones/{id}/evaluaciones', [ControlController::class, 'assess'])->whereNumber('id');
@@ -26,6 +27,7 @@ Route::prefix('evidencias')->group(function () {
     Route::get('/', [EvidenceController::class, 'index']);
     Route::post('reglas', [EvidenceController::class, 'rules']);
     Route::post('solicitudes', [EvidenceController::class, 'schedule']);
+    Route::post('solicitudes/{id}/cargo', [EvidenceController::class, 'assignOwner'])->whereNumber('id');
     Route::post('programaciones/{id}', [EvidenceController::class, 'reviewSchedule'])->whereNumber('id');
     Route::post('solicitudes/{id}/seguimiento', [EvidenceController::class, 'follow'])->whereNumber('id');
     Route::post('prorrogas/{id}', [EvidenceController::class, 'extend'])->whereNumber('id');

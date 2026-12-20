@@ -32,7 +32,7 @@ function excelRows(string $bytes): array
 
 function exchangeTemplate(): int
 {
-    $mapping = ['name' => 'Actividad', 'owner_id' => 'Titular', 'corporate_code' => 'ID grupo', 'local_code' => 'Código local', 'due_on' => 'Fecha', 'origin_type' => 'Tipo', 'origin_id' => 'Registro', 'progress' => 'Avance'];
+    $mapping = ['name' => 'Actividad', 'owner_position' => 'Cargo', 'corporate_code' => 'ID grupo', 'local_code' => 'Código local', 'due_on' => 'Fecha', 'origin_type' => 'Tipo', 'origin_id' => 'Registro', 'progress' => 'Avance'];
     $columns = [];
     foreach ($mapping as $field => $header) {
         $columns[] = compact('field', 'header');
@@ -44,7 +44,7 @@ function exchangeTemplate(): int
 
 function loadActions(array $rows, int $template): int
 {
-    $file = exchangeFile([['Actividad', 'Titular', 'ID grupo', 'Código local', 'Fecha', 'Tipo', 'Registro', 'Avance'], ...$rows]);
+    $file = exchangeFile([['Actividad', 'Cargo', 'ID grupo', 'Código local', 'Fecha', 'Tipo', 'Registro', 'Avance'], ...$rows]);
     test()->post("/intercambio/plantillas/$template/cargas", compact('file'))->assertSessionHasNoErrors();
 
     return DB::table('exchange_batches')->max('id');
@@ -58,6 +58,7 @@ function actionPreview(int $id): array
 beforeEach(function () {
     $this->officer = User::factory()->create()->assignRole('oficial');
     $this->actingAs($this->officer);
+    $this->position = DB::table('positions')->insertGetId(['name' => 'OSI']);
     $this->company = DB::table('companies')->insertGetId(['name' => 'Chile', 'country' => 'CL']);
 });
 
@@ -65,16 +66,99 @@ it('exporta columnas en el orden elegido, excluye otras filiales y escribe texto
     $template = exchangeTemplate();
     $other = DB::table('companies')->insertGetId(['name' => 'Perú', 'country' => 'PE']);
     foreach ([$this->company, $other] as $company) {
-        DB::table('actions')->insert(['name' => '=1+1', 'company_id' => $company, 'owner_id' => $this->officer->id, 'due_on' => today()]);
+        DB::table('actions')->insert(['name' => '=1+1', 'company_id' => $company, 'owner_position_id' => $this->position, 'due_on' => today()]);
     }
     $this->get('/intercambio')->assertInertia(fn (Page $page) => $page->has('companies', 2)->where('canImport', true));
     $download = $this->get("/intercambio/empresas/$this->company/exportar/actions?template=$template")->assertRedirect();
     $content = $this->get($download->headers->get('Location'))->assertOk()->streamedContent();
     $rows = excelRows($content);
-    expect($rows)->toHaveCount(2)->and($rows[0])->toBe(['Actividad', 'Titular', 'ID grupo', 'Código local', 'Fecha', 'Tipo', 'Registro', 'Avance'])
-        ->and($rows[1][0])->toBe('=1+1');
+    expect($rows)->toHaveCount(2)->and($rows[0])->toBe(['Actividad', 'Cargo', 'ID grupo', 'Código local', 'Fecha', 'Tipo', 'Registro', 'Avance'])
+        ->and($rows[1][0])->toBe('=1+1')->and($rows[1][1])->toBe('OSI');
     $this->get("/intercambio/empresas/$other/exportar/actions?template=$template")->assertNotFound();
     $this->assertDatabaseHas('audit_events', ['event' => 'exchange.download']);
+});
+
+it('exporta los cargos de cada módulo y deja en blanco las responsabilidades personales antiguas', function () {
+    $company = ['company_id' => $this->company];
+    $owned = ['owner_position_id' => $this->position];
+    $author = ['author_id' => $this->officer->id];
+    $period = ['period_from' => today(), 'period_until' => today()->addWeek()];
+    $cto = DB::table('positions')->insertGetId(['name' => 'CTO']);
+    $asset = DB::table('assets')->insertGetId($company + $owned + ['name' => 'Servidor', 'custodian_position_id' => $cto]);
+    DB::table('assets')->insert($company + ['name' => 'Anterior', 'owner_id' => $this->officer->id, 'custodian_id' => $this->officer->id]);
+    DB::table('actions')->insert($company + ['name' => 'Anterior', 'owner_id' => $this->officer->id, 'due_on' => today()]);
+    DB::table('risks')->insert($company + $owned + ['name' => 'Interrupción', 'asset_id' => $asset, 'threat' => 'Fallo', 'vulnerability' => 'Sede']);
+    foreach (['services', 'processes'] as $table) {
+        DB::table($table)->insert($company + $owned + ['name' => 'Pagos']);
+    }
+    DB::table('contracts')->insert($company + $owned + ['supplier_id' => DB::table('suppliers')->insertGetId(['name' => 'Proveedor']),
+        'service' => 'Telefonía', 'criticality' => 'Alta', 'starts_on' => today(), 'evaluation' => 'Conforme']);
+    $control = DB::table('controls')->insertGetId(['code' => 'A-1', 'name' => 'Política']);
+    $edition = DB::table('control_editions')->insertGetId(['control_id' => $control, 'framework' => 'annex', 'edition' => '2023']);
+    $scope = DB::table('control_scopes')->insertGetId($company + $period + ['service' => 'Atención', 'processes' => 'Soporte',
+        'stakeholders' => 'Clientes', 'needs' => 'Acceso']);
+    $decision = DB::table('control_decisions')->insertGetId($owned + $author + ['scope_id' => $scope, 'control_id' => $control,
+        'edition_id' => $edition, 'applicable' => true, 'justification' => 'Vigente', 'created_at' => now()]);
+    DB::table('control_assessments')->insert($author + ['decision_id' => $decision, 'owner_position_id' => $cto,
+        'implemented' => false, 'measure' => 'Revisar', 'justification' => 'Cambio de cargo', 'created_at' => now()]);
+    DB::table('legal_obligations')->insert($owned + $author + ['decision_id' => $decision, 'regulation' => 'Norma',
+        'article' => 'A', 'duty' => 'Publicar', 'valid_from' => today(), 'valid_until' => today()->addWeek(), 'status' => 'pending']);
+    $request = $owned + $period + ['title' => 'Registro', 'due_on' => today()->addWeek()];
+    $schedule = DB::table('evidence_schedules')->insertGetId($request + ['interval_days' => 7, 'decision_ids' => json_encode([$decision])]);
+    DB::table('evidence_requests')->insert($request + $company + ['decision_id' => $decision, 'schedule_id' => $schedule, 'original_due_on' => today()->addWeek()]);
+    foreach (['assets', 'services', 'processes', 'contracts', 'risks', 'legal', 'controls', 'evidence', 'actions'] as $module) {
+        $url = $this->get("/intercambio/empresas/$this->company/exportar/$module")->assertRedirect()->headers->get('Location');
+        $book = excelRows($this->get($url)->assertOk()->streamedContent());
+        $fields = array_combine($book[0], $book[1]);
+        if ($module === 'assets') {
+            expect($fields['Custodio (cargo)'])->toBe('CTO')->and(array_slice($book[2], 2, 2))->toBe(['', '']);
+        }
+        expect($fields[in_array($module, ['assets', 'risks']) ? 'Propietario (cargo)' : 'Responsable (cargo)'])
+            ->toBe(match ($module) {
+                'actions' => '',
+                'controls' => 'CTO',
+                default => 'OSI',
+            });
+    }
+});
+
+it('archiva las plantillas y cargas de cuentas sin reinterpretar identificadores como cargos', function () {
+    $template = exchangeTemplate();
+    $batch = loadActions([['Plan', 'OSI', 'A', '', '2027-05-01']], $template);
+    $revision = actionPreview($batch)['revision'];
+    $columns = [['field' => 'name', 'header' => 'Acción'], ['field' => 'owner_id', 'header' => 'Cuenta'], ['field' => 'due_on', 'header' => 'Plazo']];
+    $this->postJson("/intercambio/empresas/$this->company/plantillas", ['name' => 'Cuentas', 'columns' => $columns])->assertInvalid('columns.1.field');
+    $legacy = ['name' => 'Plan', 'owner_id' => (string) $this->position, 'due_on' => '2027-05-01'];
+    DB::table('exchange_batches')->where('id', $batch)->update(['rows' => json_encode([['number' => 2, 'fields' => $legacy]])]);
+    $this->get("/intercambio?batch=$batch")->assertConflict();
+    DB::table('exchange_templates')->where('id', $template)->update(['columns' => json_encode($columns)]);
+    $this->get('/intercambio')->assertInertia(fn (Page $p) => $p->where('archivedTemplates', true)
+        ->has('templates', 0)->has('batches', 0)->missing('owners')->where('positions.0.name', 'OSI'));
+    $this->get("/intercambio/empresas/$this->company/exportar/actions?template=$template")->assertConflict();
+    $this->post("/intercambio/plantillas/$template/cargas", ['file' => exchangeFile([array_column($columns, 'header'), array_values($legacy)])])->assertConflict();
+    $this->get("/intercambio/cargas/$batch/rechazos")->assertConflict();
+    $this->post("/intercambio/cargas/$batch/aplicar", ['rows' => [2], 'changes' => [], 'revision' => $revision])->assertConflict();
+    $this->assertDatabaseCount('actions', 0);
+    $this->assertDatabaseCount('exchange_batches', 1);
+});
+
+it('corrige el nombre de cargo, revalida el catálogo y sustituye una asignación personal solo al confirmar', function () {
+    $template = exchangeTemplate();
+    DB::table('actions')->insert(['company_id' => $this->company, 'owner_id' => $this->officer->id, 'name' => 'Plan',
+        'corporate_code' => 'A', 'due_on' => today()]);
+    $batch = loadActions([['Plan', $this->position, 'A', '', '2027-05-01']], $template);
+    $plan = actionPreview($batch);
+    expect($plan['rows'][0]['error'])->toContain('nombre exacto')->and($plan['rows'][0]['before'])->not->toHaveKey('owner_id')
+        ->and($plan['rows'][0]['before']['owner_position'])->toBe('');
+    $this->postJson("/intercambio/cargas/$batch/aplicar", ['rows' => [2], 'changes' => ['owner_id'], 'revision' => $plan['revision']])->assertInvalid('changes.0');
+    $this->post("/intercambio/cargas/$batch/corregir", ['rows' => [2], 'fields' => ['owner_position' => 'OSI'], 'revision' => $plan['revision']])->assertValid();
+    $apply = ['rows' => [2], 'changes' => ['owner_position'], 'revision' => actionPreview($batch)['revision']];
+    DB::table('positions')->where('id', $this->position)->update(['name' => 'CTO']);
+    $this->postJson("/intercambio/cargas/$batch/aplicar", $apply)->assertInvalid('revision');
+    $this->assertDatabaseHas('actions', ['owner_id' => $this->officer->id, 'owner_position_id' => null]);
+    DB::table('positions')->where('id', $this->position)->update(['name' => 'OSI']);
+    $this->post("/intercambio/cargas/$batch/aplicar", $apply)->assertValid()->assertRedirect();
+    $this->assertDatabaseHas('actions', ['owner_id' => null, 'owner_position_id' => $this->position]);
 });
 
 it('revalida empresa, persona y permiso de origen tras solicitar el Excel y antes de servirlo', function () {
@@ -100,8 +184,8 @@ it('agrupa vínculos por identificador corporativo y no repite las filas procesa
     $asset = DB::table('assets')->insertGetId(['name' => 'Red', 'company_id' => $this->company]);
     $rows = [];
     foreach (['Agua', 'Incendio'] as $threat) {
-        $risk = DB::table('risks')->insertGetId(['name' => 'Continuidad', 'asset_id' => $asset, 'company_id' => $this->company, 'owner_id' => $this->officer->id, 'threat' => $threat, 'vulnerability' => 'Sala']);
-        $rows[] = ['Alarmas', $this->officer->id, 'AC-1', 'S-10', '2027-01-20', 'risk', $risk, 30];
+        $risk = DB::table('risks')->insertGetId(['name' => 'Continuidad', 'asset_id' => $asset, 'company_id' => $this->company, 'owner_position_id' => $this->position, 'threat' => $threat, 'vulnerability' => 'Sala']);
+        $rows[] = ['Alarmas', 'OSI', 'AC-1', 'S-10', '2027-01-20', 'risk', $risk, 30];
     }
     $id = loadActions($rows, $template);
     $plan = actionPreview($id);
@@ -119,14 +203,14 @@ it('agrupa vínculos por identificador corporativo y no repite las filas procesa
 
 it('exige confirmar coincidencias débiles y permite mantener acciones separadas', function () {
     $template = exchangeTemplate();
-    $rows = [['Red', $this->officer->id, '', 'X1', '2027-01-01'], ['Red', $this->officer->id, '', 'X1', '2027-01-01']];
+    $rows = [['Red', 'OSI', '', 'X1', '2027-01-01'], ['Red', 'OSI', '', 'X1', '2027-01-01']];
     $id = loadActions($rows, $template);
     $plan = actionPreview($id);
     expect($plan['rows'][1]['error'])->toContain('Confirma');
     $this->post("/intercambio/cargas/$id/corregir", ['rows' => [3], 'choice' => 'row:2', 'revision' => $plan['revision']])->assertSessionHasNoErrors();
     $this->post("/intercambio/cargas/$id/aplicar", ['rows' => [2, 3], 'changes' => [], 'revision' => actionPreview($id)['revision']])->assertSessionHasNoErrors();
     expect(DB::table('actions')->count())->toBe(1);
-    $id = loadActions([['Actualización', $this->officer->id, '', 'X1', '2027-01-02']], $template);
+    $id = loadActions([['Actualización', 'OSI', '', 'X1', '2027-01-02']], $template);
     $plan = actionPreview($id);
     expect($plan['rows'][0]['error'])->toContain('Confirma');
     $this->post("/intercambio/cargas/$id/corregir", ['rows' => [2], 'choice' => 'separate', 'revision' => $plan['revision']])->assertSessionHasNoErrors();
@@ -138,7 +222,7 @@ it('corrige en bloque, carga por partes y reimporta rechazos con su motivo', fun
     $template = exchangeTemplate();
     $rows = [];
     foreach (['A', 'B', 'C'] as $code) {
-        $rows[] = [$code, $this->officer->id, $code, '', '31/31/2027'];
+        $rows[] = [$code, 'OSI', $code, '', '31/31/2027'];
     }
     $id = loadActions($rows, $template);
     $this->post("/intercambio/cargas/$id/corregir", ['rows' => [2, 3], 'fields' => ['due_on' => '2027-01-01'], 'revision' => actionPreview($id)['revision']])->assertSessionHasNoErrors();
@@ -157,9 +241,9 @@ it('corrige en bloque, carga por partes y reimporta rechazos con su motivo', fun
 it('elige cambios incrementales, conserva los ausentes y protege ediciones posteriores al revertir', function () {
     $template = exchangeTemplate();
     foreach (['A', 'B', 'C'] as $code) {
-        DB::table('actions')->insert(['company_id' => $this->company, 'owner_id' => $this->officer->id, 'corporate_code' => $code, 'name' => 'Original '.$code, 'due_on' => '2026-12-01']);
+        DB::table('actions')->insert(['company_id' => $this->company, 'owner_position_id' => $this->position, 'corporate_code' => $code, 'name' => 'Original '.$code, 'due_on' => '2026-12-01']);
     }
-    $id = loadActions([['Nuevo A', $this->officer->id, 'A', '', '2027-02-01'], ['Nuevo B', $this->officer->id, 'B', '', '2027-02-01']], $template);
+    $id = loadActions([['Nuevo A', 'OSI', 'A', '', '2027-02-01'], ['Nuevo B', 'OSI', 'B', '', '2027-02-01']], $template);
     $plan = actionPreview($id);
     expect($plan['rows'][0]['before']['name'])->toBe('Original A')->and($plan['rows'][0]['fields']['name'])->toBe('Nuevo A');
     DB::table('actions')->where('corporate_code', 'A')->update(['name' => 'Editada antes']);
@@ -212,7 +296,7 @@ it('ofrece libros descargables para cada módulo autorizado y deniega al perder 
 
 it('protege los cambios posteriores de vínculos y códigos de una acción durante la reversión', function () {
     $template = exchangeTemplate();
-    $id = loadActions([['001', $this->officer->id, 'AC-52', 'cli', '2027-05-01']], $template);
+    $id = loadActions([['001', 'OSI', 'AC-52', 'cli', '2027-05-01']], $template);
     $this->post("/intercambio/cargas/$id/aplicar", ['rows' => [2], 'changes' => [], 'revision' => actionPreview($id)['revision']])->assertSessionHasNoErrors();
     DB::table('actions')->where('corporate_code', 'AC-52')->update(['name' => '1']);
     $this->post("/intercambio/cargas/$id/revertir", ['reason' => 'Corrección posterior'])->assertSessionHasNoErrors();
@@ -228,16 +312,16 @@ it('omite tipos, identificadores y efectos de riesgos sin permiso incluso al rea
             'starts_at' => now(), 'company_id' => $this->company]);
     }
     $asset = DB::table('assets')->insertGetId(['name' => 'Red', 'company_id' => $this->company]);
-    $risk = DB::table('risks')->insertGetId(['name' => 'Riesgo interno', 'company_id' => $this->company, 'asset_id' => $asset, 'owner_id' => $actor->id, 'threat' => 'Caída', 'vulnerability' => 'Dependencia']);
-    $mapping = ['name' => 'Actividad', 'owner_id' => 'Cuenta', 'corporate_code' => 'Código', 'due_on' => 'Plazo', 'origin_type' => 'Tipo', 'origin_id' => 'Origen', 'effect' => 'Efecto'];
+    $risk = DB::table('risks')->insertGetId(['name' => 'Riesgo interno', 'company_id' => $this->company, 'asset_id' => $asset, 'owner_position_id' => $this->position, 'threat' => 'Caída', 'vulnerability' => 'Dependencia']);
+    $mapping = ['name' => 'Actividad', 'owner_position' => 'Cargo', 'corporate_code' => 'Código', 'due_on' => 'Plazo', 'origin_type' => 'Tipo', 'origin_id' => 'Origen', 'effect' => 'Efecto'];
     $columns = [];
     foreach ($mapping as $field => $header) {
         $columns[] = compact('field', 'header');
     }
     $this->actingAs($actor)->post("/intercambio/empresas/$this->company/plantillas", ['name' => 'Visibilidad', 'columns' => $columns])->assertSessionHasNoErrors();
     $template = DB::table('exchange_templates')->value('id');
-    $file = exchangeFile([array_values($mapping), ['Acción A', $actor->id, 'A', '2030-01-01', 'risk', $risk, 'Información reservada'],
-        ['Acción B', $actor->id, 'B', 'fecha inválida', 'risk', $risk, 'Información reservada']]);
+    $file = exchangeFile([array_values($mapping), ['Acción A', 'OSI', 'A', '2030-01-01', 'risk', $risk, 'Información reservada'],
+        ['Acción B', 'OSI', 'B', 'fecha inválida', 'risk', $risk, 'Información reservada']]);
     $this->post("/intercambio/plantillas/$template/cargas", compact('file'))->assertSessionHasNoErrors();
     $id = DB::table('exchange_batches')->value('id');
     $this->post("/intercambio/cargas/$id/aplicar", ['rows' => [2], 'revision' => actionPreview($id)['revision'], 'changes' => []])->assertSessionHasNoErrors();

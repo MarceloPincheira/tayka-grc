@@ -2,6 +2,7 @@
 
 namespace App\Compliance;
 
+use App\Identity\Position;
 use App\Risk\RiskQuery;
 use App\Support\Audit;
 use App\Workspace\InventoryQuery;
@@ -42,11 +43,12 @@ final class ControlController
         $companies = DB::table('companies')->orderBy('name')->get(['id', 'name', 'country'])
             ->filter(fn ($c) => $manage || $visibleScopes->contains('company_id', $c->id) || $user->allows('view', 'control', null, $c->id))->values();
         abort_unless($manage || $companies->count() || $user->allows('view', 'control'), 403);
-        $editable = $manage || $cells->contains('editable', true);
-        $obligations = DB::table('legal_obligations as l')->join('users as o', 'o.id', 'l.owner_id')
+        $editableCompanies = $manage ? $companies->pluck('id') : $cells->where('editable', true)->pluck('company_id')->unique()->values();
+        $editable = $manage || $editableCompanies->isNotEmpty();
+        $obligations = DB::table('legal_obligations as l')->leftJoin('positions as p', 'p.id', 'l.owner_position_id')
             ->whereIn('l.decision_id', $cells->pluck('id'))->orderByDesc('l.id')->get([
-                'l.id', 'l.decision_id', 'l.regulation', 'l.article', 'l.duty', 'l.owner_id', 'l.version_id',
-                'l.valid_from', 'l.valid_until', 'l.status', 'o.name as owner',
+                'l.id', 'l.decision_id', 'l.regulation', 'l.article', 'l.duty', 'l.owner_position_id', 'l.version_id',
+                'l.valid_from', 'l.valid_until', 'l.status', DB::raw("coalesce(p.name, 'Cargo pendiente') as owner"),
             ]);
         $permitted = DocumentPolicy::permitted($user, $obligations->pluck('version_id'));
         foreach ($obligations as $obligation) {
@@ -60,7 +62,7 @@ final class ControlController
         $evidence = $manage ? Coverage::valid(today()->toDateString())
             ->join('control_decisions as d', 'r.decision_id', 'd.id')->join('control_scopes as s', 's.id', 'd.scope_id')
             ->get(['v.title', 'v.id as version_id', 'v.number', 'v.valid_until', 'r.period_from', 'r.period_until', 'r.id',
-                'r.company_id', 'r.owner_id', 'd.control_id', 's.service'])
+                'r.company_id', 'r.owner_position_id', 'r.owner_id', 'd.control_id', 's.service'])
             ->filter(fn ($v) => EvidencePolicy::file($user, $v))
             ->map(fn ($v) => ['id' => $v->version_id, 'title' => $v->title, 'company_id' => $v->company_id, 'number' => $v->number,
                 'control_id' => $v->control_id, 'service' => $v->service, 'valid_until' => $v->valid_until,
@@ -70,7 +72,8 @@ final class ControlController
         return Inertia::render('Compliance/Controls', [
             'filters' => $filters, 'manage' => $manage, 'matrix' => $matrix, ...Coverage::metrics($matrix),
             'companies' => $companies,
-            'users' => $editable ? Participants::eligible()->orderBy('name')->get(['id', 'name'])->map(fn ($u) => $u->only('id', 'name')) : [],
+            'positions' => $editable ? Position::options() : [],
+            'staffed' => $editable ? Position::staffed($editableCompanies->all()) : [],
             'editions' => $manage ? DB::table('control_editions as e')->join('controls as c', 'c.id', 'e.control_id')
                 ->leftJoin('iso_references as iso', 'iso.edition_id', 'e.id')
                 ->orderBy('e.id')->get(['e.id', 'e.control_id', 'e.framework', 'e.edition', 'e.guidance',
@@ -117,13 +120,18 @@ final class ControlController
             'processes' => 'required|string|max:4000', 'stakeholders' => 'required|string|max:4000', 'needs' => 'required|string|max:4000',
             'period_from' => 'required|date_format:Y-m-d', 'period_until' => 'required|date_format:Y-m-d|after_or_equal:period_from',
             'cis_group' => 'nullable|required_with:cis_edition|integer|between:1,3', 'cis_edition' => 'nullable|required_with:cis_group|string|max:80']);
-        DB::transaction(function () use ($data) {
-            $id = DB::table('control_scopes')->insertOrIgnore($data);
-            if (! $id) {
+        $scopeId = DB::transaction(function () use ($data): int {
+            $id = DB::table('control_scopes')->insertOrIgnoreReturning(
+                $data, returning: ['id'], uniqueBy: ['company_id', 'service', 'period_from', 'period_until']
+            )->value('id');
+            if ($id === null) {
                 throw ValidationException::withMessages(['service' => 'Este alcance ya existe para el período.']);
             }
             Audit::record('scope.create', 'company', $data['company_id'], $data);
+
+            return (int) $id;
         });
+        Inertia::flash('created_scope_id', $scopeId);
 
         return back();
     }
@@ -131,17 +139,14 @@ final class ControlController
     public function decide(Request $request): RedirectResponse
     {
         abort_unless($request->user()->allows('manage', 'control'), 403);
-        $data = $request->validate(['scope_id' => 'required|integer|exists:control_scopes,id', 'edition_id' => 'required|integer|exists:control_editions,id',
-            'applicable' => 'required|boolean', 'justification' => 'required|string|max:4000',
-            'owner_id' => 'nullable|integer|exists:users,id,active,true', 'review_on' => 'nullable|date_format:Y-m-d']);
+        $data = DecisionData::validateAndCreate($request->all())->toArray();
         DB::transaction(function () use ($data, $request) {
             $edition = DB::table('control_editions')->where('id', $data['edition_id'])->firstOrFail();
             $scope = DB::table('control_scopes')->lockForUpdate()->where('id', $data['scope_id'])->firstOrFail();
             if ($edition->framework === 'cis' && $edition->edition !== $scope->cis_edition) {
                 throw ValidationException::withMessages(['edition_id' => 'La edición de CIS no coincide con el alcance.']);
             }
-            $data['owner_id'] ??= $request->user()->id;
-            Participants::require($data['owner_id']);
+            Position::require($data['owner_position_id']);
             $data['review_on'] ??= $scope->period_until;
             $new = DB::table('control_decisions')->insertOrIgnore($data + ['control_id' => $edition->control_id, 'author_id' => $request->user()->id, 'created_at' => now()]);
             if (! $new) {
@@ -151,6 +156,13 @@ final class ControlController
         });
 
         return back();
+    }
+
+    public function assignOwner(Request $request, int $id, AssignPendingOwner $assign): RedirectResponse
+    {
+        $assign->decision($request->user(), $id, OwnerPositionData::validateAndCreate($request->all()));
+
+        return back()->with('success', 'Cargo asignado a la decisión.');
     }
 
     public function equivalent(Request $request): RedirectResponse

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import {computed,ref} from 'vue'
 import {Download} from 'lucide-vue-next'
-import {eventNames,stateNames,type EvidenceItem} from './types'
+import {eventNames,stateNames,type Evidence,type EvidenceItem} from './types'
 import WorkDialog from './WorkDialog.vue'
 import UploadField from './UploadField.vue'
 import PostForm from './PostForm.vue'
 import TStatus from '../../Design/TStatus.vue'
-const props=defineProps<{item:EvidenceItem; today:string}>()
+import PositionField from '../../Design/PositionField.vue'
+const props=defineProps<{item:EvidenceItem} & Pick<Evidence,'today'|'positions'|'staffed'>>()
 defineEmits<{close:[]}>()
 const current=computed(()=>props.item.versions[0])
 const follow=ref(props.item.can_submit?'promise':'follow')
@@ -21,6 +22,13 @@ const request=computed(()=>'/evidencias/solicitudes/'+props.item.id)
                 <p class="ds-description">Plazo original {{item.original_due_on}} · Plazo vigente {{item.due_on}}</p>
                 <TStatus class="mt-2" :tone="item.late?'danger':item.status==='approved'?'success':'info'">{{stateNames[item.status]}}{{item.late?' · Atrasada':''}}</TStatus>
             </div>
+            <section v-if="item.can_assign" class="grid gap-3 rounded-lg border border-line p-4">
+                <h3>Asignar cargo responsable</h3>
+                <p class="ds-description">Los titulares del cargo en {{item.company}} recibirán acceso a esta solicitud y sus archivos. La asignación personal anterior termina aquí. Las próximas solicitudes de la serie conservan su configuración.</p>
+                <PostForm :action="request+'/cargo'" submit="Asignar cargo" :disabled="!positions.length">
+                    <PositionField :positions :staffed :company-id="item.company_id" task/>
+                </PostForm>
+            </section>
             <section v-if="item.versions.length">
                 <h3>Versiones presentadas</h3>
                 <div v-for="v in item.versions" :key="v.id" class="mt-3 border-t border-line pt-3">

@@ -4,13 +4,15 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3'
 import { Download, FileSpreadsheet, Plus, Upload } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
+import PositionHint from '../../Design/PositionHint.vue'
 import MappingEditor from './MappingEditor.vue'
 import Preview from './Preview.vue'
 import type { Batch, Entry, Mapping, Plan } from './types'
 
 const props = defineProps<{
     companies: Entry[], company: number | null, modules: Record<string, string>, templates: Mapping[],
-    fields: Record<string, string>, owners: Entry[], batches: Batch[], preview: Plan | null,
+    fields: Record<string, string>, positions: Entry[], staffed: Record<number, number[]>, archivedTemplates: boolean,
+    batches: Batch[], preview: Plan | null,
     canImport: boolean, canBenchmark: boolean,
 }>()
 const editor = ref(false)
@@ -60,7 +62,7 @@ function changeCompany(event: Event) {
         <p class="ds-description">{{ company ? 'Se necesita permiso de consulta para el módulo de origen y la empresa seleccionada.' : 'Las plantillas requieren una empresa registrada en Organización.' }}</p>
     </section>
     <div v-else class="grid gap-5">
-        <Preview v-if="preview && previewTemplate" :key="preview.id + preview.revision + preview.reverted_at" :plan="preview" :mapping="previewTemplate" :owners="owners" />
+        <Preview v-if="preview && previewTemplate" :key="preview.id + preview.revision + preview.reverted_at" :plan="preview" :mapping="previewTemplate" :positions :staffed :company />
         <div class="grid items-start gap-5" :class="canImport && 'xl:grid-cols-2'">
             <section v-if="canImport || templates.length" class="ds-panel grid gap-4">
                 <div class="flex flex-wrap items-center justify-between gap-3">
@@ -69,7 +71,9 @@ function changeCompany(event: Event) {
                         <template #icon><Plus /></template>{{ editor ? 'Cerrar editor' : 'Nueva plantilla' }}
                     </TButton>
                 </div>
-                <p v-if="!templates.length" class="text-muted">Crea la primera plantilla para relacionar tus columnas con los campos del grupo.</p>
+                <p v-if="archivedTemplates" class="text-muted">Las plantillas que usaban cuentas y sus cargas quedaron archivadas. Usa una plantilla nueva con el nombre del cargo responsable.</p>
+                <PositionHint v-if="canImport && !positions.length" :positions :staffed/>
+                <p v-if="!templates.length" class="text-muted">Crea una plantilla para relacionar tus columnas con los campos del grupo.</p>
                 <template v-else>
                     <label class="grid min-w-0 gap-1.5 font-medium">Plantilla de la empresa
                         <select :value="mapping.id" class="ds-input w-full min-w-0 font-normal" @change="selected = Number(($event.target as HTMLSelectElement).value)">
@@ -84,12 +88,16 @@ function changeCompany(event: Event) {
                         <label class="grid min-w-0 gap-2 font-medium">Libro de acciones
                             <input ref="actionFile" type="file" accept=".xlsx" required class="min-w-0 max-w-full text-sm file:mr-3 file:rounded-lg file:bg-soft file:p-2" @change="upload.file = file($event)">
                         </label>
-                        <p class="text-xs leading-5 text-muted">Una hoja XLSX de hasta 2 MB y 1000 filas. Usa fechas AAAA-MM-DD y los identificadores de cuenta. Los orígenes disponibles son risk, incident, finding y topic.</p>
-                        <details class="text-sm">
-                            <summary class="font-medium text-brand">Consultar identificadores de cuenta</summary>
-                            <ul class="mt-2 max-h-44 overflow-auto"><li v-for="owner in owners" :key="owner.id">#{{ owner.id }} · {{ owner.name }}</li></ul>
+                        <p class="text-xs leading-5 text-muted">Una hoja XLSX de hasta 2 MB y 1000 filas. Usa fechas AAAA-MM-DD y el nombre exacto del cargo responsable. Los orígenes disponibles son risk, incident, finding y topic.</p>
+                        <details v-if="positions.length" class="text-sm">
+                            <summary class="font-medium text-brand">Consultar cargos</summary>
+                            <ul class="mt-2 max-h-44 overflow-auto">
+                                <li v-for="position in positions" :key="position.id">{{ position.name }}
+                                    <span v-if="!staffed[company]?.includes(position.id)" class="text-muted"> · Sin titular vigente</span>
+                                </li>
+                            </ul>
                         </details>
-                        <TButton type="submit" class="justify-self-start" :loading="upload.processing" :disabled="!upload.file">
+                        <TButton type="submit" class="justify-self-start" :loading="upload.processing" :disabled="!upload.file || !positions.length">
                             <template #icon><Upload /></template>Revisar archivo
                         </TButton>
                     </form>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PositionField from '../../Design/PositionField.vue'
 import {computed,ref} from 'vue'
 import {Head,usePage} from '@inertiajs/vue3'
 import {Plus,Search,Download} from 'lucide-vue-next'
@@ -35,7 +36,7 @@ const batches=computed(()=>{
     for(const row of props.items){
         if(!matches([row.code,row.title,row.company,row.owner,row.service].join(' '),search.value))continue
         if(status.value && (status.value==='late'?!row.late:row.status!==status.value))continue
-        const key=row.schedule_id+'-'+row.period_from
+        const key=row.schedule_id+'-'+row.period_from+'-'+row.owner_position_id
         groups.set(key,[...(groups.get(key)??[]),row])
     }
     return [...groups.values()]
@@ -73,11 +74,11 @@ const pending=computed(()=>props.readings.filter(item=>item.due_on&&!item.read_o
                     </li>
                 </ul>
             </article>
-            <RequestDetail v-if="item" :item :today @close="selected=0"/>
+            <RequestDetail v-if="item" :item :today :positions :staffed @close="selected=0"/>
             <WorkDialog v-if="creating" title="Solicitar evidencia" @close="creating=false">
-                <PostForm action="/evidencias/solicitudes" submit="Crear solicitud" @saved="creating=false">
+                <PostForm action="/evidencias/solicitudes" submit="Crear solicitud" :disabled="!positions.length" @saved="creating=false">
                     <TextInput label="Evidencia solicitada" name="title"/>
-                    <label>Responsable<select name="owner_id" required><option value="">Seleccionar persona</option><option v-for="u in users" :key="u.id" :value="u.id">{{u.name}}</option></select></label>
+                    <PositionField :positions :staffed :company-id="decisions.find(d=>d.id===selectedDecision)?.company_id" task/>
                     <fieldset class="col-span-full max-h-48 overflow-y-auto rounded-lg border border-line p-3">
                         <legend class="font-medium">Controles y alcances de la tarea</legend>
                         <label v-for="d in decisions" :key="d.id"><input type="checkbox" name="decision_ids[]" :value="d.id" :checked="d.id===selectedDecision">{{d.label}}</label>
@@ -105,7 +106,7 @@ const pending=computed(()=>props.readings.filter(item=>item.due_on&&!item.read_o
             </article>
         </section>
         <Documents v-else-if="tab==='documentos'" :data="props"/>
-        <Schedules v-else-if="tab==='programaciones' && officer" :schedules :users :decisions/>
+        <Schedules v-else-if="tab==='programaciones' && officer" :schedules :positions :staffed :decisions/>
         <section v-else-if="tab==='reglas' && officer" class="ds-panel grid gap-5">
             <h2>Segregación y prórrogas</h2>
             <p class="text-muted">Por defecto otra persona decide sobre las evidencias y prórrogas, también durante una suplencia.</p>

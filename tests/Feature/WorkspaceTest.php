@@ -7,6 +7,7 @@ use Inertia\Testing\AssertableInertia as Page;
 use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
+    $this->position = DB::table('positions')->insertGetId(['name' => 'CTO']);
     $this->officer = User::factory()->create();
     $this->officer->assignRole(Role::findOrCreate('oficial'));
     $this->actingAs($this->officer);
@@ -14,9 +15,9 @@ beforeEach(function () {
 });
 
 it('recorre causas y dependencias sin perder el origen ante ciclos', function () {
-    $base = ['company_id' => $this->company, 'owner_id' => $this->officer->id];
+    $base = ['company_id' => $this->company, 'owner_position_id' => $this->position];
     foreach (['services' => 'Identidad', 'processes' => 'Ingreso', 'assets' => 'Identidades'] as $type => $name) {
-        $this->post('/inventario/'.$type, $base + ['name' => $name, 'kind' => 'Información', 'custodian_id' => $this->officer->id, 'sensitivity' => 'Alta', 'criticality' => 'Alta'])->assertSessionHasNoErrors();
+        $this->post('/inventario/'.$type, $base + ['name' => $name, 'kind' => 'Información', 'custodian_position_id' => $this->position, 'sensitivity' => 'Alta', 'criticality' => 'Alta'])->assertSessionHasNoErrors();
     }
     $nodes = collect(['assets', 'services', 'processes'])->map(fn ($t) => $t.':'.DB::table($t)->value('id'));
     foreach ([0, 1, 2] as $i) {
@@ -29,7 +30,7 @@ it('finaliza un contrato sin afectar al mismo proveedor en otra filial', functio
     $other = DB::table('companies')->insertGetId(['name' => 'Perú', 'country' => 'PE']);
     $this->post('/inventario/suppliers', ['name' => 'Tercero'])->assertSessionHasNoErrors();
     foreach ([$other, $this->company] as $company) {
-        $this->post('/inventario/contracts', ['company_id' => $company, 'supplier_id' => DB::table('suppliers')->value('id'), 'service' => 'Consultoría', 'owner_id' => $this->officer->id, 'criticality' => 'Alta', 'starts_on' => '2026-01-01', 'evaluation' => 'Aprobado'])->assertSessionHasNoErrors();
+        $this->post('/inventario/contracts', ['company_id' => $company, 'supplier_id' => DB::table('suppliers')->value('id'), 'service' => 'Consultoría', 'owner_position_id' => $this->position, 'criticality' => 'Alta', 'starts_on' => '2026-01-01', 'evaluation' => 'Aprobado'])->assertSessionHasNoErrors();
     }
     $id = DB::table('contracts')->where('company_id', $other)->value('id');
     $this->post("/contratos/$id/terminar", ['ends_on' => '2026-05-30'])->assertSessionHasNoErrors();
@@ -40,7 +41,7 @@ it('respeta el aislamiento de notas privadas y conserva el chat desactivado', fu
     $company = $this->company;
     $url = "/comunicaciones/$company";
     $this->post($url.'/canales', ['chat' => true, 'slack' => false])->assertSessionHasNoErrors();
-    $id = DB::table('risks')->insertGetId(['company_id' => $company, 'name' => 'Continuidad', 'owner_id' => $this->officer->id, 'threat' => 'Incendio', 'vulnerability' => 'Sede única', 'asset_id' => DB::table('assets')->insertGetId(['company_id' => $company, 'name' => 'Sala'])]);
+    $id = DB::table('risks')->insertGetId(['company_id' => $company, 'name' => 'Continuidad', 'owner_position_id' => $this->position, 'threat' => 'Incendio', 'vulnerability' => 'Sede única', 'asset_id' => DB::table('assets')->insertGetId(['company_id' => $company, 'name' => 'Sala'])]);
     $thread = ['resource' => 'risks', 'object_id' => $id];
     $this->post($url, $thread + ['body' => 'Compartido', 'kind' => 'chat'])->assertSessionHasNoErrors();
     $this->post($url, $thread + ['body' => 'Confidencial', 'kind' => 'private'])->assertSessionHasNoErrors();
@@ -67,8 +68,8 @@ function grantWorkspace(User $user, int $company, string $resource, string $acti
 
 it('vincula el sistema a la integración por servicio y protege el inventario de otra filial', function () {
     $company = $this->company;
-    $base = ['company_id' => $company, 'owner_id' => $this->officer->id];
-    $this->post('/inventario/assets', $base + ['name' => 'Identidad', 'custodian_id' => $this->officer->id, 'sensitivity' => 'Interna', 'criticality' => 'Alta', 'kind' => 'Sistema'])->assertValid()->assertRedirect();
+    $base = ['company_id' => $company, 'owner_position_id' => $this->position];
+    $this->post('/inventario/assets', $base + ['name' => 'Identidad', 'custodian_position_id' => $this->position, 'sensitivity' => 'Interna', 'criticality' => 'Alta', 'kind' => 'Sistema'])->assertValid()->assertRedirect();
     $this->post('/inventario/services', $base + ['name' => 'Verificación'])->assertValid()->assertRedirect();
     $this->post('/inventario/clients', ['name' => 'Banco'])->assertValid()->assertRedirect();
     $service = DB::table('services')->sole()->id;
@@ -77,13 +78,13 @@ it('vincula el sistema a la integración por servicio y protege el inventario de
     $input = ['company_id' => $company, 'client_id' => DB::table('clients')->sole()->id, 'service_id' => $service, 'api' => 'Consulta', 'environment' => 'Productivo', 'permissions' => 'Lectura', 'data' => 'Estado', 'operations' => 'Consultar'];
     $this->post('/inventario/integrations', $input)->assertValid()->assertRedirect();
     $other = DB::table('companies')->insertGetId(['name' => 'Perú', 'country' => 'PE']);
-    $secret = DB::table('services')->insertGetId(['company_id' => $other, 'name' => 'Tesorería', 'owner_id' => $this->officer->id]);
+    $secret = DB::table('services')->insertGetId(['company_id' => $other, 'name' => 'Tesorería', 'owner_position_id' => $this->position]);
     $this->post('/inventario/integrations', ['service_id' => $secret] + $input)->assertInvalid('service_id');
     $reader = User::factory()->create();
     grantWorkspace($reader, $company, 'inventory');
     $this->actingAs($reader)->get("/inventario?impact=assets:$asset")->assertInertia(fn (Page $p) => $p
         ->has('rows.services', 1)->has('impact', 3)->where('impact.0.path.0', 'Identidad · Valida ingresos')
-        ->where('rows.assets.0.custodian_id', $this->officer->id)->where('rows.assets.0.sensitivity', 'Interna')
+        ->where('rows.assets.0.custodian_position_id', $this->position)->where('rows.assets.0.sensitivity', 'Interna')
         ->where('rows.integrations.0.api', 'Consulta')->where('rows.integrations.0.permissions', 'Lectura'));
     $this->get("/inventario?impact=services:$secret")->assertNotFound();
     $this->get('/buscar?q=Tesoreria')->assertInertia(fn (Page $p) => $p->has('results', 0));
@@ -96,7 +97,7 @@ it('vincula el sistema a la integración por servicio y protege el inventario de
 it('aísla las notas del oficial, comprueba el dominio de Slack y entrega el recordatorio una sola vez', function () {
     $company = $this->company;
     $url = "/comunicaciones/$company";
-    $id = DB::table('actions')->insertGetId(['company_id' => $company, 'name' => 'Revisión', 'owner_id' => $this->officer->id, 'due_on' => today()]);
+    $id = DB::table('actions')->insertGetId(['company_id' => $company, 'name' => 'Revisión', 'owner_position_id' => $this->position, 'due_on' => today()]);
     $item = ['resource' => 'actions', 'object_id' => $id];
     $this->post($url.'/canales', ['chat' => true, 'slack' => true])->assertValid()->assertRedirect();
     $this->post($url, $item + ['kind' => 'private', 'body' => 'Confidencial'])->assertValid()->assertRedirect();
@@ -151,9 +152,9 @@ it('muestra el vencimiento externo aunque haya cambiado el plazo interno y limit
     $company = $this->company;
     $external = today()->subDays(2)->toDateString();
     $internal = today()->addMonth()->toDateString();
-    $id = DB::table('actions')->insertGetId(['company_id' => $company, 'owner_id' => $this->officer->id, 'name' => 'Revisión', 'due_on' => $external]);
+    $id = DB::table('actions')->insertGetId(['company_id' => $company, 'owner_position_id' => $this->position, 'name' => 'Revisión', 'due_on' => $external]);
     DB::table('action_commitments')->insert(['action_id' => $id, 'recipient' => 'Banco', 'due_on' => $external]);
-    $this->post("/acciones/$id/avance", ['progress' => 50, 'due_on' => $internal, 'owner_id' => $this->officer->id])->assertValid()->assertRedirect();
+    $this->post("/acciones/$id/avance", ['previous_owner_position_id' => $this->position, 'progress' => 50, 'due_on' => $internal, 'owner_position_id' => $this->position])->assertValid()->assertRedirect();
     $this->get('/')->assertInertia(fn (Page $p) => $p->where('commitments.0.overdue', true)
         ->where('commitments.0.internal', $internal)->where('commitments.0.due_on', $external)->where('records.actions.0.progress', 50));
     $reader = User::factory()->create();
@@ -165,7 +166,7 @@ it('muestra el vencimiento externo aunque haya cambiado el plazo interno y limit
 it('separa tipos de inventario con números iguales y prioriza coincidencias entre módulos', function () {
     $company = $this->company;
     $reader = User::factory()->create();
-    $base = ['company_id' => $company, 'owner_id' => $this->officer->id];
+    $base = ['company_id' => $company, 'owner_position_id' => $this->position];
     $id = DB::table('assets')->insertGetId($base + ['name' => 'Contabilidad central']);
     DB::table('services')->insert($base + ['id' => $id, 'name' => 'Contabilidad privada']);
     grantWorkspace($reader, $company, 'inventory');
@@ -182,7 +183,7 @@ it('mantiene la última evaluación del corte sin consultas por riesgo ni datos 
     $reader = User::factory()->create();
     grantWorkspace($reader, $this->company, 'dashboard');
     grantWorkspace($reader, $this->company, 'risks');
-    $base = ['company_id' => $this->company, 'owner_id' => $this->officer->id, 'threat' => 'Incendio', 'vulnerability' => 'Sede única',
+    $base = ['company_id' => $this->company, 'owner_position_id' => $this->position, 'threat' => 'Incendio', 'vulnerability' => 'Sede única',
         'asset_id' => DB::table('assets')->insertGetId(['company_id' => $this->company, 'name' => 'Sala'])];
     $id = DB::table('risks')->insertGetId($base + ['name' => 'Continuidad']);
     DB::table('risks')->insert(array_map(fn ($i) => $base + ['name' => "Sede $i"], range(1, 50)));
@@ -215,7 +216,7 @@ it('ofrece la edición de controles y omite accesos ambiguos o vencidos al naveg
     ])->assertValid();
     $this->post('/controles/decisiones', [
         'scope_id' => DB::table('control_scopes')->sole()->id, 'edition_id' => DB::table('control_editions')->sole()->id,
-        'applicable' => true, 'justification' => 'Contrato de pagos',
+        'owner_position_id' => $this->position, 'applicable' => true, 'justification' => 'Contrato de pagos',
     ])->assertValid();
     $editor = User::factory()->create();
     grantWorkspace($editor, $this->company, 'control', 'update');

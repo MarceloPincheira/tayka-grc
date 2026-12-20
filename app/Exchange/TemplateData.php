@@ -11,11 +11,20 @@ final class TemplateData extends Data
 {
     public const FIELDS = [
         'corporate_code' => 'Identificador corporativo', 'local_code' => 'Código local', 'name' => 'Descripción',
-        'owner_id' => 'Responsable (ID)', 'due_on' => 'Plazo', 'progress' => 'Avance (%)',
+        'owner_position' => 'Responsable (cargo)', 'due_on' => 'Plazo', 'progress' => 'Avance (%)',
         'origin_type' => 'Tipo de origen', 'origin_id' => 'Origen (ID)', 'effect' => 'Efecto en el riesgo',
     ];
 
     public function __construct(public string $name, public array $columns) {}
+
+    /** Una plantilla de cuentas no se puede usar como plantilla de cargos. */
+    public static function compatible(array $columns): bool
+    {
+        $fields = array_column($columns, 'field');
+
+        return ! array_diff(['owner_position', 'due_on', 'name'], $fields)
+            && ! array_diff($fields, array_keys(self::FIELDS));
+    }
 
     public static function rules(): array
     {
@@ -34,8 +43,8 @@ final class TemplateData extends Data
             throw ValidationException::withMessages(['name' => 'Usa un nombre distinto para esta plantilla.']);
         }
         $fields = array_column($this->columns, 'field');
-        if (array_diff(['owner_id', 'due_on', 'name'], $fields)) {
-            throw ValidationException::withMessages(['columns' => 'Incluye descripción, responsable y plazo.']);
+        if (! self::compatible($this->columns)) {
+            throw ValidationException::withMessages(['columns' => 'Incluye descripción, cargo responsable y plazo.']);
         }
         if (in_array('origin_type', $fields) !== in_array('origin_id', $fields)
             || (in_array('effect', $fields) && ! in_array('origin_id', $fields))) {

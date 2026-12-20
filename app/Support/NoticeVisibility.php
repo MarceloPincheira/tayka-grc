@@ -3,9 +3,11 @@
 namespace App\Support;
 
 use App\Compliance\DocumentPolicy;
+use App\Compliance\EvidenceNotices;
 use App\Compliance\EvidencePolicy;
 use App\Diligence\PackageArchive;
 use App\Diligence\Questionnaire;
+use App\Identity\Position;
 use App\Models\User;
 use App\Workspace\CommunicationController;
 use Illuminate\Support\Collection;
@@ -50,6 +52,12 @@ final class NoticeVisibility
         foreach ($groups as $type => $entries) {
             $allowed = self::resources($user, $type, array_unique(array_values($entries)));
             foreach ($entries as $index => $id) {
+                if ($type === 'evidence.batch') {
+                    // En una misma serie pueden coexistir varias filiales y responsables por período.
+                    $visible[$index] = $allowed->has($keys[$index]);
+
+                    continue;
+                }
                 if (! $allowed->has($id)) {
                     continue;
                 }
@@ -75,17 +83,17 @@ final class NoticeVisibility
             'policy.approved', 'procedure.approved' => DocumentPolicy::versions()->whereIntegerInRaw('v.id', $ids)
                 ->whereNull('doc.request_id')->where('doc.kind', explode('.', $type)[0])->get()
                 ->filter(fn ($version) => DocumentPolicy::granted($user, $version) !== null)->keyBy('id'),
-            'evidence.batch' => DB::table('evidence_requests')->whereIntegerInRaw('schedule_id', $ids)
-                ->where('owner_id', $user->id)->pluck('schedule_id', 'schedule_id'),
-            'evidence.review', 'evidence.damaged' => DB::table('document_versions as v')->join('documents as d', 'd.id', 'v.document_id')
-                ->join('evidence_requests as r', 'r.id', 'd.request_id')->whereIntegerInRaw('v.id', $ids)
-                ->where('r.owner_id', $user->id)->pluck('v.id', 'v.id'),
-            'evidence.late', 'evidence.expired', 'evidence.paused' => $officer ? collect($ids)->flip() : collect(),
-            'extension.request', 'extension.review' => DB::table('evidence_events as e')->join('evidence_requests as r', 'r.id', 'e.request_id')
+            'evidence.batch' => EvidencePolicy::ownedBy($user)->whereIntegerInRaw('r.schedule_id', $ids)->distinct()
+                ->get(['r.schedule_id', 'r.period_from', 'r.company_id', 'r.owner_position_id'])->keyBy(fn ($batch) => EvidenceNotices::batchKey($batch)),
+            'evidence.review', 'evidence.damaged' => EvidencePolicy::ownedBy($user)->join('documents as d', 'r.id', 'd.request_id')
+                ->join('document_versions as v', 'd.id', 'v.document_id')->whereIntegerInRaw('v.id', $ids)->pluck('v.id', 'v.id'),
+            'evidence.late', 'evidence.expired', 'evidence.paused', 'evidence.vacant' => $officer ? collect($ids)->flip() : collect(),
+            'extension.review' => EvidencePolicy::ownedBy($user)->join('evidence_events as e', 'r.id', 'e.request_id')
+                ->whereIntegerInRaw('e.id', $ids)->where('e.kind', 'extension')->pluck('e.id', 'e.id'),
+            'extension.request' => DB::table('evidence_events as e')->join('evidence_requests as r', 'r.id', 'e.request_id')
                 ->whereIntegerInRaw('e.id', $ids)->where('e.kind', 'extension')->get(['e.id as event_id', 'e.approved', 'e.author_id', 'r.*'])
-                ->filter(fn ($task) => $type === 'extension.review' ? $task->owner_id === $user->id
-                    : $task->approved === null && $task->status !== 'approved' && EvidencePolicy::extend($user, $task)
-                        && EvidencePolicy::segregated($user, $task->company_id, $task->author_id))->keyBy('event_id'),
+                ->filter(fn ($task) => $task->approved === null && $task->status !== 'approved' && EvidencePolicy::extend($user, $task)
+                    && EvidencePolicy::segregated($user, $task->company_id, $task->author_id))->keyBy('event_id'),
             'privilege' => ! $officer ? collect() : DB::table('privilege_requests')->whereIntegerInRaw('id', $ids)
                 ->whereIn('status', ['pending', 'verification'])->pluck('id', 'id'),
             'privilege.personal' => DB::table('privilege_requests')->whereIntegerInRaw('id', $ids)->where('user_id', $user->id)->pluck('id', 'id'),
@@ -116,12 +124,15 @@ final class NoticeVisibility
     private static function diligence(User $user, string $type, array $ids): Collection
     {
         $source = match ($type) {
-            'pregunta' => DB::table('diligence_answers as t')->where('t.owner_id', $user->id)->addSelect('t.due_on', 't.area_id'),
-            'biblioteca' => DB::table('diligence_library as t')->join('diligence_answers as a', 'a.id', 't.answer_id')->where('t.owner_id', $user->id),
+            'pregunta' => DB::table('diligence_answers as t')->addSelect('t.due_on', 't.area_id'),
+            'biblioteca' => DB::table('diligence_library as t')->join('diligence_answers as a', 'a.id', 't.answer_id'),
         };
 
         $rows = $source->join('diligence_questionnaires as q', 'q.id', $type === 'biblioteca' ? 'a.questionnaire_id' : 't.questionnaire_id')
-            ->whereIntegerInRaw('t.id', $ids)->addSelect('t.id', 'q.id as questionnaire_id', 'q.company_id')->get();
+            ->whereIntegerInRaw('t.id', $ids)
+            ->whereExists(Position::assignmentsFor($user)->whereColumn('a.company_id', 'q.company_id')
+                ->whereColumn('a.position_id', 't.owner_position_id'))
+            ->addSelect('t.id', 't.owner_position_id', 'q.id as questionnaire_id', 'q.company_id')->get();
         if ($type === 'biblioteca') {
             return $rows->filter(fn ($row) => $user->allows('view', 'diligence', $row->questionnaire_id, $row->company_id))->keyBy('id');
         }
@@ -133,7 +144,8 @@ final class NoticeVisibility
                 return false;
             }
 
-            return $allowed[$row->questionnaire_id][$row->area_id] ??= $forms[$row->questionnaire_id]->assignedTo($user, $row->area_id);
+            return $allowed[$row->questionnaire_id][$row->area_id][$row->owner_position_id]
+                ??= $forms[$row->questionnaire_id]->assignedTo($user, $row->area_id, $row->owner_position_id);
         })->keyBy('id');
     }
 }

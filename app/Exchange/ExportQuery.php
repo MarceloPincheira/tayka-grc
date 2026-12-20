@@ -6,6 +6,9 @@ use App\Compliance\Coverage;
 use App\Compliance\DocumentPolicy;
 use App\Models\User;
 use App\Risk\RiskPolicy;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 final class ExportQuery
@@ -26,10 +29,10 @@ final class ExportQuery
         $columns = DB::table('exchange_templates')->where(['id' => $template, 'company_id' => $company])->value('columns');
         abort_if($columns === null, 404);
 
-        $mapping = array_column(json_decode($columns, true, 512, JSON_THROW_ON_ERROR), 'header', 'field');
-        abort_if(array_diff_key($mapping, TemplateData::FIELDS) !== [], 403);
+        $columns = json_decode($columns, true, 512, JSON_THROW_ON_ERROR);
+        abort_unless(TemplateData::compatible($columns), 409, 'Esta plantilla usa cuentas. Crea una plantilla de cargos.');
 
-        return $mapping;
+        return array_column($columns, 'header', 'field');
     }
 
     public function export(User $user, int $company, string $module, ?int $template): array
@@ -53,53 +56,68 @@ final class ExportQuery
             return [$mapping, $rows->map(fn ($row) => (array) $row)];
         }
         if ($module === 'legal') {
-            $mapping = ['regulation' => 'Norma', 'article' => 'Artículo', 'duty' => 'Obligación', 'owner_id' => 'Responsable',
+            $mapping = ['regulation' => 'Norma', 'article' => 'Artículo', 'duty' => 'Obligación', 'owner_position' => 'Responsable (cargo)',
                 'status' => 'Estado', 'valid_from' => 'Desde', 'valid_until' => 'Hasta', 'code' => 'Control'];
-            $rows = DB::table('legal_obligations as l')->join('control_decisions as d', 'd.id', 'l.decision_id')
+            $query = DB::table('legal_obligations as r')->join('control_decisions as d', 'd.id', 'r.decision_id')
                 ->join('control_scopes as s', 's.id', 'd.scope_id')->join('controls as c', 'c.id', 'd.control_id')
-                ->where('s.company_id', $company)->whereIn('d.id', $this->visibleDecisions($user, $company))->orderBy('l.id')
-                ->get(['l.regulation', 'l.article', 'l.duty', 'l.owner_id', 'l.status', 'l.valid_from', 'l.valid_until', 'c.code']);
+                ->where('s.company_id', $company)->whereIn('d.id', $this->visibleDecisions($user, $company))->orderBy('r.id');
 
-            return [$mapping, $rows->map(fn ($row) => (array) $row)];
+            return [$mapping, $this->records($query, $mapping, ['code' => 'c.code'])];
         }
         if ($module === 'evidence') {
-            $mapping = ['id' => 'ID', 'title' => 'Evidencia', 'owner_id' => 'Responsable', 'status' => 'Estado',
+            $mapping = ['id' => 'ID', 'title' => 'Evidencia', 'owner_position' => 'Responsable (cargo)', 'status' => 'Estado',
                 'period_from' => 'Desde', 'period_until' => 'Hasta', 'original_due_on' => 'Plazo original', 'due_on' => 'Plazo vigente'];
-            $rows = DB::table('evidence_requests')->where('company_id', $company)->orderBy('id')->get(array_keys($mapping));
+            $query = DB::table('evidence_requests as r')->where('r.company_id', $company)->orderBy('r.id');
 
-            return [$mapping, $rows->map(fn ($row) => (array) $row)];
+            return [$mapping, $this->records($query, $mapping)];
         }
         if ($module === 'contracts' || $module === 'integrations') {
             $contracts = $module === 'contracts';
             $mapping = ['id' => 'ID', 'name' => $contracts ? 'Proveedor' : 'Cliente'] + ($contracts
-                ? ['service' => 'Servicio', 'criticality' => 'Criticidad', 'owner_id' => 'Responsable', 'starts_on' => 'Inicio', 'ends_on' => 'Término', 'evaluation' => 'Evaluación']
+                ? ['service' => 'Servicio', 'criticality' => 'Criticidad', 'owner_position' => 'Responsable (cargo)', 'starts_on' => 'Inicio', 'ends_on' => 'Término', 'evaluation' => 'Evaluación']
                 : ['service_id' => 'Servicio', 'api' => 'API', 'environment' => 'Entorno', 'data' => 'Datos', 'operations' => 'Operaciones', 'permissions' => 'Permisos']);
-            $rows = DB::table($module.' as r')->join($contracts ? 'suppliers as x' : 'clients as x', 'x.id', $contracts ? 'r.supplier_id' : 'r.client_id')
-                ->where('r.company_id', $company)->orderBy('r.id')->get(['r.*', 'x.name']);
+            $query = DB::table($module.' as r')->join($contracts ? 'suppliers as x' : 'clients as x', 'x.id', $contracts ? 'r.supplier_id' : 'r.client_id')
+                ->where('r.company_id', $company)->orderBy('r.id');
 
-            return [$mapping, $rows->map(fn ($row) => (array) $row)];
+            return [$mapping, $this->records($query, $mapping, ['name' => 'x.name'])];
         }
         if ($module === 'controls') {
             $mapping = ['code' => 'Código', 'name' => 'Control', 'service' => 'Servicio', 'framework' => 'Marco',
-                'edition' => 'Edición', 'applicable' => 'Aplicable', 'justification' => 'Justificación', 'review_on' => 'Revisión'];
-            $rows = DB::table('control_decisions as d')->join('control_scopes as s', 's.id', 'd.scope_id')
-                ->join('controls as c', 'c.id', 'd.control_id')->join('control_editions as e', 'e.id', 'd.edition_id')
-                ->where('s.company_id', $company)->whereIn('d.id', $this->visibleDecisions($user, $company))->orderBy('d.id')
-                ->get(['c.code', 'c.name', 's.service', 'e.framework', 'e.edition', 'd.applicable', 'd.justification', 'd.review_on']);
+                'edition' => 'Edición', 'applicable' => 'Aplicable', 'justification' => 'Justificación', 'review_on' => 'Revisión',
+                'owner_position' => 'Responsable (cargo)'];
+            $rows = collect(Coverage::matrix($user, $company))->flatMap(fn ($row) => $row['cells'])->sortBy('id');
 
-            return [$mapping, $rows->map(fn ($row) => ['applicable' => $row->applicable ? 'Sí' : 'No'] + (array) $row)];
+            return [$mapping, $rows->map(fn ($row) => [
+                'applicable' => $row['applicable'] ? 'Sí' : 'No', 'owner_position' => $row['owner_position_id'] ? $row['owner'] : '',
+            ] + Arr::only($row, array_keys($mapping)))];
         }
         $fields = ['id' => 'ID', 'name' => 'Nombre'] + match ($module) {
-            'assets' => ['owner_id' => 'Propietario', 'custodian_id' => 'Custodio', 'kind' => 'Tipo', 'sensitivity' => 'Sensibilidad', 'criticality' => 'Criticidad'],
-            'risks' => ['owner_id' => 'Responsable', 'threat' => 'Amenaza', 'vulnerability' => 'Vulnerabilidad'],
+            'assets' => ['owner_position' => 'Propietario (cargo)', 'custodian_position' => 'Custodio (cargo)', 'kind' => 'Tipo', 'sensitivity' => 'Sensibilidad', 'criticality' => 'Criticidad'],
+            'risks' => ['owner_position' => 'Propietario (cargo)', 'threat' => 'Amenaza', 'vulnerability' => 'Vulnerabilidad'],
             'incidents' => ['severity' => 'Gravedad', 'status' => 'Estado', 'occurred_at' => 'Fecha UTC', 'measures' => 'Medidas'],
             'audits' => ['starts_on' => 'Inicio', 'ends_on' => 'Término'],
-            'services','processes' => ['owner_id' => 'Responsable'],
+            'services','processes' => ['owner_position' => 'Responsable (cargo)'],
             default => abort(404),
         };
-        $rows = DB::table($module)->where('company_id', $company)->orderBy('id')->get(array_keys($fields));
+        $query = DB::table($module.' as r')->where('r.company_id', $company)->orderBy('r.id');
 
-        return [$fields, $rows->map(fn ($row) => (array) $row)];
+        return [$fields, $this->records($query, $fields)];
+    }
+
+    /** Selecciona únicamente columnas públicas. Una responsabilidad pendiente deja la celda vacía. */
+    private function records(Builder $query, array $mapping, array $overrides = []): Collection
+    {
+        $columns = [];
+        foreach (array_keys($mapping) as $field) {
+            if (in_array($field, ['owner_position', 'custodian_position'], true)) {
+                $query->leftJoin("positions as $field", "$field.id", "r.{$field}_id");
+                $columns[] = "$field.name as $field";
+            } else {
+                $columns[] = $overrides[$field] ?? 'r.'.$field;
+            }
+        }
+
+        return $query->get($columns)->map(fn ($row) => (array) $row);
     }
 
     private function visibleDecisions(User $user, int $company): array
@@ -109,7 +127,9 @@ final class ExportQuery
 
     private function actions(User $user, int $company): iterable
     {
-        $actions = DB::table('actions')->where('company_id', $company)->orderBy('id')->get();
+        $actions = DB::table('actions as a')->leftJoin('positions as p', 'p.id', 'a.owner_position_id')
+            ->where('a.company_id', $company)->orderBy('a.id')
+            ->get(['a.id', 'a.name', 'a.corporate_code', 'a.progress', 'a.due_on', 'p.name as owner_position']);
         $codes = DB::table('exchange_local_codes')->whereIn('action_id', $actions->pluck('id'))->orderBy('code')->get()->groupBy('action_id');
         $origins = DB::table('action_origins')->whereIn('action_id', $actions->pluck('id'))->orderBy('origin_type')->orderBy('origin_id')->get()->groupBy('action_id');
         foreach ($actions as $action) {

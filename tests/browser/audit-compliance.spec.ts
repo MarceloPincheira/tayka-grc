@@ -1,3 +1,4 @@
+import { assignEvidenceHolder } from './assignEvidenceHolder'
 import {expect,test} from '@playwright/test'
 import {randomUUID} from 'node:crypto'
 import {loginOfficer} from './auth'
@@ -27,6 +28,7 @@ test('recorre la SoA y la matriz legal con teclado y pausa y reanuda una serie d
     await page.getByLabel('País').fill('CL')
     await button('Guardar empresa').click()
     await expect(page.getByText(company,{exact:true})).toBeVisible()
+    await assignEvidenceHolder(page,company)
     await page.goto('/controles')
     await checkWidth()
     await button('Marcos y alcances').click()
@@ -50,6 +52,7 @@ test('recorre la SoA y la matriz legal con teclado y pausa y reanuda una serie d
     await button('Registrar aplicabilidad').click()
     await field('scope_id').selectOption({label:company+' · Portal · '+today+' al 2099-12-31'})
     await field('edition_id').selectOption({label:code+' · Registro de sesiones · 8.1'})
+    await field('owner_position_id').selectOption({label:'OSI'})
     await field('review_on').fill('2099-11-15')
     await field('justification').fill('Conservar registros de sesión')
     await save('Guardar decisión')
@@ -73,7 +76,7 @@ test('recorre la SoA y la matriz legal con teclado y pausa y reanuda una serie d
     await dialog.getByRole('link',{name:'Solicitar evidencia'}).click()
     await expect(dialog.locator('input[type=checkbox]:checked')).toHaveCount(1)
     await field('title').fill(title)
-    await field('owner_id').selectOption({index:1})
+    await field('owner_position_id').selectOption({label:'OSI'})
     for (const name of ['period_from','period_until','due_on']) await field(name).fill(today)
     await field('interval_days').fill('7')
     await save('Crear solicitud')

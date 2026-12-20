@@ -1,0 +1,40 @@
+# Continuidad de las responsabilidades
+
+El registro conserva el cargo y la empresa del recurso. Si cambia el titular del cargo de OSI en una filial, los activos y controles de esa filial siguen bajo responsabilidad del OSI. Las firmas, revisiones, votos, actuaciones en bitácora y contactos de un turno conservan la identidad de la persona que intervino.
+
+## Asignar o sustituir a un titular
+
+1. En **Organización → Asignaciones** registra los catálogos de área, cargo y función que falten. Un mismo cargo puede utilizarse en varias empresas.
+2. En **Asignar titular** elige empresa, área, cargo, función, persona y vigencia. Para un relevo selecciona la sustitución desde el historial y confirma la fecha de inicio en UTC. El inicio cuenta y el instante de término queda fuera de la asignación.
+3. Revisa **Organización → Reasignación**. El oficial puede ver los cargos en uso sin titular vigente, agrupados por empresa. Para la RACI de clientes y proveedores se comprueba el ámbito corporativo. La misma vista identifica responsabilidades anteriores que requieren revisión.
+4. Revisa los permisos de ambas cuentas. La asignación mantiene las responsabilidades institucionales y las concesiones de acceso se controlan por separado. Si el cargo tiene varios titulares, comprueba que todos deban recibir los pendientes.
+
+## Qué se asigna
+
+| Área | Regla |
+| --- | --- |
+| Inventario | El activo tiene cargo propietario y cargo custodio. Servicios, procesos y contratos tienen cargo responsable. |
+| Controles | La SoA, las evaluaciones y la matriz legal seleccionan cargos. Se permite registrar una vacante con una advertencia. |
+| Evidencias | Se requiere al menos un titular con cuenta habilitada en cada empresa al iniciar o reanudar una serie. El acceso derivado del cargo se comprueba en cada operación. El proceso `cumplimiento:procesar` avisa a los nuevos titulares de las solicitudes pendientes. Revisa y reanuda las series pausadas. |
+| Riesgos y acciones | El propietario y el responsable se identifican por cargo. Las evaluaciones y avances conservan el autor. |
+| Terceros | La asignación de preguntas comprueba empresa, área, cargo y permisos. Los compromisos y la biblioteca conservan el cargo. |
+| RACI | Las funciones de ejecutar, responder por el resultado, consultar e informar se asignan por cargo. Al modificar el reparto queda una versión anterior. |
+| Excel | Se utiliza el nombre de catálogo, según las [reglas de intercambio](intercambio.md). |
+
+## Transición
+
+Las claves anteriores de persona y cuenta se conservan separadas. Un mismo número en dos catálogos no indica relación. El oficial debe confirmar los registros pendientes en el módulo de origen. Para una decisión anterior vigente, incluso si se excluyó el control, puede completar el cargo desde Aplicabilidad. Una solicitud de evidencia anterior sin cargo conserva el destinatario original hasta que un gestor le asigne un cargo. Esta acción se audita. Los hechos históricos y los documentos aprobados se conservan.
+
+Las plantillas con identificadores de usuario quedan archivadas. Deben crearse nuevas plantillas con columnas de cargo. Consulta las restricciones de reversión en la guía de intercambio. Si se requiere volver a una versión previa, las migraciones bloquean la eliminación de referencias a cargos ya utilizadas.
+
+## Evidencia de control
+
+Esta revisión local complementa la [matriz de seguridad](auditoria/seguridad.md).
+
+| Riesgo y referencias | Prueba y límite |
+| --- | --- |
+| Acceso residual o de otra filial. OWASP A01, MITRE ATT&CK T1078 y CIS 6 | [Continuidad](../tests/Feature/Identity/ContinuityTest.php), [inventario](../tests/Feature/InventoryAccessTest.php), [cumplimiento](../tests/Feature/Compliance) y [avisos](../tests/Feature/NoticeVisibilityTest.php) comprueban vigencia, aislamiento y acceso tras el relevo. Revisar las concesiones personales independientes. |
+| Cambio indebido de titular. MITRE ATT&CK T1098, OWASP A01 y A09, CIS 6 y 8 | Las pruebas de identidad y de cumplimiento verifican denegaciones y bitácora. Revisar asignaciones múltiples y pendientes corporativos antes de la puesta en servicio. |
+| Sustitución de identificadores. OWASP A08 y CIS 16 | [Intercambio](../tests/Feature/Exchange/ExchangeTest.php) y [RACI](../tests/Feature/Identity/OrganizationTest.php) comprueban contratos y validaciones. Revisar plantillas externas antes de reutilizarlas. |
+
+Quedan fuera de estas pruebas locales el directorio corporativo, la entrega externa de alertas y la revisión organizativa de los titulares reales.

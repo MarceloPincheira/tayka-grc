@@ -4,6 +4,7 @@ import { X } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
 import TaskForm from './TaskForm.vue'
+import PositionField from '../../Design/PositionField.vue'
 import Choices from './Choices.vue'
 import SourceFields from './SourceFields.vue'
 import { modules, scoped, type Module, type Option, type Options } from './models'
@@ -20,20 +21,16 @@ const labels = { risks: 'Escenario', actions: 'Acción de tratamiento', incident
             <h2 class="ds-title">Registrar {{ modules[resource].singular }}</h2>
             <TButton size="sm" variant="ghost" aria-label="Cerrar formulario" @click="$emit('close')"><template #icon><X /></template></TButton>
         </div>
-        <TaskForm :action="modules[resource].url" :submit="'Registrar ' + modules[resource].singular" @saved="$emit('close')">
+        <TaskForm :action="modules[resource].url" :submit="'Registrar ' + modules[resource].singular"
+            :disabled="(resource === 'risks' || resource === 'actions') && !options.positions?.length" @saved="$emit('close')">
             <TField name="name" v-model="name" :label="labels[resource]" maxlength="255" required />
             <label class="grid gap-1.5 font-medium">Empresa
                 <select v-model="company" name="company_id" class="ds-input min-w-0" required>
                     <option v-for="c in companies" :key="c.id" :value="c.id">{{ c.name }}</option>
                 </select>
             </label>
-            <label v-if="resource === 'risks' || resource === 'actions'" class="grid gap-1.5 font-medium">
-                {{ resource === 'risks' ? 'Propietario' : 'Responsable' }}
-                <select class="ds-input min-w-0" required name="owner_id">
-                    <option value="">Selecciona una persona</option>
-                    <option v-for="o in options.users" :value="o.id" :key="o.id">{{ o.name }} · #{{ o.id }}</option>
-                </select>
-            </label>
+            <PositionField v-if="resource === 'risks' || resource === 'actions'" :positions="options.positions ?? []" :staffed="options.staffed ?? {}"
+                :company-id="company" :label="resource === 'risks' ? 'Propietario (cargo)' : 'Responsable (cargo)'" />
             <template v-if="resource === 'risks'">
                 <label class="grid gap-1.5 font-medium">Activo
                     <select class="ds-input min-w-0" name="asset_id" required :key="company">
