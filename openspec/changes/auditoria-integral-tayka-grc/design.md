@@ -15,6 +15,9 @@ Validar decisiones de autorización con operaciones observables, datos sintétic
 - Agrupar lecturas por permiso y registro en consultas del dominio en vez de ampliar el alcance con una caché compartida. Medir consultas, percentiles locales y efectos de reintentos concurrentes sin inferir capacidad productiva.
 - Usar componentes de la guía y HTML semántico, con comprobación de foco, desbordamiento y errores en Playwright. Las capturas por sí solas no demuestran acceso con teclado.
 
+- Presentar primero los datos del trabajo actual. Diferir formularios y filtros extensos hasta que se soliciten, indicando el contexto aplicado y el siguiente paso si faltan datos. Conservar la visibilidad por perfil y las rutas a registros concretos.
+- Repetir la revisión con una cuenta de oficial y datos sintéticos en una instalación desechable. Separar las comprobaciones automáticas de la inspección visual y las pruebas con personas.
+
 ## Risks / Trade-offs
 
 - Programaciones antiguas sin propietario verificable → conservarlas y exigir intervención autorizada para su reactivación.
