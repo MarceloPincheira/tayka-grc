@@ -19,5 +19,9 @@ cmp -s composer.lock "$snapshot/composer.lock" || {
     exit 1
 }
 echo 'Ejecutando Larastan en el contenedor web sobre los archivos del commit…'
-docker compose run --rm --no-deps -T -v "$snapshot:/app" -v "$PWD/vendor:/app/vendor:ro" web \
+# Los manifiestos generados por Laravel quedan en el sistema de archivos privado
+# del contenedor. La instantánea de Git y vendor permanecen independientes.
+docker compose run --rm --no-deps -T \
+    -e APP_PACKAGES_CACHE=/tmp/tayka-packages.php -e APP_SERVICES_CACHE=/tmp/tayka-services.php \
+    -v "$snapshot:/app" -v "$PWD/vendor:/app/vendor:ro" web \
     vendor/bin/phpstan analyse --configuration=phpstan.neon.dist --memory-limit=1G --no-progress --no-ansi

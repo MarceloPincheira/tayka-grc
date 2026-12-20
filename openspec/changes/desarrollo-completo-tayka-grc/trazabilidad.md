@@ -4,12 +4,12 @@ El [alcance funcional](../../../GRC-alcance-funcional.md) identifica las 28 func
 
 ## Verificación local
 
-El 20 de diciembre de 2026 pasaron **83 pruebas de funcionalidad con 1.978 aserciones** en el contenedor web, con PostgreSQL de pruebas aislado. Las 20 pruebas de cumplimiento e integración incluyeron 894 aserciones. Las pruebas de archivos usan almacenamiento privado de prueba. La conexión al proveedor de producción y la restauración conjunta siguen pendientes de las decisiones de operación.
+El 20 de diciembre de 2026 se ejecutó `sh bin/verify` sobre el código de `92fced7` con los manifiestos del hook en el directorio temporal del contenedor. Pasaron **128 pruebas PHP con 3.359 aserciones**, **27 pruebas de interfaz con Vitest** y **50 recorridos Playwright entre escritorio y móvil**. También pasaron Larastan, Pint sobre 148 archivos, la comprobación de TypeScript, la compilación y la prueba del TAR de fuentes. La base PostgreSQL de las pruebas está separada de la instalación local. La comprobación de trazabilidad verifica los enlaces, las tareas y el orden de las 28 funciones. El recorrido integrado también comprueba la clasificación de criticidad con un umbral explícito, sin imponer un corte único a todas las empresas. Las pruebas de archivos usan almacenamiento privado de prueba. Se verificó la [restauración conjunta](../../../bin/verify-recovery) de dos versiones cifradas, una cuenta y una entrega pendiente en un proyecto Compose efímero. Siguen pendientes las comprobaciones con el proveedor elegido.
 
-Para reproducir el recorrido, seguir las [comprobaciones locales](../../../README.md#comprobaciones-locales). La ejecución que sustenta esta revisión utilizó una base de pruebas ya creada y un directorio de archivos de prueba separado.
+Para reproducir el recorrido, seguir las [comprobaciones locales](../../../README.md#comprobaciones-locales). La ejecución utilizó PostgreSQL en una base de prueba separada, con almacenamiento privado de prueba.
 
 ```sh
-docker compose exec -T -e TEST_TOKEN=compliance -e DB_DATABASE=tayka_test_compliance web vendor/bin/pest tests/Feature
+docker compose exec -T web vendor/bin/pest --colors=never
 ```
 
 El [recorrido integrado](../../../tests/Feature/Compliance/IntegratedTest.php) registra el mismo control en Chile y México, presenta y aprueba evidencia por filial, evalúa un riesgo y vincula su tratamiento. Cuando vence el respaldo mexicano, Chile conserva su verificación, el grupo mantiene el 100 % de implementación y el panel conserva el residual de 15 y su fecha. Una cuenta limitada a Chile conserva el denominador de dos empresas y solo accede a su detalle. La prueba también comprueba el vencimiento del permiso.
@@ -53,14 +53,14 @@ El [recorrido integrado](../../../tests/Feature/Compliance/IntegratedTest.php) r
 | --- | --- | --- |
 | [Integridad y operación](specs/integridad-operacion/spec.md) | 3.1–3.6 | [Reversión si falla la bitácora, avisos después de confirmar la transacción, reintento, Horizon y control de concurrencia][operacion]. [Carga interrumpida, conciliación de huérfanos, cifrado y alteración de contenido][cumplimiento]. [Revalidación antes de descargar Excel][excel]. |
 | [Comité y suplencias](specs/comite-suplencias/spec.md) | 8.1–8.7 | [Agenda, votaciones, firmas de acta, enmiendas y delegaciones][comite]. [Privilegios del oficial][permisos] y [excepciones][riesgos]. El cómputo del voto del candidato integrante sigue aplazado. Se prueba que el sistema mantiene el caso pendiente. |
-| [Comunicaciones y búsqueda](specs/comunicaciones-busqueda/spec.md) | 9.1–9.5 | [Bandeja individual y reintentos][operacion]. [Historial de chat, notas privadas, enlace de Slack, recordatorio y búsqueda autorizada][espacio]. La prueba de enlaces no contacta con un espacio de trabajo externo. |
+| [Comunicaciones y búsqueda](specs/comunicaciones-busqueda/spec.md) | 9.1–9.5 | [Bandeja individual y reintentos][operacion]. [Vigencia de los avisos y revocación](../../../tests/Feature/NoticeVisibilityTest.php). [Historial de chat, notas privadas, enlace de Slack, recordatorio y búsqueda autorizada][espacio]. La prueba de enlaces no contacta con un espacio de trabajo externo. |
 | [Intercambio Excel](specs/intercambio-excel/spec.md) | 11.1–11.6 | [Mapeo, agrupación y vínculos, coincidencias débiles, correcciones, carga parcial, actualización incremental y reversión protegida][excel]. |
 | [Seguridad de la aplicación](specs/seguridad-aplicacion/spec.md) | 14.1–14.6 | La [matriz de validación](seguridad-validacion.md) distingue las comprobaciones de OWASP, ATT&CK y CIS, sus evidencias y los riesgos pendientes. El catálogo de salvaguardas de la función 07 se gestiona por separado. |
 
 ## Alcance de la revisión
 
-- Los recorridos de [autenticación](../../../tests/browser/login.spec.ts), [cumplimiento][navegador-cumplimiento] y [espacio de trabajo](../../../tests/browser/workspace.spec.ts) se ejecutan sobre una red aislada. Las pruebas de la guía visual `/diseno` solo ejercitan sus ejemplos.
-- Las tareas 13.1–13.5 requieren confirmar parámetros operativos, probar el despliegue, la restauración conjunta de PostgreSQL y objetos y la recuperación tras un fallo. Los resultados locales de aplicación no acreditan esas pruebas sobre infraestructura de destino.
+- Los recorridos de [autenticación](../../../tests/browser/login.spec.ts), [cumplimiento][navegador-cumplimiento], [riesgos y diligencia](../../../tests/browser/risk.spec.ts), [Excel](../../../tests/browser/exchange.spec.ts) y [espacio de trabajo](../../../tests/browser/workspace.spec.ts) se ejecutan sobre una red aislada. Las pruebas de la guía visual `/diseno` solo ejercitan sus ejemplos.
+- El ensayo local cubre una restauración aislada y el reintento de la entrega. Siguen pendientes los objetivos de operación, el despliegue y la recuperación sobre la infraestructura elegida. Los resultados locales de aplicación no acreditan esas pruebas sobre infraestructura de destino.
 - La integración futura con IA y MCP queda fuera de las funciones 01–28 según el alcance acordado.
 
 [org]: specs/organizacion-accesos/spec.md
