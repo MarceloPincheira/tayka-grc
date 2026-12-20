@@ -3,14 +3,33 @@
 namespace App\Diligence;
 
 use App\Compliance\DocumentPolicy;
+use App\Identity\Position;
 use App\Models\User;
+use App\Risk\RiskQuery;
 use App\Workspace\Scope;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 final class DiligenceQuery
 {
+    /** Se comprueban los permisos una vez por titular antes de agrupar los cargos visibles. */
+    private function positions(Questionnaire $item, bool $forQuestion): Collection
+    {
+        $assignments = Position::current()->where('a.company_id', $item->company_id);
+        $people = Position::eligibleUsers()->with('roles')
+            ->whereIn('person_id', (clone $assignments)->select('a.person_id'))->get()
+            ->filter(fn (User $user) => $item->canReceive($user, $forQuestion))->pluck('person_id');
+        $choices = $assignments->whereIn('a.person_id', $people)->join('positions as c', 'c.id', 'a.position_id')
+            ->distinct()->select('c.id', 'c.name');
+        if ($forQuestion) {
+            $choices->join('areas as s', 's.id', 'a.area_id')->addSelect('a.area_id', 's.name as area')->orderBy('s.name');
+        }
+
+        return $choices->orderBy('c.name')->get();
+    }
+
     public function page(User $user, ?int $id): array
     {
         $companies = Scope::companies($user, 'diligence');
@@ -29,16 +48,15 @@ final class DiligenceQuery
         }
         $manage = $item->accessible($user, 'manage');
         $answers = Answer::where('questionnaire_id', $id)->orderBy('id')->get();
+        $ownerNames = Position::options($answers->pluck('owner_position_id')->filter()->unique()->all())->pluck('name', 'id');
         $options = $manage || $item->accessible($user, 'update');
         $library = DB::table('diligence_library as l')->join('diligence_answers as a', 'a.id', 'l.answer_id')
             ->join('diligence_questionnaires as q', 'q.id', 'a.questionnaire_id')
+            ->leftJoin('positions as p', 'p.id', 'l.owner_position_id')
             ->where(fn ($q) => $q->where('q.company_id', $item->company_id)->orWhere('l.scope', 'corporativo'))
             ->where('q.direction', $item->direction)->whereIn('a.question', $answers->pluck('question'))
-            ->orderByDesc('l.id')->get(['l.id', 'l.answer_id', 'l.scope', 'l.invalidated_at', 'a.question', 'a.answer', 'a.versions', 'a.controls', 'q.company_id']);
+            ->orderByDesc('l.id')->get(['l.id', 'l.answer_id', 'l.scope', 'l.invalidated_at', 'p.name as owner', 'a.question', 'a.answer', 'a.versions', 'a.controls', 'q.company_id']);
         $suggestions = $library->filter(fn ($row) => ! $row->invalidated_at && ! Backing::expired(json_decode($row->versions, true)));
-        $assigned = DB::table('assignments as a')->join('users as u', 'u.person_id', 'a.person_id')->join('areas as s', 's.id', 'a.area_id')
-            ->where('a.company_id', $item->company_id)->where('a.starts_at', '<=', now())->where(fn ($q) => $q->whereNull('a.ends_at')->orWhere('a.ends_at', '>', now()))
-            ->where('u.active', true)->get(['a.area_id', 's.name as area', 'u.id', 'u.name']);
         $available = $options ? Backing::versions($user, $item->company_id) : [];
         $controls = DB::table('controls')->get(['id', 'name'])->filter(fn ($c) => $user->allows('view', 'control', $c->id, $item->company_id))->values();
         $controlIds = $controls->pluck('id')->all();
@@ -46,10 +64,11 @@ final class DiligenceQuery
         $visibleFiles = fn (array $ids) => array_values(array_filter($ids, fn ($id) => isset($readable[$id])));
         $visibleControls = fn (array $ids) => array_values(array_intersect($ids, $controlIds));
         $previous = $visible->has($item->previous_id) ? Answer::where('questionnaire_id', $item->previous_id)->pluck('question', 'id') : collect();
-        $items = $answers->map(function (Answer $a) use ($item, $user, $manage, $suggestions, $library, $available, $previous, $visibleFiles, $visibleControls) {
-            $actions = DB::table('action_origins as o')->join('actions as t', 't.id', 'o.action_id')
-                ->join('action_commitments as c', 't.id', 'c.action_id')->where(['o.origin_type' => 'answer', 'o.origin_id' => $a->id, 'c.recipient' => $item->recipient])
-                ->get(['t.id', 't.name', 't.progress', 't.due_on', 'c.due_on as external_due'])->filter(fn ($task) => $user->allows('view', 'actions', $task->id, $item->company_id))->values();
+        $items = $answers->map(function (Answer $a) use ($item, $user, $manage, $suggestions, $library, $available, $previous, $visibleFiles, $visibleControls, $ownerNames) {
+            $actions = RiskQuery::actions()->join('action_origins as o', 'actions.id', 'o.action_id')
+                ->join('action_commitments as c', 'actions.id', 'c.action_id')
+                ->where(['o.origin_type' => 'answer', 'o.origin_id' => $a->id, 'c.recipient' => $item->recipient, 'actions.company_id' => $item->company_id])
+                ->addSelect('c.due_on as external_due')->get()->filter(fn ($task) => $user->allows('view', 'actions', $task->id, $item->company_id))->values();
             $versions = $visibleFiles($a->versions);
             $stale = Backing::expired($versions);
             $replacements = [];
@@ -67,14 +86,16 @@ final class DiligenceQuery
                     'versions' => $s->company_id === $item->company_id ? array_values(array_intersect(json_decode($s->versions, true), array_column($available, 'id'))) : [],
                     'controls' => $s->company_id === $item->company_id ? $visibleControls(json_decode($s->controls, true)) : []])->values();
 
-            return $a->except(['previous_id', 'versions', 'controls']) + [
+            $published = $library->where('answer_id', $a->id);
+
+            return $a->only(['id', 'code', 'question', 'comparison', 'answer', 'metric', 'value', 'answered_at', 'owner_position_id', 'due_on']) + [
                 'versions' => $versions, 'controls' => $visibleControls($a->controls),
-                'owner' => $a->owner_id ? User::whereKey($a->owner_id)->value('name') : null,
+                'owner' => $ownerNames->get($a->owner_position_id) ?? ($a->owner_id ? 'Cargo pendiente' : null),
                 'area' => $a->area_id ? DB::table('areas')->where('id', $a->area_id)->value('name') : null,
                 'editable' => ! $item->reviewed_at && ($manage || $item->canAnswer($user, $a)),
                 'suggestions' => $choices, 'stale' => $stale, 'actions' => $actions,
                 'previous_question' => $previous->get($a->previous_id),
-                'published' => $library->where('answer_id', $a->id)->pluck('scope')->values(), 'replacements' => $replacements,
+                'published' => $published->pluck('scope')->values(), 'libraryOwners' => $published->pluck('owner', 'scope'), 'replacements' => $replacements,
             ];
         });
         $profiles = $officer ? DB::table('diligence_profiles')->where(['company_id' => $item->company_id, 'recipient' => $item->recipient])->latest('id')->get()
@@ -102,15 +123,21 @@ final class DiligenceQuery
             ->whereIn('l.version_id', $answers->pluck('versions')->flatten())->orderByDesc('l.id')
             ->get(['p.recipient', 'p.sent_at', 'p.questionnaire_id', 'l.version_id', 'l.package_id']) : [];
 
+        $canCreateAction = $manage && $user->allows('manage', 'actions', null, $item->company_id);
+
         return $page + [
             'answers' => $items, 'manage' => $manage, 'clarification' => $item->clarification,
             'discrepancies' => $officer ? PrepareQuestionnaire::discrepancies($item) : [],
-            'users' => $manage ? Scope::actors() : [], 'assignments' => $manage ? $assigned : [],
+            'users' => $officer && $item->reviewed_at ? Scope::actors() : [],
+            'assignments' => $manage && ! $item->reviewed_at ? $this->positions($item, true) : [],
+            'libraryPositions' => $officer && $item->reviewed_at ? $this->positions($item, false) : [],
+            'positions' => $manage ? Position::options() : [],
+            'staffed' => $manage ? Position::staffed([$item->company_id]) : [],
             'controls' => $options ? $controls : [],
             'versions' => $available,
             'actions' => $manage ? DB::table('actions')->where('company_id', $item->company_id)->get(['id', 'name'])
                 ->filter(fn ($task) => $user->allows('manage', 'actions', $task->id, $item->company_id))->values() : [],
-            'canCreateAction' => $user->allows('manage', 'actions', null, $item->company_id),
+            'canCreateAction' => $canCreateAction,
             'profiles' => $profiles, 'packages' => $packages, 'alerts' => $alerts,
         ];
     }

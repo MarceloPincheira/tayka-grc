@@ -3,8 +3,8 @@
 namespace App\Exchange;
 
 use App\Compliance\BenchmarkData;
-use App\Compliance\Participants;
 use App\Compliance\RecordBenchmark;
+use App\Identity\Position;
 use App\Models\User;
 use App\Support\Audit;
 use App\Workspace\Scope;
@@ -32,7 +32,8 @@ final class ExchangeController
         $batch = $request->filled('batch') ? $this->policy->batch($user, $request->integer('batch')) : null;
         $company = $batch->company_id ?? ($request->integer('company') ?: $companies->first()?->id);
         $modules = [];
-        $templates = [];
+        $templates = collect();
+        $archivedTemplates = false;
         $batches = [];
         $canImport = false;
         $canBenchmark = false;
@@ -44,13 +45,16 @@ final class ExchangeController
                 }
             }
             if (isset($modules['actions'])) {
-                $templates = DB::table('exchange_templates')->where('company_id', $company)->latest('id')->get(['id', 'name', 'columns'])
+                $all = DB::table('exchange_templates')->where('company_id', $company)->latest('id')->get(['id', 'name', 'columns'])
                     ->map(fn ($row) => ['id' => $row->id, 'name' => $row->name, 'columns' => json_decode($row->columns, true, 512, JSON_THROW_ON_ERROR)]);
+                $templates = $all->filter(fn ($item) => TemplateData::compatible($item['columns']))->values();
+                $archivedTemplates = $templates->count() !== $all->count();
             }
             $canImport = $this->policy->permits($user, $company, 'actions', true);
             $canBenchmark = $this->policy->permits($user, $company, 'benchmarks', true);
             if ($canImport) {
-                $batches = Batch::where(['user_id' => $user->id, 'company_id' => $company])->latest('id')->get(['id', 'template_id', 'created_at', 'reverted_at']);
+                $batches = Batch::where(['user_id' => $user->id, 'company_id' => $company])->whereIn('template_id', $templates->pluck('id'))
+                    ->latest('id')->get(['id', 'template_id', 'created_at', 'reverted_at']);
             }
         }
         $preview = null;
@@ -60,8 +64,10 @@ final class ExchangeController
             Audit::record('exchange.preview', 'exchange_batches', $batch->id);
         }
 
-        return Inertia::render('Exchange/Index', compact('companies', 'company', 'modules', 'templates', 'canImport', 'canBenchmark', 'batches', 'preview') +
-            ['fields' => TemplateData::FIELDS, 'owners' => $canImport ? Participants::eligible()->orderBy('name')->get(['id', 'name'])->map(fn (User $owner) => $owner->only('id', 'name')) : []]);
+        return Inertia::render('Exchange/Index', compact('companies', 'company', 'modules', 'templates', 'archivedTemplates', 'canImport', 'canBenchmark', 'batches', 'preview') + [
+            'fields' => TemplateData::FIELDS, 'positions' => $canImport ? Position::options() : [],
+            'staffed' => $canImport ? Position::staffed([$company]) : [],
+        ]);
     }
 
     public function template(Request $request, int $company): RedirectResponse

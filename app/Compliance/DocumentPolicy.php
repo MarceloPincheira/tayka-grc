@@ -168,7 +168,7 @@ final class DocumentPolicy
 
         return [
             'readings' => $readings, 'versions' => $versions, 'pending' => $pending, 'history' => $history, 'readers' => $readers,
-            'areas' => $manage ? DB::table('areas')->get() : [], 'positions' => $manage ? DB::table('positions')->get() : [],
+            'areas' => $manage ? DB::table('areas')->get() : [],
             'people' => $managed->isNotEmpty() ? $people->get(['p.id', 'p.name']) : [],
         ];
     }

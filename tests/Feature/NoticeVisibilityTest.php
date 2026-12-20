@@ -97,13 +97,13 @@ it('retira la invitación al reasignar una pregunta aunque permanezca el acceso 
     ]);
     $due = today()->addDay()->toDateString();
     $question = DB::table('diligence_answers')->insertGetId(['questionnaire_id' => $questionnaire, 'code' => 'A1', 'area_id' => $area,
-        'question' => '¿Existe un control?', 'comparison' => 'nueva', 'owner_id' => $actor->id, 'due_on' => $due]);
+        'question' => '¿Existe un control?', 'comparison' => 'nueva', 'owner_position_id' => DB::table('positions')->sole()->id, 'due_on' => $due]);
     Inbox::send($actor->id, "pregunta.$question.$actor->id.$due", 'Pregunta A1 asignada', "/terceros?id=$questionnaire");
     $this->get('/bandeja')->assertInertia(fn (Page $p) => $p->has('messages.data', 1));
     $this->travel(2)->hours();
     $this->get('/')->assertInertia(fn (Page $p) => $p->has('inbox', 0)->where('auth.unread', 0));
     $this->travelBack();
-    DB::table('diligence_answers')->update(['owner_id' => User::factory()->create()->id]);
+    DB::table('diligence_answers')->update(['owner_position_id' => DB::table('positions')->insertGetId(['name' => 'Otro cargo'])]);
     $this->get('/bandeja')->assertInertia(fn (Page $p) => $p->has('messages.data', 0));
 });
 

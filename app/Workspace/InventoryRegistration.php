@@ -2,6 +2,7 @@
 
 namespace App\Workspace;
 
+use App\Identity\Position;
 use App\Models\User;
 use App\Support\Audit;
 use Illuminate\Support\Facades\DB;
@@ -14,8 +15,10 @@ final class InventoryRegistration
         DB::transaction(function () use ($actor, $item) {
             abort_unless($actor->allows('manage', 'inventory', null, $item->company_id), 403);
             $data = $item->recordFields();
-            $owners = array_unique(array_filter([$item->owner_id, $item->custodian_id]));
-            InventoryPolicy::owners($owners);
+            $positions = array_intersect_key($data, InventoryPolicy::positionFields($item->type));
+            foreach ($positions as $field => $position) {
+                Position::require($position, $field);
+            }
 
             if ($item->document_version_id) {
                 InventoryPolicy::requireVersion($actor, (int) $item->company_id, $item->document_version_id);
@@ -31,6 +34,7 @@ final class InventoryRegistration
             $id = DB::table($item->type)->insertGetId($data + ['created_at' => now(), 'updated_at' => now()]);
             Audit::record('inventory.created', $item->type, $id, [
                 'company_id' => $item->company_id, 'fields' => array_keys($data),
+                ...$positions,
             ]);
         });
     }
@@ -39,15 +43,18 @@ final class InventoryRegistration
     {
         DB::transaction(function () use ($actor, $type, $id, $data) {
             $record = InventoryPolicy::editable($actor, $type, $id);
-            if ($data->field !== 'owner_id' && ! ($type === 'assets' && $data->field === 'custodian_id')) {
-                throw ValidationException::withMessages(['field' => 'Solo los activos tienen custodio.']);
+            $legacy = InventoryPolicy::positionFields($type)[$data->field] ?? null;
+            if ($legacy === null) {
+                throw ValidationException::withMessages(['field' => 'La responsabilidad indicada no corresponde a esta ficha.']);
             }
             if ($record->{$data->field} !== $data->previous_id || $data->previous_id === $data->new_id) {
-                throw ValidationException::withMessages(['previous_id' => 'El responsable cambió. Comprueba la ficha y elige otra cuenta.']);
+                throw ValidationException::withMessages(['previous_id' => 'La responsabilidad cambió. Revisa la ficha antes de volver a intentarlo.']);
             }
-            InventoryPolicy::owners([$data->new_id], 'new_id');
-            DB::table($type)->where('id', $id)->update([$data->field => $data->new_id, 'updated_at' => now()]);
-            Audit::record('inventory.reassigned', $type, $id, $data->toArray() + ['company_id' => $record->company_id]);
+            Position::require($data->new_id, 'new_id');
+            DB::table($type)->where('id', $id)->update([$data->field => $data->new_id, $legacy => null, 'updated_at' => now()]);
+            Audit::record('inventory.reassigned', $type, $id, $data->toArray() + [
+                'company_id' => $record->company_id, 'legacy_assignment_removed' => $record->{$legacy} !== null,
+            ]);
         });
     }
 

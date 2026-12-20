@@ -3,7 +3,6 @@
 namespace App\Workspace;
 
 use App\Compliance\DocumentPolicy;
-use App\Compliance\Participants;
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Validation\ValidationException;
@@ -11,6 +10,16 @@ use Illuminate\Validation\ValidationException;
 final class InventoryPolicy
 {
     public const OWNED = ['assets', 'services', 'processes', 'contracts'];
+
+    /** Campos del cargo y su referencia personal anterior, que se retira al reasignar. */
+    public static function positionFields(string $type): array
+    {
+        if (! in_array($type, self::OWNED, true)) {
+            return [];
+        }
+
+        return ['owner_position_id' => 'owner_id'] + ($type === 'assets' ? ['custodian_position_id' => 'custodian_id'] : []);
+    }
 
     public static function editable(User $actor, string $type, int $id): object
     {
@@ -22,14 +31,6 @@ final class InventoryPolicy
         }
 
         return $row;
-    }
-
-    public static function owners(array $ids, string $field = 'owner_id'): void
-    {
-        Participants::require($ids, $field);
-        if ($ids && User::role('arranque')->whereKey($ids)->exists()) {
-            throw ValidationException::withMessages([$field => 'Selecciona una cuenta interna distinta de la cuenta de arranque.']);
-        }
     }
 
     public static function versions(): Builder

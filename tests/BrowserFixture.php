@@ -62,6 +62,17 @@ foreach ($reader->recoveryCodes() as $index => $recovery) {
     File::put("$directory/reader-$index.json", json_encode(compact('email', 'password', 'recovery'), JSON_THROW_ON_ERROR));
 }
 
+DB::table('areas')->insertOrIgnore(['name' => 'Área de pruebas']);
+DB::table('functions')->insertOrIgnore(['name' => 'Función de pruebas']);
+$holder = User::where('email', 'oficial-15@tayka.invalid')->firstOrFail();
+if (! $holder->person_id) {
+    $holder->forceFill(['person_id' => DB::table('people')->insertGetId(['name' => 'Titular de pruebas'])])->save();
+}
+
+foreach (['OSI', 'CFO', 'CTO'] as $position) {
+    DB::table('positions')->insertOrIgnore(['name' => $position]);
+}
+
 // Referencias sintéticas para probar la paginación sin distribuir las fuentes locales.
 foreach (IsoExamples::codes() as $code) {
     $annex = str_starts_with($code, 'A.');

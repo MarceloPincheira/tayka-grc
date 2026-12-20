@@ -4,6 +4,8 @@ import { Link } from '@inertiajs/vue3'
 import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TProgress from '../../Design/TProgress.vue'
+import PositionField from '../../Design/PositionField.vue'
+import PositionHint from '../../Design/PositionHint.vue'
 import TaskForm from '../Risk/TaskForm.vue'
 import Choices from '../Risk/Choices.vue'
 import { date } from '../Risk/models'
@@ -14,7 +16,8 @@ const url = '/terceros/preguntas/' + props.item.id
 const text = ref(props.item.answer ?? '')
 const suggested = ref<Suggestion>()
 const area = ref<number | ''>('')
-const areas = computed(() => Array.from(new Map(props.page.assignments.map(u => [u.area_id,u.area]))))
+const areas = computed(() => Array.from(new Map(props.page.assignments.map(position => [position.area_id, position.area]))))
+const positions = computed(() => props.page.assignments.filter(position => position.area_id === area.value))
 const action = ref<number | ''>('')
 const useSuggestion = (s: Suggestion) => {
     suggested.value = s
@@ -31,10 +34,14 @@ const useSuggestion = (s: Suggestion) => {
         </div>
         <h2 class="ds-title">{{ item.question }}</h2>
         <p v-if="item.comparison === 'modificada' && item.previous_question" class="text-muted">Pregunta anterior · {{ item.previous_question }}</p>
-        <p v-if="item.owner">{{ item.area }} · {{ item.owner }} · Plazo {{ date(item.due_on) }}</p>
+        <p v-if="item.owner"><span v-if="item.area">{{ item.area }} · </span>Cargo responsable · {{ item.owner }} · Plazo {{ date(item.due_on) }}</p>
         <details v-if="page.manage && !record.reviewed_at">
             <summary class="font-semibold text-brand">Asignar al área y fijar plazo</summary>
-            <p v-if="!areas.length" class="ds-description">Se necesita una asignación organizacional vigente en esta empresa.</p>
+            <PositionHint v-if="!page.positions.length" :positions="page.positions" :staffed="page.staffed" />
+            <div v-else-if="!areas.length" class="ds-description">
+                Se necesita un cargo con un titular vigente en el área y la empresa que pueda consultar y actualizar este cuestionario.
+                <Link v-if="page.officer" class="font-semibold text-brand underline" href="/organizacion?tab=asignaciones">Gestionar asignaciones</Link>
+            </div>
             <TaskForm v-else :action="url + '/asignar'" submit="Asignar y avisar" class="mt-4">
                 <label class="grid gap-1.5 font-medium">Área
                     <select class="ds-input min-w-0" name="area_id" v-model="area" required>
@@ -42,12 +49,7 @@ const useSuggestion = (s: Suggestion) => {
                         <option v-for="[id,name] in areas" :key="id" :value="id">{{ name }}</option>
                     </select>
                 </label>
-                <label class="grid gap-1.5 font-medium">Responsable
-                    <select class="ds-input min-w-0" name="owner_id" required :key="area">
-                        <option value="">Selecciona una persona</option>
-                        <option v-for="o in page.assignments.filter(u => u.area_id === area)" :key="o.id" :value="o.id">{{ o.name }} · #{{ o.id }}</option>
-                    </select>
-                </label>
+                <PositionField v-if="positions.length" :key="area" :positions="positions" :staffed="page.staffed" :company-id="record.company_id" />
                 <label class="grid gap-1.5 font-medium">Plazo<input class="ds-input min-w-0" type="date" name="due_on" required /></label>
             </TaskForm>
         </details>
@@ -85,23 +87,43 @@ const useSuggestion = (s: Suggestion) => {
                 <Choices label="Políticas y evidencias vigentes" name="versions" :options="page.versions" :selected="suggested?.versions ?? item.versions" :key="'v' + suggested?.id" />
             </TaskForm>
         </details>
-        <div v-if="item.published.length" class="text-muted">Biblioteca · {{ item.published.join(', ') }} {{ item.stale.length ? '· Pendiente de revalidación' : '' }}</div>
-        <TaskForm v-if="page.officer && record.reviewed_at && !item.stale.length && item.published.length < 2" compact :action="url + '/biblioteca'" submit="Aprobar para la biblioteca">
-            <label class="flex flex-wrap items-center gap-2 font-medium">Ámbito de reutilización
-                <select class="ds-input" name="scope" required>
+        <div v-for="scope in item.published" :key="scope" class="text-muted">
+            Biblioteca · {{ scope }} · {{ item.libraryOwners[scope] ?? 'Cargo pendiente' }} {{ item.stale.length ? '· Pendiente de revalidación' : '' }}
+            <TaskForm v-if="page.officer && record.reviewed_at && !item.libraryOwners[scope]" :action="url + '/biblioteca'"
+                :disabled="!page.libraryPositions.length" submit="Asignar cargo pendiente" class="mt-3">
+                <input type="hidden" name="scope" :value="scope" />
+                <input type="hidden" name="assign_pending" value="1" />
+                <PositionField v-if="page.libraryPositions.length" label="Cargo responsable de revalidar" :positions="page.libraryPositions"
+                    :staffed="page.staffed" :company-id="record.company_id" />
+                <p v-else class="ds-description">Se necesita un cargo con un titular autorizado para consultar este cuestionario.
+                    <Link class="font-semibold text-brand underline" href="/organizacion?tab=asignaciones">Gestionar asignaciones</Link>
+                </p>
+            </TaskForm>
+        </div>
+        <TaskForm v-if="page.officer && record.reviewed_at && !item.stale.length && item.published.length < 2" :action="url + '/biblioteca'"
+            submit="Aprobar para la biblioteca" :disabled="!page.libraryPositions.length">
+            <label class="grid content-start gap-1.5 font-medium">Ámbito de reutilización
+                <select class="ds-input min-w-0" name="scope" required>
                     <option v-if="!item.published.includes('empresa')" value="empresa">Esta empresa</option>
                     <option v-if="!item.published.includes('corporativo')" value="corporativo">Corporativo</option>
                 </select>
             </label>
+            <PositionField v-if="page.libraryPositions.length" label="Cargo responsable de revalidar" :positions="page.libraryPositions"
+                :staffed="page.staffed" :company-id="record.company_id" :value="item.owner_position_id" />
+            <PositionHint v-else-if="!page.positions.length" :positions="page.positions" :staffed="page.staffed" />
+            <p v-else class="ds-description">
+                Para recibir avisos de revalidación se necesita un cargo con un titular autorizado a consultar este cuestionario.
+                <Link class="font-semibold text-brand underline" href="/organizacion?tab=asignaciones">Gestionar asignaciones</Link>
+            </p>
         </TaskForm>
         <div v-for="task in item.actions" :key="task.id" class="rounded-lg border border-line p-3">
             <Link class="font-semibold text-brand" :href="'/acciones?id=' + task.id">#{{ task.id }} · {{ task.name }}</Link>
-            <p class="my-2">Plazo interno {{ date(task.due_on) }} · Compromiso con {{ record.recipient }} {{ date(task.external_due) }}</p>
+            <p class="my-2">{{ task.owner }} · Plazo interno {{ date(task.due_on) }} · Compromiso con {{ record.recipient }} {{ date(task.external_due) }}</p>
             <TProgress :value="task.progress" :label="task.name" />
         </div>
         <details v-if="page.manage && item.answered_at && (page.canCreateAction || page.actions.length)">
             <summary class="font-semibold text-brand">Vincular un compromiso a una acción</summary>
-            <TaskForm class="mt-4" :action="url + '/compromisos'" submit="Registrar compromiso">
+            <TaskForm class="mt-4" :action="url + '/compromisos'" submit="Registrar compromiso" :disabled="!action && !page.positions.length">
                 <label class="grid gap-1.5 font-medium">Acción del plan
                     <select class="ds-input min-w-0" name="action_id" v-model="action" :required="!page.canCreateAction">
                         <option value="">{{ page.canCreateAction ? 'Crear acción' : 'Selecciona una acción' }}</option>
@@ -113,12 +135,7 @@ const useSuggestion = (s: Suggestion) => {
                 </label>
                 <template v-if="!action && page.canCreateAction">
                     <label class="grid gap-1.5 font-medium">Nombre de la acción<input name="name" class="ds-input" required maxlength="255" /></label>
-                    <label class="grid gap-1.5 font-medium">Responsable
-                        <select name="owner_id" class="ds-input min-w-0" required>
-                            <option value="">Selecciona una persona</option>
-                            <option v-for="u in page.users" :key="u.id" :value="u.id">{{ u.name }} · #{{ u.id }}</option>
-                        </select>
-                    </label>
+                    <PositionField :positions="page.positions" :staffed="page.staffed" :company-id="record.company_id" />
                     <label class="grid gap-1.5 font-medium">Plazo interno<input name="due_on" type="date" required class="ds-input min-w-0" /></label>
                 </template>
             </TaskForm>

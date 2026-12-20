@@ -7,7 +7,7 @@ import IsoReference from './IsoReference.vue'
 import WorkDialog from './WorkDialog.vue'
 import { isoEntries, type Edition, type IsoGroup } from './types'
 
-const props = defineProps<{ editions:Edition[]; hasScopes:boolean }>()
+const props = defineProps<{ editions:Edition[] }>()
 const emit = defineEmits<{ decide:[number] }>()
 const groups = { all:'Todos', requirement:'Requisitos del SGSI', annex:'Controles del Anexo A' }
 const group = ref<IsoGroup>('all')
@@ -103,8 +103,7 @@ function closeReference() {
     <WorkDialog v-if="selected" :title="selected.code+' · '+selected.name" @close="closeReference">
         <IsoReference :edition-id="selected.id"/>
         <form method="dialog" class="mt-5 flex flex-wrap items-center gap-3 border-t border-line pt-4">
-            <TButton v-if="hasScopes" type="submit" @click="applyEdition=true">Registrar aplicabilidad</TButton>
-            <p v-else class="text-muted">Para registrar la aplicabilidad necesitas una empresa y un alcance del SGSI. Puedes crear el alcance en Marcos y alcances.</p>
+            <TButton type="submit" @click="applyEdition=true">Registrar aplicabilidad</TButton>
             <TButton type="submit" variant="secondary">Cerrar ficha</TButton>
         </form>
     </WorkDialog>

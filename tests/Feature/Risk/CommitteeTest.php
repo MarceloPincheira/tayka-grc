@@ -59,7 +59,8 @@ it('deja pendiente el caso del candidato integrante sin decidir el cómputo', fu
 
 it('traslada el origen postergado, registra votos urgentes y exige firmas sobre el acta exacta', function () {
     $company = DB::table('companies')->insertGetId(['name' => 'Grupo', 'country' => 'CL']);
-    $action = DB::table('actions')->insertGetId(['name' => 'Revisión', 'owner_id' => $this->officer->id, 'company_id' => $company, 'due_on' => today()->subDay()]);
+    $position = DB::table('positions')->insertGetId(['name' => 'CTO']);
+    $action = DB::table('actions')->insertGetId(['name' => 'Revisión', 'owner_position_id' => $position, 'company_id' => $company, 'due_on' => today()->subDay()]);
     $this->post('/comite/asuntos', ['origin_type' => 'action', 'origin_id' => $action, 'title' => 'Plazo de revisión'])->assertRedirect()->assertValid();
     $id = DB::table('committee_topics')->sole()->id;
     $this->post("/comite/asuntos/$id/postergar")->assertRedirect()->assertValid();

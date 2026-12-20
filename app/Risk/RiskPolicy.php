@@ -4,6 +4,7 @@ namespace App\Risk;
 
 use App\Compliance\Coverage;
 use App\Compliance\DocumentPolicy;
+use App\Identity\Position;
 use App\Models\User;
 use App\Workspace\InventoryQuery;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,13 +24,6 @@ final class RiskPolicy
         return $user->enabled() && ! $user->hasAnyRole('tecnico', 'arranque') && ! self::external($user->id);
     }
 
-    public function ensureOwner(int $id): void
-    {
-        if (! User::find($id)?->enabled() || self::external($id)) {
-            throw ValidationException::withMessages(['owner_id' => 'Elige un responsable interno con la cuenta activa.']);
-        }
-    }
-
     public function inventory(User $user, string $table, int $id, int $company): void
     {
         abort_unless(InventoryQuery::visible($user, $table)->where(['id' => $id, 'company_id' => $company])->exists(), 403);
@@ -41,8 +35,9 @@ final class RiskPolicy
         return User::query()->where('active', true)->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
             ->doesntHave('roles')->doesntHave('permissions')
             ->whereNotIn('id', DB::table('document_readers')->whereNull('revoked_at')->select('user_id'))
-            ->whereNotIn('id', DB::table('evidence_requests')->select('owner_id'))
-            ->whereNotIn('id', DB::table('evidence_schedules')->whereNotNull('next_start')->select('owner_id'))
+            ->whereNotIn('id', DB::table('evidence_requests')->whereNotNull('owner_id')->select('owner_id'))
+            ->whereNotIn('id', DB::table('evidence_schedules')->whereNotNull('next_start')->whereNotNull('owner_id')->select('owner_id'))
+            ->where(fn ($q) => $q->whereNull('users.person_id')->orWhereNotIn('users.person_id', Position::evidenceAssignments()))
             ->whereNotIn('id', DB::table('privilege_requests')->whereIn('status', ['granted', 'pending', 'verification', 'committee'])
                 ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))->select('user_id'))
             ->whereNotIn('id', DB::table('substitutions')->whereNull('revoked_at')->where('ends_at', '>', now())->select('delegate_id'));

@@ -6,7 +6,6 @@ use App\Models\User;
 use App\Risk\RiskPolicy;
 use App\Risk\Treatment;
 use App\Support\Audit;
-use App\Support\Inbox;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -45,14 +44,7 @@ final class DiligenceController
         DB::transaction(function () use ($request, $id) {
             [$item,$answer] = $this->locked($id, $request->user());
             abort_if($item->reviewed_at !== null, 409);
-            $data = AssignmentData::validateAndCreate($request->all())->toArray();
-            $owner = User::lockForUpdate()->findOrFail($data['owner_id']);
-            if (! $item->assignedTo($owner, $data['area_id'])) {
-                throw ValidationException::withMessages(['owner_id' => 'Selecciona una persona asignada al área y empresa con permisos de consulta y actualización de terceros.']);
-            }
-            $answer->update($data + ['answered_at' => null]);
-            Audit::record('pregunta.asignada', 'diligence_answers', $id, $data);
-            Inbox::send($owner->id, "pregunta.$id.$owner->id.{$data['due_on']}", "Pregunta $answer->code asignada hasta {$data['due_on']}.", "/terceros?id=$item->id#pregunta-$id");
+            AnswerResponsibilities::assign($item, $answer, AssignmentData::validateAndCreate($request->all()));
         });
 
         return back();
@@ -106,14 +98,8 @@ final class DiligenceController
         DB::transaction(function () use ($request, $id, $actor) {
             [$item,$answer] = $this->locked($id, $actor);
             abort_unless($item->reviewed_at !== null, 409);
-            $scope = $request->validate(['scope' => 'required|in:empresa,corporativo'])['scope'];
-            Backing::validate($actor, $item->company_id, $answer->versions, $answer->controls);
-            $key = ['answer_id' => $id, 'scope' => $scope];
-            if (DB::table('diligence_library')->where($key)->exists()) {
-                throw ValidationException::withMessages(['scope' => 'Esta respuesta ya se incorporó a ese ámbito.']);
-            }
-            $library = DB::table('diligence_library')->insertGetId($key + ['owner_id' => $answer->owner_id ?? $answer->author_id, 'approved_by' => $actor->id, 'created_at' => now()]);
-            Audit::record('biblioteca.aprobada', 'diligence_library', $library, $key);
+            $data = LibraryData::validateAndCreate($request->all());
+            AnswerResponsibilities::library($actor, $item, $answer, $data);
         });
 
         return back();
@@ -125,11 +111,7 @@ final class DiligenceController
         DB::transaction(function () use ($request, $id, $actor, $policy, $treatment) {
             [$item,$answer] = $this->locked($id, $actor);
             abort_unless($answer->answered_at !== null, 409);
-            $data = $request->validate([
-                'action_id' => 'nullable|integer|min:1', 'name' => 'required_without:action_id|nullable|string|max:255',
-                'owner_id' => 'required_without:action_id|nullable|integer', 'due_on' => 'required_without:action_id|nullable|date_format:Y-m-d',
-                'external_due' => 'required|date_format:Y-m-d',
-            ]);
+            $data = CommitmentData::validateAndCreate($request->all())->toArray();
             $action = isset($data['action_id']) ? $policy->manage($actor, 'actions', $data['action_id']) : $treatment->create($actor, $data + ['company_id' => $item->company_id]);
             abort_unless($item->company_id === $action->company_id, 403);
             $key = ['action_id' => $action->id, 'recipient' => $item->recipient];

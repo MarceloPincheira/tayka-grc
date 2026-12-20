@@ -11,7 +11,8 @@ export interface Answer {
     id: number; code: string; question: string; answer?: string; metric?: string; value?: string; answered_at?: string
     comparison: string; previous_question?: string; owner?: string; area?: string; due_on?: string; editable: boolean
     versions: number[]; controls: number[]; stale: number[]; published: string[]; suggestions: Suggestion[]
-    actions: (Option & { progress: number; due_on: string; external_due: string })[]
+    owner_position_id?: number | null; libraryOwners: Record<string, string | null>
+    actions: (Option & { progress: number; due_on: string; external_due: string; owner: string })[]
     replacements: { from: number; to: number }[]
 }
 export interface Profile extends Option {
@@ -24,6 +25,7 @@ export interface Shipment {
 export interface PageData {
     officer: boolean; actor: number; records: Questionnaire[]; companies: Option[]; selected?: number
     manage: boolean; answers: Answer[]; users: Option[]; assignments: (Option & { area: string; area_id: number })[]
+    positions: Option[]; staffed: Record<number, number[]>; libraryPositions: Option[]
     controls: Option[]; versions: Option[]; actions: Option[]; canCreateAction: boolean; clarification?: string
     discrepancies: { id: number; code: string; questionnaire_id: number; metric: string; value: string }[][]
     profiles: Profile[]; packages: Shipment[]

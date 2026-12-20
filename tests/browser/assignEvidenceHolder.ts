@@ -1,0 +1,14 @@
+import { expect, type Page } from '@playwright/test'
+
+export async function assignEvidenceHolder(page: Page, company: string) {
+    await page.goto('/organizacion?tab=asignaciones')
+    const form = page.locator('form').filter({ hasText: 'Asignar titular' })
+    for (const [name, label] of Object.entries({
+        Empresa: company, Área: 'Área de pruebas', Cargo: 'OSI',
+        Función: 'Función de pruebas', Persona: 'Titular de pruebas',
+    })) {
+        await form.getByRole('combobox', { name }).selectOption({ label })
+    }
+    await form.getByRole('button', { name: 'Guardar asignación' }).click()
+    await expect(page.getByText('Titular de pruebas · ' + company, { exact: true })).toBeVisible()
+}

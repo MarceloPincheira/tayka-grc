@@ -53,6 +53,7 @@ const resolved = computed(() => props.topics.filter(t => t.resolved_at))
                 <summary class="font-semibold text-brand">Propuestas para seguimiento · {{ origins.action.length }}</summary>
                 <div v-for="a in origins.action" :key="a.id" class="mt-3 flex flex-wrap items-center gap-3">
                     <Link :href="'/acciones?id=' + a.id" class="font-medium text-brand">{{ a.name }}</Link>
+                    <span>{{ a.owner }}</span>
                     <TProgress :value="a.progress" class="w-28" :label="a.name" />
                     <span>{{ date(a.due_on) }}</span>
                     <TStatus v-if="a.due_on < currentTime.slice(0, 10)" tone="danger">Vencida</TStatus>
@@ -151,8 +152,9 @@ const resolved = computed(() => props.topics.filter(t => t.resolved_at))
                         <li v-if="!t.votes?.length">Sin votos registrados.</li>
                     </ul>
                     <p v-if="t.snapshot" class="tabular-nums">Residual al decidir · {{ t.snapshot.residual?.score ?? 'Sin evaluar' }} ({{ date(t.snapshot.residual?.assessed_on) }}) · Actual {{ t.current?.residual?.score ?? 'Sin evaluar' }} ({{ date(t.current?.residual?.assessed_on) }})</p>
+                    <p v-if="t.current?.owner">Cargo propietario al decidir · {{ t.snapshot?.owner ?? 'Sin registro histórico' }} · Actual · {{ t.current.owner }}</p>
                     <div v-for="a in t.actions" :key="a.id" class="flex flex-wrap items-center gap-3">
-                        <strong>{{ a.name }}</strong> {{ date(a.due_on) }} <TProgress class="w-32" :value="a.progress" :label="a.name" />
+                        <strong>{{ a.name }}</strong> {{ a.owner }} · {{ date(a.due_on) }} <TProgress class="w-32" :value="a.progress" :label="a.name" />
                     </div>
                     <Link v-if="officer && t.status === 'aprobado'" class="font-semibold text-brand" :href="'/acciones?origin_type=topic&origin_id=' + t.id">Crear acción del acuerdo</Link>
                 </template>

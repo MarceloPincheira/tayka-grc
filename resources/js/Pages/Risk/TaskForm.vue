@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { Form, router } from '@inertiajs/vue3'
 import TButton from '../../Design/TButton.vue'
 
-defineProps<{ action: string; submit: string; compact?: boolean; danger?: boolean }>()
+defineProps<{ action: string; submit: string; compact?: boolean; danger?: boolean; disabled?: boolean }>()
 defineEmits<{ saved: [] }>()
 const failure = ref('')
 </script>
@@ -17,7 +17,7 @@ const failure = ref('')
           v-slot="{ processing, errors, recentlySuccessful }">
         <slot :errors="errors" />
         <div :class="{ 'sm:col-span-2': !compact }" class="flex flex-wrap items-center gap-3">
-            <TButton type="submit" :loading="processing" :variant="danger ? 'danger' : compact ? 'secondary' : 'primary'" :size="compact ? 'sm' : 'md'">
+            <TButton type="submit" :disabled="disabled" :loading="processing" :variant="danger ? 'danger' : compact ? 'secondary' : 'primary'" :size="compact ? 'sm' : 'md'">
                 {{ submit }}
             </TButton>
             <span v-if="recentlySuccessful" role="status" class="text-sm text-success">Guardado</span>

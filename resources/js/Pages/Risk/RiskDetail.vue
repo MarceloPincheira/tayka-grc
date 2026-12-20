@@ -4,6 +4,7 @@ import { Link } from '@inertiajs/vue3'
 import { Check, Circle, Diamond } from 'lucide-vue-next'
 import TStatus from '../../Design/TStatus.vue'
 import TaskForm from './TaskForm.vue'
+import PositionField from '../../Design/PositionField.vue'
 import Choices from './Choices.vue'
 import Files from './Files.vue'
 import { date, descriptions, scoped, type Entry, type Options } from './models'
@@ -29,6 +30,15 @@ const selected = computed(() => Object.keys((kind.value === 'simulacion' ? props
             <div><dt class="ds-label">Amenaza</dt><dd>{{ entry.threat }}</dd></div>
             <div><dt class="ds-label">Vulnerabilidad</dt><dd>{{ entry.vulnerability }}</dd></div>
         </dl>
+        <details v-if="entry.manage">
+            <summary class="font-semibold text-brand">{{ entry.owner_position_id ? 'Cambiar cargo propietario' : 'Asignar cargo propietario' }}</summary>
+            <TaskForm class="mt-4" :action="'/riesgos/' + entry.id + '/propietario'" submit="Guardar propietario"
+                :disabled="!options.positions?.length">
+                <input type="hidden" name="previous_owner_position_id" :value="entry.owner_position_id ?? ''" />
+                <PositionField :key="entry.owner_position_id ?? 'pending'" label="Propietario (cargo)" :positions="options.positions ?? []"
+                    :staffed="options.staffed ?? {}" :company-id="entry.company_id" />
+            </TaskForm>
+        </details>
         <div v-if="entry.controls.length" class="flex flex-wrap gap-3">
             <Link v-for="o in entry.controls" :key="o.id" :href="'/riesgos?control=' + o.id" class="text-brand hover:underline">Impacto de {{ o.name }}</Link>
         </div>

@@ -2,7 +2,6 @@
 
 namespace App\Risk;
 
-use App\Models\User;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,20 +22,24 @@ final class RiskController
         return Inertia::render('Risk/Index', $page + ['filters' => $filters, 'today' => today()->toDateString()]);
     }
 
-    public function store(Request $request, string $resource): RedirectResponse
+    public function store(Request $request, RiskRegistration $registration, string $resource): RedirectResponse
     {
         $user = $request->user();
+        if ($resource === 'risks') {
+            $registration->register($user, RiskData::validateAndCreate($request->all()));
+
+            return back();
+        }
+        if ($resource === 'actions') {
+            $this->treatment->create($user, ActionData::validateAndCreate($request->all()));
+
+            return back();
+        }
         $base = $request->validate(['name' => 'required|string|max:255', 'company_id' => 'required|integer|min:1']);
         $company = (int) $base['company_id'];
         abort_unless($user->allows('manage', $resource, null, $company) && DB::table('companies')->where('id', $company)->exists(), 403);
         DB::transaction(function () use ($request, $resource, $user, $base) {
             match ($resource) {
-                'risks' => $this->register($user, $request, $base),
-                'actions' => $this->treatment->create($user, $base + $request->validate([
-                    'owner_id' => 'required|integer', 'due_on' => 'required|date_format:Y-m-d',
-                    'origin_type' => 'nullable|required_with:origin_id|in:risk,incident,finding,topic',
-                    'origin_id' => 'nullable|required_with:origin_type|integer|min:1', 'effect' => 'nullable|string|max:5000',
-                ])),
                 'audits' => $this->cases->audit($user, $request, $base),
                 'incidents' => $this->cases->incident($user, $request, $base),
                 default => abort(404),
@@ -46,24 +49,11 @@ final class RiskController
         return back();
     }
 
-    private function register(User $user, Request $request, array $base): void
+    public function assignOwner(Request $request, RiskRegistration $registration, int $id): RedirectResponse
     {
-        $data = $request->validate([
-            'owner_id' => 'required|integer', 'asset_id' => 'required|integer',
-            'threat' => 'required|string|max:5000', 'vulnerability' => 'required|string|max:5000',
-            'controls' => 'array|list|max:200', 'controls.*' => 'integer|distinct',
-        ]);
-        $company = (int) $base['company_id'];
-        $this->policy->ensureOwner($data['owner_id']);
-        $this->policy->inventory($user, 'assets', $data['asset_id'], $company);
-        $controls = $data['controls'] ?? [];
-        unset($data['controls']);
-        $id = DB::table('risks')->insertGetId($base + $data + ['created_at' => now(), 'updated_at' => now()]);
-        foreach ($controls as $control) {
-            $this->policy->control($user, $control, $company);
-            DB::table('risk_controls')->insert(['risk_id' => $id, 'control_id' => $control]);
-        }
-        Audit::record('riesgo.registrado', 'risks', $id, ['controls' => $controls, 'owner_id' => $data['owner_id']]);
+        $registration->assignOwner($request->user(), $id, RiskOwnerData::validateAndCreate($request->all()));
+
+        return back();
     }
 
     public function assess(Request $request, AssessRisk $action, int $id): RedirectResponse
@@ -115,19 +105,7 @@ final class RiskController
 
     public function progress(Request $request, int $id): RedirectResponse
     {
-        DB::transaction(function () use ($request, $id) {
-            $user = $request->user();
-            $action = $this->policy->manage($user, 'actions', $id);
-            $data = $request->validate([
-                'progress' => 'required|integer|between:0,100', 'owner_id' => 'required|integer', 'due_on' => 'required|date_format:Y-m-d',
-                'versions' => 'required_if:progress,100|array|list|max:200', 'versions.*' => 'integer|distinct',
-            ]);
-            $this->policy->ensureOwner($data['owner_id']);
-            $data['versions'] = $this->policy->attach($user, $action->company_id, $data['versions'] ?? [], $action->versions);
-            DB::table('actions')->where('id', $id)->update($data + ['updated_at' => now()]);
-            Audit::record('accion.avance', 'actions', $id, $data);
-            Treatment::checkCommitments($id);
-        });
+        $this->treatment->progress($request->user(), $id, ActionProgressData::validateAndCreate($request->all()));
 
         return back();
     }

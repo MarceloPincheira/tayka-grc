@@ -9,20 +9,16 @@ import IsoCatalog from './IsoCatalog.vue'
 import PostForm from './PostForm.vue'
 import TextInput from './TextInput.vue'
 const props=defineProps<{data: Controls; benchmarks:boolean; iso:boolean}>()
-const dialogs={catalog:'Añadir edición',scope:'Crear alcance del SGSI',decide:'Registrar aplicabilidad',equivalent:'Vincular controles',manual:'Registrar prueba',upload:'Importar pruebas'}
+const dialogs={catalog:'Añadir edición',equivalent:'Vincular controles',manual:'Registrar prueba',upload:'Importar pruebas'}
 const dialog=ref<keyof typeof dialogs>()
 const selection=ref('annex')
-const editionId=ref<number>()
+const emit=defineEmits<{scope:[]; decide:[id?:number]}>()
 const manualEditions=computed(()=>props.data.editions.filter(item=>!item.iso))
-function decide(id?:number) {
-    editionId.value=id
-    dialog.value='decide'
-}
 const controls=computed(()=>[...new Map(props.data.editions.map(item=>[item.control_id,item])).values()])
 const code=(id:number)=>controls.value.find(item=>item.control_id===id)?.code
 </script>
 <template>
-    <IsoCatalog v-if="iso && data.manage" :editions="data.editions" :has-scopes="data.scopes.length>0" @decide="decide"/>
+    <IsoCatalog v-if="iso && data.manage" :editions="data.editions" @decide="emit('decide',$event)"/>
     <section v-else-if="benchmarks" class="ds-panel grid gap-5">
         <div class="flex flex-wrap items-center gap-3">
             <h2 class="mr-auto">CIS Benchmarks</h2>
@@ -67,8 +63,8 @@ const code=(id:number)=>controls.value.find(item=>item.control_id===id)?.code
             <div class="flex flex-wrap items-center gap-3">
                 <h2 class="mr-auto">Alcances del SGSI</h2>
                 <template v-if="data.manage">
-                    <TButton variant="secondary" @click="dialog='scope'">Crear alcance</TButton>
-                    <TButton @click="decide()">Registrar aplicabilidad</TButton>
+                    <TButton variant="secondary" @click="emit('scope')">Crear alcance</TButton>
+                    <TButton @click="emit('decide')">Registrar aplicabilidad</TButton>
                 </template>
             </div>
             <p v-if="!data.scopes.length" class="empty">Sin alcances registrados para tus empresas.</p>
@@ -99,29 +95,6 @@ const code=(id:number)=>controls.value.find(item=>item.control_id===id)?.code
             <label>Marco<select v-model="selection" required name="framework"><option v-for="(label,id) in framework" :key="id" :value="id">{{label}}</option></select></label>
             <TextInput name="edition" label="Edición"/>
             <label v-if="selection==='annex'" class="col-span-full">Orientación ISO 27002<textarea name="guidance" maxlength="10000" rows="4"/></label>
-        </PostForm>
-        <PostForm v-else-if="dialog==='scope'" action="/controles/alcances" submit="Guardar alcance" @saved="dialog=undefined">
-            <label>Empresa<select required name="company_id"><option v-for="c in data.companies" :key="c.id" :value="c.id">{{c.name}}</option></select></label>
-            <TextInput name="service" label="Servicio"/>
-            <label>Desde<input type="date" required name="period_from" :value="data.today"></label>
-            <label>Hasta<input type="date" required name="period_until"></label>
-            <label>Procesos<textarea name="processes" required maxlength="4000"/></label>
-            <label>Partes interesadas<textarea name="stakeholders" required maxlength="4000"/></label>
-            <label class="col-span-full">Necesidades<textarea name="needs" required maxlength="4000"/></label>
-            <TextInput name="cis_edition" optional label="Edición de CIS Controls"/>
-            <label>Grupo de implementación<select name="cis_group"><option value="">Sin CIS</option><option v-for="i in 3" :key="i" :value="i">IG{{i}}</option></select></label>
-        </PostForm>
-        <PostForm v-else-if="dialog==='decide'" action="/controles/decisiones" submit="Guardar decisión" @saved="dialog=undefined">
-            <label class="col-span-full">Alcance<select name="scope_id" required>
-                <option v-for="s in data.scopes" :key="s.id" :value="s.id">{{nameFor(data.companies,s.company_id)}} · {{s.service}} · {{s.period_from}} al {{s.period_until}}</option>
-            </select></label>
-            <label>Control y edición<select name="edition_id" required>
-                <option v-for="item in data.editions" :key="item.id" :value="item.id" :selected="item.id===editionId">{{item.code}} · {{item.name}} · {{item.edition}}</option>
-            </select></label>
-            <label>Aplicabilidad<select name="applicable"><option value="1">Aplica</option><option value="0">No aplica</option></select></label>
-            <label>Responsable<select name="owner_id" required><option v-for="u in data.users" :key="u.id" :value="u.id">{{u.name}}</option></select></label>
-            <label>Fecha de revisión<input type="date" required name="review_on"></label>
-            <label class="col-span-full">Justificación de la decisión<textarea name="justification" required maxlength="4000"/></label>
         </PostForm>
         <PostForm v-else-if="dialog==='equivalent'" action="/controles/correspondencias" submit="Vincular" @saved="dialog=undefined">
             <label v-for="field in ['control_id','equivalent_id']" :key="field">{{field==='control_id'?'Control':'Control equivalente'}}

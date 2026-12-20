@@ -1,5 +1,6 @@
 <?php
 
+use App\Identity\Position;
 use App\Models\User;
 use App\Risk\RiskQuery;
 use Illuminate\Support\Facades\DB;
@@ -10,9 +11,92 @@ beforeEach(function () {
     $this->actingAs($this->officer);
     $this->company = DB::table('companies')->insertGetId(['name' => 'Andes', 'country' => 'CL']);
     $asset = DB::table('assets')->insertGetId(['name' => 'Nómina', 'company_id' => $this->company]);
-    $this->risk = ['name' => 'Exposición de nóminas', 'asset_id' => $asset, 'owner_id' => $this->officer->id, 'company_id' => $this->company, 'threat' => 'Acceso no autorizado', 'vulnerability' => 'Permisos amplios'];
+    $this->position = DB::table('positions')->insertGetId(['name' => 'OSI']);
+    $this->risk = ['name' => 'Exposición de nóminas', 'asset_id' => $asset, 'owner_position_id' => $this->position, 'company_id' => $this->company, 'threat' => 'Acceso no autorizado', 'vulnerability' => 'Permisos amplios'];
     $this->audit = ['name' => 'Certificación', 'company_id' => $this->company, 'starts_on' => today()->toDateString(), 'ends_on' => today()->addDay()->toDateString()];
-    $this->action = ['name' => 'Limitar accesos', 'company_id' => $this->company, 'owner_id' => $this->officer->id, 'due_on' => today()->addMonth()->toDateString()];
+    $this->action = ['name' => 'Limitar accesos', 'company_id' => $this->company, 'owner_position_id' => $this->position, 'due_on' => today()->addMonth()->toDateString()];
+});
+
+function riskHolder(int $company, int $position, string $name): User
+{
+    $person = DB::table('people')->insertGetId(['name' => $name]);
+    DB::table('assignments')->insert([
+        'company_id' => $company, 'person_id' => $person, 'position_id' => $position,
+        'area_id' => DB::table('areas')->insertGetId(['name' => 'Área '.$name]),
+        'function_id' => DB::table('functions')->insertGetId(['name' => 'Función '.$name]),
+        'starts_at' => now()->subDay(),
+    ]);
+
+    return User::factory()->create(['person_id' => $person, 'name' => $name]);
+}
+
+it('conserva el cargo vacante o con nuevo titular sin otorgarle acceso ni exponer cuentas', function () {
+    $this->post('/riesgos', $this->risk)->assertRedirect()->assertValid();
+    $this->post('/acciones', $this->action)->assertRedirect()->assertValid();
+    $other = DB::table('companies')->insertGetId(['name' => 'Otra', 'country' => 'PE']);
+    riskHolder($other, $this->position, 'Titular de otra empresa');
+    foreach (['/riesgos', '/acciones'] as $path) {
+        $this->get($path)->assertInertia(fn (AssertableInertia $p) => $p
+            ->where('records.0.owner', 'OSI')->where('records.0.owner_position_id', $this->position)
+            ->missing('records.0.owner_id')->missing('options.users')->where('options.positions.0.name', 'OSI')
+            ->missing("options.staffed.$this->company")->where("options.staffed.$other.0", $this->position));
+    }
+    $first = riskHolder($this->company, $this->position, 'Titular anterior');
+    DB::table('assignments')->where('person_id', $first->person_id)->update(['ends_at' => now()]);
+    $next = riskHolder($this->company, $this->position, 'Titular nuevo');
+    expect(Position::holders($this->company, $this->position))->toBe([$next->id]);
+    foreach (['/riesgos' => 'risks', '/acciones' => 'actions'] as $path => $table) {
+        $id = DB::table($table)->sole()->id;
+        $this->actingAs($next)->get("$path?id=$id")->assertForbidden();
+        $this->actingAs($this->officer)->get("$path?id=$id")->assertInertia(fn (AssertableInertia $p) => $p
+            ->where('records.0.owner', 'OSI')->where("options.staffed.$this->company.0", $this->position)->missing('options.users'));
+        $this->assertDatabaseHas($table, ['id' => $id, 'owner_position_id' => $this->position, 'owner_id' => null]);
+    }
+});
+
+it('rechaza identificadores de cuenta y cargos ausentes o inexistentes en riesgos y acciones', function () {
+    foreach (['/riesgos' => $this->risk, '/acciones' => $this->action] as $path => $data) {
+        $this->post($path, $data + ['owner_id' => $this->officer->id])->assertInvalid('owner_id');
+        $this->post($path, ['owner_position_id' => $this->position + 1] + $data)->assertInvalid('owner_position_id');
+        unset($data['owner_position_id']);
+        $this->post($path, $data)->assertInvalid('owner_position_id');
+    }
+    $this->assertDatabaseCount('risks', 0);
+    $this->assertDatabaseCount('actions', 0);
+});
+
+it('exige autorización, conserva la autoría y evita sobrescribir el cargo desde una ficha antigua', function () {
+    $reader = User::factory()->create();
+    $next = DB::table('positions')->insertGetId(['name' => 'CFO']);
+    foreach (['risks' => $this->risk, 'actions' => $this->action] as $table => $data) {
+        $risk = $table === 'risks';
+        unset($data['owner_position_id']);
+        $id = DB::table($table)->insertGetId($data + ['owner_id' => $reader->id]);
+        $path = $risk ? '/riesgos' : '/acciones';
+        $edit = $risk ? "/riesgos/$id/propietario" : "/acciones/$id/avance";
+        $fields = ['owner_position_id' => $this->position] + ($risk ? [] : ['due_on' => $data['due_on'], 'progress' => 20]);
+        $payload = $fields + ['previous_owner_position_id' => null];
+        DB::table('privilege_requests')->insert(['user_id' => $reader->id, 'requested_by' => $this->officer->id, 'resource' => $table,
+            'action' => 'view', 'company_id' => $this->company, 'status' => 'granted', 'reason' => 'Consulta', 'starts_at' => now()]);
+        $this->actingAs($reader)->get("$path?id=$id")->assertInertia(fn (AssertableInertia $p) => $p
+            ->where('records.0.owner', 'Cargo pendiente')->missing('records.0.owner_id')->where('records.0.manage', false)
+            ->missing('options.positions')->missing('options.staffed'));
+        $this->post($edit, $payload)->assertForbidden();
+        $this->actingAs($this->officer)->post($edit, $fields)->assertInvalid('previous_owner_position_id');
+        $this->post($edit, $payload + ['owner_id' => $reader->id])->assertInvalid('owner_id');
+        $this->post($edit, ['owner_position_id' => $next + 1] + $payload)->assertInvalid('owner_position_id');
+        $this->assertDatabaseHas($table, ['id' => $id, 'owner_id' => $reader->id, 'owner_position_id' => null]);
+        $this->post($edit, $payload + ['user_id' => $reader->id])->assertRedirect()->assertValid();
+        $this->post($edit, ['owner_position_id' => $next] + $payload)->assertInvalid('previous_owner_position_id');
+        $this->assertDatabaseHas($table, ['id' => $id, 'owner_id' => null, 'owner_position_id' => $this->position]);
+        $event = DB::table('audit_events')->where('event', $risk ? 'riesgo.propietario' : 'accion.avance')->sole();
+        $changes = json_decode($event->changes, true);
+        expect($event->user_id)->toBe($this->officer->id)
+            ->and(array_key_exists('owner_id', $changes))->toBeFalse()
+            ->and($changes)->toMatchArray([
+                'owner_position_id' => $this->position, 'previous_owner_position_id' => null, 'legacy_owner_removed' => true,
+            ]);
+    }
 });
 
 it('mantiene la evaluación y las versiones históricas al vencer el respaldo y aísla las proyecciones', function () {
@@ -57,13 +141,14 @@ it('conserva una acción desde una no conformidad con efectos separados y fecha 
     $this->assertDatabaseHas('action_origins', ['action_id' => $action, 'effect' => 'Contención parcial']);
     $date = $this->action['due_on'];
     DB::table('action_commitments')->insert(['action_id' => $action, 'recipient' => 'Banco', 'due_on' => $date]);
-    $this->post("/acciones/$action/avance", ['progress' => 50, 'due_on' => today()->addMonths(2)->toDateString(), 'owner_id' => $this->officer->id])->assertRedirect()->assertValid();
+    $advance = ['owner_position_id' => $this->position, 'previous_owner_position_id' => $this->position];
+    $this->post("/acciones/$action/avance", ['progress' => 50, 'due_on' => today()->addMonths(2)->toDateString()] + $advance)->assertRedirect()->assertValid();
     $this->assertDatabaseHas('action_commitments', ['due_on' => $date]);
     $this->assertDatabaseCount('actions', 1);
     $this->get("/riesgos?control=$control")->assertInertia(fn (AssertableInertia $page) => $page->has('records', 2)->where('records.0.actions.0.id', $action)->where('records.1.actions.0.id', $action));
     $this->get("/auditorias?id=$audit")->assertInertia(fn (AssertableInertia $page) => $page->where('records.0.findings.0.actions.0.id', $action));
-    $this->post("/acciones/$action/avance", ['progress' => 100] + $this->action)->assertInvalid('versions');
-    $this->post("/acciones/$action/avance", ['progress' => 100, 'versions' => [$version]] + $this->action)->assertRedirect()->assertValid();
+    $this->post("/acciones/$action/avance", ['progress' => 100] + $advance + $this->action)->assertInvalid('versions');
+    $this->post("/acciones/$action/avance", ['progress' => 100, 'versions' => [$version]] + $advance + $this->action)->assertRedirect()->assertValid();
 });
 
 it('limita la lectura de certificación al registro, al período y al auditor individual', function () {
@@ -119,13 +204,14 @@ function riskEvidence(int $company, User $officer): array
     $edition = DB::table('control_editions')->insertGetId(['control_id' => $control, 'framework' => 'iso', 'edition' => '2022']);
     $scope = DB::table('control_scopes')->insertGetId($period + ['company_id' => $company, 'service' => 'Pagos', 'processes' => 'Nómina', 'stakeholders' => 'RRHH', 'needs' => 'Confidencialidad']);
     $decision = DB::table('control_decisions')->insertGetId(['scope_id' => $scope, 'control_id' => $control, 'edition_id' => $edition, 'applicable' => true, 'justification' => 'Nómina', 'author_id' => $officer->id, 'created_at' => now()]);
-    $base = $period + ['owner_id' => $officer->id, 'title' => 'Registro de accesos', 'due_on' => today()];
+    $position = DB::table('positions')->where('name', 'OSI')->sole()->id;
+    $base = $period + ['owner_position_id' => $position, 'title' => 'Registro de accesos', 'due_on' => today()];
     $schedule = DB::table('evidence_schedules')->insertGetId($base + ['decision_ids' => json_encode([$decision]), 'interval_days' => 30]);
     $request = DB::table('evidence_requests')->insertGetId($base + ['schedule_id' => $schedule, 'decision_id' => $decision, 'company_id' => $company, 'original_due_on' => today()]);
     $doc = DB::table('documents')->insertGetId(['company_id' => $company, 'title' => 'Registro', 'kind' => 'evidence', 'request_id' => $request]);
     $version = DB::table('document_versions')->insertGetId(['company_id' => $company, 'document_id' => $doc, 'number' => 1, 'title' => 'Registro', 'author_id' => $officer->id, 'object_key' => 'prueba', 'mime' => 'text/plain', 'bytes' => 1, 'sha256' => hash('sha256', 'x'), 'created_at' => now(), 'confirmed_at' => now(), 'reviewed_at' => now(), 'valid_from' => today(), 'valid_until' => today()->addDay(), 'status' => 'approved']);
     DB::table('control_support')->insert(['decision_id' => $decision, 'version_id' => $version, 'created_at' => now()]);
-    DB::table('control_assessments')->insert(['decision_id' => $decision, 'version_id' => $version, 'author_id' => $officer->id, 'owner_id' => $officer->id, 'implemented' => true, 'measure' => 'Revisión', 'justification' => 'Registro', 'created_at' => now()]);
+    DB::table('control_assessments')->insert(['decision_id' => $decision, 'version_id' => $version, 'author_id' => $officer->id, 'owner_position_id' => $position, 'implemented' => true, 'measure' => 'Revisión', 'justification' => 'Registro', 'created_at' => now()]);
 
     return [$control, $version];
 }
@@ -146,9 +232,14 @@ it('aplica la regla del comité y vincula una acción al acuerdo y al riesgo con
     $this->actingAs($this->officer)->post('/acciones', $this->action + ['origin_type' => 'topic', 'origin_id' => $topic])->assertRedirect()->assertValid();
     $this->assertDatabaseCount('action_origins', 2);
     $this->post("/riesgos/$id/evaluaciones", ['likelihood' => 2] + $evaluation)->assertRedirect()->assertValid();
+    $next = DB::table('positions')->insertGetId(['name' => 'CFO']);
+    $this->post("/riesgos/$id/propietario", ['previous_owner_position_id' => $this->position, 'owner_position_id' => $next])->assertValid();
     $this->get('/comite')->assertInertia(fn (AssertableInertia $page) => $page->where('topics.0.snapshot.residual.score', 15)
+        ->where('topics.0.snapshot.owner', 'OSI')->where('topics.0.current.owner', 'CFO')->where('topics.0.actions.0.owner', 'OSI')
         ->where('topics.0.current.residual.score', 10)->where('topics.0.actions.0.progress', 0));
-    $this->get("/riesgos?id=$id")->assertInertia(fn (AssertableInertia $page) => $page->where('records.0.topics.0.status', 'aprobado')->has('records.0.actions', 1));
+    $this->get("/riesgos?id=$id")->assertInertia(fn (AssertableInertia $page) => $page->where('records.0.topics.0.status', 'aprobado')
+        ->where('records.0.owner', 'CFO')->where('records.0.topics.0.snapshot.owner', 'OSI')
+        ->has('records.0.actions', 1)->where('records.0.actions.0.owner', 'OSI'));
 });
 
 it('avisa una sola vez por vencimiento y por cambio de condiciones sin exponer proyecciones privadas', function () {
@@ -303,6 +394,21 @@ it('excluye de certificación a quien tiene una programación activa de evidenci
     $this->assertDatabaseCount('audits', 0);
     DB::table('evidence_schedules')->where('id', $schedule)->update(['next_start' => null]);
     $this->post('/auditorias', $this->audit + ['reader_id' => $reader->id])->assertValid()->assertRedirect();
+});
+
+it('excluye de certificación al titular vigente de evidencias solo en su empresa y durante su asignación', function () {
+    riskEvidence($this->company, $this->officer);
+    $other = DB::table('companies')->insertGetId(['name' => 'Filial', 'country' => 'PE']);
+    $titular = riskHolder($this->company, $this->position, 'Titular vigente');
+    $another = riskHolder($other, $this->position, 'Titular de la filial');
+    $this->post('/auditorias', $this->audit + ['reader_id' => $titular->id])->assertInvalid('reader_id');
+    $this->post('/auditorias', $this->audit + ['reader_id' => $another->id])->assertValid()->assertRedirect();
+    $next = DB::table('positions')->insertGetId(['name' => 'CFO']);
+    DB::table('evidence_requests')->update(['owner_position_id' => $next]);
+    DB::table('evidence_schedules')->update(['next_start' => today()->addDay()]);
+    $this->post('/auditorias', $this->audit + ['reader_id' => $titular->id])->assertInvalid('reader_id');
+    DB::table('assignments')->where('person_id', $titular->person_id)->update(['ends_at' => now()]);
+    $this->post('/auditorias', $this->audit + ['reader_id' => $titular->id])->assertValid()->assertRedirect();
 });
 
 it('sigue el acuerdo y las tareas desde el control sin ampliar su alcance por empresa', function () {

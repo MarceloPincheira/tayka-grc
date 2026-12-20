@@ -2,6 +2,7 @@
 
 namespace App\Workspace;
 
+use App\Compliance\EvidencePolicy;
 use App\Identity\AccessPolicy;
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
@@ -31,7 +32,7 @@ final class Scope
     }
 
     /** Aplica el permiso antes del límite y del recuento. Las columnas proceden de la consulta del módulo. */
-    public static function restrict(Builder $query, User $actor, string $resource, ?string $record, string $company, ?string $owner = null): Builder
+    public static function restrict(Builder $query, User $actor, string $resource, ?string $record, string $company): Builder
     {
         if (! $actor->enabled()) {
             return $query->whereRaw('false');
@@ -46,7 +47,8 @@ final class Scope
 
         return $query->where(fn ($q) => $q->whereExists($grants('view')->selectRaw('1'))
             ->when($resource === 'control', fn ($g) => $g->orWhereExists($grants('update')->selectRaw('1')))
-            ->when($owner, fn ($g) => $g->orWhere($owner, $actor->id)));
+            ->when($resource === 'evidence' && $record !== null,
+                fn ($g) => $g->orWhereIn($record, EvidencePolicy::ownedBy($actor)->select('r.id'))));
     }
 
     public static function actors(): Collection

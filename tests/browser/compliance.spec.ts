@@ -1,3 +1,4 @@
+import { assignEvidenceHolder } from './assignEvidenceHolder'
 import {expect,test} from '@playwright/test'
 import {randomUUID} from 'node:crypto'
 import {loginOfficer} from './auth'
@@ -20,6 +21,7 @@ test('registra el alcance, consulta la cobertura, solicita evidencia y publica u
     await page.getByLabel('País').fill('CL')
     await page.getByRole('button',{name:'Guardar empresa'}).click()
     await expect(page.getByText(company,{exact:true})).toBeVisible()
+    await assignEvidenceHolder(page,company)
     await page.goto('/controles')
     await page.getByRole('button',{name:'Marcos y alcances'}).click()
     await page.getByRole('button',{name:'Añadir edición'}).click()
@@ -40,6 +42,7 @@ test('registra el alcance, consulta la cobertura, solicita evidencia y publica u
     await page.getByRole('button',{name:'Registrar aplicabilidad',exact:true}).click()
     await field('scope_id').selectOption({label:company+' · Nómina · '+day+' al 2099-06-30'})
     await field('edition_id').selectOption({label:code+' · Control de accesos · 2022'})
+    await field('owner_position_id').selectOption({label:'OSI'})
     await field('review_on').fill('2099-06-25')
     await field('justification').fill('Nómina compartida')
     await save('Guardar decisión')
@@ -53,7 +56,7 @@ test('registra el alcance, consulta la cobertura, solicita evidencia y publica u
     await expect(dialog).toContainText('Controles y alcances de la tarea')
     await expect(dialog.locator('input[type=checkbox]:checked')).toHaveCount(1)
     await field('title').fill('Informe '+code)
-    await field('owner_id').selectOption({index:1})
+    await field('owner_position_id').selectOption({label:'OSI'})
     await field('period_from').fill(day)
     await field('period_until').fill(day)
     await field('due_on').fill(day)

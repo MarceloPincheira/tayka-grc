@@ -1,0 +1,45 @@
+<?php
+
+namespace App\Risk;
+
+use App\Identity\Position;
+use App\Models\User;
+use App\Support\Audit;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+final class RiskRegistration
+{
+    public function __construct(private RiskPolicy $policy) {}
+
+    public function register(User $actor, RiskData $data): void
+    {
+        DB::transaction(function () use ($actor, $data) {
+            abort_unless($actor->allows('manage', 'risks', null, $data->company_id), 403);
+            $this->policy->inventory($actor, 'assets', $data->asset_id, $data->company_id);
+            Position::require($data->owner_position_id);
+            $risk = Risk::create($data->except('controls')->toArray());
+            foreach ($data->controls as $control) {
+                $this->policy->control($actor, $control, $data->company_id);
+                DB::table('risk_controls')->insert(['risk_id' => $risk->id, 'control_id' => $control]);
+            }
+            Audit::record('riesgo.registrado', 'risks', $risk->id, ['controls' => $data->controls, 'owner_position_id' => $data->owner_position_id]);
+        });
+    }
+
+    public function assignOwner(User $actor, int $id, RiskOwnerData $data): void
+    {
+        DB::transaction(function () use ($actor, $id, $data) {
+            $risk = $this->policy->manage($actor, 'risks', $id);
+            if ($risk->owner_position_id !== $data->previous_owner_position_id) {
+                throw ValidationException::withMessages(['previous_owner_position_id' => 'El cargo propietario cambió. Revisa el cargo actual antes de guardar.']);
+            }
+            if ($risk->owner_position_id === $data->owner_position_id) {
+                return;
+            }
+            Position::require($data->owner_position_id);
+            Risk::whereKey($id)->update(['owner_position_id' => $data->owner_position_id, 'owner_id' => null]);
+            Audit::record('riesgo.propietario', 'risks', $id, $data->toArray() + ['legacy_owner_removed' => $risk->owner_id !== null]);
+        });
+    }
+}

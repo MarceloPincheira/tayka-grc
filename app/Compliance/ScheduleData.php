@@ -7,7 +7,7 @@ use Spatie\LaravelData\Data;
 final class ScheduleData extends Data
 {
     public function __construct(
-        public int $owner_id,
+        public int $owner_position_id,
         public string $title,
         public array $decision_ids,
         public string $period_from,
@@ -19,7 +19,7 @@ final class ScheduleData extends Data
     public static function rules(): array
     {
         return [
-            'owner_id' => 'required|integer|exists:users,id,active,true',
+            'owner_position_id' => 'required|integer|min:1', 'owner_id' => 'missing',
             'title' => 'required|string|max:255',
             'decision_ids' => 'required|array|list|min:1|max:100',
             'decision_ids.*' => 'required|integer|distinct|min:1',

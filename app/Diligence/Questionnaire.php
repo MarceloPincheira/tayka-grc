@@ -2,10 +2,10 @@
 
 namespace App\Diligence;
 
+use App\Identity\Position;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 
 /** @property Carbon|null $reviewed_at */
 final class Questionnaire extends Model
@@ -24,16 +24,22 @@ final class Questionnaire extends Model
         return $user->allows($action, 'diligence', $this->id, $this->company_id);
     }
 
-    public function assignedTo(User $user, int $area): bool
+    public function canReceive(User $user, bool $forQuestion): bool
     {
-        return $user->person_id !== null && $this->accessible($user) && $this->accessible($user, 'update')
-            && DB::table('assignments')->where(['person_id' => $user->person_id, 'company_id' => $this->company_id, 'area_id' => $area])
-                ->where('starts_at', '<=', now())->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))->exists();
+        return $this->accessible($user) && (! $forQuestion || $this->accessible($user, 'update'));
+    }
+
+    public function assignedTo(User $user, int $area, ?int $position): bool
+    {
+        return $position !== null && $this->canReceive($user, true)
+            && Position::assignmentsFor($user)->where([
+                'a.company_id' => $this->company_id, 'a.area_id' => $area, 'a.position_id' => $position,
+            ])->exists();
     }
 
     public function canAnswer(User $user, Answer $answer): bool
     {
         return $answer->questionnaire_id === $this->id && ($this->accessible($user, 'manage')
-            || ($answer->owner_id === $user->id && $answer->area_id && $this->assignedTo($user, $answer->area_id)));
+            || ($answer->area_id && $this->assignedTo($user, $answer->area_id, $answer->owner_position_id)));
     }
 }

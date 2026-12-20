@@ -5,9 +5,10 @@ import { Download } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
 import TStatus from '../../Design/TStatus.vue'
+import PositionHint from '../../Design/PositionHint.vue'
 import type { Entry, Mapping, Plan, Row } from './types'
 
-const props = defineProps<{ plan: Plan, mapping: Mapping, owners: Entry[] }>()
+const props = defineProps<{ plan: Plan, mapping: Mapping, positions: Entry[], staffed: Record<number, number[]>, company: number }>()
 const url = '/intercambio/cargas/' + props.plan.id
 const selected = ref<number[]>([])
 const rejected = computed(() => props.plan.rows.filter(row => row.error))
@@ -17,7 +18,7 @@ const done = computed(() => props.plan.rows.length - pending.value.length)
 const groups = computed(() => new Set(props.plan.rows.filter(row => selected.value.includes(row.number)).map(row => row.key)))
 const affected = computed(() => pending.value.filter(row => groups.value.has(row.key)))
 const invalidSelection = computed(() => affected.value.some(row => row.error))
-const changes = props.mapping.columns.filter(col => ['name','owner_id','due_on','progress'].includes(col.field))
+const changes = props.mapping.columns.filter(col => ['name','owner_position','due_on','progress'].includes(col.field))
 const apply = useForm({ revision: props.plan.revision, rows: [] as number[], changes: changes.map(col => col.field) })
 const edit = useForm({ revision: props.plan.revision, rows: [] as number[], fields: {} as Record<string, string>, choice: '' })
 const reverse = useForm({ reason: '' })
@@ -42,10 +43,12 @@ function save() {
     apply.rows = selected.value
     apply.post(url + '/aplicar')
 }
-function display(field: string, value: string | number) {
-    if (field !== 'owner_id') return value || (value === 0 ? '0' : '—')
-    return props.owners.find(item => item.id === Number(value))?.name ?? '#' + value
+const positionsByName = computed(() => new Map(props.positions.map(position => [position.name, position.id])))
+function vacant(name: string) {
+    const id = positionsByName.value.get(name)
+    return id && !props.staffed[props.company]?.includes(id)
 }
+const display = (value: string | number) => value || (value === 0 ? '0' : '—')
 function changed(row: Row, field: string) {
     return row.before && field in row.before && row.fields[field] !== '' && String(row.before[field]) !== row.fields[field]
 }
@@ -82,14 +85,17 @@ function changed(row: Row, field: string) {
                         <option v-for="col in mapping.columns" :key="col.field" :value="col.field">{{ col.header }}</option>
                     </select>
                 </label>
-                <label v-if="field === 'owner_id'" class="grid min-w-0 gap-1.5 font-medium">Nuevo responsable
-                    <select v-model="value" class="ds-input min-w-0" required>
-                        <option value="">Seleccionar…</option>
-                        <option v-for="owner in owners" :key="owner.id" :value="String(owner.id)">{{ owner.name }}</option>
-                    </select>
-                </label>
+                <div v-if="field === 'owner_position'" class="grid min-w-0 gap-1.5">
+                    <label v-if="positions.length" class="grid min-w-0 gap-1.5 font-medium">Nuevo cargo responsable
+                        <select v-model="value" class="ds-input min-w-0" required>
+                            <option value="">Seleccionar…</option>
+                            <option v-for="position in positions" :key="position.id" :value="position.name">{{ position.name }}</option>
+                        </select>
+                    </label>
+                    <PositionHint :positions :staffed :company-id="company" :position-id="positionsByName.get(value)" />
+                </div>
                 <TField v-else v-model="value" label="Nuevo valor" :placeholder="field === 'due_on' ? 'AAAA-MM-DD' : ''" maxlength="2000" />
-                <TButton type="submit" variant="secondary" :loading="edit.processing">Corregir y revalidar</TButton>
+                <TButton type="submit" variant="secondary" :loading="edit.processing" :disabled="field === 'owner_position' && !value">Corregir y revalidar</TButton>
             </form>
         </template>
         <div class="max-h-[55vh] overflow-auto rounded-lg border border-line">
@@ -121,8 +127,11 @@ function changed(row: Row, field: string) {
                             </select>
                         </td>
                         <td v-for="col in mapping.columns" :key="col.field" class="max-w-80 p-3 break-words">
-                            <span v-if="changed(row, col.field)" class="mb-1 block text-xs text-muted">Antes · {{ display(col.field, row.before![col.field]) }}</span>
-                            <span :class="changed(row, col.field) && 'font-semibold text-brand'">{{ display(col.field, row.fields[col.field]) }}</span>
+                            <span v-if="changed(row, col.field)" class="mb-1 block text-xs text-muted">Antes · {{ display(row.before![col.field]) }}</span>
+                            <span :class="changed(row, col.field) && 'font-semibold text-brand'">{{ display(row.fields[col.field]) }}</span>
+                            <span v-if="col.field === 'owner_position' && !row.done && vacant(row.fields[col.field])" class="mt-1 block text-xs text-muted">
+                                Sin titular vigente en esta empresa
+                            </span>
                         </td>
                     </tr>
                 </tbody>

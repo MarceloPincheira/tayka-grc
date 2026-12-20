@@ -2,6 +2,7 @@
 
 namespace App\Exchange;
 
+use App\Identity\Position;
 use App\Models\User;
 use App\Risk\RiskPolicy;
 use App\Risk\Treatment;
@@ -79,7 +80,17 @@ final class ApplyBatch
                     abort_unless($action->company_id === $batch->company_id, 403);
                     $before = $this->snapshot($action);
                     $values = array_intersect_key($values, array_flip($changes));
-                } else {
+                }
+                if (isset($values['owner_position'])) {
+                    $position = (int) Position::query()->where('name', $values['owner_position'])->sharedLock()->value('id');
+                    Position::require($position, 'owner_position');
+                    unset($values['owner_position']);
+                    $values['owner_position_id'] = $position;
+                    if ($target) {
+                        $values['owner_id'] = null;
+                    }
+                }
+                if (! $target) {
                     $action = $this->treatment->create($actor, $values + ['company_id' => $batch->company_id]);
                     $code = $group->pluck('fields.corporate_code')->first(fn ($value) => $value !== null && $value !== '');
                     if ($code !== null) {

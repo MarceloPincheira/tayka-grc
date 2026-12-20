@@ -30,8 +30,8 @@ final class CommitteeController
                 && ! DB::table('committee_votes')->where(['topic_id' => $topic->id, 'user_id' => $user->id])->exists();
             if ($topic->resolved_at) {
                 $topic->votes = DB::table('committee_votes')->where('topic_id', $topic->id)->get();
-                $topic->actions = DB::table('actions')->join('action_origins as o', 'actions.id', 'o.action_id')
-                    ->where(['o.origin_type' => 'topic', 'o.origin_id' => $topic->id])->get(['actions.id', 'name', 'progress', 'due_on', 'company_id'])
+                $topic->actions = RiskQuery::actions()->join('action_origins as o', 'actions.id', 'o.action_id')
+                    ->where(['o.origin_type' => 'topic', 'o.origin_id' => $topic->id])->get()
                     ->filter(fn ($action) => $user->allows('view', 'actions', $action->id, $action->company_id))->values();
                 if ($topic->snapshot) {
                     $topic->current = RiskQuery::committeeSummary(RiskQuery::snapshot($topic->snapshot['id']));
@@ -57,10 +57,10 @@ final class CommitteeController
         });
         $origins = [];
         if ($officer) {
-            foreach (['risk' => 'risks', 'finding' => 'findings', 'control' => 'controls', 'action' => 'actions'] as $type => $table) {
-                $origins[$type] = DB::table($table)->when($type === 'action', fn ($q) => $q->where('progress', '<', 100)->orderBy('due_on'))
-                    ->get($type === 'action' ? ['name', 'id', 'progress', 'due_on'] : ['name', 'id']);
+            foreach (['risk' => 'risks', 'finding' => 'findings', 'control' => 'controls'] as $type => $table) {
+                $origins[$type] = DB::table($table)->get(['name', 'id']);
             }
+            $origins['action'] = RiskQuery::actions()->where('progress', '<', 100)->orderBy('due_on')->get();
         }
         $reports = DB::table('substitutions')->where('holder_id', $user->id)->whereNotNull('reported_at')->pluck('report')->map(fn ($json) => json_decode($json, true));
         Audit::record('comite.consulta', 'committee_topics', 'agenda');

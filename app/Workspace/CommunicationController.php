@@ -2,6 +2,7 @@
 
 namespace App\Workspace;
 
+use App\Compliance\EvidencePolicy;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\Inbox;
@@ -31,7 +32,7 @@ final class CommunicationController
                 $allowed = match ($type) {
                     'controls' => $actor->allows('view', 'control', $row->id, $company),
                     'findings' => $actor->allows('view', 'audits', $row->audit_id, $company),
-                    'evidence_requests' => $actor->id === $row->owner_id || $actor->allows('view', 'evidence', $row->id, $company),
+                    'evidence_requests' => EvidencePolicy::owns($actor, $row) || $actor->allows('view', 'evidence', $row->id, $company),
                     default => $actor->allows('view', $type, $row->id, $company)
                 };
                 if ($allowed) {

@@ -35,8 +35,7 @@ final class SearchController
             }
             if ($resource !== 'inventory') {
                 Scope::restrict($query, $user, $resource, $table === 'findings' ? 'findings.audit_id' : "$table.id",
-                    $table === 'controls' ? 's.company_id' : "$table.company_id",
-                    $table === 'evidence_requests' ? 'evidence_requests.owner_id' : null);
+                    $table === 'controls' ? 's.company_id' : "$table.company_id");
             }
             if ($table === 'findings') {
                 $query->addSelect('audit_id');

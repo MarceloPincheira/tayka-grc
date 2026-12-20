@@ -24,7 +24,8 @@ export const descriptions: Record<string, string> = {
 }
 export type Module = keyof typeof modules
 export interface Options {
-    users: Option[]; assets?: Option[]; controls?: Option[]; services?: Option[]; versions?: Option[]
+    users?: Option[]; assets?: Option[]; controls?: Option[]; services?: Option[]; versions?: Option[]
+    positions?: Option[]; staffed?: Record<number, number[]>
     origins?: Record<string, Option[]>
 }
 export interface Score {
@@ -33,6 +34,7 @@ export interface Score {
 }
 export interface Snapshot {
     id: number; name: string; inherent?: Score; residual?: Score; pending: boolean
+    owner?: string; owner_position_id?: number | null
 }
 export interface Decision {
     id: number; kind: string; status: string; conditions: string; compensation?: string; limits: string
@@ -41,7 +43,7 @@ export interface Decision {
 export interface Resolution {
     id: number; title: string; status: string; resolved_at?: string; snapshot?: Snapshot; actions?: LinkedAction[]
 }
-export interface LinkedAction extends Option { due_on: string; progress: number; effect?: string }
+export interface LinkedAction extends Option { due_on: string; progress: number; effect?: string; owner?: string }
 export interface Source {
     origin_type: string; origin_id: number; name: string; audit_id?: number; questionnaire_id?: number; effect?: string
 }
@@ -49,7 +51,7 @@ export interface Finding extends Option {
     kind: string; status: string; versions: number[]; actions?: LinkedAction[]; topics?: Resolution[]
 }
 export interface Entry extends Snapshot, Finding {
-    company_id: number; company: string; owner_id: number; owner: string; manage: boolean; actionable: boolean
+    company_id: number; company: string; manage: boolean; actionable: boolean
     asset?: string; threat: string; vulnerability: string; projected?: Score; controls: Option[]; decisions: Decision[]
     history: (Score & { kind: string; justification: string; author: string })[]
     due_on: string; progress: number; origins: Source[]; commitments: {id: number; recipient: string; due_on: string}[]

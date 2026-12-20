@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PositionField from '../../Design/PositionField.vue'
 import {computed,ref} from 'vue'
 import {Plus} from 'lucide-vue-next'
 import {legalStatus,type Cell,type Legal} from './types'
@@ -8,7 +9,7 @@ import WorkDialog from './WorkDialog.vue'
 import PostForm from './PostForm.vue'
 import TextInput from './TextInput.vue'
 
-const props=defineProps<{cells:Cell[]; obligations:Legal[]; manage:boolean; users:Name[]}>()
+const props=defineProps<{cells:Cell[]; obligations:Legal[]; manage:boolean; positions:Name[]; staffed:Record<number,number[]>}>()
 defineEmits<{open:[id:number]}>()
 const dialog=ref(false)
 const editing=ref<Legal>()
@@ -48,14 +49,14 @@ function open(item?:Legal){
         <p v-else class="empty">{{cells.length?'No hay obligaciones para estos controles.':'Registra la aplicabilidad o ajusta los filtros para seleccionar un control.'}}</p>
     </section>
     <WorkDialog v-if="dialog" :title="editing?'Editar obligación':'Agregar obligación'" @close="dialog=false">
-        <PostForm :action="'/controles/obligaciones'+(editing?'/'+editing.id:'')" submit="Guardar obligación" @saved="dialog=false">
+        <PostForm :action="'/controles/obligaciones'+(editing?'/'+editing.id:'')" submit="Guardar obligación" :disabled="!positions.length" @saved="dialog=false">
             <label class="col-span-full">País, empresa, alcance y control<select v-model="selected" name="decision_id" required @change="evidence=editing?'':'clear'">
                 <option v-for="c in cells" :key="c.id" :value="c.id">{{label(c.id)}}</option>
             </select></label>
             <TextInput label="Norma" name="regulation" :value="editing?.regulation"/>
             <TextInput label="Artículo" name="article" :value="editing?.article"/>
             <label class="col-span-full">Obligación<textarea name="duty" required maxlength="4000" :value="editing?.duty"/></label>
-            <label>Responsable<select name="owner_id" required><option v-for="u in users" :key="u.id" :value="u.id" :selected="u.id===editing?.owner_id">{{u.name}}</option></select></label>
+            <PositionField :positions :staffed :company-id="cell?.company_id" :value="editing ? editing.owner_position_id : cell?.owner_position_id"/>
             <label>Estado<select name="status" required><option v-for="(name,key) in legalStatus" :key="key" :value="key" :selected="key===editing?.status">{{name}}</option></select></label>
             <label>Vigente desde<input type="date" name="valid_from" required :value="editing?.valid_from??cell?.period_from"></label>
             <label>Vigente hasta<input type="date" name="valid_until" required :value="editing?.valid_until??cell?.period_until"></label>

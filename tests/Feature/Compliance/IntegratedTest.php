@@ -10,7 +10,10 @@ it('integra cobertura, expiración por filial, respaldo histórico, tratamiento 
     $this->travelTo('2026-06-01 10:00');
     Storage::fake('private');
     $officer = User::factory()->create()->assignRole('oficial');
-    $owner = User::factory()->create();
+    $owner = User::factory()->create(['person_id' => DB::table('people')->insertGetId(['name' => 'Titular de seguridad'])]);
+    $area = DB::table('areas')->insertGetId(['name' => 'Seguridad']);
+    $function = DB::table('functions')->insertGetId(['name' => 'Revisar accesos']);
+    $position = DB::table('positions')->insertGetId(['name' => 'OSI']);
     $viewer = User::factory()->create();
     $this->actingAs($officer);
     $this->post('/controles', ['name' => 'Accesos de nómina', 'code' => 'ACC-01', 'framework' => 'annex', 'edition' => '2022', 'guidance' => 'Revisión periódica'])->assertValid()->assertRedirect();
@@ -21,6 +24,10 @@ it('integra cobertura, expiración por filial, respaldo histórico, tratamiento 
     $scopes = [];
     foreach (['CL' => 'Chile', 'MX' => 'México'] as $country => $name) {
         $company = $companies[$country] = DB::table('companies')->insertGetId(compact('name', 'country'));
+        DB::table('assignments')->insert([
+            'company_id' => $company, 'position_id' => $position, 'area_id' => $area, 'function_id' => $function,
+            'person_id' => $owner->person_id, 'starts_at' => now(),
+        ]);
         $this->post('/controles/alcances', [
             'company_id' => $company, 'service' => 'Nómina', 'processes' => 'Pagos', 'stakeholders' => 'Personas',
             'needs' => 'Confidencialidad', 'period_from' => '2026-06-01', 'period_until' => '2026-06-30',
@@ -28,11 +35,11 @@ it('integra cobertura, expiración por filial, respaldo histórico, tratamiento 
         $scope = $scopes[$country] = DB::table('control_scopes')->where('company_id', $company)->sole()->id;
         $this->post('/controles/decisiones', [
             'scope_id' => $scope, 'edition_id' => $edition, 'applicable' => true, 'justification' => 'Datos personales',
-            'owner_id' => $owner->id, 'review_on' => '2026-06-27',
+            'owner_position_id' => $position, 'review_on' => '2026-06-27',
         ])->assertRedirect()->assertValid();
         $decision = DB::table('control_decisions')->where('scope_id', $scope)->sole()->id;
         $this->post('/evidencias/solicitudes', [
-            'owner_id' => $owner->id, 'decision_ids' => [$decision], 'title' => "Autorizaciones $name", 'interval_days' => 0,
+            'owner_position_id' => $position, 'decision_ids' => [$decision], 'title' => "Autorizaciones $name", 'interval_days' => 0,
             'period_from' => '2026-06-01', 'period_until' => '2026-06-30', 'due_on' => '2026-06-30',
         ])->assertValid()->assertRedirect();
         $request = DB::table('evidence_requests')->where('decision_id', $decision)->sole()->id;
@@ -44,20 +51,21 @@ it('integra cobertura, expiración por filial, respaldo histórico, tratamiento 
         $this->post("/evidencias/versiones/$version/revisar", ['approved' => true])->assertForbidden();
         $this->actingAs($officer)->post("/evidencias/versiones/$version/revisar", ['approved' => true])->assertRedirect()->assertValid();
         $this->post("/controles/decisiones/$decision/evaluaciones", [
-            'owner_id' => $owner->id, 'measure' => 'Revisión de permisos', 'implemented' => true, 'version_id' => $version,
+            'owner_position_id' => $position, 'measure' => 'Revisión de permisos', 'implemented' => true, 'version_id' => $version,
             'current_level' => 3, 'target_level' => 4, 'justification' => 'Permisos revisados',
         ])->assertRedirect()->assertValid();
     }
     $mexico = $companies['MX'];
     $asset = DB::table('assets')->insertGetId(['name' => 'Nómina', 'company_id' => $mexico]);
-    $base = ['owner_id' => $owner->id, 'company_id' => $mexico];
-    $this->post('/riesgos', $base + [
+    $this->post('/riesgos', [
+        'owner_position_id' => $position, 'company_id' => $mexico,
         'name' => 'Acceso no autorizado', 'asset_id' => $asset, 'threat' => 'Abuso', 'vulnerability' => 'Permisos excesivos', 'controls' => [$control],
     ])->assertValid()->assertRedirect();
     $risk = DB::table('risks')->sole()->id;
     $assessment = ['scale' => 5, 'impact' => 5, 'likelihood' => 3, 'kind' => 'residual', 'controls' => [$control], 'justification' => 'Prueba de permisos'];
     $this->post("/riesgos/$risk/evaluaciones", $assessment + ['assessed_on' => '2026-06-01'])->assertValid()->assertRedirect();
-    $this->post('/acciones', $base + [
+    $this->post('/acciones', [
+        'owner_position_id' => $position, 'company_id' => $mexico,
         'name' => 'Limitar permisos', 'origin_type' => 'risk', 'origin_id' => $risk, 'effect' => 'Evitar modificaciones', 'due_on' => '2026-06-20',
     ])->assertValid()->assertRedirect();
     $this->get('/')->assertInertia(fn (Page $page) => $page->component('Workspace/Home')

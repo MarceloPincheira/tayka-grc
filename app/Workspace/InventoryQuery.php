@@ -6,6 +6,7 @@ use App\Compliance\DocumentPolicy;
 use App\Identity\AccessPolicy;
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -32,10 +33,10 @@ final class InventoryQuery
         $rows = [];
         foreach (AccessPolicy::INVENTORY_TYPES as $table) {
             $fields = match ($table) {
-                'assets' => ['name', 'owner_id', 'custodian_id', 'kind', 'sensitivity', 'criticality'],
-                'contracts' => ['supplier_id', 'owner_id', 'service', 'service_id', 'criticality', 'starts_on', 'ends_on', 'evaluation', 'document_version_id'],
+                'assets' => ['name', 'owner_position_id', 'custodian_position_id', 'kind', 'sensitivity', 'criticality'],
+                'contracts' => ['supplier_id', 'owner_position_id', 'service', 'service_id', 'criticality', 'starts_on', 'ends_on', 'evaluation', 'document_version_id'],
                 'integrations' => ['client_id', 'service_id', 'api', 'environment', 'permissions', 'operations', 'data'],
-                default => ['name', 'owner_id'],
+                'services','processes' => ['name', 'owner_position_id'],
             };
             $rows[$table] = self::visible($user, $table)->when($ids !== null, fn ($q) => $q->whereIn('company_id', $ids))
                 ->orderByDesc('id')->get(['id', 'company_id', ...$fields]);
@@ -86,7 +87,11 @@ final class InventoryQuery
         $all = [];
         foreach (self::ENTITIES as $table) {
             foreach ($rows[$table] as $row) {
-                $all[$table.':'.$row->id] = ['name' => $row->name ?? $row->service ?? $row->api, 'company_id' => $row->company_id ?? null, 'owner_id' => $row->owner_id ?? null];
+                $all[$table.':'.$row->id] = [
+                    'name' => $row->name ?? $row->service ?? $row->api,
+                    'company_id' => $row->company_id ?? null,
+                    ...Arr::only((array) $row, ['owner_position_id', 'custodian_position_id']),
+                ];
             }
         }
 

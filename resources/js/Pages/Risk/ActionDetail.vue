@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/vue3'
 import TProgress from '../../Design/TProgress.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TaskForm from './TaskForm.vue'
+import PositionField from '../../Design/PositionField.vue'
 import SourceFields from './SourceFields.vue'
 import Choices from './Choices.vue'
 import Files from './Files.vue'
@@ -27,12 +28,10 @@ defineProps<{ entry: Entry; options: Options; today: string }>()
         </div>
         <details v-if="entry.manage">
             <summary class="font-semibold text-brand">Actualizar avance, responsable o plazo</summary>
-            <TaskForm class="mt-4" :action="'/acciones/' + entry.id + '/avance'" submit="Guardar avance">
-                <label class="grid gap-1.5 font-medium">Responsable
-                    <select class="ds-input min-w-0" name="owner_id" required :value="entry.owner_id">
-                        <option v-for="user in options.users" :key="user.id" :value="user.id">{{ user.name }} · #{{ user.id }}</option>
-                    </select>
-                </label>
+            <TaskForm class="mt-4" :action="'/acciones/' + entry.id + '/avance'" submit="Guardar avance" :disabled="!options.positions?.length">
+                <input type="hidden" name="previous_owner_position_id" :value="entry.owner_position_id ?? ''" />
+                <PositionField label="Responsable (cargo)" :positions="options.positions ?? []" :staffed="options.staffed ?? {}"
+                    :company-id="entry.company_id" :value="entry.owner_position_id" />
                 <label class="grid gap-1.5 font-medium">Plazo interno
                     <input type="date" name="due_on" class="ds-input min-w-0" required :value="entry.due_on" />
                 </label>

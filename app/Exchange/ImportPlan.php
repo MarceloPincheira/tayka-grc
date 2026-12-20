@@ -2,15 +2,15 @@
 
 namespace App\Exchange;
 
+use App\Identity\Position;
 use App\Models\User;
 use App\Risk\RiskPolicy;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\ValidationException;
 
 final class ImportPlan
 {
-    public const VALUES = ['name', 'owner_id', 'due_on', 'progress'];
+    public const VALUES = ['name', 'owner_position', 'due_on', 'progress'];
 
     public function __construct(private RiskPolicy $risk) {}
 
@@ -24,7 +24,10 @@ final class ImportPlan
     {
         $company = $batch->company_id;
         $actions = DB::table('actions')->where('company_id', $company)->orderBy('id')
-            ->when($lock, fn ($query) => $query->lockForUpdate())->get()->keyBy('id');
+            ->when($lock, fn ($query) => $query->lockForUpdate())
+            ->get(['id', 'name', 'corporate_code', 'owner_position_id', 'due_on', 'progress'])->keyBy('id');
+        $positions = Position::options()->pluck('name', 'id')->all();
+        $byName = array_flip($positions);
         $codes = [];
         $names = [];
         $locals = [];
@@ -111,12 +114,14 @@ final class ImportPlan
             }
             $target = $targets[$key] ?? null;
             $before = $target ? array_intersect_key((array) $target, array_flip(self::VALUES)) : null;
-            $error ??= $this->invalid($fields);
+            if ($target) {
+                $before['owner_position'] = $positions[$target->owner_position_id] ?? '';
+            }
+            $error ??= $this->invalid($fields, $byName);
             $values = array_intersect_key($fields, array_flip(self::VALUES));
             if (($values['progress'] ?? '') === '') {
                 $values['progress'] = $target->progress ?? 0;
             }
-            $values['owner_id'] = (int) $values['owner_id'];
             $values['progress'] = (int) $values['progress'];
             if (! $error && isset($groups[$key]) && $groups[$key] !== $values) {
                 $error = 'Unifica descripción, responsable, plazo y avance entre las filas de la misma acción.';
@@ -138,13 +143,13 @@ final class ImportPlan
         return ['rows' => $rows, 'revision' => hash('sha256', json_encode($rows, JSON_THROW_ON_ERROR))];
     }
 
-    private function invalid(array $fields): ?string
+    private function invalid(array $fields, array $positions): ?string
     {
         $check = Validator::make($fields, [
             'corporate_code' => 'sometimes|string|max:100',
             'local_code' => 'sometimes|string|max:100',
             'name' => 'required|string|max:255',
-            'owner_id' => 'required|integer|min:1',
+            'owner_position' => 'required|string|max:255',
             'due_on' => 'required|date_format:Y-m-d',
             'progress' => 'sometimes|integer|between:0,100',
             'origin_type' => 'required_with:origin_id,effect|in:risk,incident,finding,topic',
@@ -163,10 +168,8 @@ final class ImportPlan
         if ($check->fails()) {
             return $check->errors()->first();
         }
-        try {
-            $this->risk->ensureOwner((int) $fields['owner_id']);
-        } catch (ValidationException) {
-            return 'Elige el identificador de una cuenta interna activa.';
+        if (! isset($positions[$fields['owner_position']])) {
+            return 'Escribe el nombre exacto de un cargo del catálogo de Organización.';
         }
         if (($fields['effect'] ?? '') !== '' && ($fields['origin_type'] ?? '') !== 'risk') {
             return 'El efecto solo puede informarse para un riesgo.';

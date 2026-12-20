@@ -2,6 +2,7 @@
 
 namespace App\Compliance;
 
+use App\Identity\Position;
 use App\Models\User;
 use App\Support\Audit;
 use App\Support\Inbox;
@@ -15,6 +16,7 @@ final class ProcessEvidence
     public static function schedule(User $actor, ScheduleData $data): void
     {
         DB::transaction(function () use ($actor, $data) {
+            Position::require($data->owner_position_id);
             $schedule = EvidenceSchedule::create([
                 ...$data->toArray(), 'decision_ids' => array_map('intval', $data->decision_ids),
                 'next_start' => $data->period_from, 'requested_by' => $actor->id,
@@ -32,16 +34,18 @@ final class ProcessEvidence
             if (! $schedule->next_start || ($schedule->paused_reason !== null) !== ($data->action === 'resume')) {
                 throw ValidationException::withMessages(['action' => 'La programación cambió. Actualiza la vista.']);
             }
-            $previous = $schedule->only('requested_by', 'owner_id', 'paused_reason');
+            $previous = $schedule->only('requested_by', 'owner_position_id', 'paused_reason');
             if ($data->action === 'resume') {
-                $schedule->fill(['owner_id' => $data->owner_id, 'requested_by' => $officer->id, 'paused_reason' => null]);
+                Position::require($data->owner_position_id);
+                $schedule->owner_id = null;
+                $schedule->fill(['owner_position_id' => $data->owner_position_id, 'requested_by' => $officer->id, 'paused_reason' => null]);
                 self::authorizedDecisions($schedule, true);
             } else {
                 $schedule->paused_reason = 'manual';
             }
             $schedule->save();
             Audit::record('evidence.schedule.'.$data->action, 'evidence_schedule', $id, [
-                'before' => $previous, 'after' => $schedule->only('requested_by', 'owner_id', 'paused_reason'),
+                'before' => $previous, 'after' => $schedule->only('requested_by', 'owner_position_id', 'paused_reason'),
             ]);
         });
     }
@@ -49,23 +53,23 @@ final class ProcessEvidence
     /** Se autoriza el grupo completo antes de crear la primera solicitud del intervalo. */
     private static function authorizedDecisions(EvidenceSchedule $schedule, bool $interactive): Collection
     {
-        $ids = [$schedule->requested_by, $schedule->owner_id];
-        User::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get(['id']);
-        $participants = Participants::eligible()->whereIn('id', $ids)->get()->keyBy('id');
-        $actor = $participants->get($schedule->requested_by);
         $decisions = Coverage::decisions()->whereIn('d.id', $schedule->decision_ids)->get();
+        $companies = $decisions->pluck('company_id')->unique();
+        Participants::lockPositionHolders($schedule->owner_position_id, $companies->all(), $schedule->requested_by);
+        $actor = Participants::eligible()->find($schedule->requested_by);
         $authorized = $actor && $decisions->isNotEmpty() && $decisions->count() === count($schedule->decision_ids)
             && $decisions->every(fn ($cell) => EvidencePolicy::request($actor, $cell));
-        if ($authorized && $participants->has($schedule->owner_id)) {
+        if ($authorized && $schedule->owner_position_id !== null && $companies
+            ->every(fn ($company) => Position::holders($company, $schedule->owner_position_id) !== [])) {
             return $decisions;
         }
         if ($interactive) {
             abort_unless($authorized, 403);
-            throw ValidationException::withMessages(['owner_id' => 'Selecciona una cuenta interna habilitada.']);
+            throw ValidationException::withMessages(['owner_position_id' => 'El cargo debe tener al menos un titular con cuenta habilitada en cada empresa seleccionada.']);
         }
         $schedule->update(['paused_reason' => $authorized ? 'owner' : 'permission']);
         Audit::record('evidence.schedule.denied', 'evidence_schedule', $schedule->id,
-            $schedule->only('requested_by', 'owner_id', 'paused_reason', 'next_start'));
+            $schedule->only('requested_by', 'owner_position_id', 'paused_reason', 'next_start'));
         foreach (Participants::eligible()->role('oficial')->get() as $officer) {
             Inbox::send($officer->id, "evidence.paused.$schedule->id.$schedule->next_start.$schedule->paused_reason",
                 "Revisa la programación de evidencias #$schedule->id. Se pausó antes del período del $schedule->next_start.",
@@ -100,20 +104,20 @@ final class ProcessEvidence
                     continue;
                 }
                 $request = DB::table('evidence_requests')->insertGetId([
-                    'owner_id' => $schedule->owner_id, 'decision_id' => $cell->id, 'company_id' => $cell->company_id, 'schedule_id' => $id,
+                    'owner_position_id' => $schedule->owner_position_id, 'decision_id' => $cell->id, 'company_id' => $cell->company_id, 'schedule_id' => $id,
                     'period_from' => $schedule->next_start, 'period_until' => $until, 'title' => $schedule->title,
                     'original_due_on' => $due, 'due_on' => $due,
                 ]);
                 $created++;
                 Audit::record('evidence.request', 'evidence_request', $request, [
-                    'schedule_id' => $id, 'decision_id' => $cell->id, 'requested_by' => $schedule->requested_by,
+                    'schedule_id' => $id, 'decision_id' => $cell->id, 'requested_by' => $schedule->requested_by, 'owner_position_id' => $schedule->owner_position_id,
                 ]);
             }
             $nextUntil = CarbonImmutable::parse($until)->addDays($schedule->interval_days)->toDateString();
             $next = $created && $schedule->interval_days && $nextUntil <= $decisions->max('period_until')
                 ? $period->addDays($schedule->interval_days)->toDateString() : null;
             if ($created) {
-                Inbox::send($schedule->owner_id, "evidence.batch.$id.$schedule->next_start", "$schedule->title · $created evidencias para el $due", '/evidencias');
+                EvidenceNotices::pending($id, $schedule->next_start);
             }
             $schedule->update(['next_start' => $next]);
         });
@@ -122,6 +126,7 @@ final class ProcessEvidence
     public static function run(): void
     {
         $today = today()->toDateString();
+        EvidenceNotices::pending();
         foreach (EvidenceSchedule::whereNull('paused_reason')->where('next_start', '<=', $today)->pluck('id') as $id) {
             self::generate($id);
         }

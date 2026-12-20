@@ -58,7 +58,7 @@ const styles = {
                 <p v-if="active" class="mb-1 font-semibold text-brand">{{ active.company }} · #{{ active.id }}</p>
                 <h1 class="text-[32px] leading-10 font-extrabold">{{ active?.name ?? config.title }}</h1>
                 <p v-if="!active" class="ds-description">{{ filters.control ? 'Impacto del control #' + filters.control : config.hint }}</p>
-                <p v-else-if="active.owner" class="ds-description">Responsable · {{ active.owner }}</p>
+                <p v-else-if="active.owner" class="ds-description">{{ resource === 'risks' ? 'Propietario (cargo)' : 'Responsable (cargo)' }} · {{ active.owner }}</p>
             </div>
             <TButton v-if="!active && !creating && companies.length" id="registrar-registro" @click="setCreating(true)">
                 <template #icon><Plus /></template>Registrar {{ config.singular }}
@@ -78,7 +78,7 @@ const styles = {
                 :options="options" :query="query" @close="setCreating(false)" />
             <section class="ds-panel @container">
                 <div class="mb-5 grid min-w-0 grid-cols-1 items-end gap-4 @xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-                    <TField label="Buscar" v-model="search" placeholder="Nombre, número o responsable">
+                    <TField label="Buscar" v-model="search" :placeholder="resource === 'risks' || resource === 'actions' ? 'Nombre, número o cargo' : 'Nombre o número'">
                         <template #icon><Search /></template>
                     </TField>
                     <label class="grid min-w-0 gap-1.5 font-medium">Empresa

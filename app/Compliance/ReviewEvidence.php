@@ -4,7 +4,6 @@ namespace App\Compliance;
 
 use App\Models\User;
 use App\Support\Audit;
-use App\Support\Inbox;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -38,7 +37,7 @@ final class ReviewEvidence
             DB::table('evidence_requests')->where('id', $task->id)->update(['status' => $status]);
             Audit::record('evidence.'.$status, 'document_version', $id, ['request_id' => $task->id]);
             $result = $data->approved ? 'Aprobada' : 'Observada · '.($data->comment ?? '');
-            Inbox::send($task->owner_id, "evidence.review.$id", "$task->title · $result", "/evidencias?request_id=$task->id");
+            EvidenceNotices::notify($task, "evidence.review.$id", "$task->title · $result");
         });
     }
 }

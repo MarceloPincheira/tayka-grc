@@ -4,6 +4,8 @@ use App\Compliance\BenchmarkData;
 use App\Compliance\Coverage;
 use App\Compliance\VersionVault;
 use App\Models\User;
+use App\Support\Inbox;
+use App\Support\NoticeVisibility;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -18,9 +20,26 @@ beforeEach(function () {
     Storage::fake('private');
     $this->officer = User::factory()->create()->assignRole(Role::findOrCreate('oficial'));
     $this->owner = User::factory()->create();
+    $this->position = DB::table('positions')->insertGetId(['name' => 'OSI']);
     $this->company = DB::table('companies')->insertGetId(['name' => 'Chile', 'country' => 'CL']);
+    assignControlPosition($this->owner, $this->company, $this->position);
     $this->actingAs($this->officer);
 });
+
+function assignControlPosition(User $user, int $company, int $position): int
+{
+    if (! $user->person_id) {
+        $user->update(['person_id' => DB::table('people')->insertGetId(['name' => $user->name])]);
+    }
+    DB::table('areas')->insertOrIgnore(['name' => 'Seguridad']);
+    DB::table('functions')->insertOrIgnore(['name' => 'Revisar evidencias']);
+
+    return DB::table('assignments')->insertGetId([
+        'person_id' => $user->person_id, 'company_id' => $company, 'position_id' => $position, 'starts_at' => now(),
+        'area_id' => DB::table('areas')->where('name', 'Seguridad')->value('id'),
+        'function_id' => DB::table('functions')->where('name', 'Revisar evidencias')->value('id'),
+    ]);
+}
 
 function catalogEntry(string $code = 'A.1', string $framework = 'annex', string $edition = '2022'): int
 {
@@ -46,23 +65,24 @@ function controlDecision(int $scope, int $edition, bool $applicable = true): int
 {
     test()->post('/controles/decisiones', [
         'scope_id' => $scope, 'edition_id' => $edition, 'applicable' => $applicable, 'justification' => 'Contrato de pagos',
+        'owner_position_id' => test()->position,
     ])->assertRedirect()->assertSessionHasNoErrors();
 
     return DB::table('control_decisions')->max('id');
 }
 
-function measureControl(int $decision, int $owner, ?int $version = null): void
+function measureControl(int $decision, int $position, ?int $version = null): void
 {
     test()->post("/controles/decisiones/$decision/evaluaciones", [
-        'implemented' => true, 'measure' => 'Redundancia', 'owner_id' => $owner, 'justification' => 'Informe de pruebas',
+        'implemented' => true, 'measure' => 'Redundancia', 'owner_position_id' => $position, 'justification' => 'Informe de pruebas',
         'current_level' => $version ? 0 : null, 'target_level' => $version ? 4 : null, 'version_id' => $version,
     ])->assertRedirect()->assertSessionHasNoErrors();
 }
 
-function requestSupport(int $owner, array $decisions, int $interval = 0): int
+function requestSupport(int $position, array $decisions, int $interval = 0): int
 {
     test()->post('/evidencias/solicitudes', [
-        'decision_ids' => $decisions, 'owner_id' => $owner, 'title' => 'Operación', 'period_from' => '2026-06-01',
+        'decision_ids' => $decisions, 'owner_position_id' => $position, 'title' => 'Operación', 'period_from' => '2026-06-01',
         'period_until' => '2026-06-01', 'due_on' => '2026-06-02', 'interval_days' => $interval,
     ])->assertRedirect()->assertSessionHasNoErrors();
 
@@ -86,10 +106,115 @@ function reviewSupport(int $version, bool $approved = true): void
     ])->assertRedirect()->assertSessionHasNoErrors();
 }
 
+it('exige el cargo y conserva la autoría y la justificación al evaluar con un cargo vacante', function () {
+    $vacant = DB::table('positions')->insertGetId(['name' => 'CFO']);
+    $data = ['scope_id' => controlScope($this->company), 'edition_id' => catalogEntry(),
+        'applicable' => true, 'justification' => 'Exigencia contractual'];
+    $path = '/controles/decisiones';
+    $this->post($path, $data)->assertInvalid('owner_position_id');
+    $this->post($path, $data + ['owner_position_id' => $vacant, 'owner_id' => $this->owner->id])->assertInvalid('owner_id');
+    $this->post($path, $data + ['owner_position_id' => $vacant + 1])->assertInvalid('owner_position_id');
+    $this->actingAs($this->owner)->post($path, $data + ['owner_position_id' => $vacant])->assertForbidden();
+    $this->assertDatabaseCount('control_decisions', 0);
+    $this->actingAs($this->officer)->post($path, $data + ['owner_position_id' => $this->position, 'author_id' => $this->owner->id])->assertValid();
+    $decision = DB::table('control_decisions')->sole()->id;
+    $this->post($path, ['justification' => 'Reemplazo', 'owner_position_id' => $vacant] + $data)->assertInvalid('scope_id');
+    $path = "/controles/decisiones/$decision/evaluaciones";
+    $values = ['implemented' => true, 'measure' => 'Control de accesos', 'justification' => 'Evaluación original'];
+    $this->post($path, $values)->assertInvalid('owner_position_id');
+    $this->post($path, $values + ['owner_position_id' => $vacant, 'owner_id' => null])->assertInvalid('owner_id');
+    $this->post($path, $values + ['owner_position_id' => $vacant + 1])->assertInvalid('owner_position_id');
+    $this->actingAs($this->owner)->post($path, $values + ['owner_position_id' => $vacant])->assertForbidden();
+    $this->assertDatabaseCount('control_assessments', 0);
+    $this->actingAs($this->officer)->post($path, $values + ['owner_position_id' => $vacant, 'author_id' => $this->owner->id])->assertValid();
+    $this->assertDatabaseHas('control_decisions', $data + ['owner_id' => null, 'owner_position_id' => $this->position, 'author_id' => $this->officer->id]);
+    $this->assertDatabaseHas('control_assessments', $values + ['owner_id' => null, 'owner_position_id' => $vacant, 'author_id' => $this->officer->id]);
+    $this->get('/controles')->assertInertia(fn (Page $page) => $page
+        ->missing('users')->where('positions.0.name', 'CFO')->where('positions.1.name', 'OSI')
+        ->where("staffed.$this->company.0", $this->position)->has("staffed.$this->company", 1)
+        ->where('matrix.0.cells.0.owner', 'CFO')->where('matrix.0.cells.0.owner_position_id', $vacant)
+        ->where('matrix.0.cells.0.justification', 'Exigencia contractual')->where('matrix.0.cells.0.history.0.owner', 'CFO')
+        ->where('matrix.0.cells.0.history.0.owner_position_id', $vacant)->missing('matrix.0.cells.0.history.0.owner_id'));
+});
+
+it('deja pendiente el cargo histórico sin deducirlo de la persona ni modificar el historial', function () {
+    $decision = controlDecision(controlScope($this->company), catalogEntry());
+    $legacy = ['owner_id' => $this->owner->id, 'owner_position_id' => null];
+    DB::table('control_decisions')->where('id', $decision)->update($legacy);
+    $this->get('/controles')->assertDontSee($this->owner->name)->assertInertia(fn (Page $page) => $page
+        ->where('matrix.0.cells.0.owner', 'Cargo pendiente')->where('matrix.0.cells.0.owner_position_id', null)
+        ->missing('matrix.0.cells.0.owner_id')->missing('matrix.0.cells.0.lead_name'));
+    DB::table('control_assessments')->insert($legacy + ['author_id' => $this->officer->id, 'created_at' => now(),
+        'decision_id' => $decision, 'implemented' => false, 'measure' => 'Pendiente', 'justification' => 'Sin completar']);
+    measureControl($decision, $this->position);
+    $this->get('/controles')->assertDontSee($this->owner->name)->assertInertia(fn (Page $page) => $page
+        ->where('matrix.0.cells.0.owner', 'OSI')->where('matrix.0.cells.0.history.0.owner', 'OSI')
+        ->where('matrix.0.cells.0.history.1.owner', 'Cargo pendiente')->where('matrix.0.cells.0.history.1.owner_position_id', null)
+        ->where('matrix.0.cells.0.history.1.justification', 'Sin completar')->missing('matrix.0.cells.0.history.1.owner_id'));
+    $this->assertDatabaseHas('control_decisions', $legacy + ['justification' => 'Contrato de pagos']);
+    $this->assertDatabaseHas('control_assessments', $legacy + ['justification' => 'Sin completar']);
+    $this->post("/controles/decisiones/$decision/cargo", ['owner_position_id' => $this->position])->assertInvalid('owner_position_id');
+});
+
+it('completa una vez el cargo pendiente de la decisión sin alterar su contenido ni su historial', function (bool $applicable) {
+    $id = controlDecision(controlScope($this->company), catalogEntry(), $applicable);
+    $legacy = ['owner_position_id' => null, 'owner_id' => $this->owner->id];
+    DB::table('control_decisions')->where('id', $id)->update($legacy);
+    $original = (array) DB::table('control_decisions')->find($id);
+    if ($applicable) {
+        DB::table('control_assessments')->insert($legacy + ['author_id' => $this->officer->id, 'created_at' => now(),
+            'decision_id' => $id, 'implemented' => false, 'measure' => 'Anterior', 'justification' => 'Por revisar']);
+    }
+    $position = DB::table('positions')->insertGetId(['name' => 'CFO']);
+    $data = ['owner_position_id' => $position];
+    $path = "/controles/decisiones/$id/cargo";
+    $this->actingAs($this->owner)->post($path, $data)->assertForbidden();
+    $this->actingAs($this->officer)->post($path, $data + ['owner_id' => $this->owner->id])->assertInvalid('owner_id');
+    $this->post($path, ['owner_position_id' => $position + 1])->assertInvalid('owner_position_id');
+    $this->assertDatabaseHas('control_decisions', $original);
+    $this->post($path, $data + ['applicable' => ! $applicable, 'justification' => 'Cambio', 'author_id' => $this->owner->id])
+        ->assertRedirect()->assertValid();
+    $this->post($path, ['owner_position_id' => $this->position])->assertInvalid('owner_position_id');
+    $this->assertDatabaseHas('control_decisions', $data + ['owner_id' => null] + $original);
+    $this->get('/controles')->assertInertia(fn (Page $page) => $page->where('matrix.0.cells.0.owner', 'CFO')
+        ->where('matrix.0.cells.0.applicable', $applicable)->where('matrix.0.cells.0.justification', 'Contrato de pagos'));
+    if ($applicable) {
+        $this->assertDatabaseHas('control_assessments', $legacy + ['decision_id' => $id, 'justification' => 'Por revisar']);
+    }
+    $entry = DB::table('audit_events')->where('event', 'control.decision.owner')->sole();
+    expect($entry->user_id)->toBe($this->officer->id)
+        ->and(json_decode($entry->changes, true))->toMatchArray($data + ['previous_owner_id' => $this->owner->id]);
+})->with([true, false]);
+
+it('mantiene cerrado el alcance al completar un cargo pendiente', function () {
+    $id = controlDecision(controlScope($this->company), catalogEntry(), false);
+    DB::table('control_decisions')->where('id', $id)->update(['owner_position_id' => null]);
+    $this->travelTo('2026-10-01 10:00');
+    $this->post("/controles/decisiones/$id/cargo", ['owner_position_id' => $this->position])->assertInvalid('owner_position_id');
+    $this->assertDatabaseMissing('audit_events', ['event' => 'control.decision.owner']);
+});
+
+it('limita la consulta de titulares a las empresas con permiso de edición', function () {
+    $other = DB::table('companies')->insertGetId(['name' => 'México', 'country' => 'MX']);
+    $edition = catalogEntry();
+    $editor = User::factory()->create();
+    assignControlPosition($this->owner, $other, $this->position);
+    foreach ([$this->company => 'update', $other => 'view'] as $company => $action) {
+        controlDecision(controlScope($company), $edition);
+        DB::table('privilege_requests')->insert([
+            'user_id' => $editor->id, 'requested_by' => $this->officer->id, 'resource' => 'control', 'action' => $action,
+            'company_id' => $company, 'status' => 'granted', 'starts_at' => now(), 'reason' => 'Evaluación local',
+        ]);
+    }
+    $this->actingAs($editor)->get('/controles')->assertInertia(fn (Page $page) => $page
+        ->has('matrix.0.cells', 2)->where('positions.0.name', 'OSI')
+        ->where("staffed.$this->company.0", $this->position)->missing("staffed.$other"));
+});
+
 it('mantiene la edición original de la evaluación y distingue requisitos del Anexo A', function () {
     $edition = catalogEntry();
     $decision = controlDecision(controlScope($this->company), $edition);
-    measureControl($decision, $this->owner->id);
+    measureControl($decision, $this->position);
     catalogEntry('A.1', 'annex', '2025');
     catalogEntry('4.1', 'requirement');
     expect(DB::table('controls')->count())->toBe(2);
@@ -104,10 +229,10 @@ it('mantiene todas las filiales y agrupa los servicios de una empresa al filtrar
         $company = $i === 1 ? $this->company : DB::table('companies')->insertGetId(['name' => "Sucursal $i", 'country' => 'CL']);
         $id = controlDecision(controlScope($company), $edition);
         if ($i < 5) {
-            measureControl($id, $this->owner->id);
+            measureControl($id, $this->position);
         }
     }
-    measureControl(controlDecision(controlScope($this->company, 'Web'), $edition), $this->owner->id);
+    measureControl(controlDecision(controlScope($this->company, 'Web'), $edition), $this->position);
     $this->get("/controles?company_id=$this->company")->assertInertia(fn (Page $page) => $page
         ->has('matrix', 1)->where('matrix.0.coverage', 80)->where('matrix.0.verified', false)
         ->has('matrix.0.cells', 2)->where('matrix.0.cells.0.company_id', $this->company));
@@ -118,9 +243,9 @@ it('mantiene todas las filiales y agrupa los servicios de una empresa al filtrar
 it('calcula el avance CIS solo para salvaguardas incluidas y exige justificar exclusiones', function () {
     $scope = controlScope($this->company);
     $selected = controlDecision($scope, catalogEntry('C.1', 'cis', '8.1'));
-    measureControl($selected, $this->owner->id);
+    measureControl($selected, $this->position);
     $excluded = catalogEntry('C.2', 'cis', '8.1');
-    $this->post('/controles/decisiones', ['scope_id' => $scope, 'edition_id' => $excluded, 'applicable' => false])
+    $this->post('/controles/decisiones', ['scope_id' => $scope, 'edition_id' => $excluded, 'applicable' => false, 'owner_position_id' => $this->position])
         ->assertSessionHasErrors('justification');
     controlDecision($scope, $excluded, false);
     $this->get('/controles')->assertInertia(fn (Page $page) => $page
@@ -135,13 +260,13 @@ it('conserva el vínculo previo, exige equivalencia, período y filial y recalcu
     $target = controlDecision($scope, $other);
     $outside = controlDecision(controlScope($this->company, 'Otra API'), $other);
     $earlier = controlDecision(controlScope($this->company, 'API', '2026-05-31'), $other);
-    $request = requestSupport($this->owner->id, [$decision]);
+    $request = requestSupport($this->position, [$decision]);
     $this->actingAs($this->owner);
     $version = sendSupport($request);
     $this->actingAs($this->officer);
     reviewSupport($version);
-    measureControl($decision, $this->owner->id, $version);
-    measureControl($target, $this->owner->id);
+    measureControl($decision, $this->position, $version);
+    measureControl($target, $this->position);
     $link = ['version_id' => $version];
     $this->post("/controles/decisiones/$target/reutilizar", $link)->assertSessionHasErrors('version_id');
     $controls = DB::table('controls')->orderBy('id')->pluck('id');
@@ -165,10 +290,146 @@ it('conserva el vínculo previo, exige equivalencia, período y filial y recalcu
         ->where('matrix.0.cells.0.history.0.version_id', $version));
 });
 
+it('traslada acceso, descargas y avisos a los titulares vigentes sin cambiar la autoría', function () {
+    $decision = controlDecision(controlScope($this->company), catalogEntry());
+    $id = requestSupport($this->position, [$decision]);
+    $path = "/evidencias/solicitudes/$id";
+    $this->actingAs($this->owner);
+    $file = sendSupport($id);
+    $this->actingAs($this->officer);
+    reviewSupport($file, false);
+    expect(Inbox::visible($this->owner)->where('key', 'like', 'evidence.%')->count())->toBe(2);
+    $this->travel(1)->minute();
+    DB::table('assignments')->where('person_id', $this->owner->person_id)->update(['ends_at' => now()]);
+    $this->artisan('cumplimiento:procesar')->assertSuccessful();
+    $this->assertDatabaseHas('inbox_messages', ['user_id' => $this->officer->id, 'key' => "evidence.vacant.$id"]);
+    expect(Inbox::visible($this->owner)->count())->toBe(0);
+    $this->actingAs($this->owner)->get('/evidencias')->assertInertia(fn (Page $page) => $page->has('items', 0));
+    $this->get("/evidencias/versiones/$file")->assertForbidden();
+    $this->post("$path/presentar")->assertForbidden();
+    $this->post("$path/seguimiento", ['kind' => 'promise', 'date' => '2026-06-04', 'note' => 'Relevo'])->assertForbidden();
+    $holders = [User::factory()->create(), User::factory()->create()];
+    foreach ($holders as $holder) {
+        assignControlPosition($holder, $this->company, $this->position);
+    }
+    $this->artisan('cumplimiento:procesar')->assertSuccessful();
+    $this->artisan('cumplimiento:procesar')->assertSuccessful();
+    foreach ($holders as $holder) {
+        expect(Inbox::visible($holder)->where('key', 'like', 'evidence.batch.%')->count())->toBe(1);
+        $this->actingAs($holder)->get('/evidencias')->assertInertia(fn (Page $page) => $page
+            ->where('items.0.owner', 'OSI')->where('items.0.owner_position_id', $this->position)->missing('items.0.owner_id')
+            ->where('items.0.can_submit', true)->where('items.0.can_follow', false)->where('items.0.can_review', false));
+        $this->get("/evidencias/versiones/$file")->assertDownload();
+    }
+    $replacement = sendSupport($id);
+    $this->actingAs($this->officer);
+    reviewSupport($replacement);
+    $this->assertDatabaseHas('document_versions', ['id' => $file, 'author_id' => $this->owner->id]);
+    $this->assertDatabaseHas('document_versions', ['id' => $replacement, 'author_id' => $holders[1]->id, 'reviewer_id' => $this->officer->id]);
+    $this->assertDatabaseMissing('notice_outbox', ['user_id' => $this->owner->id, 'key' => "evidence.review.$replacement"]);
+    foreach ($holders as $holder) {
+        $this->assertDatabaseHas('inbox_messages', ['user_id' => $holder->id, 'key' => "evidence.review.$replacement"]);
+    }
+});
+
+it('exige titulares por filial antes de emitir el lote y restringe cada aviso a su empresa y período', function () {
+    $other = DB::table('companies')->insertGetId(['name' => 'México', 'country' => 'MX']);
+    $edition = catalogEntry();
+    $first = controlDecision(controlScope($this->company), $edition);
+    $second = controlDecision(controlScope($other), $edition);
+    $data = ['decision_ids' => [$first, $second], 'title' => 'Informe de accesos', 'period_from' => '2026-06-01',
+        'period_until' => '2026-06-01', 'due_on' => '2026-06-02', 'interval_days' => 7, 'owner_position_id' => $this->position];
+    $path = '/evidencias/solicitudes';
+    $this->post($path, $data + ['owner_id' => $this->owner->id])->assertInvalid('owner_id');
+    $this->post($path, $data)->assertInvalid('owner_position_id');
+    $this->assertDatabaseCount('evidence_requests', 0)->assertDatabaseCount('evidence_schedules', 0);
+    $otherOwner = User::factory()->create();
+    assignControlPosition($otherOwner, $other, $this->position);
+    $this->post($path, $data)->assertValid();
+    $id = DB::table('evidence_schedules')->sole()->id;
+    $this->get('/evidencias')->assertInertia(fn (Page $page) => $page
+        ->where('schedules.0.owner', 'OSI')->where('schedules.0.owner_position_id', $this->position)->missing('schedules.0.owner_id')
+        ->where('positions.0.name', 'OSI')->where("staffed.$other.0", $this->position));
+    $keys = collect(["evidence.batch.$id.2026-06-01.$this->company.$this->position", "evidence.batch.$id.2026-06-01.$other.$this->position",
+        "evidence.batch.$id.2026-06-08.$this->company.$this->position", "evidence.batch.$id.2026-06-01.$this->company.0", "evidence.batch.$id.2026-06-01"]);
+    foreach ([$this->company => $this->owner, $other => $otherOwner] as $company => $holder) {
+        $key = "evidence.batch.$id.2026-06-01.$company.$this->position";
+        expect(NoticeVisibility::filter($holder, $keys)->values()->all())->toBe([$key])
+            ->and(Inbox::visible($holder)->pluck('key')->all())->toBe([$key]);
+        $this->actingAs($holder)->get('/evidencias')->assertInertia(fn (Page $page) => $page
+            ->has('items', 1)->where('items.0.company_id', $company)->has('positions', 0)->has('staffed', 0));
+    }
+});
+
+it('mantiene la solicitud anterior limitada a su cuenta hasta que exista un cargo explícito', function () {
+    $id = requestSupport($this->position, [controlDecision(controlScope($this->company), catalogEntry())]);
+    $previous = User::factory()->create();
+    DB::table('evidence_requests')->where('id', $id)->update(['owner_id' => $previous->id, 'owner_position_id' => null]);
+    $this->actingAs($this->owner)->post("/evidencias/solicitudes/$id/presentar")->assertForbidden();
+    $this->actingAs($previous)->get('/evidencias')->assertInertia(fn (Page $page) => $page
+        ->where('items.0.owner', 'Cargo pendiente')->where('items.0.owner_position_id', null)->missing('items.0.owner_id'));
+    $file = sendSupport($id);
+    $this->actingAs($this->officer);
+    reviewSupport($file, false);
+    $this->assertDatabaseHas('inbox_messages', ['user_id' => $previous->id, 'key' => "evidence.review.$file"]);
+    $this->actingAs($this->owner)->get("/evidencias/versiones/$file")->assertForbidden();
+});
+
+it('asigna cargo a la solicitud pendiente y traslada acceso y avisos sin alterar la serie', function () {
+    $id = requestSupport($this->position, [controlDecision(controlScope($this->company), catalogEntry())], 7);
+    $series = (array) DB::table('evidence_schedules')->sole();
+    $former = User::factory()->create();
+    DB::table('evidence_requests')->where('id', $id)->update(['owner_id' => $former->id, 'owner_position_id' => null]);
+    $this->actingAs($former);
+    $file = sendSupport($id);
+    $this->actingAs($this->officer);
+    reviewSupport($file, false);
+    $original = (array) DB::table('evidence_requests')->find($id);
+    $path = "/evidencias/solicitudes/$id/cargo";
+    $position = DB::table('positions')->insertGetId(['name' => 'CTO']);
+    $data = ['owner_position_id' => $position];
+    $this->actingAs($former)->get('/evidencias')->assertInertia(fn (Page $page) => $page->where('items.0.can_assign', false));
+    $this->post($path, $data)->assertForbidden();
+    $this->actingAs($this->officer)->get('/evidencias')->assertInertia(fn (Page $page) => $page->where('items.0.can_assign', true));
+    $this->post($path, $data + ['owner_id' => $former->id])->assertInvalid('owner_id');
+    $this->post($path, $data)->assertInvalid('owner_position_id');
+    $new = User::factory()->create();
+    $other = DB::table('companies')->insertGetId(['name' => 'México', 'country' => 'MX']);
+    assignControlPosition($new, $other, $position);
+    $this->post($path, $data)->assertInvalid('owner_position_id');
+    assignControlPosition($new, $this->company, $position);
+    $this->post($path, $data + ['status' => 'approved', 'company_id' => $other])->assertRedirect()->assertValid();
+    $this->post($path, ['owner_position_id' => $this->position])->assertInvalid('owner_position_id');
+    $this->assertDatabaseHas('evidence_requests', $data + ['owner_id' => null] + $original);
+    $this->assertDatabaseHas('evidence_schedules', $series);
+    $this->assertDatabaseHas('document_versions', ['id' => $file, 'author_id' => $former->id, 'reviewer_id' => $this->officer->id]);
+    $entry = DB::table('audit_events')->where('event', 'evidence.request.owner')->sole();
+    expect($entry->user_id)->toBe($this->officer->id)
+        ->and(json_decode($entry->changes, true))->toMatchArray($data + ['previous_owner_id' => $former->id]);
+    $this->actingAs($former)->get("/evidencias/versiones/$file")->assertForbidden();
+    $this->get('/buscar?q=Operaci')->assertInertia(fn (Page $page) => $page->has('results', 0));
+    expect(Inbox::visible($former)->count())->toBe(0);
+    $this->actingAs($new)->get("/evidencias/versiones/$file")->assertDownload();
+    $this->get('/buscar?q=Operaci')->assertInertia(fn (Page $page) => $page->where('results.0.url', "/evidencias?request_id=$id"));
+    $this->artisan('cumplimiento:procesar')->assertSuccessful();
+    expect(Inbox::visible($new)->where('key', 'like', 'evidence.batch.%')->count())->toBe(1);
+    $this->travelTo('2026-06-08 10:00');
+    $this->artisan('cumplimiento:procesar')->assertSuccessful();
+    $this->assertDatabaseHas('evidence_requests', ['period_from' => '2026-06-08', 'owner_position_id' => $this->position]);
+});
+
+it('conserva la responsabilidad histórica de una solicitud aprobada', function () {
+    $id = requestSupport($this->position, [controlDecision(controlScope($this->company), catalogEntry())]);
+    DB::table('evidence_requests')->where('id', $id)->update(['owner_id' => $this->owner->id, 'owner_position_id' => null, 'status' => 'approved']);
+    $this->get('/evidencias')->assertInertia(fn (Page $page) => $page->where('items.0.can_assign', false));
+    $this->post("/evidencias/solicitudes/$id/cargo", ['owner_position_id' => $this->position])->assertInvalid('owner_position_id');
+    $this->assertDatabaseMissing('audit_events', ['event' => 'evidence.request.owner']);
+});
+
 it('mantiene las otras ocho aprobaciones al observar dos y reprograma sin duplicados', function () {
     $scope = controlScope($this->company);
     $decisions = array_map(fn ($n) => controlDecision($scope, catalogEntry("A.$n")), range(1, 10));
-    requestSupport($this->owner->id, $decisions, 7);
+    requestSupport($this->position, $decisions, 7);
     $ids = DB::table('evidence_requests')->orderBy('id')->pluck('id');
     expect($ids)->toHaveCount(10);
     foreach ($ids as $i => $id) {
@@ -191,7 +452,9 @@ it('mantiene las otras ocho aprobaciones al observar dos y reprograma sin duplic
 });
 
 it('impide la autoaprobación y conserva el plazo ante promesas hasta que se aprueba la prórroga', function () {
-    $id = requestSupport($this->officer->id, [controlDecision(controlScope($this->company), catalogEntry())]);
+    $position = DB::table('positions')->insertGetId(['name' => 'CFO']);
+    assignControlPosition($this->officer, $this->company, $position);
+    $id = requestSupport($position, [controlDecision(controlScope($this->company), catalogEntry())]);
     $path = "/evidencias/solicitudes/$id";
     $this->post("$path/seguimiento", ['kind' => 'promise', 'note' => 'Me comprometo', 'date' => '2026-06-05'])->assertSessionHasNoErrors();
     $this->travelTo('2026-06-03 10:00');
@@ -208,7 +471,9 @@ it('impide la autoaprobación y conserva el plazo ante promesas hasta que se apr
 });
 
 it('configura segregación por empresa y protege archivos privados alterados', function () {
-    $id = requestSupport($this->officer->id, [controlDecision(controlScope($this->company), catalogEntry())]);
+    $position = DB::table('positions')->insertGetId(['name' => 'CFO']);
+    assignControlPosition($this->officer, $this->company, $position);
+    $id = requestSupport($position, [controlDecision(controlScope($this->company), catalogEntry())]);
     $version = sendSupport($id);
     $path = "/evidencias/versiones/$version";
     $this->post("$path/revisar", ['approved' => true, 'comment' => 'Acepto'])->assertForbidden();
@@ -288,25 +553,33 @@ it('filtra la SoA y la matriz legal por país, empresa y alcance y protege el v�
     $otherScope = controlScope($otherCompany);
     $this->post('/controles/decisiones', [
         'scope_id' => $scope, 'edition_id' => $edition, 'applicable' => true, 'justification' => 'Protección de datos',
-        'owner_id' => $this->owner->id, 'review_on' => '2026-09-21',
+        'owner_position_id' => $this->position, 'review_on' => '2026-09-21',
     ])->assertValid();
     $decision = DB::table('control_decisions')->sole()->id;
     $other = controlDecision($otherScope, $edition);
-    $request = requestSupport($this->owner->id, [$decision]);
+    $request = requestSupport($this->position, [$decision]);
     $this->actingAs($this->owner);
     $file = sendSupport($request);
     $this->actingAs($this->officer);
     reviewSupport($file);
-    $data = ['regulation' => 'Norma local', 'article' => 'Art. 12', 'duty' => 'Restringir accesos', 'owner_id' => $this->owner->id,
+    $data = ['regulation' => 'Norma local', 'article' => 'Art. 12', 'duty' => 'Restringir accesos', 'owner_position_id' => $this->position,
         'valid_from' => '2026-01-01', 'valid_until' => '2026-12-31', 'status' => 'pending'];
+    $this->post('/controles/obligaciones', $data + ['decision_id' => $decision, 'owner_id' => $this->owner->id])->assertInvalid('owner_id');
+    $this->post('/controles/obligaciones', ['decision_id' => $decision, 'owner_position_id' => $this->position + 1] + $data)->assertInvalid('owner_position_id');
     $this->post('/controles/obligaciones', $data + ['decision_id' => $decision, 'version_id' => $file])->assertValid();
     $id = DB::table('legal_obligations')->sole()->id;
+    DB::table('legal_obligations')->where('id', $id)->update(['owner_id' => $this->owner->id, 'owner_position_id' => null]);
+    $this->get('/controles')->assertInertia(fn (Page $page) => $page
+        ->where('obligations.0.owner', 'Cargo pendiente')->where('obligations.0.owner_position_id', null)->missing('obligations.0.owner_id'));
     $this->post("/controles/obligaciones/$id", ['status' => 'compliant', 'decision_id' => $decision, 'version_id' => $file] + $data)->assertValid();
+    $this->assertDatabaseHas('legal_obligations', ['id' => $id, 'owner_position_id' => $this->position, 'owner_id' => null]);
     $this->post('/controles/obligaciones', $data + ['decision_id' => $other, 'version_id' => $file])->assertInvalid('version_id');
     $this->post('/controles/obligaciones', $data + ['decision_id' => $other])->assertValid();
     foreach (['country=CL', "company_id=$this->company", "scope_id=$scope"] as $filter) {
         $this->get('/controles?'.$filter)->assertInertia(fn (Page $page) => $page
-            ->has('matrix.0.cells', 1)->where('matrix.0.cells.0.owner_id', $this->owner->id)
+            ->has('matrix.0.cells', 1)->where('matrix.0.cells.0.owner_position_id', $this->position)
+            ->where('matrix.0.cells.0.owner', 'OSI')->missing('matrix.0.cells.0.owner_id')
+            ->where('obligations.0.owner_position_id', $this->position)->where('obligations.0.owner', 'OSI')->missing('obligations.0.owner_id')
             ->where('matrix.0.cells.0.review_on', '2026-09-21')->where('matrix.0.cells.0.country', 'CL')
             ->where('matrix.0.cells.0.justification', 'Protección de datos')->where('matrix.0.cells.0.documents.0.id', $file)
             ->has('obligations', 1)->where('obligations.0.status', 'compliant')->where('obligations.0.decision_id', $decision)
@@ -319,7 +592,7 @@ it('filtra la SoA y la matriz legal por país, empresa y alcance y protege el v�
         'company_id' => $this->company, 'status' => 'granted', 'starts_at' => now(), 'reason' => 'Consulta de la filial',
     ]);
     $this->actingAs($this->owner)->get('/controles')->assertInertia(fn (Page $page) => $page
-        ->has('scopes', 1)->has('companies', 1)->has('obligations', 1)->where('matrix.0.company_count', 2)->has('matrix.0.cells', 1));
+        ->has('positions', 0)->has('staffed', 0)->has('scopes', 1)->has('companies', 1)->has('obligations', 1)->where('matrix.0.company_count', 2)->has('matrix.0.cells', 1));
     $this->post("/controles/obligaciones/$id", $data + ['decision_id' => $decision])->assertForbidden();
 });
 
@@ -328,7 +601,7 @@ it('mantiene la versión ISO 27002 original al corregir la política y bloquea e
     $initial = publishPolicy($this->company, [$this->owner->id]);
     $document = DB::table('documents')->sole()->id;
     $path = "/controles/decisiones/$decision/evaluaciones";
-    $values = ['implemented' => true, 'owner_id' => $this->owner->id, 'measure' => 'Revisión de acceso', 'justification' => 'Política aprobada'];
+    $values = ['implemented' => true, 'owner_position_id' => $this->position, 'measure' => 'Revisión de acceso', 'justification' => 'Política aprobada'];
     $this->post($path, $values + ['document_version_id' => $initial])->assertValid();
     $future = publishPolicy($this->company, [$this->owner->id], $document);
     $this->post($path, $values + ['document_version_id' => $future])->assertInvalid('document_version_id');
@@ -379,7 +652,7 @@ it('revalida permisos de descarga al caducar y aplica una aprobación diferente 
 it('rechaza la autoaprobación del suplente y permite configurar el rol de prórroga por alcance', function () {
     $scope = controlScope($this->company);
     $decision = controlDecision($scope, catalogEntry());
-    $task = requestSupport($this->owner->id, [$decision]);
+    $task = requestSupport($this->position, [$decision]);
     DB::table('substitutions')->insert([
         'holder_id' => $this->officer->id, 'delegate_id' => $this->owner->id, 'permissions' => json_encode(['evidence']),
         'starts_at' => now(), 'ends_at' => now()->addDay(), 'approved_at' => now(),
@@ -406,7 +679,7 @@ it('rechaza la autoaprobación del suplente y permite configurar el rol de prór
 
 it('detecta la carga interrumpida, mantiene el contenido cifrado y no confirma ni vincula el pendiente', function () {
     $decision = controlDecision(controlScope($this->company), catalogEntry());
-    $task = requestSupport($this->owner->id, [$decision]);
+    $task = requestSupport($this->position, [$decision]);
     $file = UploadedFile::fake()->createWithContent('informe.txt', 'Contenido privado de la evidencia');
     expect(fn () => VersionVault::store($this->owner, $file, [
         'kind' => 'evidence', 'company_id' => $this->company, 'request_id' => $task, 'title' => 'Respaldo',
@@ -421,7 +694,7 @@ it('detecta la carga interrumpida, mantiene el contenido cifrado y no confirma n
     $this->get("/evidencias/versiones/$v->id")->assertForbidden();
     $this->post("/evidencias/versiones/$v->id/revisar", ['approved' => true])->assertStatus(409);
     $this->post("/controles/decisiones/$decision/evaluaciones", [
-        'owner_id' => $this->owner->id, 'implemented' => true, 'measure' => 'Procedimiento', 'justification' => 'Firma', 'version_id' => $v->id,
+        'owner_position_id' => $this->position, 'implemented' => true, 'measure' => 'Procedimiento', 'justification' => 'Firma', 'version_id' => $v->id,
     ])->assertInvalid('version_id');
     $this->artisan('cumplimiento:conciliar')->expectsOutputToContain("Versión $v->id incompleta")->assertFailed();
     $this->assertDatabaseCount('control_support', 0);
@@ -430,7 +703,7 @@ it('detecta la carga interrumpida, mantiene el contenido cifrado y no confirma n
 
 it('impide aprobar un objeto alterado y admite una versión de corrección', function () {
     $decision = controlDecision(controlScope($this->company), catalogEntry());
-    $task = requestSupport($this->owner->id, [$decision]);
+    $task = requestSupport($this->position, [$decision]);
     $this->actingAs($this->owner);
     $v = sendSupport($task);
     Storage::disk('private')->put(DB::table('document_versions')->value('object_key'), 'otro contenido');
@@ -446,12 +719,12 @@ it('impide aprobar un objeto alterado y admite una versión de corrección', fun
 
 it('oculta referencias históricas sin permiso de evidencia y las conserva para la auditoría', function () {
     $decision = controlDecision(controlScope($this->company), catalogEntry());
-    $task = requestSupport($this->owner->id, [$decision]);
+    $task = requestSupport($this->position, [$decision]);
     $this->actingAs($this->owner);
     $v = sendSupport($task);
     $this->actingAs($this->officer);
     reviewSupport($v);
-    measureControl($decision, $this->owner->id, $v);
+    measureControl($decision, $this->position, $v);
     $viewer = User::factory()->create();
     DB::table('privilege_requests')->insert([
         'user_id' => $viewer->id, 'requested_by' => $this->officer->id, 'resource' => 'control', 'action' => 'view',
@@ -506,12 +779,12 @@ it('activa las lecturas por empresa, área y cargo y mantiene una confirmación 
 
 it('exige una justificación al observar y controla los niveles de madurez de cero a cinco', function () {
     $decision = controlDecision(controlScope($this->company), catalogEntry());
-    $task = requestSupport($this->owner->id, [$decision]);
+    $task = requestSupport($this->position, [$decision]);
     $this->actingAs($this->owner);
     $v = sendSupport($task);
     $this->actingAs($this->officer)->post("/evidencias/versiones/$v/revisar", ['approved' => '0'])->assertInvalid('comment');
     reviewSupport($v);
-    $data = ['owner_id' => $this->owner->id, 'implemented' => true, 'measure' => 'Prueba', 'justification' => 'Evaluación', 'target_level' => 5];
+    $data = ['owner_position_id' => $this->position, 'implemented' => true, 'measure' => 'Prueba', 'justification' => 'Evaluación', 'target_level' => 5];
     foreach ([-1, 6] as $level) {
         $this->post("/controles/decisiones/$decision/evaluaciones", $data + ['current_level' => $level, 'version_id' => $v])->assertInvalid('current_level');
     }
@@ -535,12 +808,14 @@ it('separa la lectura de certificación de la lectura documental y de las solici
     $doc = DB::table('documents')->sole();
     $this->post("/evidencias/documentos/$doc->id/acceso", ['user_id' => $external->id, 'enabled' => true])->assertInvalid('user_id');
     $decision = controlDecision(controlScope($this->company), catalogEntry());
+    $position = DB::table('positions')->insertGetId(['name' => 'CTO']);
+    assignControlPosition($external, $this->company, $position);
     $this->post('/evidencias/solicitudes', [
-        'decision_ids' => [$decision], 'owner_id' => $external->id, 'title' => 'Operación', 'period_from' => '2026-06-01',
+        'decision_ids' => [$decision], 'owner_position_id' => $position, 'title' => 'Operación', 'period_from' => '2026-06-01',
         'period_until' => '2026-06-01', 'due_on' => '2026-06-02', 'interval_days' => 0,
-    ])->assertInvalid('owner_id');
+    ])->assertInvalid('owner_position_id');
     $this->assertDatabaseCount('evidence_schedules', 0);
-    requestSupport($this->owner->id, [$decision]);
+    requestSupport($this->position, [$decision]);
     $id = DB::table('audits')->sole()->id;
     foreach ([$reader, $this->owner] as $internal) {
         $this->post("/auditorias/$id/lectores", ['reader_id' => $internal->id, 'revoke' => false])->assertInvalid('reader_id');
@@ -588,8 +863,9 @@ it('pausa la recurrencia completa al vencer un permiso y permite al oficial rean
             ]);
         }
     }
+    assignControlPosition($this->owner, $other, $this->position);
     $this->actingAs($scheduler)->post('/evidencias/solicitudes', [
-        'owner_id' => $this->owner->id, 'requested_by' => $this->officer->id, 'decision_ids' => $ids,
+        'owner_position_id' => $this->position, 'requested_by' => $this->officer->id, 'decision_ids' => $ids,
         'title' => 'Informe semanal', 'period_from' => '2026-06-01', 'period_until' => '2026-06-01',
         'due_on' => '2026-06-02', 'interval_days' => 7,
     ])->assertRedirect()->assertValid();
@@ -604,7 +880,7 @@ it('pausa la recurrencia completa al vencer un permiso y permite al oficial rean
     expect(DB::table('audit_events')->where('event', 'evidence.schedule.denied')->count())->toBe(1)
         ->and(DB::table('notice_outbox')->where('key', 'like', 'evidence.paused.%')->pluck('user_id')->all())->toBe([$this->officer->id]);
     $path = "/evidencias/programaciones/$schedule->id";
-    $payload = ['action' => 'resume', 'owner_id' => $this->owner->id];
+    $payload = ['action' => 'resume', 'owner_position_id' => $this->position];
     $this->get('/evidencias')->assertInertia(fn (Page $page) => $page->has('schedules', 0));
     $this->post($path, $payload)->assertForbidden();
     $this->actingAs($this->officer)->get('/evidencias')->assertInertia(fn (Page $page) => $page
@@ -624,19 +900,22 @@ it('pausa la recurrencia completa al vencer un permiso y permite al oficial rean
 
 it('preserva asignaciones al sustituir a una cuenta deshabilitada y rechaza recurrencias sin actor', function () {
     $decision = controlDecision(controlScope($this->company), catalogEntry());
-    $first = requestSupport($this->owner->id, [$decision], 7);
+    $first = requestSupport($this->position, [$decision], 7);
     $id = DB::table('evidence_schedules')->sole()->id;
     $this->owner->update(['active' => false]);
     $this->travelTo('2026-06-08 10:00');
     $this->artisan('cumplimiento:procesar')->assertSuccessful();
     $this->assertDatabaseHas('evidence_schedules', ['id' => $id, 'paused_reason' => 'owner']);
     $path = "/evidencias/programaciones/$id";
-    $this->post($path, ['action' => 'resume', 'owner_id' => $this->owner->id])->assertInvalid('owner_id');
+    $this->post($path, ['action' => 'resume', 'owner_id' => $this->owner->id])->assertInvalid(['owner_id', 'owner_position_id']);
+    $this->post($path, ['action' => 'resume', 'owner_position_id' => $this->position])->assertInvalid('owner_position_id');
     $new = User::factory()->create();
-    $this->post($path, ['action' => 'resume', 'owner_id' => $new->id])->assertValid();
+    $position = DB::table('positions')->insertGetId(['name' => 'CTO']);
+    assignControlPosition($new, $this->company, $position);
+    $this->post($path, ['action' => 'resume', 'owner_position_id' => $position])->assertValid();
     $this->artisan('cumplimiento:procesar')->assertSuccessful();
-    $this->assertDatabaseHas('evidence_requests', ['id' => $first, 'owner_id' => $this->owner->id]);
-    $this->assertDatabaseHas('evidence_requests', ['period_from' => '2026-06-08', 'owner_id' => $new->id]);
+    $this->assertDatabaseHas('evidence_requests', ['id' => $first, 'owner_position_id' => $this->position]);
+    $this->assertDatabaseHas('evidence_requests', ['period_from' => '2026-06-08', 'owner_position_id' => $position]);
     DB::table('evidence_schedules')->where('id', $id)->update(['requested_by' => null]);
     $this->travelTo('2026-06-15 10:00');
     $this->artisan('cumplimiento:procesar')->assertSuccessful();
@@ -646,8 +925,8 @@ it('preserva asignaciones al sustituir a una cuenta deshabilitada y rechaza recu
 
 it('restringe el detalle del decisor de prórroga a solicitudes con una prórroga abierta', function () {
     $scope = controlScope($this->company);
-    $task = requestSupport($this->owner->id, [controlDecision($scope, catalogEntry())]);
-    requestSupport($this->owner->id, [controlDecision($scope, catalogEntry('A.2'))]);
+    $task = requestSupport($this->position, [controlDecision($scope, catalogEntry())]);
+    requestSupport($this->position, [controlDecision($scope, catalogEntry('A.2'))]);
     $this->post('/evidencias/reglas', [
         'company_id' => $this->company, 'segregation' => true, 'extension_role' => 'comite',
     ])->assertValid();
@@ -694,13 +973,13 @@ it('conserva el respaldo legal oculto o vencido sin trasladarlo al cambiar de al
     $scope = controlScope($this->company);
     $decision = controlDecision($scope, catalogEntry());
     $other = controlDecision($scope, catalogEntry('A.2'));
-    $task = requestSupport($this->owner->id, [$decision]);
+    $task = requestSupport($this->position, [$decision]);
     $this->actingAs($this->owner);
     $version = sendSupport($task);
     $this->actingAs($this->officer);
     reviewSupport($version);
     $input = ['decision_id' => $decision, 'regulation' => 'Norma de prueba', 'article' => 'Art. 8', 'duty' => 'Conservar el registro',
-        'owner_id' => $this->owner->id, 'valid_from' => '2026-06-01', 'valid_until' => '2026-09-01', 'status' => 'pending'];
+        'owner_position_id' => $this->position, 'valid_from' => '2026-06-01', 'valid_until' => '2026-09-01', 'status' => 'pending'];
     $this->post('/controles/obligaciones', $input + ['version_id' => $version])->assertValid();
     $id = DB::table('legal_obligations')->sole()->id;
     $path = "/controles/obligaciones/$id";
@@ -725,7 +1004,7 @@ it('rechaza una reutilización que termina antes del comienzo de un alcance futu
     $edition = catalogEntry();
     $decision = controlDecision(controlScope($this->company), $edition);
     $future = controlDecision(controlScope($this->company, 'API', '2026-06-02'), $edition);
-    $task = requestSupport($this->owner->id, [$decision]);
+    $task = requestSupport($this->position, [$decision]);
     $this->actingAs($this->owner);
     $version = sendSupport($task);
     $this->actingAs($this->officer);
@@ -766,12 +1045,12 @@ it('vuelve a consultar la autorización individual antes de entregar los bytes',
 
 it('impide escribir fuera del alcance terminado y mantiene consultable la evaluación original', function () {
     $decision = controlDecision(controlScope($this->company), catalogEntry());
-    measureControl($decision, $this->owner->id);
+    measureControl($decision, $this->position);
     $this->travelTo('2026-10-01 09:00');
     $this->get('/controles?date=2026-09-30')->assertInertia(fn (Page $page) => $page
         ->where('matrix.0.cells.0.editable', false)->where('matrix.0.cells.0.history.0.measure', 'Redundancia'));
     $path = "/controles/decisiones/$decision";
-    $this->post("$path/evaluaciones", ['owner_id' => $this->owner->id, 'implemented' => true,
+    $this->post("$path/evaluaciones", ['owner_position_id' => $this->position, 'implemented' => true,
         'measure' => 'Otro período', 'justification' => 'Prueba de vigencia'])->assertInvalid('measure');
     $this->post("$path/reutilizar", ['version_id' => 1])->assertInvalid('version_id');
     $this->assertDatabaseCount('control_assessments', 1);
@@ -817,10 +1096,10 @@ it('calcula el plazo de lectura desde el acceso efectivo al asumir como oficial 
 it('excluye respaldo de un período futuro de la madurez y las versiones del residual hasta su inicio', function () {
     $decision = controlDecision(controlScope($this->company), catalogEntry());
     $control = DB::table('controls')->sole()->id;
-    measureControl($decision, $this->owner->id);
-    $first = requestSupport($this->owner->id, [$decision]);
+    measureControl($decision, $this->position);
+    $first = requestSupport($this->position, [$decision]);
     $this->post('/evidencias/solicitudes', [
-        'decision_ids' => [$decision], 'owner_id' => $this->owner->id, 'title' => 'Segundo día',
+        'decision_ids' => [$decision], 'owner_position_id' => $this->position, 'title' => 'Segundo día',
         'period_from' => '2026-06-02', 'period_until' => '2026-06-02', 'due_on' => '2026-06-02', 'interval_days' => 0,
     ])->assertValid();
     $second = DB::table('evidence_requests')->max('id');
@@ -834,11 +1113,11 @@ it('excluye respaldo de un período futuro de la madurez y las versiones del res
     $this->get('/controles')->assertInertia(fn (Page $page) => $page
         ->has('matrix.0.cells.0.documents', 1)->where('matrix.0.cells.0.documents.0.id', $current));
     $this->post("/controles/decisiones/$decision/evaluaciones", [
-        'implemented' => true, 'owner_id' => $this->owner->id, 'measure' => 'Revisión', 'justification' => 'Prueba de cobertura',
+        'implemented' => true, 'owner_position_id' => $this->position, 'measure' => 'Revisión', 'justification' => 'Prueba de cobertura',
         'current_level' => 2, 'target_level' => 4, 'version_id' => $future,
     ])->assertInvalid('version_id');
     $this->travelTo('2026-06-02 10:00');
-    measureControl($decision, $this->owner->id, $future);
+    measureControl($decision, $this->position, $future);
     expect(Coverage::versions($control, $this->company, '2026-06-01'))->toBe([$current])
         ->and(Coverage::versions($control, $this->company, '2026-06-02'))->toEqualCanonicalizing([$current, $future])
         ->and(Coverage::versions($control, $this->company, '2026-06-03'))->toBe([]);

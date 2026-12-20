@@ -11,6 +11,8 @@ use Illuminate\Validation\ValidationException;
 
 final class Coverage
 {
+    private const OWNER = "coalesce(p.name, 'Cargo pendiente') as owner";
+
     public static function decisions(): Builder
     {
         return DB::table('control_decisions as d')
@@ -18,8 +20,11 @@ final class Coverage
             ->join('companies as c', 'c.id', 's.company_id')
             ->join('controls as k', 'k.id', 'd.control_id')
             ->join('control_editions as e', 'e.id', 'd.edition_id')
-            ->leftJoin('users as lead', 'lead.id', 'd.owner_id')
-            ->select('s.*', 'd.*', 'c.name as company', 'c.country', 'k.name', 'k.code', 'e.framework', 'e.edition', 'e.guidance', 'lead.name as lead_name')
+            ->leftJoin('positions as p', 'p.id', 'd.owner_position_id')
+            ->select('s.company_id', 's.service', 's.period_from', 's.period_until', 's.processes', 's.stakeholders',
+                's.needs', 's.cis_group', 's.cis_edition', 'd.id', 'd.scope_id', 'd.control_id', 'd.edition_id',
+                'd.applicable', 'd.justification', 'd.created_at', 'd.review_on', 'd.owner_position_id', DB::raw(self::OWNER),
+                'c.name as company', 'c.country', 'k.name', 'k.code', 'e.framework', 'e.edition', 'e.guidance')
             ->orderBy('d.id');
     }
 
@@ -99,15 +104,19 @@ final class Coverage
         $ids = $decisions->pluck('id');
         $support = self::valid($date)->join('control_support as cs', 'cs.version_id', 'v.id')
             ->whereIn('cs.decision_id', $ids)->whereDate('cs.created_at', '<=', $date)
-            ->get(['cs.decision_id', 'v.id', 'v.title', 'v.number', 'r.period_from', 'r.period_until', 'r.id as request_id', 'r.company_id', 'r.owner_id'])->groupBy('decision_id');
-        $assessments = DB::table('control_assessments as a')->join('users as u', 'u.id', 'a.owner_id')
+            ->get(['cs.decision_id', 'v.id', 'v.title', 'v.number', 'r.period_from', 'r.period_until', 'r.id as request_id',
+                'r.company_id', 'r.owner_position_id', 'r.owner_id'])->groupBy('decision_id');
+        $assessments = DB::table('control_assessments as a')->leftJoin('positions as p', 'p.id', 'a.owner_position_id')
             ->whereIn('a.decision_id', $ids)->whereDate('a.created_at', '<=', $date)
-            ->orderByDesc('a.id')->get(['a.*', 'u.name as owner'])->groupBy('decision_id');
+            ->orderByDesc('a.id')->get(['a.id', 'a.decision_id', 'a.version_id', 'a.document_version_id',
+                'a.implemented', 'a.current_level', 'a.target_level', 'a.measure', 'a.justification',
+                'a.created_at', 'a.owner_position_id', DB::raw(self::OWNER)])->groupBy('decision_id');
 
         return $decisions->map(function (object $cell) use ($support, $assessments, $date) {
             $documents = $support->get($cell->id, collect());
             $history = $assessments->get($cell->id, collect());
             $last = $history->first();
+            $owner = $last?->owner_position_id !== null ? $last : $cell;
             $implemented = $last->implemented ?? false;
 
             return [
@@ -116,7 +125,7 @@ final class Coverage
                 'verified' => $implemented && self::supports($cell, $documents, $date),
                 'versions' => $documents->pluck('id')->all(),
                 'documents' => $documents->all(),
-                'measure' => $last?->measure, 'owner' => $last->owner ?? $cell->lead_name, 'owner_id' => $last->owner_id ?? $cell->owner_id,
+                'measure' => $last?->measure, 'owner' => $owner->owner, 'owner_position_id' => $owner->owner_position_id,
                 'review_on' => $cell->review_on ?? $cell->period_until,
                 'current_level' => $last?->current_level, 'target_level' => $last?->target_level,
                 'history' => $history->map(fn ($row) => [...(array) $row, 'edition' => $cell->edition])->all(),
@@ -169,10 +178,10 @@ final class Coverage
                     $cell['requestable'] = $user->allows('create', 'evidence', null, $cell['company_id']);
                     $cell['documents'] = collect($cell['documents'])->filter(fn ($file) => EvidencePolicy::file($user, (object) [
                         'id' => $file->request_id, 'company_id' => $file->company_id, 'owner_id' => $file->owner_id,
+                        'owner_position_id' => $file->owner_position_id,
                     ]))->map(fn ($file) => ['id' => $file->id, 'title' => $file->title, 'number' => $file->number,
                         'period_from' => $file->period_from, 'period_until' => $file->period_until])->values()->all();
                     $cell['versions'] = array_column($cell['documents'], 'id');
-                    unset($cell['extension_role']);
 
                     return $cell;
                 })->all(),

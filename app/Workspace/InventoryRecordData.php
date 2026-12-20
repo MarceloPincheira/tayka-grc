@@ -12,8 +12,8 @@ final class InventoryRecordData extends Data
         public string $type,
         public ?int $company_id = null,
         public ?string $name = null,
-        public ?int $owner_id = null,
-        public ?int $custodian_id = null,
+        public ?int $owner_position_id = null,
+        public ?int $custodian_position_id = null,
         public ?string $kind = null,
         public ?string $sensitivity = null,
         public ?string $criticality = null,
@@ -41,7 +41,10 @@ final class InventoryRecordData extends Data
     {
         abort_unless(in_array($type, InventoryQuery::ENTITIES, true), 404);
         $base = ['company_id' => 'required|integer|exists:companies,id'];
-        $owner = ['owner_id' => 'required|integer|min:1'];
+        foreach (InventoryPolicy::positionFields($type) as $field => $legacy) {
+            $base[$field] = 'required|integer|min:1';
+            $base[$legacy] = 'missing';
+        }
         $text = 'required|string|max:255';
         $unique = Rule::unique($type, 'name');
         if (in_array($type, ['assets', 'services', 'processes'], true)) {
@@ -52,11 +55,10 @@ final class InventoryRecordData extends Data
             Rule::exists('services', 'id')->where('company_id', $company)]];
 
         return match ($type) {
-            'assets' => $base + $owner + $name + ['kind' => 'required|in:Información,Sistema',
-                'custodian_id' => 'required|integer|min:1', 'sensitivity' => $text, 'criticality' => $text],
-            'services','processes' => $base + $owner + $name,
+            'assets' => $base + $name + ['kind' => 'required|in:Información,Sistema', 'sensitivity' => $text, 'criticality' => $text],
+            'services','processes' => $base + $name,
             'clients','suppliers' => $name,
-            'contracts' => $base + $owner + $service + ['supplier_id' => 'required|integer|min:1', 'service' => $text,
+            'contracts' => $base + $service + ['supplier_id' => 'required|integer|min:1', 'service' => $text,
                 'criticality' => $text, 'evaluation' => 'required|string|max:4000', 'starts_on' => 'required|date_format:Y-m-d',
                 'ends_on' => 'nullable|date_format:Y-m-d|after_or_equal:starts_on', 'document_version_id' => 'nullable|integer|min:1'],
             'integrations' => $base + $service + ['client_id' => 'required|integer|min:1',
