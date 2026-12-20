@@ -84,11 +84,14 @@ services:
       APP_URL: http://localhost:8000
       DB_HOST: test-postgres
       DB_DATABASE: tayka_test_browser
+      DB_URL: ""
+      PRIVATE_DISK: local
       SESSION_DRIVER: database
       CACHE_STORE: array
       QUEUE_CONNECTION: sync
     volumes:
       - .:/app
+      - browser-objects:/app/storage/app/private
     healthcheck:
       test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 8000) ? 0 : 1);"]
       interval: 5s
@@ -111,3 +114,4 @@ networks:
 volumes:
   database:
   jobs:
+  browser-objects:

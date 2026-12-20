@@ -14,86 +14,86 @@ Las tareas cubren la aplicación real y operable con sus 28 funciones y procesos
 
 ## 2. Identidad, organización y autorización (01, 12, 15)
 
-- [ ] 2.1 Implementar fichas personales, cuentas y relaciones de empresa independientes; probar que un traslado conserva cuenta, historia y rol mientras se revisan asignaciones.
+- [x] 2.1 Implementar fichas personales, cuentas y relaciones de empresa independientes; probar que un traslado conserva cuenta, historia y rol mientras se revisan asignaciones.
 - [x] 2.2 Acordar con el usuario la separación de catálogos de áreas, cargos y funciones antes de construir esa parte; verificar que la decisión y sus consecuencias quedan registradas en las especificaciones.
-- [ ] 2.3 Implementar áreas, cargos, funciones y asignaciones con vigencias según la decisión documentada; probar cambios de titular sin pérdida de historia.
-- [ ] 2.4 Implementar baja laboral global y revocación de sesiones, accesos, permisos temporales y suplencias; probar conservación de autoría y señalización de tareas pendientes.
-- [ ] 2.5 Configurar Fortify con TOTP obligatorio, códigos de recuperación de un uso y restablecimiento administrativo auditado; probar primer ingreso, recuperación y reutilización rechazada.
-- [ ] 2.6 Implementar roles organizacionales y Policies por acción, recurso y alcance; probar que una empresa contratante o filtro no concede permisos y que el administrador técnico no se autoeleva ni accede por su cargo.
-- [ ] 2.7 Implementar superadministrador de arranque desactivable y recuperación excepcional, temporal y auditada mediante Artisan; probar desactivación y caducidad.
-- [ ] 2.8 Implementar solicitudes y reglas de autorización de privilegios por el oficial y comité; probar denegación sin aprobación usando decisiones controladas y completar la integración del comité en 8.7.
-- [ ] 2.9 Implementar accesos temporales y concesiones externas pendientes de verificación; probar expiración sin depender del scheduler y aprobación Slack que no implica concesión efectiva.
+- [x] 2.3 Implementar áreas, cargos, funciones y asignaciones con vigencias según la decisión documentada; probar cambios de titular sin pérdida de historia.
+- [x] 2.4 Implementar baja laboral global y revocación de sesiones, accesos, permisos temporales y suplencias; probar conservación de autoría y señalización de tareas pendientes.
+- [x] 2.5 Configurar Fortify con TOTP obligatorio, códigos de recuperación de un uso y restablecimiento administrativo auditado; probar primer ingreso, recuperación y reutilización rechazada.
+- [x] 2.6 Implementar roles organizacionales y Policies por acción, recurso y alcance; probar que una empresa contratante o filtro no concede permisos y que el administrador técnico no se autoeleva ni accede por su cargo.
+- [x] 2.7 Implementar superadministrador de arranque desactivable y recuperación excepcional, temporal y auditada mediante Artisan; probar desactivación y caducidad.
+- [x] 2.8 Implementar solicitudes y reglas de autorización de privilegios por el oficial y comité; probar denegación sin aprobación usando decisiones controladas y completar la integración del comité en 8.7.
+- [x] 2.9 Implementar accesos temporales y concesiones externas pendientes de verificación; probar expiración sin depender del scheduler y aprobación Slack que no implica concesión efectiva.
 
 ## 3. Integridad, almacenamiento y trabajos
 
-- [ ] 3.1 Implementar bitácora de actor, acción, objeto, fecha, resultado y cambios, además de consultas sensibles, descargas, exportaciones y permisos; probar que un fallo de bitácora revierte una operación crítica.
-- [ ] 3.2 Implementar cargas a almacenamiento privado con metadatos, huella, estados pendiente y confirmado y conciliación; probar cargas interrumpidas, integridad y que solo versiones confirmadas respaldan evaluaciones.
+- [x] 3.1 Implementar bitácora de actor, acción, objeto, fecha, resultado y cambios, además de consultas sensibles, descargas, exportaciones y permisos; probar que un fallo de bitácora revierte una operación crítica.
+- [x] 3.2 Implementar cargas a almacenamiento privado con metadatos, huella, estados pendiente y confirmado y conciliación; probar cargas interrumpidas, integridad y que solo versiones confirmadas respaldan evaluaciones.
 - [ ] 3.3 Aplicar autorización vigente y protección en tránsito y reposo para archivos; probar que una exportación solicitada con permiso válido se deniega si caduca antes de la descarga.
-- [ ] 3.4 Despachar notificaciones después de confirmar transacciones e implementar reintentos idempotentes; probar que un aviso fallido no repite una aprobación ni su bitácora.
+- [x] 3.4 Despachar notificaciones después de confirmar transacciones e implementar reintentos idempotentes; probar que un aviso fallido no repite una aprobación ni su bitácora.
 - [ ] 3.5 Configurar persistencia de colas, política que evite expulsión de trabajos y acceso restringido a Horizon; probar que vaciar caché mantiene trabajos y datos.
 - [ ] 3.6 Configurar Scheduler contra ejecuciones duplicadas y documentar supervisión de colas; probar ejecución y reintento sin duplicar trabajos programados.
 
 ## 4. Inventarios, relaciones y responsables (02–04, 10, 11, 14)
 
-- [ ] 4.1 Implementar activos de información y sistemas con propietario, custodio, sensibilidad, criticidad y servicios; probar relaciones y consulta autorizada.
-- [ ] 4.2 Implementar ficha común de proveedor y relaciones contractuales por empresa con vigencia, criticidad y evidencias; probar término en una filial sin afectar otra.
-- [ ] 4.3 Implementar clientes e integraciones con entidad, servicio, API, entorno, datos, operaciones y permisos expuestos; probar consulta por integración.
-- [ ] 4.4 Implementar recorrido de dependencias entre procesos, clientes, servicios, activos y proveedores; probar que se muestran impactos y causa del vínculo.
-- [ ] 4.5 Implementar RACI sobre actividades y sus activos, proveedores y clientes; probar conservación y consulta de cada responsabilidad.
-- [ ] 4.6 Implementar guardias, suplentes y escalamiento por servicio, gravedad y turno; probar consulta de turnos históricos y completar su enlace con incidentes en 7.6.
+- [x] 4.1 Implementar activos de información y sistemas con propietario, custodio, sensibilidad, criticidad y servicios; probar relaciones y consulta autorizada.
+- [x] 4.2 Implementar ficha común de proveedor y relaciones contractuales por empresa con vigencia, criticidad y evidencias; probar término en una filial sin afectar otra.
+- [x] 4.3 Implementar clientes e integraciones con entidad, servicio, API, entorno, datos, operaciones y permisos expuestos; probar consulta por integración.
+- [x] 4.4 Implementar recorrido de dependencias entre procesos, clientes, servicios, activos y proveedores; probar que se muestran impactos y causa del vínculo.
+- [x] 4.5 Implementar RACI sobre actividades y sus activos, proveedores y clientes; probar conservación y consulta de cada responsabilidad.
+- [x] 4.6 Implementar guardias, suplentes y escalamiento por servicio, gravedad y turno; probar consulta de turnos históricos y completar su enlace con incidentes en 7.6.
 
 ## 5. Marcos, alcance y cumplimiento (05–09, 13, 19–21)
 
-- [ ] 5.1 Implementar catálogos y ediciones ISO 27001, separando requisitos y Anexo A; probar que una evaluación histórica conserva su edición.
-- [ ] 5.2 Incorporar orientación ISO 27002 vinculada a medidas y responsables; probar que la orientación no duplica controles y completar vínculos documentales en 6.1.
-- [ ] 5.3 Implementar CIS Controls por edición, grupo y alcance; probar avance sobre salvaguardas seleccionadas y visualización de excluidas.
-- [ ] 5.4 Implementar resultados CIS Benchmarks con tecnología, activo, perfil, versión, fecha y fuente; probar carga manual y clasificación de resultados.
-- [ ] 5.5 Implementar madurez por control con niveles de 0 a 5, brecha, justificación y evidencia; probar radar y exclusión de controles no evaluados del promedio.
-- [ ] 5.6 Implementar alcance del SGSI, procesos, partes interesadas, exclusiones justificadas e identidad corporativa de controles; probar consulta por empresa sin duplicar el control.
+- [x] 5.1 Implementar catálogos y ediciones ISO 27001, separando requisitos y Anexo A; probar que una evaluación histórica conserva su edición.
+- [x] 5.2 Incorporar orientación ISO 27002 vinculada a medidas y responsables; probar que la orientación no duplica controles y completar vínculos documentales en 6.1.
+- [x] 5.3 Implementar CIS Controls por edición, grupo y alcance; probar avance sobre salvaguardas seleccionadas y visualización de excluidas.
+- [x] 5.4 Implementar resultados CIS Benchmarks con tecnología, activo, perfil, versión, fecha y fuente; probar carga manual y clasificación de resultados.
+- [x] 5.5 Implementar madurez por control con niveles de 0 a 5, brecha, justificación y evidencia; probar radar y exclusión de controles no evaluados del promedio.
+- [x] 5.6 Implementar alcance del SGSI, procesos, partes interesadas, exclusiones justificadas e identidad corporativa de controles; probar consulta por empresa sin duplicar el control.
 - [x] 5.7 Acordar con el usuario los campos de la SoA y la matriz legal antes de construir esas partes; verificar que las decisiones y criterios de aceptación están documentados.
-- [ ] 5.8 Implementar SoA y vista de obligaciones con sus campos acordados, vínculos y filtros de país, empresa y alcance; probar decisiones y filtros por filial.
-- [ ] 5.9 Implementar correspondencias entre controles y reglas de reutilización por período y alcance; probar reglas con respaldos controlados y completar integración documental en 6.6.
-- [ ] 5.10 Implementar seguimiento manual y matriz con controles en filas, empresas o alcances en columnas y estados por celda; probar cobertura de cuatro de cinco filiales con filtro y permisos restringidos.
+- [x] 5.8 Implementar SoA y vista de obligaciones con sus campos acordados, vínculos y filtros de país, empresa y alcance; probar decisiones y filtros por filial.
+- [x] 5.9 Implementar correspondencias entre controles y reglas de reutilización por período y alcance; probar reglas con respaldos controlados y completar integración documental en 6.6.
+- [x] 5.10 Implementar seguimiento manual y matriz con controles en filas, empresas o alcances en columnas y estados por celda; probar cobertura de cuatro de cinco filiales con filtro y permisos restringidos.
 
 ## 6. Documentos y evidencias (22–24)
 
-- [ ] 6.1 Implementar ciclo documental y aprobaciones según tipo, con versiones históricas y enlaces a ISO 27002; probar que una corrección no cambia el vínculo de una evaluación anterior.
-- [ ] 6.2 Implementar solicitudes individuales, agrupadas y periódicas por responsable y período; probar que un reintento no duplica tareas y que cada evidencia conserva su estado.
-- [ ] 6.3 Implementar revisión por evidencia y observaciones; probar que al observar dos de diez las otras ocho permanecen aprobadas.
-- [ ] 6.4 Implementar segregación configurable por empresa para evidencia y prórroga, incluida suplencia; probar que el solicitante no se autoaprueba cuando rige la regla predeterminada.
-- [ ] 6.5 Implementar compromisos, plazos, prórrogas aprobadas y avisos al oficial; probar que una promesa no cambia el plazo ni avisa automáticamente a la jefatura.
-- [ ] 6.6 Integrar evidencias con correspondencias y recalcular suficiencia por control, período y filial; probar rechazo de respaldos insuficientes y que al vencer el último respaldo se conserva implementación y la verificación pasa a pendiente.
-- [ ] 6.7 Implementar aviso de políticas al aprobar, destinatarios y confirmación por versión configurable; probar que la versión vigente anterior sigue accesible hasta la entrada en vigor de la nueva.
-- [ ] 6.8 Implementar inicio individual del plazo al estar publicada, vigente y disponible la política; probar acceso tardío y constancias externas para personas sin cuenta.
+- [x] 6.1 Implementar ciclo documental y aprobaciones según tipo, con versiones históricas y enlaces a ISO 27002; probar que una corrección no cambia el vínculo de una evaluación anterior.
+- [x] 6.2 Implementar solicitudes individuales, agrupadas y periódicas por responsable y período; probar que un reintento no duplica tareas y que cada evidencia conserva su estado.
+- [x] 6.3 Implementar revisión por evidencia y observaciones; probar que al observar dos de diez las otras ocho permanecen aprobadas.
+- [x] 6.4 Implementar segregación configurable por empresa para evidencia y prórroga, incluida suplencia; probar que el solicitante no se autoaprueba cuando rige la regla predeterminada.
+- [x] 6.5 Implementar compromisos, plazos, prórrogas aprobadas y avisos al oficial; probar que una promesa no cambia el plazo ni avisa automáticamente a la jefatura.
+- [x] 6.6 Integrar evidencias con correspondencias y recalcular suficiencia por control, período y filial; probar rechazo de respaldos insuficientes y que al vencer el último respaldo se conserva implementación y la verificación pasa a pendiente.
+- [x] 6.7 Implementar aviso de políticas al aprobar, destinatarios y confirmación por versión configurable; probar que la versión vigente anterior sigue accesible hasta la entrada en vigor de la nueva.
+- [x] 6.8 Implementar inicio individual del plazo al estar publicada, vigente y disponible la política; probar acceso tardío y constancias externas para personas sin cuenta.
 
 ## 7. Riesgos, acciones e incidentes (16, 17, 25–27)
 
-- [ ] 7.1 Implementar matriz de riesgos y evaluaciones inherentes y residuales con escala, fecha, justificación y controles; probar consulta histórica y conservación del residual al vencer evidencia.
-- [ ] 7.2 Implementar simulación en borradores aislados; probar que no cambia la evaluación vigente, no envía al comité ni crea planes automáticamente.
-- [ ] 7.3 Implementar aceptación y excepciones con límites, controles compensatorios y revisión; probar aviso por vencimiento o cambio de condiciones y ausencia de renovación automática; integrar aprobación del comité en 8.7.
-- [ ] 7.4 Implementar plan de tratamiento y acciones con identidad única, responsable, plazo, avance y evidencias; probar acción originada en hallazgo sin riesgo asociado.
-- [ ] 7.5 Vincular una acción a varios riesgos y otros orígenes manteniendo una sola identidad; probar evaluación independiente del efecto en cada riesgo y consulta de impacto de control compartido.
-- [ ] 7.6 Implementar incidentes con riesgos, evidencias y medidas; probar la consulta de sus relaciones y de la guardia histórica.
-- [ ] 7.7 Implementar auditorías, hallazgos y no conformidades con evidencias y acciones; probar trazabilidad del hallazgo a una acción posteriormente vinculada a riesgos.
-- [ ] 7.8 Implementar acceso individual de lectura para auditor externo de certificación, restringido por período y alcance; probar vencimiento y ausencia de acceso implícito para consultores y proveedores.
+- [x] 7.1 Implementar matriz de riesgos y evaluaciones inherentes y residuales con escala, fecha, justificación y controles; probar consulta histórica y conservación del residual al vencer evidencia.
+- [x] 7.2 Implementar simulación en borradores aislados; probar que no cambia la evaluación vigente, no envía al comité ni crea planes automáticamente.
+- [x] 7.3 Implementar aceptación y excepciones con límites, controles compensatorios y revisión; probar aviso por vencimiento o cambio de condiciones y ausencia de renovación automática; integrar aprobación del comité en 8.7.
+- [x] 7.4 Implementar plan de tratamiento y acciones con identidad única, responsable, plazo, avance y evidencias; probar acción originada en hallazgo sin riesgo asociado.
+- [x] 7.5 Vincular una acción a varios riesgos y otros orígenes manteniendo una sola identidad; probar evaluación independiente del efecto en cada riesgo y consulta de impacto de control compartido.
+- [x] 7.6 Implementar incidentes con riesgos, evidencias y medidas; probar la consulta de sus relaciones y de la guardia histórica.
+- [x] 7.7 Implementar auditorías, hallazgos y no conformidades con evidencias y acciones; probar trazabilidad del hallazgo a una acción posteriormente vinculada a riesgos.
+- [x] 7.8 Implementar acceso individual de lectura para auditor externo de certificación, restringido por período y alcance; probar vencimiento y ausencia de acceso implícito para consultores y proveedores.
 
 ## 8. Comité y suplencias
 
-- [ ] 8.1 Implementar agenda editable con asuntos pendientes, vencidos y elevados desde riesgos, hallazgos o controles; probar que asuntos postergados pasan a la próxima sesión con su origen.
-- [ ] 8.2 Implementar quórum, mayorías por acuerdo, votación urgente en bandeja y registro de votos y resultados; probar plazos, inclusión del resultado en la próxima acta y seguimiento de acciones.
-- [ ] 8.3 Implementar actas con asistencia, deliberaciones, revisión y firmas sobre una versión; probar que una vez oficializadas son de solo lectura y las correcciones usan enmiendas.
-- [ ] 8.4 Implementar suplencia programada con persona, permisos y período; probar retiro de permisos y entrega de informe al titular al finalizar.
-- [ ] 8.5 Implementar suplencia de emergencia con unanimidad, votos registrados y exclusión del oficial impedido; probar persona, permisos y duración aprobados por unanimidad.
-- [ ] 8.6 Mantener pendiente el cómputo del voto de un candidato integrante del comité hasta acordarlo al presentarse el caso; verificar que no se decide automáticamente y se conserva la unanimidad acordada.
-- [ ] 8.7 Integrar las decisiones del comité con los cambios de privilegios del oficial y las excepciones; probar aprobación y denegación de ambas operaciones según las decisiones registradas.
+- [x] 8.1 Implementar agenda editable con asuntos pendientes, vencidos y elevados desde riesgos, hallazgos o controles; probar que asuntos postergados pasan a la próxima sesión con su origen.
+- [x] 8.2 Implementar quórum, mayorías por acuerdo, votación urgente en bandeja y registro de votos y resultados; probar plazos, inclusión del resultado en la próxima acta y seguimiento de acciones.
+- [x] 8.3 Implementar actas con asistencia, deliberaciones, revisión y firmas sobre una versión; probar que una vez oficializadas son de solo lectura y las correcciones usan enmiendas.
+- [x] 8.4 Implementar suplencia programada con persona, permisos y período; probar retiro de permisos y entrega de informe al titular al finalizar.
+- [x] 8.5 Implementar suplencia de emergencia con unanimidad, votos registrados y exclusión del oficial impedido; probar persona, permisos y duración aprobados por unanimidad.
+- [x] 8.6 Mantener pendiente el cómputo del voto de un candidato integrante del comité hasta acordarlo al presentarse el caso; verificar que no se decide automáticamente y se conserva la unanimidad acordada.
+- [x] 8.7 Integrar las decisiones del comité con los cambios de privilegios del oficial y las excepciones; probar aprobación y denegación de ambas operaciones según las decisiones registradas.
 
 ## 9. Comunicaciones y búsqueda
 
-- [ ] 9.1 Implementar bandeja persistente para avisos, solicitudes, votos y aprobaciones sin servidor de correo; probar entrega autorizada y plazos.
-- [ ] 9.2 Implementar configuración de chat, Slack, ambos o ninguno por empresa y enlaces a registros; probar historial de chat autorizado en solo lectura después de desactivarlo.
-- [ ] 9.3 Implementar enlaces de Slack para compromisos y recordatorios sin atribuirles concesión automática de permisos; probar que una aprobación externa sigue pendiente de verificación.
-- [ ] 9.4 Implementar notas privadas del oficial conservando autoría; probar que no aparecen en chat ni Slack.
-- [ ] 9.5 Implementar búsqueda aproximada con límites por permiso y alcance; probar que resultados restringidos no se revelan y que las consultas sensibles quedan auditadas.
+- [x] 9.1 Implementar bandeja persistente para avisos, solicitudes, votos y aprobaciones sin servidor de correo; probar entrega autorizada y plazos.
+- [x] 9.2 Implementar configuración de chat, Slack, ambos o ninguno por empresa y enlaces a registros; probar historial de chat autorizado en solo lectura después de desactivarlo.
+- [x] 9.3 Implementar enlaces de Slack para compromisos y recordatorios sin atribuirles concesión automática de permisos; probar que una aprobación externa sigue pendiente de verificación.
+- [x] 9.4 Implementar notas privadas del oficial conservando autoría; probar que no aparecen en chat ni Slack.
+- [x] 9.5 Implementar búsqueda aproximada con límites por permiso y alcance; probar que resultados restringidos no se revelan y que las consultas sensibles quedan auditadas.
 
 ## 10. Debida diligencia y terceros (18)
 
@@ -116,11 +116,11 @@ Las tareas cubren la aplicación real y operable con sus 28 funciones y procesos
 
 ## 12. Dirección e integración (28)
 
-- [ ] 12.1 Implementar panel configurable con filtros por empresa, país, alcance y período; probar acceso al detalle limitado a los registros autorizados.
-- [ ] 12.2 Incorporar indicadores de riesgos, controles, incidentes, hallazgos, cobertura por filial y grupo, verificación y evolución; probar denominador corporativo, evidencia vencida y residual histórico.
-- [ ] 12.3 Implementar indicadores de desempeño y riesgo, objetivos y resultados clave por empresa, con umbrales opcionales; probar persistencia y filtros.
-- [ ] 12.4 Incorporar estado de acciones y compromisos externos; probar que el panel conserva la fecha externa al reprogramar el plazo interno.
-- [ ] 12.5 Ejecutar pruebas integradas que recorran control, solicitud de evidencia, vencimiento, riesgo, acción y panel; verificar resultados, historia y restricciones entre módulos.
+- [x] 12.1 Implementar panel configurable con filtros por empresa, país, alcance y período; probar acceso al detalle limitado a los registros autorizados.
+- [x] 12.2 Incorporar indicadores de riesgos, controles, incidentes, hallazgos, cobertura por filial y grupo, verificación y evolución; probar denominador corporativo, evidencia vencida y residual histórico.
+- [x] 12.3 Implementar indicadores de desempeño y riesgo, objetivos y resultados clave por empresa, con umbrales opcionales; probar persistencia y filtros.
+- [x] 12.4 Incorporar estado de acciones y compromisos externos; probar que el panel conserva la fecha externa al reprogramar el plazo interno.
+- [x] 12.5 Ejecutar pruebas integradas que recorran control, solicitud de evidencia, vencimiento, riesgo, acción y panel; verificar resultados, historia y restricciones entre módulos.
 - [ ] 12.6 Revisar la matriz de trazabilidad 01–28 contra especificaciones y pruebas ejecutadas; verificar que cada función y proceso transversal tiene evidencia de cumplimiento.
 
 ## 13. Preparación operativa y restauración

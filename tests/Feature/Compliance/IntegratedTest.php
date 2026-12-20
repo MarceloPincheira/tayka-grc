@@ -87,5 +87,5 @@ it('integra cobertura, expiración por filial, respaldo histórico, tratamiento 
     $this->get('/?scope='.$scopes['MX'])->assertForbidden();
     $this->get('/evidencias/versiones/'.$versions['CL'])->assertForbidden();
     $this->travel(61)->minutes();
-    $this->get('/')->assertInertia(fn (Page $page) => $page->has('companies',0)->missing('controls')->missing('risks'));
+    $this->get('/')->assertInertia(fn (Page $page) => $page->has('companies', 0)->missing('controls')->missing('risks'));
 });

@@ -13,6 +13,7 @@ if (PHP_SAPI !== 'cli' || getenv('APP_ENV') !== 'testing' || getenv('DB_DATABASE
 require __DIR__.'/../vendor/autoload.php';
 $app = require __DIR__.'/../bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
+restore_exception_handler();
 if (! $app->environment('testing') || DB::connection()->getConfig('host') !== 'test-postgres' || DB::connection()->getDatabaseName() !== 'tayka_test_browser') {
     throw new RuntimeException('La base para las pruebas de navegador no está aislada.');
 }

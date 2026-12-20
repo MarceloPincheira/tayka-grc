@@ -11,3 +11,5 @@ Artisan::command('tayka:avisos', function () {
 Schedule::command('tayka:avisos')->everyFiveMinutes()->withoutOverlapping(10)->onOneServer();
 
 Schedule::call(fn () => CommunicationController::remind())->name('tayka:recordatorios')->dailyAt('08:00')->withoutOverlapping(30)->onOneServer();
+
+require __DIR__.'/diligence-console.php';

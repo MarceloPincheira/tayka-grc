@@ -43,6 +43,6 @@ final class EvidencePolicy
             return $user->enabled() && $user->hasRole($role);
         }
 
-        return $user->allows('extend','evidence',$item->id,$item->company_id);
+        return $user->allows('extend', 'evidence', $item->id, $item->company_id);
     }
 }

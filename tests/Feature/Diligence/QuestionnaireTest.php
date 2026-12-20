@@ -1,0 +1,215 @@
+<?php
+
+use App\Diligence\Answer;
+use App\Diligence\Questionnaire;
+use App\Models\User;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia;
+
+beforeEach(function () {
+    $this->officer = User::factory()->create()->assignRole('oficial');
+    $this->company = DB::table('companies')->insertGetId(['name' => 'Norte', 'country' => 'CL']);
+    $this->actingAs($this->officer);
+    Storage::fake('private');
+});
+
+function questionnaireFixture(int $company): array
+{
+    return ['company_id' => $company, 'recipient' => 'Banco', 'title' => 'Renovación', 'direction' => 'recibido',
+        'scope' => 'Pagos', 'period_from' => today()->startOfMonth()->toDateString(), 'period_until' => today()->endOfMonth()->toDateString(),
+        'questions' => 'A01 | ¿Hay autenticación?'];
+}
+
+function sharedPolicy(int $company, User $user, string $body): int
+{
+    $doc = DB::table('documents')->insertGetId(['company_id' => $company, 'title' => 'Política de pagos', 'kind' => 'policy']);
+    Storage::disk('private')->put('compliance/pagos', Crypt::encryptString(base64_encode($body)));
+
+    return DB::table('document_versions')->insertGetId([
+        'company_id' => $company, 'document_id' => $doc, 'author_id' => $user->id, 'title' => 'Pagos', 'number' => 1, 'status' => 'published',
+        'object_key' => 'compliance/pagos', 'sha256' => hash('sha256', $body), 'bytes' => strlen($body), 'mime' => 'text/plain',
+        'valid_from' => today(), 'valid_until' => today()->addDays(2), 'created_at' => now(), 'confirmed_at' => now(), 'published_at' => now(),
+    ]);
+}
+
+it('distingue la dirección y los cambios y solo recupera como borrador las respuestas iguales', function () {
+    $data = questionnaireFixture($this->company);
+    $this->post('/terceros', ['questions' => "A01 | ¿Hay autenticación?\nA02 | ¿Hay respaldo?"] + $data)->assertRedirect()->assertValid();
+    $parent = Questionnaire::sole();
+    foreach (Answer::all() as $row) {
+        $this->post("/terceros/preguntas/$row->id/responder", ['answer' => 'Sí'])->assertRedirect()->assertValid();
+    }
+    $this->post("/terceros/$parent->id/revisar")->assertRedirect()->assertValid();
+    $this->post('/terceros', ['questions' => "A01 | ¿Hay autenticación?\nA02 | ¿Se prueba el respaldo?\nA03 | ¿Hay plan?", 'previous_id' => $parent->id] + $data)->assertRedirect()->assertValid();
+    $id = Questionnaire::latest('id')->firstOrFail()->id;
+    $this->get("/terceros?id=$id")->assertInertia(fn (AssertableInertia $page) => $page->where('answers.0.comparison', 'igual')->where('answers.0.answer', 'Sí')
+        ->where('answers.0.answered_at', null)->where('answers.1.comparison', 'modificada')->where('answers.1.answer', null)->where('answers.2.comparison', 'nueva'));
+    $this->post("/terceros/$id/revisar")->assertInvalid('answer');
+    $this->post('/terceros', ['previous_id' => $parent->id, 'direction' => 'solicitado'] + $data)->assertForbidden();
+    $this->post('/terceros', ['direction' => 'solicitado'] + $data)->assertValid();
+    $this->assertDatabaseHas('diligence_questionnaires', ['direction' => 'solicitado']);
+    $this->actingAs(User::factory()->create())->get('/terceros')->assertForbidden();
+});
+
+it('compara solo métricas de períodos y alcances equivalentes y exige aclaración del oficial', function () {
+    $data = questionnaireFixture($this->company);
+    foreach ([['Pagos', '31'], ['Infraestructura', '10'], ['Pagos', '22']] as [$scope,$number]) {
+        $this->post('/terceros', ['scope' => $scope] + $data)->assertValid();
+        $a = Answer::latest('id')->firstOrFail();
+        $this->post("/terceros/preguntas/$a->id/responder", ['answer' => 'Personas', 'metric' => 'plantilla', 'value' => $number])->assertValid();
+        if ($number === '22') {
+            $this->get("/terceros?id=$a->questionnaire_id")->assertInertia(fn (AssertableInertia $p) => $p->has('discrepancies', 1)->has('discrepancies.0', 2));
+            $this->post("/terceros/$a->questionnaire_id/revisar")->assertInvalid('clarification');
+            $this->post("/terceros/$a->questionnaire_id/revisar", ['clarification' => 'Se excluye personal externo.'])->assertValid();
+        } else {
+            $this->post("/terceros/$a->questionnaire_id/revisar")->assertValid();
+        }
+        $this->post("/terceros/preguntas/$a->id/responder", ['answer' => 'Cambio'])->assertStatus(409);
+    }
+});
+
+it('asigna preguntas y plazos al área sin ampliar permisos de otra empresa', function () {
+    $this->post('/terceros', questionnaireFixture($this->company))->assertValid();
+    $a = Answer::sole();
+    $person = DB::table('people')->insertGetId(['name' => 'Eva']);
+    $user = User::factory()->create(['person_id' => $person]);
+    $area = DB::table('areas')->insertGetId(['name' => 'Seguridad']);
+    DB::table('assignments')->insert([
+        'company_id' => $this->company, 'person_id' => $person, 'area_id' => $area, 'starts_at' => now(),
+        'position_id' => DB::table('positions')->insertGetId(['name' => 'Analista']),
+        'function_id' => DB::table('functions')->insertGetId(['name' => 'Revisión']),
+    ]);
+    $task = ['owner_id' => $user->id, 'area_id' => $area, 'due_on' => today()->addDay()->toDateString()];
+    $this->post("/terceros/preguntas/$a->id/asignar", $task)->assertInvalid('owner_id');
+    foreach (['view', 'update'] as $permission) {
+        DB::table('privilege_requests')->insert(['company_id' => $this->company, 'user_id' => $user->id, 'requested_by' => $this->officer->id,
+            'resource' => 'diligence', 'action' => $permission, 'status' => 'granted', 'reason' => 'Revisar', 'starts_at' => now()]);
+    }
+    $this->post("/terceros/preguntas/$a->id/asignar", $task)->assertValid();
+    $this->assertDatabaseHas('notice_outbox', ['user_id' => $user->id, 'url' => "/terceros?id=$a->questionnaire_id#pregunta-$a->id"]);
+    $company = DB::table('companies')->insertGetId(['name' => 'Sur', 'country' => 'AR']);
+    $this->post('/terceros', questionnaireFixture($company))->assertValid();
+    $this->actingAs($user)->get('/terceros')->assertInertia(fn (AssertableInertia $p) => $p->has('records', 1));
+    $this->post("/terceros/preguntas/$a->id/responder", ['answer' => 'Sí'])->assertValid();
+    $this->post("/terceros/$a->questionnaire_id/revisar")->assertForbidden();
+    $this->get('/terceros?id='.Questionnaire::max('id'))->assertForbidden();
+});
+
+it('conserva la evidencia original, filtra el ZIP y difiere la confirmación, los avisos y la repetición', function () {
+    $original = 'Política con identificador PRIVADO';
+    $version = sharedPolicy($this->company, $this->officer, $original);
+    $data = questionnaireFixture($this->company);
+    $this->post('/terceros', ['questions' => "A01 | ¿Hay autenticación?\nA02 | ¿Quién dirige?"] + $data)->assertValid();
+    $item = Questionnaire::sole();
+    $a = Answer::where('code', 'A01')->sole();
+    $b = Answer::where('code', 'A02')->sole();
+    $profile = ['name' => 'Solo control de acceso', 'fields' => ['answer', 'files'], 'redactions' => 'PRIVADO', 'exclude_codes' => ['A02']];
+    $this->post("/terceros/$item->id/perfiles", $profile)->assertValid();
+    $pack = ['profile_id' => DB::table('diligence_profiles')->sole()->id, 'sender_id' => $this->officer->id];
+    $this->post("/terceros/$item->id/paquetes", $pack)->assertStatus(409);
+    $this->post("/terceros/preguntas/$a->id/responder", ['answer' => 'Acceso PRIVADO', 'versions' => [$version]])->assertValid();
+    $this->post("/terceros/preguntas/$b->id/responder", ['answer' => 'NOMBRE SENSIBLE'])->assertValid();
+    $this->post("/terceros/$item->id/revisar")->assertValid();
+    $this->post("/terceros/preguntas/$a->id/biblioteca", ['scope' => 'empresa'])->assertValid();
+    $this->post("/terceros/$item->id/paquetes", $pack)->assertRedirect()->assertValid();
+    $package = DB::table('diligence_packages')->sole();
+    expect($package->sent_at)->toBeNull();
+    $url = "/terceros/paquetes/$package->id";
+    $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
+    $response = $this->actingAs($this->officer)->get($url)->assertOk()->assertHeader('Content-Type', 'application/zip');
+    $path = tempnam(sys_get_temp_dir(), 'prueba');
+    file_put_contents($path, $response->getContent());
+    $zip = new ZipArchive;
+    try {
+        expect($zip->open($path))->toBeTrue();
+        $index = (string) $zip->getFromName('indice.json');
+        expect($index)->toContain('Acceso [oculto]');
+        foreach (['PRIVADO', 'NOMBRE SENSIBLE', 'autenticación'] as $field) {
+            expect(str_contains($index, $field))->toBeFalse();
+        }
+        expect($zip->getFromName("respaldos/version-$version.txt"))->toBe('Política con identificador [oculto]');
+        $zip->close();
+    } finally {
+        unlink($path);
+    }
+    expect(DB::table('diligence_packages')->sole()->sent_at)->toBeNull();
+    expect(base64_decode(Crypt::decryptString(Storage::disk('private')->get('compliance/pagos'))))->toBe($original);
+    $this->post("$url/confirmar", ['sent_at' => now()->toDateTimeString(), 'confirmed' => true])->assertRedirect()->assertValid();
+    $this->assertDatabaseHas('diligence_packages', ['recipient' => 'Banco', 'authorized_by' => $this->officer->id, 'confirmed_by' => $this->officer->id]);
+    $this->post('/terceros', ['previous_id' => $item->id, 'questions' => null] + $data)->assertValid();
+    $next = Questionnaire::max('id');
+    $this->get("/terceros?id=$next")->assertInertia(fn (AssertableInertia $p) => $p->has('answers.0.suggestions', 1)->where('answers.0.answer', 'Acceso PRIVADO'));
+    $this->travel(3)->days();
+    $this->get($url)->assertForbidden();
+    $this->artisan('grc:revisar-entregas')->assertSuccessful();
+    $this->artisan('grc:revisar-entregas')->assertSuccessful();
+    $this->get("/terceros?id=$next")->assertInertia(fn (AssertableInertia $p) => $p->has('answers.0.suggestions', 0)->has('answers.0.stale', 1)->where('alerts.0.recipient', 'Banco'));
+    $this->assertDatabaseCount('diligence_alerts', 1);
+    expect(DB::table('diligence_library')->sole()->invalidated_at)->toBeString();
+    $this->assertDatabaseHas('notice_outbox', ['key' => "entrega.$package->id.$version"]);
+});
+
+it('crea o vincula una acción común y conserva los compromisos de cada destinatario', function () {
+    $payload = ['owner_id' => $this->officer->id, 'due_on' => today()->addDays(30)->toDateString(), 'name' => 'Activar segundo factor'];
+    foreach (['Banco', 'Socio'] as $recipient) {
+        $this->post('/terceros', ['recipient' => $recipient] + questionnaireFixture($this->company))->assertValid();
+        $id = Answer::max('id');
+        $this->post("/terceros/preguntas/$id/responder", ['answer' => 'En curso'])->assertValid();
+        $this->post("/terceros/preguntas/$id/compromisos", $payload + ['external_due' => today()->addDays(10)->toDateString()])->assertValid();
+        $payload = ['action_id' => DB::table('actions')->sole()->id];
+    }
+    $this->assertDatabaseCount('actions', 1);
+    $this->assertDatabaseCount('action_origins', 2);
+    $this->assertDatabaseCount('action_commitments', 2);
+    expect(DB::table('notice_outbox')->where('key', 'like', 'compromiso.%')->count())->toBe(2);
+    $this->get('/acciones')->assertInertia(fn (AssertableInertia $p) => $p->has('records.0.origins', 2)->has('records.0.commitments', 2));
+});
+
+it('limita la biblioteca empresarial, reconoce el reemplazo y conserva la anterior como borrador pendiente de revalidación', function () {
+    $version = sharedPolicy($this->company, $this->officer, 'Versión uno');
+    $questionnaire = questionnaireFixture($this->company);
+    $this->post('/terceros', $questionnaire)->assertValid();
+    $item = Questionnaire::sole();
+    $a = Answer::sole();
+    $this->post("/terceros/preguntas/$a->id/responder", ['answer' => 'Versión aprobada', 'versions' => [$version]])->assertValid();
+    $this->post("/terceros/$item->id/revisar")->assertValid();
+    $this->post("/terceros/preguntas/$a->id/biblioteca", ['scope' => 'empresa'])->assertValid();
+    $other = DB::table('companies')->insertGetId(['name' => 'Otra', 'country' => 'AR']);
+    $this->post('/terceros', questionnaireFixture($other))->assertValid();
+    $second = Questionnaire::max('id');
+    $this->get("/terceros?id=$second")->assertInertia(fn (AssertableInertia $p) => $p->has('answers.0.suggestions', 0));
+    $this->post("/terceros/preguntas/$a->id/biblioteca", ['scope' => 'corporativo'])->assertValid();
+    $this->get("/terceros?id=$second")->assertInertia(fn (AssertableInertia $p) => $p->has('answers.0.suggestions', 1)->has('answers.0.suggestions.0.versions', 0));
+    $copy = (array) DB::table('document_versions')->where('id', $version)->firstOrFail();
+    unset($copy['id']);
+    $replacement = DB::table('document_versions')->insertGetId(['number' => 2, 'object_key' => 'compliance/nueva'] + $copy);
+    $this->post('/terceros', ['previous_id' => $item->id] + $questionnaire)->assertValid();
+    $next = Questionnaire::max('id');
+    $this->get("/terceros?id=$next")->assertInertia(fn (AssertableInertia $p) => $p->has('answers.0.suggestions', 0)
+        ->where('answers.0.stale.0', $version)->where('answers.0.replacements.0.to', $replacement));
+    $latest = Answer::max('id');
+    $this->post("/terceros/preguntas/$latest/responder", ['answer' => 'Versión anterior', 'versions' => [$version]])->assertInvalid('versions');
+    $this->artisan('grc:revisar-entregas')->assertSuccessful();
+    expect(DB::table('diligence_library')->whereNotNull('invalidated_at')->count())->toBe(2);
+});
+
+it('revalida la autorización temporal del encargado de descarga y confirmación', function () {
+    $sender = User::factory()->create();
+    DB::table('privilege_requests')->insert(['company_id' => $this->company, 'user_id' => $sender->id, 'requested_by' => $this->officer->id,
+        'resource' => 'diligence', 'action' => 'manage', 'status' => 'granted', 'reason' => 'Entrega', 'starts_at' => now(), 'ends_at' => now()->addHour()]);
+    $this->post('/terceros', questionnaireFixture($this->company))->assertValid();
+    $item = Questionnaire::sole();
+    $answer = Answer::sole();
+    $this->post("/terceros/preguntas/$answer->id/responder", ['answer' => 'Consulta'])->assertValid();
+    $this->post("/terceros/$item->id/revisar")->assertValid();
+    $this->post("/terceros/$item->id/perfiles", ['name' => 'Mínimo', 'fields' => ['answer']])->assertValid();
+    $this->post("/terceros/$item->id/paquetes", ['sender_id' => $sender->id, 'profile_id' => DB::table('diligence_profiles')->sole()->id])->assertValid();
+    $url = '/terceros/paquetes/'.DB::table('diligence_packages')->sole()->id;
+    $this->actingAs($sender)->get($url)->assertOk();
+    $this->travel(2)->hours();
+    $this->get($url)->assertForbidden();
+    $this->post("$url/confirmar", ['sent_at' => now()->toDateTimeString(), 'confirmed' => true])->assertForbidden();
+    expect(DB::table('diligence_packages')->sole()->sent_at)->toBeNull();
+});

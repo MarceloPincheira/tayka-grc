@@ -1,0 +1,169 @@
+<?php
+
+namespace App\Exchange;
+
+use App\Models\User;
+use App\Risk\RiskPolicy;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
+
+final class ImportPlan
+{
+    public const VALUES = ['name', 'owner_id', 'due_on', 'progress'];
+
+    public function __construct(private RiskPolicy $risk) {}
+
+    public static function corporate(object $action): string
+    {
+        return $action->corporate_code ?? 'TAYKA-'.$action->id;
+    }
+
+    /** Agrupa por identidad corporativa. Una coincidencia débil requiere una elección explícita. */
+    public function build(User $actor, Batch $batch, bool $lock = false): array
+    {
+        $company = $batch->company_id;
+        $actions = DB::table('actions')->where('company_id', $company)->orderBy('id')
+            ->when($lock, fn ($query) => $query->lockForUpdate())->get()->keyBy('id');
+        $codes = [];
+        $names = [];
+        $locals = [];
+        $targets = [];
+        foreach ($actions as $action) {
+            $key = 'id:'.$action->id;
+            $codes[self::corporate($action)] = $key;
+            $names[mb_strtolower($action->name)][$key] = "#$action->id · $action->name";
+            $targets[$key] = $action;
+        }
+        $existingCodes = DB::table('exchange_local_codes')->whereIn('action_id', $actions->keys())->get();
+        foreach ($existingCodes as $code) {
+            $locals[$code->code]['id:'.$code->action_id] = '#'.$code->action_id.' · '.$actions[$code->action_id]->name;
+        }
+
+        $rows = [];
+        $groups = [];
+        $errors = [];
+        $reserved = DB::table('actions')->where('company_id', '!=', $company)
+            ->whereIn('corporate_code', array_column(array_column($batch->rows, 'fields'), 'corporate_code'))
+            ->pluck('corporate_code')->all();
+
+        // Registrar primero las coincidencias fuertes aunque aparezcan más abajo en la hoja.
+        foreach ($batch->rows as $row) {
+            $fields = $row['fields'];
+            $corporate = $fields['corporate_code'] ?? '';
+            if ($corporate !== '' && ! isset($row['done'])) {
+                $key = $codes[$corporate] ??= 'row:'.$row['number'];
+                if (! isset($targets[$key])) {
+                    $names[mb_strtolower($fields['name'])][$key] = 'Fila '.$row['number'].' · '.$fields['name'];
+                    if (($fields['local_code'] ?? '') !== '') {
+                        $locals[$fields['local_code']][$key] = 'Fila '.$row['number'].' · '.$fields['name'];
+                    }
+                }
+            }
+        }
+        foreach ($batch->rows as $row) {
+            $number = $row['number'];
+            $fields = $row['fields'];
+            $corporate = $fields['corporate_code'] ?? '';
+            $local = $fields['local_code'] ?? '';
+            $name = mb_strtolower($fields['name']);
+            $choices = [];
+            $error = null;
+            $key = 'row:'.$number;
+            if (isset($row['done'])) {
+                $rows[] = $row + ['key' => $key, 'before' => null, 'choices' => [], 'error' => null];
+
+                continue;
+            }
+            if ($corporate !== '') {
+                $key = $codes[$corporate];
+                if (in_array($corporate, $reserved, true) || (! isset($targets[$key]) && str_starts_with($corporate, 'TAYKA-'))) {
+                    $error = 'Usa un identificador corporativo válido para esta empresa.';
+                }
+            } else {
+                $matches = ($locals[$local] ?? []) + ($names[$name] ?? []);
+                if ($matches) {
+                    $choices = ['separate' => 'Mantener como acción distinta'] + $matches;
+                    $choice = $row['choice'] ?? '';
+                    if (! isset($choices[$choice])) {
+                        $error = 'Confirma si la coincidencia de código local o descripción corresponde a la misma acción.';
+                    } elseif ($choice !== 'separate') {
+                        $key = $choice;
+                    }
+                }
+                if (! $error) {
+                    $names[$name][$key] ??= "Fila $number · ".$fields['name'];
+                    if ($local !== '') {
+                        $locals[$local][$key] ??= "Fila $number · ".$fields['name'];
+                    }
+                }
+            }
+            $target = $targets[$key] ?? null;
+            $before = $target ? array_intersect_key((array) $target, array_flip(self::VALUES)) : null;
+            $error ??= $this->invalid($fields, $actor, $company);
+            $values = array_intersect_key($fields, array_flip(self::VALUES));
+            if (($values['progress'] ?? '') === '') {
+                $values['progress'] = $target->progress ?? 0;
+            }
+            $values['owner_id'] = (int) $values['owner_id'];
+            $values['progress'] = (int) $values['progress'];
+            if (! $error && isset($groups[$key]) && $groups[$key] !== $values) {
+                $error = 'Unifica descripción, responsable, plazo y avance entre las filas de la misma acción.';
+            }
+            if ($error) {
+                $errors[$key] = $error;
+            } else {
+                $groups[$key] = $values;
+            }
+            $rows[] = $row + compact('key', 'before', 'choices', 'error');
+        }
+        foreach ($rows as &$row) {
+            if (! isset($row['done'])) {
+                $row['error'] ??= $errors[$row['key']] ?? null;
+            }
+        }
+        unset($row);
+
+        return ['rows' => $rows, 'revision' => hash('sha256', json_encode($rows, JSON_THROW_ON_ERROR))];
+    }
+
+    private function invalid(array $fields, User $user, int $company): ?string
+    {
+        $check = Validator::make($fields, [
+            'corporate_code' => 'sometimes|string|max:100',
+            'local_code' => 'sometimes|string|max:100',
+            'name' => 'required|string|max:255',
+            'owner_id' => 'required|integer|min:1',
+            'due_on' => 'required|date_format:Y-m-d',
+            'progress' => 'sometimes|integer|between:0,100',
+            'origin_type' => 'required_with:origin_id,effect|in:risk,incident,finding,topic',
+            'origin_id' => 'required_with:origin_type|integer|min:1',
+            'effect' => 'sometimes|string|max:1000',
+        ], [
+            'required' => 'Falta :attribute.',
+            'required_with' => 'Completa el tipo y el identificador de origen.',
+            'integer' => 'Usa un número entero en :attribute.',
+            'date_format' => 'Indica el plazo como AAAA-MM-DD.',
+            'max' => 'Revisa la extensión de :attribute.',
+            'min' => 'Indica un valor positivo en :attribute.',
+            'between' => 'El avance debe estar entre 0 y 100.',
+            'in' => 'Los tipos de origen admitidos son risk, incident, finding y topic.',
+        ], TemplateData::FIELDS);
+        if ($check->fails()) {
+            return $check->errors()->first();
+        }
+        try {
+            $this->risk->ensureOwner((int) $fields['owner_id']);
+        } catch (ValidationException) {
+            return 'Elige el identificador de una cuenta interna activa.';
+        }
+        if (($fields['effect'] ?? '') !== '' && ($fields['origin_type'] ?? '') !== 'risk') {
+            return 'El efecto solo puede informarse para un riesgo.';
+        }
+        if (($fields['origin_type'] ?? '') !== '' && ! $this->risk->origin($user, $fields['origin_type'], (int) $fields['origin_id'], $company)) {
+            return 'El origen no está disponible en el alcance autorizado.';
+        }
+
+        return null;
+    }
+}

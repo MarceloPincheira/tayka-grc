@@ -5,6 +5,7 @@ namespace App\Compliance;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 final class DocumentPolicy
@@ -73,6 +74,18 @@ final class DocumentPolicy
 
         return self::manage($user, $version) || ($version->status === 'review' && self::approve($user, $version))
             || (self::granted($user, $version) !== null && self::current()->where('v.id', $version->id)->exists());
+    }
+
+    public static function permitted(User $user, Collection $ids): array
+    {
+        $versions = $ids->filter()->unique();
+        if ($versions->isEmpty()) {
+            return [];
+        }
+
+        return self::versions()->whereIn('v.id', $versions)->get()
+            ->filter(fn ($version) => self::download($user, $version))
+            ->mapWithKeys(fn ($version) => [$version->id => true])->all();
     }
 
     public static function summary(object $version): array

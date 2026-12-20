@@ -30,7 +30,7 @@ class HandleInertiaRequests extends Middleware
                 $grants = DB::table('privilege_requests')->where('user_id', $u->id)->where('status', 'granted')
                     ->whereIn('action', ['view', 'manage'])->where('starts_at', '<=', now())
                     ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))->pluck('resource')->all();
-                foreach (['inventory' => '/inventario', 'control' => '/controles', 'risks' => '/riesgos', 'actions' => '/acciones', 'incidents' => '/incidentes', 'communication' => '/comunicaciones', 'audit_events' => '/bitacora'] as $resource => $url) {
+                foreach (['inventory' => '/inventario', 'control' => '/controles', 'risks' => '/riesgos', 'actions' => '/acciones', 'incidents' => '/incidentes', 'diligence' => '/terceros', 'communication' => '/comunicaciones', 'exchange' => '/intercambio', 'audit_events' => '/bitacora'] as $resource => $url) {
                     if ($u->allows('view', $resource) || in_array($resource, $grants, true)) {
                         $nav[] = $url;
                     }

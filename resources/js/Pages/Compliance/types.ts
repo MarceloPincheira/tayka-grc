@@ -29,7 +29,7 @@ export type Controls = {
     editions:Edition[]; obligations:Legal[]; policies:Attachment[]; evidence:(Attachment & Period & {company_id:number})[]
     links:{id:number; control_id:number; equivalent_id:number}[]; assets:(Name & {company_id:number})[]
     benchmarks:{id:number; asset_id:number; profile:string; technology:string; version:string; tested_on:string; source:string; result:keyof typeof resultNames}[]
-    maturity:{radar:{label:string; current:number; target:number; gap:number}[]; average:number|null; unrated:number}
+    maturity:{radar:{label:string; current:number; target:number; gap:number; reason:string; version_id:number|null}[]; average:number|null; unrated:number; unrated_controls:string[]}
     cis:{label:string; selected:string[]; excluded:string[]; progress:number|null}[]
     filters:{company_id?:number; control_id?:number; date?:string; country?:string; scope_id?:number}
     can_risk:boolean; can_committee:boolean

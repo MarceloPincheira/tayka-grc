@@ -1,0 +1,32 @@
+import type { Option } from '../Risk/models'
+
+export interface Questionnaire {
+    id: number; company_id: number; previous_id?: number; company: string; scope: string; title: string
+    direction: 'recibido' | 'solicitado'; recipient: string; period_from: string; period_until: string; reviewed_at?: string
+}
+export interface Suggestion {
+    id: number; scope: string; answer: string; controls: number[]; versions: number[]
+}
+export interface Answer {
+    id: number; code: string; question: string; answer?: string; metric?: string; value?: string; answered_at?: string
+    comparison: string; previous_question?: string; owner?: string; area?: string; due_on?: string; editable: boolean
+    versions: number[]; controls: number[]; stale: number[]; published: string[]; suggestions: Suggestion[]
+    actions: (Option & { progress: number; due_on: string; external_due: string })[]
+    replacements: { from: number; to: number }[]
+}
+export interface Profile extends Option {
+    fields: string[]; redactions: string[]; exclude_codes: string[]; exclude_versions: number[]
+}
+export interface Shipment {
+    id: number; recipient: string; profile_id: number; authorized: string; sender: string; sender_id: number
+    created_at: string; downloaded_at?: string; sent_at?: string; versions: number[]; stale: number[]
+}
+export interface PageData {
+    officer: boolean; actor: number; records: Questionnaire[]; companies: Option[]; selected?: number
+    manage: boolean; answers: Answer[]; users: Option[]; assignments: (Option & { area: string; area_id: number })[]
+    controls: Option[]; versions: Option[]; actions: Option[]; canCreateAction: boolean; clarification?: string
+    discrepancies: { id: number; code: string; questionnaire_id: number; metric: string; value: string }[][]
+    profiles: Profile[]; packages: Shipment[]
+    alerts: { questionnaire_id: number; recipient: string; sent_at: string; version_id: number; package_id: number }[]
+}
+export const directions = { recibido: 'Recibido de un tercero', solicitado: 'Solicitado a un tercero' }

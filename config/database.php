@@ -167,7 +167,7 @@ return [
         ],
 
         'cache' => [
-            'url' => env('REDIS_URL'),
+            'url' => env('REDIS_CACHE_URL'),
             'host' => env('REDIS_CACHE_HOST', 'cache'),
             'username' => env('REDIS_CACHE_USERNAME'),
             'password' => env('REDIS_CACHE_PASSWORD'),
