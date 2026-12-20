@@ -48,3 +48,21 @@ bin/import-iso --check "/ruta/27001.pdf" "/ruta/27002.pdf"
 Se cotejaron los códigos, títulos, textos, secciones y páginas con una lectura independiente de los PDF. La instalación local partió con el catálogo vacío. La primera carga agregó 123 registros en cada una de las tablas `controls`, `control_editions` e `iso_references`. Se compararon todos los campos y las huellas de cada fila con el lote. La repetición produjo cero altas, conservó los identificadores y dejó un único evento de importación. No se crearon alcances, decisiones ni evaluaciones.
 
 La huella SHA-256 del lote canónico de esta instalación es `bf9b20fee35c6c3e5d4fb8fc6d7cf1a7228a9aac05ea5c5702b85a49a91d602a`. Las de los PDF están en [IsoCatalog](../app/Compliance/IsoCatalog.php). Las [pruebas del comando](../tests/Feature/Compliance/IsoImportTest.php) usan registros inventados para cubrir alteraciones, fallos transaccionales, conflictos, ediciones anteriores y repetición.
+
+## Seguridad y límites de la validación
+
+La [matriz de seguridad de Tayka](auditoria/seguridad.md) y las [referencias de validación](../openspec/changes/desarrollo-completo-tayka-grc/seguridad-validacion.md) se amplían para este catálogo con las siguientes comprobaciones locales.
+
+| Riesgo y referencias | Evidencia | Límite |
+| --- | --- | --- |
+| Consulta con una cuenta sin derecho a la edición. OWASP A01 y ATT&CK T1078 | [Control de acceso](../tests/Feature/Compliance/IsoReferenceTest.php) con permisos de lectura o modificación. Comprueba otra empresa, otra edición, otro control y acceso caducado. El cliente no elige al actor. | El oficial y los gestores corporativos pueden ver todo el catálogo. Revisar sus asignaciones al habilitar usuarios. |
+| Alteración, sustitución o carga parcial. OWASP A08, A10 y ATT&CK T1565 | [Importación](../tests/Feature/Compliance/IsoImportTest.php) con verificación de procedencia, contenido, conflictos y reversión al fallar la bitácora. | La huella se fija para estas copias exactas. Quien pueda alterar código, base o respaldos queda fuera de la garantía del importador. |
+| Divulgación en bitácora o pruebas. OWASP A09 y CIS 16.8, 16.12 | [Consulta](../tests/Feature/Compliance/IsoReferenceTest.php), [lectura de texto](../tests/frontend/iso-catalog.test.ts) y [navegador](../tests/browser/iso-catalog.spec.ts) con 123 fichas sintéticas aisladas. El historial conserva las decisiones previas. | Validar control de acceso a copias de seguridad, retención de registros y autorizaciones en cada entorno de destino. |
+
+## Resultado integrado del 20 de diciembre de 2026
+
+En la revisión `a80cbbf`, `sh bin/verify` finalizó con código 0. Pasaron Larastan, Pint sobre 185 archivos, las pruebas de integridad del código, 181 pruebas de Pest con 4.808 aserciones, 38 de Vitest, TypeScript, la compilación de Vite y 64 casos de Playwright. Se comprobó el respaldo y la recuperación en un proyecto aislado con datos de prueba.
+
+Tras ampliar las comprobaciones de accesibilidad, se repitió el recorrido ISO con `WORKSPACE_A11Y=1` y se verificaron sus tipos con TypeScript. Axe no detectó infracciones de las reglas WCAG 2.0 y 2.1 A y AA examinadas en el listado, la ficha de requisito y la ficha de control con guía en escritorio y móvil. Queda pendiente la evaluación con usuarios y tecnologías de asistencia.
+
+Se comprobó la carga repetida con las dos fuentes locales y el rechazo al invertir los dos documentos. La [auditoría de las 28 funciones](auditoria/README.md) conserva el resultado previo a esta ampliación y los pendientes para producción.

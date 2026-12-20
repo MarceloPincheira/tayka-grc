@@ -19,6 +19,8 @@ El 20 de diciembre de 2026, `sh bin/verify` terminó con código 0 en la revisi�
 | Recuperación | La cola sobrevivió al reinicio y al vaciado de caché. Se cotejaron dos versiones y un único aviso en la base original de prueba y en la restaurada |
 | Concurrencia | Dos ejecuciones de 40 lecturas. Un aviso por ejecución pese a los reintentos |
 
+La [verificación posterior a la instalación del catálogo ISO](../catalogo-iso.md) incluye las pruebas de importación y de acceso y los recorridos de consulta de los requisitos y controles.
+
 Los casos anteriores incluyen denegaciones, permisos y verificaciones de documentación. Para comprobar los hallazgos y riesgos pendientes consulta la [matriz de seguridad](seguridad.md).
 
 ## Evidencia por función

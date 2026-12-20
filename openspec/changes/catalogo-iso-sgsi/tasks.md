@@ -13,4 +13,4 @@
 ## 3. Instalación local
 
 - [x] 3.1 Ejecutar comprobación previa, instalación y repetición en el sistema local. Contrastar códigos, referencias y ausencia de evaluaciones automáticas en la base real.
-- [ ] 3.2 Validar estrictamente OpenSpec, ejecutar las pruebas integradas y registrar la evidencia sin documentos ni textos licenciados en el repositorio.
+- [x] 3.2 Validar estrictamente OpenSpec, ejecutar las pruebas integradas y registrar la evidencia sin documentos ni textos licenciados en el repositorio.
