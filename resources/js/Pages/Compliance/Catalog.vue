@@ -61,15 +61,17 @@ const code=(id:number)=>controls.value.find(item=>item.control_id===id)?.code
         </section>
         <section class="ds-panel grid gap-5">
             <div class="flex flex-wrap items-center gap-3">
-                <h2 class="mr-auto">Alcances del SGSI</h2>
+                <h2 class="mr-auto">Alcances del SGSI por servicio</h2>
                 <template v-if="data.manage">
                     <TButton variant="secondary" @click="emit('scope')">Crear alcance</TButton>
                     <TButton @click="emit('decide')">Registrar aplicabilidad</TButton>
                 </template>
             </div>
+            <p v-if="data.manage" class="text-muted">El alcance del grupo identifica las sociedades incluidas en la certificación. Aquí puedes registrar servicios para el conjunto declarado o para una sociedad concreta.</p>
             <p v-if="!data.scopes.length" class="empty">Sin alcances registrados para tus empresas.</p>
             <details v-for="scope in data.scopes" :key="scope.id" class="border-t border-line pt-4">
                 <summary>{{nameFor(data.companies,scope.company_id)}} · {{scope.service}} · {{scope.period_from}} al {{scope.period_until}}</summary>
+                <p v-if="scope.declaration_id" class="text-sm text-muted">Alcance del grupo · Versión {{data.declarations.find(d=>d.id===scope.declaration_id)?.version}}</p>
                 <dl class="grid gap-4 sm:grid-cols-3">
                     <div><dt class="ds-label">Procesos</dt><dd>{{scope.processes}}</dd></div>
                     <div><dt class="ds-label">Partes interesadas</dt><dd>{{scope.stakeholders}}</dd></div>

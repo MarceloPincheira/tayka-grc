@@ -38,7 +38,7 @@ final class ControlController
         }
         $cells = collect($matrix)->flatMap(fn ($row) => $row['cells']);
         $visibleScopes = DB::table('control_scopes')->orderByDesc('period_from')
-            ->get(['id', 'company_id', 'service', 'period_from', 'period_until', 'processes', 'stakeholders', 'needs', 'cis_group', 'cis_edition'])
+            ->get(['id', 'company_id', 'service', 'period_from', 'period_until', 'processes', 'stakeholders', 'needs', 'cis_group', 'cis_edition', ...($manage ? ['declaration_id'] : [])])
             ->filter(fn ($s) => $manage || $cells->contains('scope_id', $s->id) || $user->allows('view', 'control', null, $s->company_id))->values();
         $companies = DB::table('companies')->orderBy('name')->get(['id', 'name', 'country'])
             ->filter(fn ($c) => $manage || $visibleScopes->contains('company_id', $c->id) || $user->allows('view', 'control', null, $c->id))->values();
@@ -70,6 +70,7 @@ final class ControlController
         Audit::record('control.view', 'control', $company ?? 'group', $filters);
 
         return Inertia::render('Compliance/Controls', [
+            'declarations' => GroupDeclarationQuery::history($user),
             'filters' => $filters, 'manage' => $manage, 'matrix' => $matrix, ...Coverage::metrics($matrix),
             'companies' => $companies,
             'positions' => $editable ? Position::options() : [],
@@ -113,47 +114,19 @@ final class ControlController
         return back();
     }
 
-    public function scope(Request $request): RedirectResponse
+    public function scope(Request $request, ApplyControlScope $action): RedirectResponse
     {
         abort_unless($request->user()->allows('manage', 'control'), 403);
-        $data = $request->validate(['company_id' => 'required|integer|exists:companies,id', 'service' => 'required|string|max:255',
-            'processes' => 'required|string|max:4000', 'stakeholders' => 'required|string|max:4000', 'needs' => 'required|string|max:4000',
-            'period_from' => 'required|date_format:Y-m-d', 'period_until' => 'required|date_format:Y-m-d|after_or_equal:period_from',
-            'cis_group' => 'nullable|required_with:cis_edition|integer|between:1,3', 'cis_edition' => 'nullable|required_with:cis_group|string|max:80']);
-        $scopeId = DB::transaction(function () use ($data): int {
-            $id = DB::table('control_scopes')->insertOrIgnoreReturning(
-                $data, returning: ['id'], uniqueBy: ['company_id', 'service', 'period_from', 'period_until']
-            )->value('id');
-            if ($id === null) {
-                throw ValidationException::withMessages(['service' => 'Este alcance ya existe para el período.']);
-            }
-            Audit::record('scope.create', 'company', $data['company_id'], $data);
-
-            return (int) $id;
-        });
+        $scopeId = $action->create($request->user(), ControlScopeData::validateAndCreate($request->all()));
         Inertia::flash('created_scope_id', $scopeId);
 
         return back();
     }
 
-    public function decide(Request $request): RedirectResponse
+    public function decide(Request $request, ApplyControlScope $action): RedirectResponse
     {
         abort_unless($request->user()->allows('manage', 'control'), 403);
-        $data = DecisionData::validateAndCreate($request->all())->toArray();
-        DB::transaction(function () use ($data, $request) {
-            $edition = DB::table('control_editions')->where('id', $data['edition_id'])->firstOrFail();
-            $scope = DB::table('control_scopes')->lockForUpdate()->where('id', $data['scope_id'])->firstOrFail();
-            if ($edition->framework === 'cis' && $edition->edition !== $scope->cis_edition) {
-                throw ValidationException::withMessages(['edition_id' => 'La edición de CIS no coincide con el alcance.']);
-            }
-            Position::require($data['owner_position_id']);
-            $data['review_on'] ??= $scope->period_until;
-            $new = DB::table('control_decisions')->insertOrIgnore($data + ['control_id' => $edition->control_id, 'author_id' => $request->user()->id, 'created_at' => now()]);
-            if (! $new) {
-                throw ValidationException::withMessages(['scope_id' => 'Ya hay una decisión para este control y alcance.']);
-            }
-            Audit::record('control.decision', 'control', $edition->control_id, $data);
-        });
+        $action->decide($request->user(), DecisionData::validateAndCreate($request->all()));
 
         return back();
     }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed,ref} from 'vue'
 import {Head,Link,router,usePage} from '@inertiajs/vue3'
-import {Search,Plus,ChevronRight,BookOpen} from 'lucide-vue-next'
+import {Search,Plus,ChevronRight,BookOpen,Building2} from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TProgress from '../../Design/TProgress.vue'
@@ -9,6 +9,7 @@ import TField from '../../Design/TField.vue'
 import ApplicabilityDialog from './ApplicabilityDialog.vue'
 import PositionField from '../../Design/PositionField.vue'
 import Catalog from './Catalog.vue'
+import GroupDeclarations from './GroupDeclarations.vue'
 import IsoReference from './IsoReference.vue'
 import Maturity from './Maturity.vue'
 import LegalMatrix from './LegalMatrix.vue'
@@ -20,14 +21,18 @@ import './compliance.css'
 const props=defineProps<Controls>()
 const tabs=computed(()=>['Cobertura','Aplicabilidad','Matriz legal','Madurez','Marcos y alcances',...(props.manage?['Benchmarks']:[])])
 const isoTab=6
+const groupTab=7
 const page=usePage()
-const requested=new URL(page.url,'https://tayka.local').searchParams.get('catalog')==='iso'
-const tab=ref(props.manage && (requested || (!props.scopes.length && props.editions.some(e=>e.iso))) ? isoTab : 0)
+const requested=new URL(page.url,'https://tayka.local').searchParams
+const tab=ref(!props.manage ? 0 : requested.get('tab')==='grupo' ? groupTab :
+    requested.get('catalog')==='iso' || (!props.scopes.length && props.editions.some(e=>e.iso)) ? isoTab : 0)
 function openTab(index:number) {
     tab.value=index
     const url=new URL(page.url,'https://tayka.local')
     if(index===isoTab) url.searchParams.set('catalog','iso')
     else url.searchParams.delete('catalog')
+    if(index===groupTab) url.searchParams.set('tab','grupo')
+    else url.searchParams.delete('tab')
     const path=url.pathname+url.search
     if(page.url!==path) router.replace({url:path,preserveScroll:true,preserveState:true})
 }
@@ -67,9 +72,10 @@ function apply(clear=false) {
         <header class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h1>Controles</h1>
-                <p class="ds-description">Alcance del SGSI y seguimiento por empresa.</p>
+                <p class="ds-description">Un SGSI para el grupo. Seguimiento por sociedad, servicio y período.</p>
             </div>
             <div v-if="manage" class="flex flex-wrap gap-2">
+                <TButton variant="secondary" :aria-pressed="tab===groupTab" @click="openTab(groupTab)"><template #icon><Building2/></template>Alcance del grupo</TButton>
                 <TButton :aria-pressed="tab===isoTab" @click="openTab(isoTab)"><template #icon><BookOpen/></template>Catálogo ISO</TButton>
                 <TButton v-if="tab!==4" variant="secondary" @click="openTab(4)"><template #icon><Plus/></template>Gestionar catálogo</TButton>
             </div>
@@ -164,6 +170,7 @@ function apply(clear=false) {
             <LegalMatrix :cells :obligations :positions :staffed :manage @open="selected=$event"/>
         </template>
         <Maturity v-else-if="tab===3" :maturity/>
+        <GroupDeclarations v-else-if="manage && tab===groupTab" :companies :declarations/>
         <Catalog v-else :data="props" :benchmarks="tab===5" :iso="tab===isoTab"
             @scope="registration={mode:'scope'}" @decide="registration={mode:'decide',editionId:$event}"/>
         <ApplicabilityDialog v-if="manage && registration" v-bind="registration" :data="props" @close="registration=undefined"/>

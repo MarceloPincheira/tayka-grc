@@ -3,7 +3,7 @@ export type Company = Name & {country:string}
 export type Period = {period_from:string; period_until:string}
 export type Scope = Period & {
     id:number; service:string; company_id:number; processes:string; stakeholders:string; needs:string
-    cis_edition:string|null; cis_group:number|null; extension_role?:string|null
+    declaration_id?:number|null; cis_edition:string|null; cis_group:number|null; extension_role?:string|null
 }
 export const framework = {requirement:'ISO 27001 · Requisito',annex:'ISO 27001 · Anexo A',cis:'CIS Controls'}
 export type Edition = Name & {
@@ -34,7 +34,13 @@ export const resultNames = {pass:'Conformidad',fail:'Fallo',exception:'Excepció
 export const legalStatus = {pending:'Pendiente',partial:'Parcial',compliant:'Cumplida',non_compliant:'Incumplida'}
 export type Legal = { id:number; decision_id:number; regulation:string; article:string; duty:string; owner_position_id:number|null
     owner:string; status:keyof typeof legalStatus; version_id:number|null; valid_from:string; valid_until:string }
+export type GroupDeclaration = {
+    id:number; version:number; group_name:string; statement:string; created_at:string; companies:Company[]
+    requested_at:string|null; certificate_reference:string|null; certifier:string|null
+    certified_on:string|null; valid_until:string|null; current:boolean
+}
 export type Controls = {
+    declarations:GroupDeclaration[]
     company_id?:number; manage:boolean; today:string; companies:Company[]; scopes:Scope[]; matrix:Row[]; positions:Name[]; staffed:Record<number,number[]>
     editions:Edition[]; obligations:Legal[]; policies:Attachment[]
     evidence:(Attachment & Period & {company_id:number; control_id:number; service:string; valid_until:string})[]
