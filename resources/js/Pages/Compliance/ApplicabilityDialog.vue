@@ -61,7 +61,7 @@ function scopeCreated() {
                 </select></label>
                 <template v-if="latest && companyId===''">
                     <input type="hidden" name="declaration_id" :value="latest.id">
-                    <p class="text-muted">El servicio se aplicará a {{latest.companies.map(c=>c.name).join(', ')}}. Esta operación conserva el certificado registrado.</p>
+                    <p class="text-muted">El servicio se aplicará a {{latest.companies.map(c=>c.name).join(', ')}}. El seguimiento del servicio es independiente de la certificación.</p>
                 </template>
                 <p v-else class="text-muted">El servicio se seguirá en la sociedad seleccionada.
                     <Link v-if="!latest" href="/controles?tab=grupo">Definir primero el alcance del grupo</Link>
