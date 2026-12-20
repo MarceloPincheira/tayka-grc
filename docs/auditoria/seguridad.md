@@ -101,3 +101,13 @@ Las imágenes se identifican por su huella local. Las etiquetas de base y los ca
 La [declaración corporativa](../alcance-grupo.md) y la [asignación de cargos](../continuidad-cargos.md) incluyen la relación entre riesgos y pruebas. En la revisión local pasaron 218 pruebas Pest, 38 de Vitest y 76 recorridos de Playwright. Se repitieron los ocho recorridos de alcance y aplicabilidad tras ajustar los textos. Pasaron Larastan, comprobación de tipos, recuperación aislada y la prueba local de carga.
 
 El resultado cubre la aplicación y los datos de prueba. La elección de sociedades y titulares, la revisión de permisos personales y el contraste de las fechas y del certificado con el documento emitido corresponden al gestor del grupo.
+
+## Flujos de escritorio y cierre
+
+Se ampliaron los recorridos con cuentas sintéticas en proyectos de prueba. Las referencias se corresponden con la matriz anterior. Las pruebas automáticas verifican los casos indicados dentro de la aplicación. Quedan fuera la identidad federada, la entrega a un tercero real y el monitoreo de infraestructura.
+
+| Referencia | Evidencia y límite observado |
+| --- | --- |
+| OWASP A01 y A07, ATT&CK T1078 y T1098, CIS 5 y 6 | [Administración](../../tests/browser/ciclo-administracion.spec.ts) comprueba concesión, verificación, revisión y revocación por baja. [Cumplimiento](../../tests/browser/ciclo-cumplimiento.spec.ts) separa a quien presenta de quien aprueba y vuelve a comprobarlo después de corregir la versión. |
+| OWASP A01 y A08, ATT&CK T1565, CIS 3 y 16 | [Paquetes](../../tests/Feature/Diligence/QuestionnaireTest.php) limita remitentes y revalida la entrega. [Trabajo diario](../../tests/browser/ciclo-trabajo.spec.ts) comprueba que desactivar un canal no publique el borrador en otro. La URL de un recordatorio selecciona únicamente una entrada compartida ya autorizada. |
+| OWASP A08 y A09, ATT&CK T1565, CIS 8 y 16 | [Bitácora](../../tests/Feature/WorkspaceTest.php) separa historiales con el mismo número y rechaza consultas sin autorización. [Riesgos](../../tests/browser/ciclo-riesgo.spec.ts) comprueba el cierre con respaldo vigente, el voto separado, el bloqueo del acta y su enmienda. [Excel](../../tests/browser/exchange.spec.ts) exige motivo de reversión y muestra el resultado al volver al historial. |

@@ -1,5 +1,7 @@
 # Experiencia de uso
 
+Consulta también los [recorridos desde el alta hasta el cierre](flujos-escritorio.md) y las capturas de las decisiones intermedias.
+
 ## Revisión de escritorio por módulo
 
 Se priorizó el trabajo en escritorio a 1280 × 720 y 1440 × 900. El criterio fue poder reconocer la tarea principal, cotejar datos entre filas y encontrar el siguiente paso sin recorrer formularios ajenos a la consulta. Se tomó como referencia el [flujo de Excel](../../resources/js/Pages/Exchange/Index.vue) y se reutilizaron los componentes del [libro de estilo](../sistema-diseno.md). En cada vista se mantienen los permisos de la cuenta.
@@ -22,7 +24,7 @@ Se priorizó el trabajo en escritorio a 1280 × 720 y 1440 × 900. El criterio f
 | Excel | Sirvió de referencia para separar operaciones. | Se conserva el flujo anterior de exportación, importación de acciones, importación CIS e historial. Comprueba la empresa, la vista previa de columnas y la descarga. |
 | Organización | Los formularios permanentes restaban espacio a directorio, empresas y asignaciones. | Abre el alta cuando la necesites. Comprueba la ficha, el historial, la asignación de titulares y el acceso a catálogos y matriz RACI. |
 | Accesos | La lista vertical dificultaba comparar solicitudes. | Filtra por cuenta y estado. Contrasta permiso y vigencia por fila. Comprueba el diálogo de decisión y cancélalo con Escape. |
-| Bitácora | Faltaban encabezados y era necesario copiar identificadores para relacionar eventos. | Expande una operación y filtra por autor, evento o ID del objeto desde su detalle. |
+| Bitácora | Faltaban encabezados y era necesario copiar identificadores para relacionar eventos. | Expande una operación y filtra por autor o evento, o abre el historial por tipo e ID del objeto. |
 | Perfil e ingreso | Contraseña y datos personales se editaban en la misma pantalla. | Abre Datos y foto o Seguridad. Comprueba el foco al pasar del segundo factor al código de recuperación. |
 | Búsqueda | Dos registros con el mismo nombre podían parecer duplicados. | Los resultados muestran la empresa. Afina por tipo y sociedad dentro de las primeras 100 coincidencias autorizadas. |
 

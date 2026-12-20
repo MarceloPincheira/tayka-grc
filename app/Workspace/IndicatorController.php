@@ -41,6 +41,6 @@ final class IndicatorController
             Audit::record('indicator.measured', 'indicators', $id, $data);
         });
 
-        return back()->with('success', 'Medición registrada.');
+        return back();
     }
 }

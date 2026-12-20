@@ -47,6 +47,7 @@ test('la cuenta consulta sus avisos, personaliza su perfil y vuelve a entrar con
     await expect(button('Aviso personal 1')).toBeFocused()
     await button('Marcar leído').click()
     await expect(page.getByRole('heading', { name: 'No tienes avisos sin leer' })).toBeFocused()
+    if (process.env.WORKSPACE_SNAPSHOTS) await page.screenshot({ path: test.info().outputPath('bandeja-leida.png') })
     await page.reload()
     await expect(page.getByRole('heading', { name: 'No tienes avisos sin leer' })).toBeVisible()
     await page.getByRole('link', { name: 'Ver todos los avisos' }).click()
