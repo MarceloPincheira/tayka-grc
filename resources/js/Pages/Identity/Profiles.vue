@@ -10,15 +10,18 @@ import SelectEntry from './SelectEntry.vue'
 import { dateTime, interval, nameOf, normalize, roles, type Company, type Employment, type Person, type User } from './organization'
 
 const props = defineProps<{ selectedPerson?: number, people: Person[], companies: Company[], users: User[], employments: Employment[] }>()
+const emit = defineEmits<{ select: [id: number] }>()
 const search = ref('')
 const selected = ref(props.selectedPerson)
 const detail = ref<HTMLElement>()
 async function select(id: number) {
     selected.value = id
+    if (id !== props.selectedPerson) emit('select', id)
     await nextTick()
     detail.value?.focus()
 }
 watch(() => props.selectedPerson, id => {
+    if (id === selected.value) return
     search.value = ''
     if (id) void select(id)
 })

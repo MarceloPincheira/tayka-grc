@@ -48,6 +48,7 @@ const reviews = computed(() => props.users.filter(user => user.review_due_since 
 const page = usePage()
 const params = new URL(page.url, 'https://tayka.local').searchParams
 const filter = ref(props.admin ? props.users.find(u => u.id === Number(params.get('cuenta')))?.id ?? null : null)
+const pendingReview = computed(() => reviews.value.find(user => user.id === filter.value))
 const reviewing = ref(params.get('tab') === 'revisiones' && !!reviews.value.length)
 const status = (item: Grant) => grantStatus(item)
 const states = computed(() => [...new Set(props.requests.map(status))])
@@ -83,7 +84,7 @@ function commit() {
     const url = target ? '/accesos/' + target.item.id + '/' + target.action : '/organizacion/cuentas/' + review.value?.id + '/revisar'
     decision.post(url, { preserveScroll: true, onSuccess() {
         if (!reviews.value.length) reviewing.value = false
-        if (!states.value.includes(state.value)) state.value = ''
+        if (!visible.value.length) state.value = ''
         selected.value = undefined
         review.value = undefined
         decision.reset()
@@ -159,6 +160,13 @@ function available(item: Grant) {
                     <option v-for="key in states" :key="key" :value="key">{{ names[key] }}</option>
                 </select>
             </label>
+        </div>
+        <div v-if="pendingReview" class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warning-soft px-4 py-3">
+            <div>
+                <h3 class="font-semibold">Revisión pendiente · {{ pendingReview.name }}</h3>
+                <p class="text-sm">Comprueba los permisos tras el cambio de empresa o cargo del {{ dateTime(pendingReview.review_due_since) }} UTC.</p>
+            </div>
+            <TButton v-if="approver && !bootstrap" variant="secondary" size="sm" aria-haspopup="dialog" @click="review = pendingReview">Registrar revisión</TButton>
         </div>
         <p v-if="!visible.length" role="status" class="rounded-xl bg-soft p-4 text-muted">
             {{ filter || state ? 'No hay solicitudes para estos filtros.' : 'Aún no hay solicitudes registradas.' }}

@@ -321,6 +321,9 @@ it('limita la biblioteca empresarial, reconoce el reemplazo y conserva la anteri
 
 it('revalida la autorización temporal del encargado de descarga y confirmación', function () {
     $sender = User::factory()->create();
+    $reader = User::factory()->create();
+    DB::table('privilege_requests')->insert(['company_id' => $this->company, 'user_id' => $reader->id, 'requested_by' => $this->officer->id,
+        'resource' => 'diligence', 'action' => 'view', 'status' => 'granted', 'reason' => 'Consulta', 'starts_at' => now()]);
     DB::table('privilege_requests')->insert(['company_id' => $this->company, 'user_id' => $sender->id, 'requested_by' => $this->officer->id,
         'resource' => 'diligence', 'action' => 'manage', 'status' => 'granted', 'reason' => 'Entrega', 'starts_at' => now(), 'ends_at' => now()->addHour()]);
     $this->post('/terceros', questionnaireFixture($this->company))->assertValid();
@@ -328,6 +331,8 @@ it('revalida la autorización temporal del encargado de descarga y confirmación
     $answer = Answer::sole();
     $this->post("/terceros/preguntas/$answer->id/responder", ['answer' => 'Consulta'])->assertValid();
     $this->post("/terceros/$item->id/revisar")->assertValid();
+    $this->get("/terceros?id=$item->id")->assertInertia(fn (AssertableInertia $page) => $page
+        ->has('users', 2)->where('users', fn ($users) => $users->pluck('id')->contains($sender->id) && ! $users->pluck('id')->contains($reader->id)));
     $this->post("/terceros/$item->id/perfiles", ['name' => 'Mínimo', 'fields' => ['answer']])->assertValid();
     $this->post("/terceros/$item->id/paquetes", ['sender_id' => $sender->id, 'profile_id' => DB::table('diligence_profiles')->sole()->id])->assertValid();
     $url = '/terceros/paquetes/'.DB::table('diligence_packages')->sole()->id;
@@ -336,6 +341,8 @@ it('revalida la autorización temporal del encargado de descarga y confirmación
     $this->get($url)->assertForbidden();
     $this->post("$url/confirmar", ['sent_at' => now()->toDateTimeString(), 'confirmed' => true])->assertForbidden();
     expect(DB::table('diligence_packages')->sole()->sent_at)->toBeNull();
+    $this->actingAs($this->officer)->get("/terceros?id=$item->id")->assertInertia(fn (AssertableInertia $page) => $page
+        ->has('users', 1)->where('users.0.id', $this->officer->id)->missing('users.0.roles'));
 });
 
 it('separa la consulta de una versión de la lectura de preguntas anteriores y la descarga de entregas', function () {

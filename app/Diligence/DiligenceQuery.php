@@ -14,6 +14,18 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 final class DiligenceQuery
 {
+    private function senders(Questionnaire $item): Collection
+    {
+        $grants = DB::table('privilege_requests')->where('resource', 'diligence')
+            ->where('status', 'granted')->select('user_id');
+
+        return Position::eligibleUsers()->with('roles')
+            ->where(fn ($q) => $q->whereIn('id', $grants)->orWhereHas('roles', fn ($roles) => $roles->where('name', 'oficial')))
+            ->orderBy('name')->get(['id', 'name', 'active', 'expires_at'])
+            ->filter(fn (User $user) => $item->canReceive($user, true))
+            ->map(fn (User $user) => $user->only('id', 'name'))->values();
+    }
+
     /** Se comprueban los permisos una vez por titular antes de agrupar los cargos visibles. */
     private function positions(Questionnaire $item, bool $forQuestion): Collection
     {
@@ -128,7 +140,7 @@ final class DiligenceQuery
         return $page + [
             'answers' => $items, 'manage' => $manage, 'clarification' => $item->clarification,
             'discrepancies' => $officer ? PrepareQuestionnaire::discrepancies($item) : [],
-            'users' => $officer && $item->reviewed_at ? Scope::actors() : [],
+            'users' => $officer && $item->reviewed_at ? $this->senders($item) : [],
             'assignments' => $manage && ! $item->reviewed_at ? $this->positions($item, true) : [],
             'libraryPositions' => $officer && $item->reviewed_at ? $this->positions($item, false) : [],
             'positions' => $manage ? Position::options() : [],

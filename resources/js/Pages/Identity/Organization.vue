@@ -34,6 +34,11 @@ const sections = computed(() => [
 ])
 const requested = params.get('tab') === 'asignaciones' && params.has('catalog') ? 'catalogos' : params.get('tab')
 const tab = ref(sections.value.find(item => item.key === requested)?.label ?? 'Personas')
+const selectedPerson = ref(data.people.find(person => person.id === Number(params.get('persona')))?.id)
+function selectPerson(id: number) {
+    selectedPerson.value = id
+    openSection('Personas')
+}
 function openSection(label: string, kind = catalog.value) {
     const section = sections.value.find(item => item.label === label)
     if (!section) return
@@ -41,6 +46,8 @@ function openSection(label: string, kind = catalog.value) {
     catalog.value = kind
     const url = new URL(page.url, 'https://tayka.local')
     url.searchParams.set('tab', section.key)
+    if (section.key === 'personas' && selectedPerson.value) url.searchParams.set('persona', String(selectedPerson.value))
+    else url.searchParams.delete('persona')
     if (section.key === 'catalogos') url.searchParams.set('catalog', kind)
     else url.searchParams.delete('catalog')
     const path = url.pathname + url.search
@@ -55,7 +62,6 @@ const showForm = ref(false)
 const registering = ref(false)
 const query = ref('')
 const companiesFound = computed(() => data.companies.filter(item => normalize(item.name + ' ' + item.country).includes(normalize(query.value.trim()))))
-const selectedPerson = ref<number>()
 function registerCompany() {
     company.post('/organizacion/empresas', { onSuccess() {
         registering.value = false
@@ -70,7 +76,7 @@ function createPerson() {
     const existing = new Set(data.people.map(p => p.id))
     person.post('/organizacion/personas', { onSuccess() {
         const created = data.people.filter(p => !existing.has(p.id) && p.name === person.name.trim())
-        if (created.length === 1) selectedPerson.value = created[0].id
+        if (created.length === 1) selectPerson(created[0].id)
         person.reset()
         showForm.value = false
     } })
@@ -115,7 +121,7 @@ function createPerson() {
                 <p class="text-xs leading-5 text-muted">Puedes asignar la empresa más adelante. La ficha y la cuenta de acceso se crean por separado.</p>
             </div>
         </IdentityDialog>
-        <Profiles v-if="people.length" :selected-person :people :users :companies :employments />
+        <Profiles v-if="people.length" :selected-person :people :users :companies :employments @select="selectPerson" />
         <p v-else class="ds-panel text-muted">Crea la primera ficha para registrar una persona. Después podrás habilitar su cuenta.</p>
     </div>
     <section v-else-if="tab === 'Empresas'" class="ds-panel grid gap-5">

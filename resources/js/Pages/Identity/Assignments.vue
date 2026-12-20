@@ -52,11 +52,30 @@ async function closeEditor() {
     trigger?.focus()
 }
 function save() {
-    form.post('/organizacion/asignaciones', { onSuccess() {
-        state.value = ''
-        if (scope.value !== form.company_id) scope.value = null
-        editing.value = false
-    } })
+    form.post('/organizacion/asignaciones', {
+        onSuccess() {
+            state.value = ''
+            if (scope.value !== form.company_id) scope.value = null
+            editing.value = false
+        },
+        async onError() {
+            await nextTick()
+            panel.value?.querySelector<HTMLElement>('[role=alert]')?.focus()
+        },
+    })
+}
+function closeAssignment() {
+    if (!closing.value) return
+    const id = closing.value.id
+    finish.post('/organizacion/asignaciones/' + id + '/finalizar', {
+        preserveScroll: true,
+        async onSuccess() {
+            closing.value = undefined
+            state.value = ''
+            await nextTick()
+            document.getElementById('asignacion-' + id)?.focus()
+        },
+    })
 }
 </script>
 
@@ -78,17 +97,17 @@ function save() {
                         <template #icon><Plus /></template>{{ meta.create }}
                     </TButton>
                 </div>
-                <div v-if="selectedFunction" class="col-span-full rounded-xl bg-soft px-4 py-3" aria-live="polite">
+                <div v-if="selectedFunction?.description" class="col-span-full rounded-xl bg-soft px-4 py-3" aria-live="polite">
                     <strong class="text-sm">Descripción de la función</strong>
-                    <p class="mt-1 text-sm leading-6 whitespace-pre-line text-muted wrap-anywhere">{{ selectedFunction.description || 'Sin descripción' }}</p>
+                    <p class="mt-1 text-sm leading-6 whitespace-pre-line text-muted wrap-anywhere">{{ selectedFunction.description }}</p>
                 </div>
                 <SelectEntry v-model="form.person_id" label="Persona" :options="available" />
-                <label class="grid min-w-0 gap-1.5 font-medium">Inicio UTC · por defecto ahora<input v-model="form.starts_at" class="ds-input w-full min-w-0 font-normal" type="datetime-local"></label>
-                <label class="grid min-w-0 gap-1.5 font-medium">Fin UTC · opcional<input v-model="form.ends_at" class="ds-input w-full min-w-0 font-normal" type="datetime-local"></label>
+                <label class="grid min-w-0 gap-1.5 font-medium">Inicio UTC · por defecto ahora<input v-model="form.starts_at" class="ds-input w-full min-w-0 font-normal" type="datetime-local" @input="form.clearErrors('starts_at', 'ends_at')"></label>
+                <label class="grid min-w-0 gap-1.5 font-medium">Fin UTC · opcional<input v-model="form.ends_at" class="ds-input w-full min-w-0 font-normal" type="datetime-local" @input="form.clearErrors('ends_at')"></label>
             </div>
             <p v-if="!data.companies.length" class="text-muted">Registra una empresa en «Empresas» antes de asignar un titular.</p>
             <p v-if="!available.length" class="text-muted">Para asignar un titular necesitas una ficha activa en «Personas»{{ previous ? ' distinta de la actual' : '' }}.</p>
-            <p v-if="form.hasErrors" role="alert" class="text-danger">{{ Object.values(form.errors).join(' ') }}</p>
+            <p v-if="form.hasErrors" role="alert" tabindex="-1" class="text-danger">{{ Object.values(form.errors).join(' ') }}</p>
             <div class="flex flex-wrap gap-3">
                 <TButton type="submit" :loading="form.processing" :disabled="!available.length || !data.companies.length">{{ previous ? 'Confirmar cambio' : 'Guardar asignación' }}</TButton>
                 <TButton variant="secondary" :disabled="form.processing" @click="closeEditor">Cancelar</TButton>
@@ -114,7 +133,7 @@ function save() {
                 Sin asignaciones para este filtro. <TButton variant="ghost" @click="scope = null; state = ''">Limpiar filtros</TButton>
             </div>
             <ul class="divide-y divide-line wrap-anywhere">
-                <li v-for="item in visible" :key="item.id" class="flex flex-wrap items-center justify-between gap-3 py-4">
+                <li v-for="item in visible" :key="item.id" :id="'asignacion-' + item.id" tabindex="-1" class="flex flex-wrap items-center justify-between gap-3 py-4">
                     <div class="grid gap-1">
                         <strong>{{ nameOf(data.people, item.person_id) }} · {{ nameOf(data.companies, item.company_id) }}</strong>
                         <p>{{ nameOf(data.catalogs.areas, item.area_id) }} · {{ nameOf(data.catalogs.positions, item.position_id) }} · {{ nameOf(data.catalogs.functions, item.function_id) }}</p>
@@ -129,7 +148,7 @@ function save() {
                 </li>
             </ul>
             <IdentityDialog v-if="closing" title="Cerrar asignación" submit="Confirmar cierre" :busy="finish.processing" :errors="finish.errors" danger
-                @close="closing = undefined; finish.clearErrors()" @save="finish.post('/organizacion/asignaciones/' + closing.id + '/finalizar', { preserveScroll: true, onSuccess: () => { closing = undefined } })">
+                @close="closing = undefined; finish.clearErrors()" @save="closeAssignment">
                 <strong>{{ nameOf(data.people, closing.person_id) }} · {{ nameOf(data.companies, closing.company_id) }}</strong>
                 <p>{{ nameOf(data.catalogs.positions, closing.position_id) }} · {{ nameOf(data.catalogs.functions, closing.function_id) }}</p>
                 <p>Se cerrará esta asignación y se solicitará revisar los permisos de la cuenta. Se mantienen las otras asignaciones.</p>

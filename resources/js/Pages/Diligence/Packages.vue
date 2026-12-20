@@ -1,22 +1,37 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { router, usePage } from '@inertiajs/vue3'
 import { Download } from 'lucide-vue-next'
+import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TaskForm from '../Risk/TaskForm.vue'
 import { date } from '../Risk/models'
 import type { PageData, Questionnaire } from './types'
 
 const props = defineProps<{ page: PageData; record: Questionnaire }>()
+defineEmits<{ repeat: [id: number] }>()
+const inertia = usePage()
 const fields: Record<string,string> = { question: 'Pregunta', answer: 'Respuesta', controls: 'Controles', files: 'Archivos' }
 const selection = ref<number | ''>('')
 const profileEditor = ref<HTMLDetailsElement>()
 const generating = ref<HTMLDetailsElement>()
+const checking = ref(false)
+const sentAt = ref<Record<number, string>>({})
+function checkDownload() {
+    if (checking.value) return
+    checking.value = true
+    router.reload({ only: ['packages'], onFinish: () => { checking.value = false } })
+}
 function profileSaved() {
+    profileEditor.value?.querySelector('form')?.reset()
+    generating.value?.querySelector('form')?.reset()
+    selection.value = props.page.profiles.find(item => item.id === inertia.flash.created_delivery_profile_id)?.id ?? ''
     if (profileEditor.value) profileEditor.value.open = false
     if (generating.value) generating.value.open = true
-    generating.value?.querySelector('select')?.focus()
+    generating.value?.querySelector<HTMLSelectElement>(selection.value ? '[name=sender_id]' : '[name=profile_id]')?.focus()
 }
 function generated() {
+    generating.value?.querySelector('form')?.reset()
     selection.value = ''
     if (generating.value) generating.value.open = false
 }
@@ -63,7 +78,7 @@ const files = computed(() => [...new Set(props.page.answers.flatMap(a => a.versi
             </details>
             <details v-if="page.profiles.length" ref="generating" name="entrega" :open="!page.packages.length">
                 <summary class="font-semibold text-brand">Preparar paquete ZIP</summary>
-                <TaskForm class="mt-4" @saved="generated" :action="'/terceros/' + record.id + '/paquetes'" submit="Autorizar y generar ZIP">
+                <TaskForm class="mt-4" @saved="generated" :action="'/terceros/' + record.id + '/paquetes'" submit="Autorizar y generar ZIP" :disabled="!page.users.length">
                     <label class="grid gap-1.5 font-medium">Perfil del destinatario
                         <select v-model="selection" class="ds-input min-w-0" name="profile_id" required>
                             <option value="">Selecciona un perfil</option>
@@ -76,6 +91,7 @@ const files = computed(() => [...new Set(props.page.answers.flatMap(a => a.versi
                             <option v-for="u in page.users" :key="u.id" :value="u.id">{{ u.name }} · #{{ u.id }}</option>
                         </select>
                     </label>
+                    <p v-if="!page.users.length" class="text-muted sm:col-span-2">Se necesita una cuenta con permiso para consultar y actualizar este cuestionario.</p>
                     <div v-if="profile" class="grid gap-2 rounded-lg bg-soft p-3 sm:col-span-2">
                         <p>Campos · {{ profile.fields.map(key => fields[key]).join(', ') }}</p>
                         <p>Requisitos excluidos · {{ profile.exclude_codes.join(', ') || 'Ninguno' }}</p>
@@ -89,25 +105,35 @@ const files = computed(() => [...new Set(props.page.answers.flatMap(a => a.versi
         <article v-for="p in page.packages" :key="p.id" class="grid gap-3 border-t border-line pt-4">
             <div class="flex flex-wrap items-center gap-3">
                 <h3 class="font-bold">Paquete #{{ p.id }} · {{ p.recipient }}</h3>
-                <TStatus :tone="p.sent_at ? 'success' : 'warning'">{{ p.sent_at ? 'Envío confirmado · ' + date(p.sent_at) : 'Envío pendiente' }}</TStatus>
+                <TStatus :tone="p.sent_at ? 'success' : 'warning'">{{ p.sent_at ? 'Envío confirmado · ' + date(p.sent_at) + ' UTC' : 'Envío pendiente' }}</TStatus>
             </div>
             <p>Perfil #{{ p.profile_id }} · Autorizado por {{ p.authorized }} · {{ date(p.created_at) }} UTC</p>
             <p>Responsable de envío · {{ p.sender }} · Versiones {{ p.versions.join(', ') || 'sin adjuntos' }}</p>
-            <p v-if="p.repeatable" class="text-muted">Para repetir esta entrega, selecciona el paquete #{{ p.id }} en <a href="#crear-cuestionario" class="font-semibold text-brand underline">Preparar nueva versión</a>.</p>
+            <TButton v-if="p.repeatable" size="sm" variant="secondary" class="justify-self-start" @click="$emit('repeat', p.id)">
+                Preparar nueva versión desde el paquete #{{ p.id }}
+            </TButton>
             <p v-if="p.stale.length" class="font-medium text-danger">Revisa los respaldos {{ p.stale.join(', ') }} antes de preparar otra entrega.</p>
             <p v-else-if="!p.available" class="font-medium text-warning">Descarga no disponible. Pide al oficial que revise los permisos y la vigencia de los respaldos.</p>
             <template v-else>
                 <a :href="'/terceros/paquetes/' + p.id" class="inline-flex items-center gap-2 justify-self-start font-semibold text-brand">
                     <Download :size="16" aria-hidden="true" /> Descargar ZIP
                 </a>
-                <details name="entrega" v-if="p.sender_id === page.actor && !p.sent_at">
+                <details name="entrega" v-if="p.sender_id === page.actor && !p.sent_at"
+                    @toggle="$event.newState === 'open' && !p.downloaded_at && checkDownload()">
                     <summary class="font-semibold text-brand">Confirmar entrega realizada</summary>
-                    <TaskForm class="mt-3" :action="'/terceros/paquetes/' + p.id + '/confirmar'" submit="Registrar envío">
-                        <label class="grid gap-1.5 font-medium">Fecha y hora de envío (UTC)
-                            <input type="datetime-local" class="ds-input min-w-0" name="sent_at" step="1" required
-                                :min="p.downloaded_at?.slice(0, 19).replace(' ', 'T')" />
-                            <span class="text-xs font-normal text-muted">La fecha debe ser igual o posterior a la descarga de la persona encargada.</span>
-                        </label>
+                    <div v-if="!p.downloaded_at" class="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-soft p-3">
+                        <p role="status">{{ checking ? 'Comprobando la descarga…' : 'Descarga el ZIP con tu cuenta antes de registrar el envío.' }}</p>
+                        <TButton variant="secondary" size="sm" :loading="checking" @click="checkDownload">Comprobar descarga</TButton>
+                    </div>
+                    <TaskForm v-else class="mt-3" :action="'/terceros/paquetes/' + p.id + '/confirmar'" submit="Registrar envío">
+                        <div class="grid min-w-0 gap-2">
+                            <label class="grid gap-1.5 font-medium">Fecha y hora de envío (UTC)
+                                <input v-model="sentAt[p.id]" type="datetime-local" class="ds-input min-w-0" name="sent_at" step="1" required
+                                    :min="p.downloaded_at.slice(0, 19).replace(' ', 'T')" />
+                                <span class="text-xs font-normal text-muted">Desde la descarga del {{ date(p.downloaded_at) }}{{ p.downloaded_at.slice(16, 19) }} UTC.</span>
+                            </label>
+                            <TButton variant="secondary" size="sm" class="justify-self-start" @click="sentAt[p.id] = new Date().toISOString().slice(0, 19)">Usar hora actual</TButton>
+                        </div>
                         <label class="flex items-center gap-2 font-medium">
                             <input type="checkbox" name="confirmed" required class="size-4 shrink-0 accent-brand" />
                             Ya descargué y entregué este paquete a {{ p.recipient }}.

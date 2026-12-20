@@ -21,6 +21,11 @@ function saveName() {
 }
 
 function changePassword() {
+    if (credentials.password !== credentials.password_confirmation) {
+        credentials.setError('password_confirmation', 'Las contraseñas no coinciden. Revisa la confirmación.')
+        void nextTick(() => document.getElementById('confirm-password')?.focus())
+        return
+    }
     credentials.put('/perfil/contrasena', {
         preserveScroll: true,
         onStart: () => {
@@ -85,8 +90,8 @@ function changePassword() {
                         <TField v-model="credentials.password" label="Nueva contraseña" autocomplete="new-password"
                             type="password" minlength="14" maxlength="72" required :error="credentials.errors.password"
                             hint="Usa al menos 14 caracteres y un máximo de 72 bytes."
-                            @update:model-value="credentials.clearErrors('password')" />
-                        <TField v-model="credentials.password_confirmation" label="Confirmar nueva contraseña"
+                            @update:model-value="credentials.clearErrors('password', 'password_confirmation')" />
+                        <TField id="confirm-password" v-model="credentials.password_confirmation" label="Confirmar nueva contraseña"
                             autocomplete="new-password" type="password" maxlength="72" required :error="credentials.errors.password_confirmation"
                             @update:model-value="credentials.clearErrors('password_confirmation')" />
                     </fieldset>
