@@ -28,5 +28,5 @@
 
 ## 6. Integración local
 
-- [ ] 6.1 Consolidar un índice con las 28 funciones, guías y pendientes, y verificar referencias y cobertura contra el alcance original.
+- [x] 6.1 Consolidar un índice con las 28 funciones, guías y pendientes, y verificar referencias y cobertura contra el alcance original.
 - [ ] 6.2 Ejecutar bin/verify con recuperación y validar ambos cambios en modo estricto. Registrar resultados y separar dependencias externas de brechas locales.

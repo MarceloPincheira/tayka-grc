@@ -1,0 +1,53 @@
+# Auditoría integral de Tayka GRC
+
+Se revisaron las **28 funciones** del [alcance original](../../GRC-alcance-funcional.md) con la [arquitectura](../../Tayka-GRC-arquitectura.md) y la [segunda propuesta](../../openspec/changes/auditoria-integral-tayka-grc/proposal.md). La tabla funciona como índice. Cada guía describe el criterio, el recorrido de negocio, los cambios y las restricciones de su revisión. La última columna abre una prueba representativa por función. La cobertura por número no expresa un porcentaje de preparación para producción.
+
+## Resumen para el responsable
+
+Los problemas de mayor impacto local afectaban a permisos de inventario, reasignaciones, elegibilidad de suplentes, acceso a documentos, recurrencias tras una baja y repetición de entregas confidenciales. Se corrigieron y se añadieron casos de regresión. Las [comprobaciones de seguridad](seguridad.md) identifican los riesgos residuales y responsables propuestos. La [revisión de experiencia](experiencia.md) incluye navegación, teclado, anchos de pantalla y pruebas automáticas. El [ensayo de carga](carga.md) permite repetir la lectura del panel y comprobar que los reintentos de un aviso no generan mensajes duplicados.
+
+## Evidencia por función
+
+| Función del alcance | Hallazgo corregido o comportamiento verificado | Guía | Prueba |
+| --- | --- | --- | --- |
+| 01. Usuarios y cuentas | Traslado, baja, revisión y tareas que necesitan nuevo responsable | [Personas](personas.md) | [Pest](../../tests/Feature/Identity/ContinuityTest.php) |
+| 02. Activos | Lectura por tipo, relevo de propietario o custodio y aislamiento | [Inventario](personas.md) | [Pest](../../tests/Feature/InventoryAccessTest.php) |
+| 03. Proveedores | Relación contrato-servicio, vigencias, relevos y evidencias | [Contratos](personas.md) | [Playwright](../../tests/browser/audit-identity.spec.ts) |
+| 04. Clientes e integraciones | API, permisos y dependencias por servicio y filial | [Inventario](personas.md) | [Pest](../../tests/Feature/WorkspaceTest.php) |
+| 05. ISO 27001 | Separación de requisitos y Anexo A, edición e historial | [Marcos](cumplimiento.md) | [Pest](../../tests/Feature/Compliance/ComplianceTest.php) |
+| 06. ISO 27002 | Orientación vinculada a la edición evaluada | [Marcos](cumplimiento.md) | [Pest](../../tests/Feature/Compliance/ComplianceTest.php) |
+| 07. CIS Controls | IG, salvaguardas incluidas y exclusiones justificadas | [Marcos](cumplimiento.md) | [Pest](../../tests/Feature/Compliance/ComplianceTest.php) |
+| 08. CIS Benchmarks | Validación común de XLSX y rechazo de fórmulas | [Marcos](cumplimiento.md) | [Pest](../../tests/Feature/Compliance/ComplianceTest.php) |
+| 09. Madurez inspirada en COBIT | Escala, brecha, evaluaciones ausentes y evidencia al corte | [Madurez](cumplimiento.md) | [Pest](../../tests/Feature/Compliance/ComplianceTest.php) |
+| 10. Matriz RACI | Cuatro responsabilidades, sustitución y trazabilidad | [Organización](personas.md) | [Pest](../../tests/Feature/Identity/OrganizationTest.php) |
+| 11. Guardias y escalamiento | Turnos, cambios, suplentes y continuidad histórica | [Guardias](personas.md) | [Pest](../../tests/Feature/Identity/ContinuityTest.php) |
+| 12. Organización | Tres catálogos separados, asignación por empresa y vigencia | [Organización](personas.md) | [Pest](../../tests/Feature/Identity/OrganizationTest.php) |
+| 13. Alcance del SGSI | Servicios y cómputo de filiales con filtros | [Alcance](cumplimiento.md) | [Pest](../../tests/Feature/Compliance/ComplianceTest.php) |
+| 14. Dependencias | Impacto, responsables y recorrido de relaciones sin exponer nodos ajenos | [Inventario](personas.md) | [Playwright](../../tests/browser/audit-identity.spec.ts) |
+| 15. Permisos y solicitudes | Acción, tipo, objeto, empresa, expiración, comité y verificación | [Accesos](personas.md) | [Pest](../../tests/Feature/Identity/PrivilegeTest.php) |
+| 16. Matriz de riesgos | Evaluación residual, historial, simulación y excepciones | [Riesgos](riesgo.md) | [Pest](../../tests/Feature/Risk/RiskTest.php) |
+| 17. Plan de tratamiento de riesgos | Control compartido, efectos por riesgo y acciones pendientes | [Tratamiento](riesgo.md) | [Pest](../../tests/Feature/Risk/RiskTest.php) |
+| 18. Cuestionarios y entregas a terceros | Repetición desde una entrega con exclusiones y ocultaciones, sin reenvío | [Terceros](riesgo.md) | [Playwright](../../tests/browser/audit-delivery.spec.ts) |
+| 19. Declaración de aplicabilidad | Selección de control y alcance, justificación, estado, responsable, evidencia y revisión | [SoA](cumplimiento.md) | [Playwright](../../tests/browser/audit-compliance.spec.ts) |
+| 20. Matriz legal y regulatoria | Norma, artículo y obligación con evidencia protegida al editar | [Matriz legal](cumplimiento.md) | [Pest](../../tests/Feature/Compliance/ComplianceTest.php) |
+| 21. Correspondencia entre controles | Equivalencia, respaldo vigente, implementación y verificación separadas | [Cobertura](cumplimiento.md) | [Pest](../../tests/Feature/Compliance/IntegratedTest.php) |
+| 22. Ciclo de vida documental | Versiones, vigencia futura, retirada, integridad y permisos de descarga | [Documentos](cumplimiento.md) | [Pest](../../tests/Feature/Compliance/ComplianceTest.php) |
+| 23. Solicitudes y revisión de evidencias | Revisión parcial, prórrogas, pausa y reanudación autorizada | [Evidencias](cumplimiento.md) | [Playwright](../../tests/browser/audit-compliance.spec.ts) |
+| 24. Distribución y toma de conocimiento | Plazo desde el acceso efectivo y lectura por versión | [Lectura](cumplimiento.md) | [Pest](../../tests/Feature/Compliance/ComplianceTest.php) |
+| 25. Incidentes | Guardia al ocurrir el evento, riesgos y planes vinculados | [Incidentes](riesgo.md) | [Pest](../../tests/Feature/Risk/RiskTest.php) |
+| 26. Auditorías | Restricción del auditor de certificación a su expediente y plazo | [Auditorías](riesgo.md) | [Pest](../../tests/Feature/Risk/RiskTest.php) |
+| 27. Planes de acción | Orígenes, fechas externas, progreso y evidencias | [Acciones](riesgo.md) | [Pest](../../tests/Feature/Risk/RiskTest.php) |
+| 28. Panel ejecutivo | Filtros, corte, fecha de medición, cálculo del umbral y detalle restringido | [Dirección](panel.md) | [Pest](../../tests/Feature/WorkspaceTest.php) |
+
+## Flujos transversales y decisiones
+
+- [Comité y suplencias](riesgo.md) cubre actas y copias de acuerdos, referencias revocadas, elegibilidad y decisiones. Sigue aplazado el criterio para el voto de un candidato a suplente que también pertenece al comité. La firma en plataformas externas y la IA siguen en una etapa posterior.
+- [Búsqueda, bandeja y comunicaciones](panel.md) cubre el acceso por objeto, notas privadas, recordatorios y enlaces. [Intercambio](../intercambio.md) explica archivos compatibles, cambios por lote, duplicados, rechazos y reversión. El navegador usó datos sintéticos. No se enviaron paquetes a destinatarios reales.
+- Se mantienen las decisiones posteriores al documento inicial sobre los tres catálogos, la SoA y la matriz legal. Los catálogos normativos y sus licencias requieren validación del propietario. No se preinstalaron contenidos comerciales.
+- En instalaciones anteriores hay que revisar las autorizaciones de inventario sin tipo, los contratos sin vínculo explícito y las programaciones heredadas sin actor verificable. Consultar [operación de inventario](personas.md) y [operación de cumplimiento](cumplimiento.md). Son decisiones por registro que no se pueden inferir automáticamente.
+
+## Qué queda fuera de la validación local
+
+El [primer cambio](../../openspec/changes/desarrollo-completo-tayka-grc/tasks.md) conserva sus diez tareas abiertas. Incluyen la ejecución remota de CI, infraestructura y despliegue, objetivos de recuperación y retención, operación de alertas, responsables y aceptación de riesgo. Quedan además las pruebas de aceptación de usuarios y tecnologías de asistencia. Repetir el [procedimiento operativo](../operacion.md) contra el destino elegido antes de autorizar uso productivo. No se realizó despliegue ni se archivó ninguno de los cambios.
+
+La [prueba de trazabilidad](../../tests/Unit/AuditTraceabilityTest.php) contrasta títulos y numeración originales y comprueba las referencias locales del informe. La evidencia funcional proviene de las pruebas enlazadas. Para repetir el conjunto ejecuta `sh bin/verify` y `sh bin/verify-load` tras completar el arranque del [proyecto](../../README.md).
