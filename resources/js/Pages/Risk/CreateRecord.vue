@@ -1,0 +1,87 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { X } from 'lucide-vue-next'
+import TButton from '../../Design/TButton.vue'
+import TField from '../../Design/TField.vue'
+import TaskForm from './TaskForm.vue'
+import Choices from './Choices.vue'
+import SourceFields from './SourceFields.vue'
+import { modules, scoped, type Module, type Option, type Options } from './models'
+
+const props = defineProps<{ resource: Module; companies: Option[]; options: Options; officer: boolean; query: URLSearchParams }>()
+defineEmits<{ close: [] }>()
+const company = ref(props.companies.find(c => c.id === Number(props.query.get('company_id')))?.id ?? props.companies[0]?.id)
+const name = ref('')
+const labels = { risks: 'Escenario', actions: 'Acción de tratamiento', incidents: 'Incidente', audits: 'Nombre de la auditoría' }
+</script>
+<template>
+    <section class="ds-panel" id="nuevo">
+        <div class="mb-5 flex items-center justify-between">
+            <h2 class="ds-title">Registrar {{ modules[resource].singular }}</h2>
+            <TButton size="sm" variant="ghost" aria-label="Cerrar formulario" @click="$emit('close')"><template #icon><X /></template></TButton>
+        </div>
+        <TaskForm :action="modules[resource].url" :submit="'Registrar ' + modules[resource].singular" @saved="$emit('close')">
+            <TField name="name" v-model="name" :label="labels[resource]" maxlength="255" required />
+            <label class="grid gap-1.5 font-medium">Empresa
+                <select v-model="company" name="company_id" class="ds-input min-w-0" required>
+                    <option v-for="c in companies" :key="c.id" :value="c.id">{{ c.name }}</option>
+                </select>
+            </label>
+            <label v-if="resource === 'risks' || resource === 'actions'" class="grid gap-1.5 font-medium">
+                {{ resource === 'risks' ? 'Propietario' : 'Responsable' }}
+                <select class="ds-input min-w-0" required name="owner_id">
+                    <option value="">Selecciona una persona</option>
+                    <option v-for="o in options.users" :value="o.id" :key="o.id">{{ o.name }} · #{{ o.id }}</option>
+                </select>
+            </label>
+            <template v-if="resource === 'risks'">
+                <label class="grid gap-1.5 font-medium">Activo
+                    <select class="ds-input min-w-0" name="asset_id" required :key="company">
+                        <option value="">{{ scoped(options.assets, company).length ? 'Selecciona un activo' : 'Sin activos visibles en el inventario' }}</option>
+                        <option v-for="o in scoped(options.assets, company)" :value="o.id" :key="o.id">{{ o.name }}</option>
+                    </select>
+                </label>
+                <label class="grid gap-1.5 font-medium">Amenaza<textarea name="threat" class="ds-input h-auto py-2" maxlength="5000" rows="3" required /></label>
+                <label class="grid gap-1.5 font-medium">Vulnerabilidad<textarea name="vulnerability" class="ds-input h-auto py-2" maxlength="5000" rows="3" required /></label>
+                <Choices name="controls" label="Controles asociados" :options="scoped(options.controls, company)" :key="'control-' + company" />
+            </template>
+            <template v-if="resource === 'actions'">
+                <label class="grid gap-1.5 font-medium">Plazo interno<input class="ds-input min-w-0" name="due_on" type="date" required /></label>
+                <SourceFields :choices="options.origins" :company="company" :initial="query.get('origin_type') || undefined" :id="Number(query.get('origin_id')) || undefined" />
+            </template>
+            <template v-if="resource === 'incidents'">
+                <label class="grid gap-1.5 font-medium">Servicio
+                    <select class="ds-input min-w-0" name="service_id" required :key="company">
+                        <option value="">{{ scoped(options.services, company).length ? 'Selecciona un servicio' : 'Sin servicios visibles en el inventario' }}</option>
+                        <option v-for="o in scoped(options.services, company)" :value="o.id" :key="o.id">{{ o.name }}</option>
+                    </select>
+                </label>
+                <label class="grid gap-1.5 font-medium">Gravedad
+                    <select class="ds-input" name="severity" required>
+                        <option value="">Selecciona la gravedad</option><option value="baja">Baja</option><option value="media">Media</option>
+                        <option value="alta">Alta</option><option value="critica">Crítica</option>
+                    </select>
+                </label>
+                <label class="grid content-start gap-1.5 font-medium">Fecha y hora del incidente (UTC)
+                    <input class="ds-input min-w-0" required type="datetime-local" name="occurred_at" />
+                </label>
+                <label class="grid gap-1.5 font-medium">Medidas de respuesta
+                    <textarea class="ds-input h-auto py-2" rows="3" name="measures" maxlength="10000" required />
+                </label>
+                <Choices name="risks" label="Riesgos afectados" :options="scoped(options.origins?.risk, company)" />
+            </template>
+            <template v-if="resource === 'audits'">
+                <label class="grid gap-1.5 font-medium">Inicio<input class="ds-input min-w-0" name="starts_on" type="date" required /></label>
+                <label class="grid gap-1.5 font-medium">Fin<input class="ds-input min-w-0" name="ends_on" type="date" required /></label>
+                <label v-if="officer" class="grid gap-1.5 font-medium sm:col-span-2">Auditor externo de certificación
+                    <select class="ds-input min-w-0" name="reader_id">
+                        <option value="">Sin acceso externo</option>
+                        <option v-for="o in options.users" :key="o.id" :value="o.id">{{ o.name }} · #{{ o.id }}</option>
+                    </select>
+                    <span class="text-xs font-normal text-muted">La cuenta individual solo podrá consultar esta auditoría durante el período indicado.</span>
+                </label>
+            </template>
+            <Choices v-if="resource === 'incidents' || resource === 'audits'" name="versions" label="Evidencias verificadas" :options="scoped(options.versions, company)" />
+        </TaskForm>
+    </section>
+</template>

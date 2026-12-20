@@ -1,0 +1,196 @@
+<script setup lang="ts">
+import {computed,ref} from 'vue'
+import {Head,Link,router} from '@inertiajs/vue3'
+import {Search,Plus,ChevronRight} from 'lucide-vue-next'
+import TButton from '../../Design/TButton.vue'
+import TStatus from '../../Design/TStatus.vue'
+import TProgress from '../../Design/TProgress.vue'
+import TField from '../../Design/TField.vue'
+import Catalog from './Catalog.vue'
+import Maturity from './Maturity.vue'
+import LegalMatrix from './LegalMatrix.vue'
+import WorkDialog from './WorkDialog.vue'
+import PostForm from './PostForm.vue'
+import {framework,matches,nameFor,type Controls} from './types'
+import './compliance.css'
+
+const props=defineProps<Controls>()
+const tabs=computed(()=>['Cobertura','Aplicabilidad','Matriz legal','Madurez','Marcos y alcances',...(props.manage?['Benchmarks']:[])])
+const tab=ref(0)
+const search=ref('')
+const rows=computed(()=>props.matrix.filter(row=>matches(row.code+' '+row.name,search.value)))
+const cells=computed(()=>rows.value.flatMap(row=>row.cells))
+const obligations=computed(()=>props.obligations.filter(item=>cells.value.some(c=>c.id===item.decision_id)))
+const columns=computed(()=>props.companies.filter(c=>cells.value.some(cell=>cell.company_id===c.id)))
+const selected=ref<number>(0)
+const cell=computed(()=>cells.value.find(item=>item.id===selected.value))
+const filters=ref({...props.filters})
+const loading=ref(false)
+const failed=ref(false)
+function apply(clear=false) {
+    failed.value=false
+    if(clear){filters.value={};search.value=''}
+    router.get('/controles',filters.value,{preserveState:true,preserveScroll:true,
+        onStart(){loading.value=true},onFinish(){loading.value=false},onNetworkError(){failed.value=true},onHttpException(){failed.value=true}})
+}
+</script>
+<template>
+    <Head title="Controles"/>
+    <div class="compliance">
+        <header class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1>Controles</h1>
+                <p class="ds-description">Alcance del SGSI y seguimiento por empresa.</p>
+            </div>
+            <TButton v-if="manage && tab!==4" @click="tab=4"><template #icon><Plus/></template>Gestionar catálogo</TButton>
+        </header>
+        <nav aria-label="Vistas de controles">
+            <button v-for="(name,index) in tabs" :key="name" :aria-current="tab===index?'page':undefined" @click="tab=index">{{name}}</button>
+        </nav>
+        <form v-if="tab<4" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1.5fr_1fr_auto] xl:items-end" @submit.prevent="apply()">
+            <label>País<select v-model="filters.country">
+                <option :value="undefined">Todos</option>
+                <option v-for="country in new Set(companies.map(c=>c.country))" :key="country">{{country}}</option>
+            </select></label>
+            <label>Empresa<select v-model="filters.company_id">
+                <option :value="undefined">Todas</option>
+                <option v-for="company in companies" :key="company.id" :value="company.id">{{company.name}}</option>
+            </select></label>
+            <label>Alcance<select v-model="filters.scope_id">
+                <option :value="undefined">Todos</option>
+                <option v-for="scope in scopes" :key="scope.id" :value="scope.id">{{nameFor(companies,scope.company_id)}} · {{scope.service}} · {{scope.period_from}}</option>
+            </select></label>
+            <label>Fecha de consulta<input type="date" :value="filters.date??today" @input="filters.date=($event.target as HTMLInputElement).value"></label>
+            <div class="flex flex-wrap items-center">
+                <TButton type="submit" :loading>{{failed?'Reintentar':'Filtrar'}}</TButton>
+                <TButton variant="ghost" @click="apply(true)">Limpiar</TButton>
+            </div>
+            <p v-if="failed" role="alert" class="col-span-full text-danger">No se pudieron consultar los controles.</p>
+        </form>
+        <section v-if="tab===0 || tab===1" class="ds-panel grid gap-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2>{{tab?'Declaración de aplicabilidad (SoA)':'Cobertura del grupo'}}</h2>
+                    <p class="ds-description" role="status">{{loading?'Consultando…':rows.length+' controles · '+cells.length+' decisiones'}} · {{props.filters.date||today}}</p>
+                </div>
+                <TField v-model="search" label="Buscar por código o nombre" placeholder="Buscar control"><template #icon><Search/></template></TField>
+            </div>
+            <p v-if="!rows.length" class="empty">
+                No hay controles para esta consulta.
+                <button class="font-semibold text-brand" @click="apply(true)">Limpiar filtros</button>
+                <button v-if="manage" class="ml-3 font-semibold text-brand" @click="tab=4">Registrar aplicabilidad</button>
+            </p>
+            <template v-else-if="!tab">
+                <p class="text-muted">El avance incluye a todas las filiales que deben implementar el control. Abre una celda para consultar su respaldo.</p>
+                <div class="overflow-auto">
+                    <table>
+                        <thead><tr><th>Control corporativo</th><th>Grupo</th><th v-for="company in columns" :key="company.id">{{company.name}}</th></tr></thead>
+                        <tbody><tr v-for="row in rows" :key="row.id">
+                            <td class="min-w-44"><span class="ds-label">{{row.code}}</span><p class="mt-1 font-semibold">{{row.name}}</p></td>
+                            <td class="min-w-52">
+                                <template v-if="row.coverage!==null">
+                                    <p class="mb-1 font-medium">{{row.implemented_count}} de {{row.company_count}} · {{row.coverage===100?'Implementado':'En proceso'}}</p>
+                                    <TProgress :value="row.coverage" :label="'Implementación corporativa de '+row.name"/>
+                                    <TStatus class="mt-2" :tone="row.verified?'success':'warning'">{{row.verified?'Verificado':'Verificación pendiente'}}</TStatus>
+                                </template>
+                                <span v-else>No aplica</span>
+                            </td>
+                            <td v-for="company in columns" :key="company.id" class="min-w-48">
+                                <button v-for="entry in row.cells.filter(c=>c.company_id===company.id)" :key="entry.id" class="mb-2 grid w-full gap-1.5 rounded-lg border border-line p-3 text-left hover:border-brand hover:bg-teal-50" @click="selected=entry.id">
+                                    <span class="flex items-center justify-between gap-3 font-semibold text-brand">{{entry.service}}<ChevronRight :size="15" aria-hidden="true"/></span>
+                                    <span v-if="!entry.applicable">No aplica</span>
+                                    <template v-else>
+                                        <span>{{entry.implemented?'Implementado':'En proceso'}}</span>
+                                        <TStatus class="justify-self-start" :tone="entry.verified?'success':'warning'">{{entry.verified?'Verificado':'Pendiente'}}</TStatus>
+                                    </template>
+                                </button>
+                                <span v-if="!row.cells.some(c=>c.company_id===company.id)" class="text-muted">Sin decisión</span>
+                            </td>
+                        </tr></tbody>
+                    </table>
+                </div>
+            </template>
+            <div v-else class="overflow-auto">
+                <table>
+                    <thead><tr><th>Control</th><th>Alcance</th><th>Decisión y motivo</th><th>Implementación</th><th>Responsable</th><th>Evidencia</th><th>Revisión</th><th>Normativa</th></tr></thead>
+                    <tbody><tr v-for="c in cells" :key="c.id">
+                        <td><button class="text-left font-semibold text-brand" @click="selected=c.id">{{c.code}} · {{c.name}}</button></td>
+                        <td>{{c.country}} · {{c.company}} · {{c.service}}</td>
+                        <td class="min-w-48"><strong>{{c.applicable?'Aplica':'No aplica'}}</strong><p>{{c.justification}}</p></td>
+                        <td>{{!c.applicable?'—':c.implemented?'Implementado':'En proceso'}}</td>
+                        <td>{{c.owner||'Por asignar'}}</td>
+                        <td><a v-for="file in c.documents" :key="file.id" :href="'/evidencias/versiones/'+file.id">{{file.title}} · v{{file.number}}</a><span v-if="!c.documents.length">—</span></td>
+                        <td class="whitespace-nowrap">{{c.review_on}}</td>
+                        <td><button v-for="legal in obligations.filter(i=>i.decision_id===c.id)" :key="legal.id" class="text-left text-brand" @click="tab=2">{{legal.regulation}} · {{legal.article}}</button></td>
+                    </tr></tbody>
+                </table>
+            </div>
+        </section>
+        <LegalMatrix v-else-if="tab===2" :cells :obligations :users :manage @open="selected=$event"/>
+        <Maturity v-else-if="tab===3" :maturity/>
+        <Catalog v-else :data="props" :benchmarks="tab===5"/>
+        <WorkDialog v-if="cell" :key="cell.id" :title="cell.code+' · '+cell.name" @close="selected=0">
+            <article class="grid gap-5">
+                <div>
+                    <h3>{{cell.company}} · {{cell.service}}</h3>
+                    <p class="ds-description">{{framework[cell.framework]}} · {{cell.edition}} · {{cell.period_from}} al {{cell.period_until}}</p>
+                </div>
+                <p><strong>{{cell.applicable?'Aplica':'No aplica'}}</strong> · {{cell.justification}}</p>
+                <div v-if="cell.guidance" class="rounded-lg bg-soft p-4">
+                    <h3>Orientación ISO 27002</h3><p class="mt-1 whitespace-pre-line">{{cell.guidance}}</p>
+                </div>
+                <template v-if="cell.applicable">
+                    <div><h3>{{cell.implemented?'Implementado':'En proceso'}} · {{cell.owner||'Sin responsable'}}</h3>
+                        <p>{{cell.measure||'Sin evaluación registrada'}}</p>
+                    </div>
+                    <div class="grid gap-2">
+                        <h3>{{cell.verified?'Respaldo verificado':'Verificación pendiente'}}</h3>
+                        <a v-for="file in cell.documents" :key="file.id" :href="'/evidencias/versiones/'+file.id">{{file.title}} · v{{file.number}} · {{file.period_from}} al {{file.period_until}}</a>
+                        <Link v-if="cell.requestable" :href="'/evidencias?decision_id='+cell.id">Solicitar evidencia</Link>
+                    </div>
+                    <details v-if="manage">
+                        <summary>Reutilizar respaldo de un control equivalente</summary>
+                        <PostForm :action="'/controles/decisiones/'+cell.id+'/reutilizar'" submit="Vincular evidencia">
+                            <label class="col-span-full">Evidencia vigente<select required name="version_id">
+                                <option v-for="v in evidence.filter(v=>v.company_id===cell?.company_id)" :key="v.id" :value="v.id">{{v.title}} · v{{v.number}} · {{v.period_from}} al {{v.period_until}}</option>
+                            </select></label>
+                        </PostForm>
+                    </details>
+                    <details v-if="cell.editable">
+                        <summary>Registrar evaluación y madurez</summary>
+                        <PostForm :action="'/controles/decisiones/'+cell.id+'/evaluaciones'" submit="Guardar evaluación">
+                            <label>Implementación<select name="implemented"><option value="0">En proceso</option><option value="1" :selected="cell.implemented">Implementado</option></select></label>
+                            <label>Responsable<select name="owner_id" required><option v-for="u in users" :key="u.id" :value="u.id" :selected="cell.owner_id===u.id">{{u.name}}</option></select></label>
+                            <label>Medida implementada<textarea name="measure" required maxlength="4000" :value="cell.measure"/></label>
+                            <label>Justificación<textarea name="justification" required maxlength="4000"/></label>
+                            <label class="col-span-full">Documento asociado<select name="document_version_id">
+                                <option value="">Sin documento</option><option v-for="p in policies" :key="p.id" :value="p.id">{{p.title}} · v{{p.number}}</option>
+                            </select></label>
+                            <p class="col-span-full text-muted">Para evaluar madurez indica ambos niveles de 0 a 5 y elige una evidencia vigente.</p>
+                            <label>Nivel actual<input type="number" name="current_level" min="0" max="5"></label>
+                            <label>Nivel objetivo<input type="number" name="target_level" min="0" max="5"></label>
+                            <label class="col-span-full">Evidencia<select name="version_id"><option value="">Sin evidencia</option>
+                                <option v-for="v in cell.documents" :key="v.id" :value="v.id">{{v.title}} · v{{v.number}}</option>
+                            </select></label>
+                        </PostForm>
+                    </details>
+                    <section v-if="cell.history.length">
+                        <h3>Evaluaciones</h3>
+                        <div v-for="a in cell.history" :key="a.id" class="mt-3 grid gap-1 border-t border-line pt-3">
+                            <span class="ds-label">{{a.created_at.slice(0,10)}} · Edición {{a.edition}} · {{a.owner}}</span>
+                            <strong>{{a.implemented?'Implementado':'En proceso'}} · {{a.measure}}</strong>
+                            <p>{{a.justification}}</p>
+                            <p v-if="a.current_level!==null">Madurez {{a.current_level}} de 5 · Objetivo {{a.target_level}}</p>
+                            <a v-if="a.document_version_id" :href="'/evidencias/versiones/'+a.document_version_id">Versión documental #{{a.document_version_id}}</a>
+                            <a v-if="a.version_id" :href="'/evidencias/versiones/'+a.version_id">Evidencia #{{a.version_id}}</a>
+                        </div>
+                    </section>
+                </template>
+                <div class="flex flex-wrap gap-4">
+                    <Link v-if="can_risk" :href="'/riesgos?control='+cell.control_id">Ver impacto en riesgos</Link>
+                    <Link v-if="can_committee" :href="'/comite?origin_type=control&origin_id='+cell.control_id">Elevar al comité</Link>
+                </div>
+            </article>
+        </WorkDialog>
+    </div>
+</template>

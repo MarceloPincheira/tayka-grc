@@ -1,0 +1,37 @@
+<?php
+
+use App\Compliance\BenchmarkController;
+use App\Compliance\ControlController;
+use App\Compliance\DocumentController;
+use App\Compliance\EvidenceController;
+use App\Compliance\LegalController;
+use Illuminate\Support\Facades\Route;
+
+Route::prefix('controles')->group(function () {
+    Route::get('/', [ControlController::class, 'index']);
+    Route::post('/', [ControlController::class, 'catalog']);
+    Route::post('alcances', [ControlController::class, 'scope']);
+    Route::post('decisiones', [ControlController::class, 'decide']);
+    Route::post('obligaciones/{id?}', [LegalController::class, 'save'])->whereNumber('id');
+    Route::post('correspondencias', [ControlController::class, 'equivalent']);
+    Route::post('decisiones/{id}/evaluaciones', [ControlController::class, 'assess'])->whereNumber('id');
+    Route::post('decisiones/{id}/reutilizar', [ControlController::class, 'reuse'])->whereNumber('id');
+    Route::post('benchmarks', [BenchmarkController::class, 'create']);
+    Route::post('benchmarks/excel', [BenchmarkController::class, 'import']);
+});
+
+Route::prefix('evidencias')->group(function () {
+    Route::get('/', [EvidenceController::class, 'index']);
+    Route::post('reglas', [EvidenceController::class, 'rules']);
+    Route::post('solicitudes', [EvidenceController::class, 'schedule']);
+    Route::post('solicitudes/{id}/seguimiento', [EvidenceController::class, 'follow'])->whereNumber('id');
+    Route::post('prorrogas/{id}', [EvidenceController::class, 'extend'])->whereNumber('id');
+    Route::post('solicitudes/{id}/presentar', [EvidenceController::class, 'submit'])->whereNumber('id');
+    Route::post('versiones/{id}/revisar', [EvidenceController::class, 'review'])->whereNumber('id');
+    Route::post('documentos', [DocumentController::class, 'create']);
+    Route::post('documentos/{id}/acceso', [DocumentController::class, 'access'])->whereNumber('id');
+    Route::post('versiones/{id}/transicion', [DocumentController::class, 'transition'])->whereNumber('id');
+    Route::post('versiones/{id}/lectura', [DocumentController::class, 'read'])->whereNumber('id');
+    Route::post('versiones/{id}/constancia', [DocumentController::class, 'external'])->whereNumber('id');
+    Route::get('versiones/{id}',[DocumentController::class, 'download'])->whereNumber('id');
+});

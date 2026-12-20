@@ -1,0 +1,160 @@
+<?php
+
+namespace App\Compliance;
+
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+
+final class DocumentPolicy
+{
+    public static function versions(): Builder
+    {
+        return DB::table('document_versions as v')->join('documents as doc', 'doc.id', 'v.document_id')
+            ->select('v.*', 'doc.kind', 'doc.request_id');
+    }
+
+    public static function current(?string $date = null): Builder
+    {
+        $date ??= today()->toDateString();
+
+        return self::versions()->whereNull('doc.request_id')->whereNotNull('v.confirmed_at')
+            ->whereNull('v.damaged_at')->where('v.status', 'published')
+            ->whereDate('v.published_at', '<=', $date)->where('v.valid_from', '<=', $date)->where('v.valid_until', '>=', $date)
+            ->where(fn ($q) => $q->whereNull('v.obsolete_at')->orWhereDate('v.obsolete_at', '>', $date));
+    }
+
+    public static function manage(User $user, object $version): bool
+    {
+        return $user->allows('manage', 'document', $version->document_id, $version->company_id);
+    }
+
+    public static function approve(User $user, object $version): bool
+    {
+        return $version->kind === 'policy' ? $user->enabled() && $user->hasRole('oficial')
+            : $user->allows('approve', 'document', $version->document_id, $version->company_id);
+    }
+
+    /** El acceso ordinario depende de una concesión individual o del permiso vigente. */
+    public static function granted(User $user, object $version): ?string
+    {
+        if (! $user->enabled()) {
+            return null;
+        }
+        $granted = DB::table('document_readers')->where('document_id', $version->document_id)
+            ->where('user_id', $user->id)->whereNull('revoked_at')->where('granted_at', '<=', now())->value('granted_at');
+        if (! $user->allows('view', 'document', $version->document_id, $version->company_id)) {
+            return $granted;
+        }
+        if ($user->hasRole('oficial')) {
+            return $version->created_at;
+        }
+        $permission = DB::table('privilege_requests')->where('user_id', $user->id)->where('resource', 'document')
+            ->where('status', 'granted')->whereIn('action', ['view', 'manage'])
+            ->where(fn ($q) => $q->whereNull('resource_id')->orWhere('resource_id', $version->document_id))
+            ->where(fn ($q) => $q->whereNull('company_id')->orWhere('company_id', $version->company_id))
+            ->where('starts_at', '<=', now())->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+            ->min(DB::raw('greatest(starts_at, granted_at)'));
+
+        return collect([$granted, $permission])->filter()->min() ?? $version->created_at;
+    }
+
+    public static function download(User $user, object $version): bool
+    {
+        if (! $user->enabled() || ! $version->confirmed_at || $version->damaged_at) {
+            return false;
+        }
+        if ($version->request_id) {
+            $item = DB::table('evidence_requests')->find($version->request_id);
+
+            return $item && EvidencePolicy::file($user, $item);
+        }
+
+        return self::manage($user, $version) || ($version->status === 'review' && self::approve($user, $version))
+            || (self::granted($user, $version) !== null && self::current()->where('v.id', $version->id)->exists());
+    }
+
+    public static function summary(object $version): array
+    {
+        return array_intersect_key((array) $version, array_flip([
+            'id', 'document_id', 'request_id', 'company_id', 'title', 'kind', 'number', 'author_id', 'status', 'comment',
+            'valid_from', 'valid_until', 'published_at', 'reviewed_at', 'reviewer_id', 'created_at', 'obsolete_at', 'damaged_at',
+            'target_company_id', 'area_id', 'position_id', 'confirmation', 'reading_days', 'bytes', 'mime',
+        ]));
+    }
+
+    /** El inicio individual es el último de publicación, vigencia, acceso y pertenencia al grupo obligado. */
+    public static function deadline(User $user, object $version, string $granted): ?string
+    {
+        if (! $version->confirmation || $version->kind !== 'policy') {
+            return null;
+        }
+        $start = max($version->published_at, $version->valid_from, $granted);
+        $area = $version->area_id;
+        $position = $version->position_id;
+        $company = $version->target_company_id;
+        if ($company || $area || $position) {
+            $membership = DB::table($area || $position ? 'assignments' : 'employments')
+                ->where('person_id', $user->person_id)
+                ->when($area, fn ($q) => $q->where('area_id', $area))
+                ->when($position, fn ($q) => $q->where('position_id', $position))
+                ->when($company, fn ($q) => $q->where('company_id', $company))
+                ->where('starts_at', '<=', now())->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+                ->min('starts_at');
+            if (! $membership) {
+                return null;
+            }
+            $start = max($start, $membership);
+        }
+
+        return CarbonImmutable::parse($start)->addDays($version->reading_days)->toDateString();
+    }
+
+    public static function page(User $user): array
+    {
+        $manage = $user->allows('manage', 'document');
+        $active = self::current()->orderByDesc('v.id')->get();
+        $readings = [];
+        $records = DB::table('document_readings')->where('user_id', $user->id)->pluck('read_on', 'version_id');
+        foreach ($active as $v) {
+            if ($grant = self::granted($user, $v)) {
+                $readings[] = [
+                    'id' => $v->id, 'document_id' => $v->document_id, 'number' => $v->number, 'title' => $v->title,
+                    'kind' => $v->kind, 'valid_from' => $v->valid_from, 'valid_until' => $v->valid_until,
+                    'due_on' => self::deadline($user, $v, $grant), 'read_on' => $records->get($v->id),
+                ];
+            }
+        }
+        $versions = self::versions()->whereNull('doc.request_id')->whereNotNull('v.confirmed_at')->orderByDesc('v.id')->get()
+            ->filter(fn ($v) => self::manage($user, $v) || ($v->status === 'review' && self::approve($user, $v)))
+            ->map(fn ($v) => self::summary($v) + ['can_manage' => self::manage($user, $v), 'can_approve' => self::approve($user, $v),
+                'current' => $active->contains('id', $v->id)])->values();
+        $managed = $versions->where('can_manage', true);
+        $history = DB::table('document_readings as r')->leftJoin('people as p', 'r.person_id', 'p.id')
+            ->leftJoin('users as u', 'r.user_id', 'u.id')->whereIn('r.version_id', $managed->pluck('id'))
+            ->get(['r.*', 'p.name as person', 'u.name as reader'])->groupBy('version_id');
+        $readers = DB::table('document_readers')->whereIn('document_id', $managed->pluck('document_id'))->whereNull('revoked_at')
+            ->get(['user_id', 'document_id', 'granted_at'])->groupBy('document_id');
+        $pending = [];
+        $required = $active->whereIn('id', $managed->pluck('id'))->where('kind', 'policy')->where('confirmation', true);
+        if ($required->isNotEmpty()) {
+            foreach (Participants::eligible()->with('roles')->lazyById() as $reader) {
+                foreach ($required as $v) {
+                    if (! $history->get($v->id, collect())->contains('user_id', $reader->id)
+                        && ($grant = self::granted($reader, $v)) && ($deadline = self::deadline($reader, $v, $grant))) {
+                        $pending[$v->id][] = ['id' => $reader->id, 'name' => $reader->name, 'due_on' => $deadline];
+                    }
+                }
+            }
+        }
+        $people = DB::table('people as p')->leftJoin('users as u', 'u.person_id', 'p.id')->whereNull('u.id')
+            ->whereNull('p.terminated_at')->orderBy('p.name');
+
+        return [
+            'readings' => $readings, 'versions' => $versions, 'pending' => $pending, 'history' => $history, 'readers' => $readers,
+            'areas' => $manage ? DB::table('areas')->get() : [], 'positions' => $manage ? DB::table('positions')->get() : [],
+            'people' => $managed->isNotEmpty() ? $people->get(['p.id', 'p.name']) : [],
+        ];
+    }
+}

@@ -1,8 +1,21 @@
 <?php
 
+use App\Identity\EnsureAccess;
+use App\Workspace\WorkspaceController;
 use Illuminate\Support\Facades\Route;
 
 if (app()->environment(['local', 'testing'])) {
-    Route::redirect('/', '/diseno');
     Route::inertia('/diseno', 'DesignSystem')->name('design');
 }
+
+require __DIR__.'/identity.php';
+
+Route::middleware(['auth', EnsureAccess::class])->group(function () {
+    Route::get('/', [WorkspaceController::class, 'home'])->name('dashboard');
+    Route::get('/bandeja', [WorkspaceController::class, 'inbox']);
+    Route::post('/bandeja/{id}', [WorkspaceController::class, 'read'])->whereNumber('id');
+    Route::get('/bitacora', [WorkspaceController::class, 'audit']);
+    require __DIR__.'/compliance.php';
+    require __DIR__.'/risk.php';
+    require __DIR__.'/workspace.php';
+});

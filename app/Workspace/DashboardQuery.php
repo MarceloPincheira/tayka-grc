@@ -1,0 +1,112 @@
+<?php
+
+namespace App\Workspace;
+
+use App\Compliance\Coverage;
+use App\Models\User;
+use App\Support\Audit;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+final class DashboardQuery
+{
+    /** Los filtros recortan el detalle autorizado, nunca recalculan el denominador corporativo. */
+    public function read(User $actor, Collection $companies, array $filters): array
+    {
+        $from = $filters['from'] ?? null;
+        $until = $filters['until'] ?? today()->toDateString();
+        $ids = $companies->when($filters['country'] ?? null, fn ($list, $val) => $list->where('country', $val))
+            ->when($filters['company'] ?? null, fn ($list, $val) => $list->where('id', (int) $val))->pluck('id');
+        $scope = (int) ($filters['scope'] ?? 0);
+        $matrix = collect(Coverage::matrix($actor, null, $until));
+        $scopes = $matrix->pluck('cells')->flatten(1)->filter(fn ($c) => $ids->contains($c['company_id']))
+            ->mapWithKeys(fn ($c) => [$c['scope_id'] => $c['company'].' · '.$c['service']]);
+        if ($scope) {
+            abort_unless($scopes->has($scope), 403);
+            $ids = $ids->intersect(DB::table('control_scopes')->where('id', $scope)->pluck('company_id'));
+        }
+        $controls = [];
+        foreach ($matrix as $control) {
+            $cells = [];
+            foreach ($control['cells'] as $c) {
+                if (! $ids->contains($c['company_id']) || ($scope && $scope !== $c['scope_id'])) {
+                    continue;
+                }
+                $history = collect($c['history'])->filter(fn ($a) => ! $from || substr((string) $a['created_at'], 0, 10) >= $from)
+                    ->map(fn ($a) => ['date' => substr($a['created_at'], 0, 10), 'level' => $a['current_level'], 'implemented' => $a['implemented']])->values();
+                $cells[] = ['company' => $c['company'], 'service' => $c['service'], 'implemented' => $c['implemented'], 'applicable' => $c['applicable'], 'verified' => $c['verified'], 'history' => $history];
+            }
+            if ($cells) {
+                $controls[] = array_merge(array_diff_key($control, ['cells' => true]), ['cells' => $cells]);
+            }
+        }
+
+        $risks = [];
+        $riskRows = DB::table('risks')->whereIn('company_id', $ids)
+            ->when($scope, fn ($query) => $query->whereIn('id', DB::table('risk_controls')->whereIn('control_id', array_column($controls, 'id'))->select('risk_id')))
+            ->where(fn ($query) => $query->whereNull('created_at')->orWhereDate('created_at', '<=', $until))->get();
+        foreach ($riskRows as $risk) {
+            if (! $actor->allows('view', 'risks', $risk->id, $risk->company_id)) {
+                continue;
+            }
+            $assessment = DB::table('risk_assessments')->where('risk_id', $risk->id)->where('kind', 'residual')
+                ->where('assessed_on', '<=', $until)->orderByDesc('assessed_on')->orderByDesc('id')->first();
+            $pending = false;
+            if ($assessment) {
+                foreach (array_keys(json_decode($assessment->support, true)) as $controlId) {
+                    if (! Coverage::versions((int) $controlId, $risk->company_id, $until)) {
+                        $pending = true;
+                    }
+                }
+            }
+            $risks[] = ['id' => $risk->id, 'name' => $risk->name, 'score' => $assessment->score ?? null, 'scale' => $assessment->scale ?? null,
+                'date' => $assessment->assessed_on ?? null, 'pending' => $pending];
+        }
+        $risks = collect($risks)->sortByDesc(fn ($r) => $r['scale'] ? $r['score'] / ($r['scale'] ** 2) : -1)->values();
+
+        $records = [];
+        foreach (['incidents', 'findings', 'actions'] as $table) {
+            $date = match ($table) {
+                'actions' => 'due_on','incidents' => 'occurred_at',default => 'created_at'
+            };
+            $query = DB::table($table)->whereIn('company_id', $ids);
+            if ($scope) {
+                $riskIds = $risks->pluck('id');
+                $actions = DB::table('action_origins')->where('origin_type', 'risk')->whereIn('origin_id', $riskIds)->select('action_id');
+                $query->whereIn('id', match ($table) {
+                    'incidents' => DB::table('incident_risks')->whereIn('risk_id', $riskIds)->select('incident_id'),
+                    'actions' => $actions,
+                    'findings' => DB::table('action_origins')->where('origin_type', 'finding')->whereIn('action_id', $actions)->select('origin_id')
+                });
+            }
+            if ($from) {
+                $query->whereDate($date, '>=', $from);
+            }
+            if (isset($filters['until']) || $table !== 'actions') {
+                $query->whereDate($date, '<=', $until);
+            }
+            $records[$table] = $query->orderByDesc($date)->get()->filter(fn ($row) => $actor->allows('view', $table === 'findings' ? 'audits' : $table, $row->audit_id ?? $row->id, $row->company_id))
+                ->map(fn ($row) => ['id' => $row->audit_id ?? $row->id, 'name' => $row->name, 'status' => $row->status ?? null, 'date' => substr((string) $row->{$date}, 0, 10), 'progress' => $row->progress ?? null])->values();
+        }
+        $commitments = DB::table('action_commitments as c')->join('actions as a', 'a.id', 'c.action_id')
+            ->whereIn('a.company_id', $ids)->where('a.progress', '<', 100)
+            ->when($scope, fn ($q) => $q->whereIn('a.id', DB::table('action_origins')->where('origin_type', 'risk')->whereIn('origin_id', $risks->pluck('id'))->select('action_id')))
+            ->when($from, fn ($q) => $q->where('c.due_on', '>=', $from))
+            ->when(isset($filters['until']), fn ($q) => $q->where('c.due_on', '<=', $until))
+            ->orderBy('c.due_on')->get(['c.id', 'c.action_id', 'c.recipient', 'c.due_on', 'a.name', 'a.due_on as internal', 'a.company_id'])
+            ->filter(fn ($r) => $actor->allows('view', 'actions', $r->action_id, $r->company_id) && $actor->allows('view', 'diligence', null, $r->company_id))
+            ->map(fn ($r) => [...(array) $r, 'overdue' => $r->due_on < today()->toDateString()])->values();
+        $indicators = DB::table('indicators')->whereIn('company_id', $ids)->orderBy('name')->get();
+        $measurements = DB::table('measurements')->whereIn('indicator_id', $indicators->pluck('id'))
+            ->when($from, fn ($q) => $q->where('period', '>=', $from))->where('period', '<=', $until)
+            ->orderByDesc('period')->get(['value', 'period', 'indicator_id'])->groupBy('indicator_id');
+        foreach ($indicators as $indicator) {
+            $indicator->history = $measurements->get($indicator->id, collect());
+            $indicator->editable = $actor->allows('manage','dashboard',null,$indicator->company_id);
+        }
+        $editable = Scope::companies($actor,'dashboard','manage')->pluck('id');
+        Audit::record('dashboard.read','dashboard','executive',$filters);
+
+        return compact('controls','risks','records','commitments','indicators','editable','scopes');
+    }
+}
