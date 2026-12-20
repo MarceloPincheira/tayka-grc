@@ -70,6 +70,10 @@ it('conserva cada evaluación por filial y recorre el contrato al servicio y pro
         ->where("nodes.services:$service.owner_id", $this->officer->id)->has('impact', 3)
         ->where('impact.2.name', 'Soporte')->where('impact.2.path.1', 'Telefonía · Servicio del contrato finalizado'));
     $this->post("/contratos/$id/terminar", ['ends_on' => '2025-01-02'])->assertForbidden();
+    $this->post("/contratos/$id/evidencias", ['version_id' => 1])->assertForbidden();
+    $this->post("/inventario/contracts/$id/reasignar", [
+        'field' => 'owner_id', 'previous_id' => $this->officer->id, 'new_id' => $this->reader->id,
+    ])->assertForbidden();
 });
 
 it('muestra la integración aprobada sin publicar el servicio ni las demás integraciones del cliente', function () {
@@ -124,4 +128,104 @@ it('retira la referencia y el título de la evidencia contractual al caducar el 
     $this->travel(2)->minutes();
     $this->get('/inventario')->assertInertia(fn (Page $p) => $p->where('versions', [])->where('rows.contracts.0.document_version_id', null));
     $this->assertDatabaseHas('contracts', $contract);
+});
+
+it('resuelve las responsabilidades de inventario tras una baja y detecta cambios simultáneos', function () {
+    $person = DB::table('people')->insertGetId(['name' => 'Anterior']);
+    $prior = User::factory()->create(['person_id' => $person]);
+    $owner = User::factory()->create();
+    $records = [];
+    foreach (['assets', 'services', 'processes'] as $type) {
+        $records[$type] = DB::table($type)->insertGetId(['company_id' => $this->company, 'owner_id' => $prior->id, 'name' => 'Sede']
+            + ($type === 'assets' ? ['custodian_id' => $prior->id] : []));
+    }
+    $records['contracts'] = DB::table('contracts')->insertGetId(['company_id' => $this->company, 'owner_id' => $prior->id,
+        'service' => 'Soporte', 'criticality' => 'Alta', 'evaluation' => 'Conforme', 'starts_on' => today(),
+        'supplier_id' => DB::table('suppliers')->insertGetId(['name' => 'Prestador'])]);
+    $this->post("/organizacion/personas/$person/baja", ['reason' => 'Salida del grupo'])->assertValid();
+    $this->get('/organizacion')->assertInertia(fn (Page $p) => $p->has('pending', 5));
+    $change = ['field' => 'owner_id', 'previous_id' => $prior->id, 'new_id' => $owner->id, 'actor_id' => $this->reader->id];
+    foreach ($records as $type => $id) {
+        $url = "/inventario/$type/$id/reasignar";
+        $this->post($url, $change)->assertValid()->assertRedirect();
+        $this->assertDatabaseHas($type, ['id' => $id, 'owner_id' => $owner->id]);
+        $this->postJson($url, ['new_id' => $this->officer->id] + $change)->assertInvalid('previous_id');
+    }
+    $this->get('/organizacion')->assertInertia(fn (Page $p) => $p->has('pending', 1)->where('pending.0.kind', 'Custodia'));
+    $this->post('/inventario/assets/'.$records['assets'].'/reasignar', ['field' => 'custodian_id', 'new_id' => $this->officer->id] + $change)->assertValid();
+    $this->assertDatabaseHas('assets', ['id' => $records['assets'], 'owner_id' => $owner->id, 'custodian_id' => $this->officer->id]);
+    $this->get('/organizacion')->assertInertia(fn (Page $p) => $p->has('pending', 0));
+    $events = DB::table('audit_events')->where('event', 'inventory.reassigned')->get();
+    expect($events)->toHaveCount(5)->and($events->pluck('user_id')->unique()->all())->toBe([$this->officer->id]);
+    expect(json_decode($events->first()->changes, true))->toMatchArray(['previous_id' => $prior->id, 'new_id' => $owner->id]);
+});
+
+it('deniega gestión ajena, cuentas no elegibles, cambios vencidos y campos de custodia en servicios', function () {
+    $asset = DB::table('assets')->insertGetId($this->base + ['name' => 'Cuenta corriente']);
+    $other = DB::table('assets')->insertGetId(['company_id' => $this->other, 'owner_id' => $this->officer->id, 'name' => 'Ahorro']);
+    $service = DB::table('services')->insertGetId($this->base + ['name' => 'Soporte']);
+    $this->post('/accesos', ['action' => 'manage', 'ends_at' => now()->addHour()->toDateTimeString()] + $this->request)->assertValid();
+    $this->post('/accesos/'.DB::table('privilege_requests')->sole()->id.'/aprobar')->assertValid();
+    $target = "/inventario/assets/$asset/reasignar";
+    $change = ['field' => 'owner_id', 'previous_id' => $this->officer->id, 'new_id' => $this->reader->id];
+    $this->actingAs($this->reader)->post("/inventario/assets/$other/reasignar", $change)->assertNotFound();
+    $this->postJson("/inventario/services/$service/reasignar", ['field' => 'custodian_id'] + $change)->assertInvalid('field');
+    $this->postJson($target, ['new_id' => User::factory()->create(['active' => false])->id] + $change)->assertInvalid('new_id');
+    $this->postJson($target, ['field' => 'company_id'] + $change)->assertInvalid('field');
+    $this->postJson($target, ['field' => 'owner_id', 'new_id' => $this->reader->id])->assertInvalid('previous_id');
+    $this->travel(61)->minutes();
+    $this->post($target, $change)->assertNotFound();
+    $this->assertDatabaseHas('assets', ['id' => $asset, 'owner_id' => $this->officer->id]);
+    $this->assertDatabaseMissing('audit_events', ['event' => 'inventory.reassigned']);
+});
+
+it('adjunta respaldos contractuales posteriores y filtra por empresa, vigencia y permisos en cada consulta', function () {
+    $this->travelTo('2026-12-20 12:00:00');
+    $createVersion = function (int $company, string $name, array $override = []): int {
+        $document = DB::table('documents')->insertGetId(['company_id' => $company, 'title' => $name, 'kind' => 'procedure']);
+
+        return DB::table('document_versions')->insertGetId($override + [
+            'document_id' => $document, 'company_id' => $company, 'number' => 1, 'title' => $name,
+            'author_id' => $this->officer->id, 'created_at' => now(), 'confirmed_at' => now(), 'published_at' => now(),
+            'object_key' => 'archivo-'.$document, 'sha256' => str_repeat('0', 64), 'bytes' => 1, 'mime' => 'application/pdf',
+            'status' => 'published', 'valid_from' => today()->subWeek(), 'valid_until' => today()->addWeek(),
+        ]);
+    };
+    $initial = $createVersion($this->company, 'Inicial');
+    $next = $createVersion($this->company, 'Adicional');
+    $later = $createVersion($this->company, 'Dictamen');
+    $expired = $createVersion($this->company, 'Vencido', ['valid_until' => today()->subDay()]);
+    $damaged = $createVersion($this->company, 'Dañado', ['damaged_at' => now()]);
+    $foreign = $createVersion($this->other, 'Otra entidad');
+    $contract = DB::table('contracts')->insertGetId($this->base + ['supplier_id' => DB::table('suppliers')->insertGetId(['name' => 'Sistemas']),
+        'service' => 'Servicios', 'starts_on' => today()->subWeek(), 'criticality' => 'Alta', 'evaluation' => 'Aprobado', 'document_version_id' => $initial]);
+    $url = "/contratos/$contract/evidencias";
+    foreach ([$foreign, $expired, $damaged] as $invalid) {
+        $this->post($url, ['version_id' => $invalid])->assertForbidden();
+    }
+    $this->postJson($url, ['version_id' => $initial])->assertInvalid('version_id');
+    $this->post($url, ['version_id' => $next, 'created_by' => $this->reader->id])->assertValid()->assertRedirect();
+    $this->postJson($url, ['version_id' => $next])->assertInvalid('version_id');
+    $this->assertDatabaseHas('contract_evidence', ['contract_id' => $contract, 'version_id' => $next, 'created_by' => $this->officer->id]);
+    $this->post('/accesos', ['action' => 'manage', 'ends_at' => now()->addHour()->toDateTimeString()] + $this->request)->assertValid();
+    $this->post('/accesos/'.DB::table('privilege_requests')->sole()->id.'/aprobar')->assertValid();
+    $this->actingAs($this->reader)->post($url, ['version_id' => $later])->assertForbidden();
+    $this->get('/inventario')->assertInertia(fn (Page $p) => $p->has('versions', 0)
+        ->where('rows.contracts.0.document_version_id', null)->where('rows.contracts.0.evidence_ids', []));
+    $this->actingAs($this->officer)->post('/accesos', ['resource' => 'document', 'ends_at' => now()->addMinute()->toDateTimeString()] + $this->request)->assertValid();
+    $this->post('/accesos/'.DB::table('privilege_requests')->max('id').'/aprobar')->assertValid();
+    $this->actingAs($this->reader)->post($url, ['version_id' => $later])->assertValid()->assertRedirect();
+    $this->get('/inventario')->assertInertia(fn (Page $p) => $p->has('versions', 3)
+        ->has('rows.contracts.0.evidence_ids', 3)->missing('versions.0.object_key')->missing('versions.0.sha256'));
+    DB::table('document_versions')->where('id', $next)->update(['obsolete_at' => now()]);
+    $this->get('/inventario')->assertInertia(fn (Page $p) => $p->has('versions', 2)->where('rows.contracts.0.evidence_ids',
+        fn ($ids) => collect($ids)->sort()->values()->all() === [$initial, $later]));
+    $this->travel(2)->minutes();
+    $this->get('/inventario')->assertInertia(fn (Page $p) => $p->has('versions', 0)->where('rows.contracts.0.evidence_ids', []));
+    $this->post($url, ['version_id' => $later])->assertForbidden();
+    $this->assertDatabaseCount('contract_evidence', 2);
+    $this->assertDatabaseHas('contracts', ['id' => $contract, 'document_version_id' => $initial]);
+    $this->actingAs($this->officer)->post("/contratos/$contract/terminar", ['ends_on' => today()->subDay()->toDateString()])->assertValid();
+    $this->postJson($url, ['version_id' => $later])->assertInvalid('contract');
+    $this->postJson("/inventario/contracts/$contract/reasignar", ['field' => 'owner_id', 'previous_id' => $this->officer->id, 'new_id' => $this->reader->id])->assertInvalid('contract');
 });

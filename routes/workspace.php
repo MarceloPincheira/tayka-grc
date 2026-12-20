@@ -3,6 +3,7 @@
 use App\Workspace\CommunicationController;
 use App\Workspace\IndicatorController;
 use App\Workspace\InventoryController;
+use App\Workspace\InventoryPolicy;
 use App\Workspace\InventoryQuery;
 use App\Workspace\SearchController;
 use Illuminate\Support\Facades\Route;
@@ -10,6 +11,8 @@ use Illuminate\Support\Facades\Route;
 Route::get('/inventario', [InventoryController::class, 'index']);
 Route::post('/inventario/dependencias', [InventoryController::class, 'link']);
 Route::post('/inventario/{type}', [InventoryController::class, 'store'])->whereIn('type', InventoryQuery::ENTITIES);
+Route::post('/inventario/{type}/{id}/reasignar', [InventoryController::class, 'reassign'])->whereIn('type', InventoryPolicy::OWNED)->whereNumber('id');
+Route::post('/contratos/{id}/evidencias', [InventoryController::class, 'attach'])->whereNumber('id');
 Route::post('/contratos/{id}/terminar', [InventoryController::class, 'terminate'])->whereNumber('id');
 
 Route::get('/buscar', SearchController::class);
