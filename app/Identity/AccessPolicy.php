@@ -4,6 +4,7 @@ namespace App\Identity;
 
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as Query;
 use Illuminate\Support\Facades\DB;
 
 final class AccessPolicy
@@ -13,6 +14,21 @@ final class AccessPolicy
     public const RESOURCES = ['inventory', 'dashboard', 'diligence', 'exchange', 'communication', 'audit_events', 'control', 'document', 'evidence', 'risks', 'actions', 'incidents', 'audits'];
 
     public const ACTIONS = ['view', 'manage', 'update', 'approve', 'create', 'upload', 'extend'];
+
+    public const INVENTORY_TYPES = ['assets', 'services', 'processes', 'contracts', 'integrations'];
+
+    public const COMPANY_ONLY = ['dashboard', 'communication', 'exchange', 'audit_events'];
+
+    public static function actionsFor(string $resource): array
+    {
+        return match ($resource) {
+            'audit_events' => ['view'],
+            'control', 'diligence' => ['view', 'manage', 'update'],
+            'document' => ['view', 'manage', 'approve'],
+            'evidence' => ['view', 'manage', 'approve', 'create', 'upload', 'extend'],
+            default => ['view', 'manage'],
+        };
+    }
 
     public function administer(User $user): bool
     {
@@ -51,6 +67,23 @@ final class AccessPolicy
             ->whereNotExists(DB::table('evidence_schedules')->whereColumn('owner_id', 'users.id')->whereNotNull('next_start'));
     }
 
+    public static function grants(User $user, string $action, string $resource): Query
+    {
+        return DB::table('privilege_requests')->where('user_id', $user->id)->where('resource', $resource)
+            ->when(! $user->enabled(), fn ($q) => $q->whereRaw('false'))
+            ->where('status', 'granted')->whereIn('action', [$action, 'manage'])
+            ->where('starts_at', '<=', now())->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()));
+    }
+
+    /** Los permisos antiguos por número sin tipo requieren una nueva aprobación. */
+    public static function inventoryGrants(User $user, string $action, string $type): Query
+    {
+        return self::grants($user, $action, 'inventory')->where(fn ($scope) => $scope
+            ->where(fn ($all) => $all->whereNull('resource_id')->whereNull('inventory_type'))
+            ->orWhere(fn ($one) => $one->where('action', 'view')->where('inventory_type', $type)
+                ->whereNotNull('resource_id')->whereNotNull('company_id')));
+    }
+
     public function allows(User $user, string $action, string $resource, ?int $id, ?int $companyId): bool
     {
         if (! $user->enabled()) {
@@ -60,11 +93,13 @@ final class AccessPolicy
             return true;
         }
 
-        if (DB::table('privilege_requests')->where('user_id', $user->id)->where('resource', $resource)
-            ->where('status', 'granted')->whereIn('action', [$action, 'manage'])
-            ->where(fn ($q) => $q->whereNull('resource_id')->orWhere('resource_id', $id))
+        // Los consumidores históricos de un número individual consultan activos.
+        // Para otros tipos de inventario se usa InventoryQuery::visible.
+        $grants = $resource === 'inventory'
+            ? self::inventoryGrants($user, $action, 'assets')
+            : self::grants($user, $action, $resource);
+        if ($grants->where(fn ($q) => $q->whereNull('resource_id')->orWhere('resource_id', $id))
             ->where(fn ($q) => $q->whereNull('company_id')->orWhere('company_id', $companyId))
-            ->where('starts_at', '<=', now())->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
             ->exists()) {
             return true;
         }

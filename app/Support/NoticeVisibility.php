@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Compliance\DocumentPolicy;
 use App\Compliance\EvidencePolicy;
 use App\Diligence\PackageArchive;
+use App\Diligence\Questionnaire;
 use App\Models\User;
 use App\Workspace\CommunicationController;
 use Illuminate\Support\Collection;
@@ -79,7 +80,7 @@ final class NoticeVisibility
             'evidence.review', 'evidence.damaged' => DB::table('document_versions as v')->join('documents as d', 'd.id', 'v.document_id')
                 ->join('evidence_requests as r', 'r.id', 'd.request_id')->whereIntegerInRaw('v.id', $ids)
                 ->where('r.owner_id', $user->id)->pluck('v.id', 'v.id'),
-            'evidence.late', 'evidence.expired' => $officer ? collect($ids)->flip() : collect(),
+            'evidence.late', 'evidence.expired', 'evidence.paused' => $officer ? collect($ids)->flip() : collect(),
             'extension.request', 'extension.review' => DB::table('evidence_events as e')->join('evidence_requests as r', 'r.id', 'e.request_id')
                 ->whereIntegerInRaw('e.id', $ids)->where('e.kind', 'extension')->get(['e.id as event_id', 'e.approved', 'e.author_id', 'r.*'])
                 ->filter(fn ($task) => $type === 'extension.review' ? $task->owner_id === $user->id
@@ -115,13 +116,24 @@ final class NoticeVisibility
     private static function diligence(User $user, string $type, array $ids): Collection
     {
         $source = match ($type) {
-            'pregunta' => DB::table('diligence_answers as t')->where('t.owner_id', $user->id)->addSelect('t.due_on'),
+            'pregunta' => DB::table('diligence_answers as t')->where('t.owner_id', $user->id)->addSelect('t.due_on', 't.area_id'),
             'biblioteca' => DB::table('diligence_library as t')->join('diligence_answers as a', 'a.id', 't.answer_id')->where('t.owner_id', $user->id),
         };
 
-        return $source->join('diligence_questionnaires as q', 'q.id', $type === 'biblioteca' ? 'a.questionnaire_id' : 't.questionnaire_id')
-            ->whereIntegerInRaw('t.id', $ids)->addSelect('t.id', 'q.id as questionnaire_id', 'q.company_id')->get()
-            ->filter(fn ($row) => $user->allows('view', 'diligence', $row->questionnaire_id, $row->company_id)
-                && ($type === 'biblioteca' || $user->allows('update', 'diligence', $row->questionnaire_id, $row->company_id)))->keyBy('id');
+        $rows = $source->join('diligence_questionnaires as q', 'q.id', $type === 'biblioteca' ? 'a.questionnaire_id' : 't.questionnaire_id')
+            ->whereIntegerInRaw('t.id', $ids)->addSelect('t.id', 'q.id as questionnaire_id', 'q.company_id')->get();
+        if ($type === 'biblioteca') {
+            return $rows->filter(fn ($row) => $user->allows('view', 'diligence', $row->questionnaire_id, $row->company_id))->keyBy('id');
+        }
+        $forms = Questionnaire::whereKey($rows->pluck('questionnaire_id')->unique()->all())->get(['id', 'company_id'])->keyBy('id');
+        $allowed = [];
+
+        return $rows->filter(function ($row) use ($forms, $user, &$allowed) {
+            if (! $row->area_id || ! $forms->has($row->questionnaire_id)) {
+                return false;
+            }
+
+            return $allowed[$row->questionnaire_id][$row->area_id] ??= $forms[$row->questionnaire_id]->assignedTo($user, $row->area_id);
+        })->keyBy('id');
     }
 }

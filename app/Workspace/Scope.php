@@ -2,7 +2,9 @@
 
 namespace App\Workspace;
 
+use App\Identity\AccessPolicy;
 use App\Models\User;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -26,6 +28,24 @@ final class Scope
         }
 
         return $query->get(['id', 'name', 'country']);
+    }
+
+    /** Aplica el permiso antes del límite y del recuento. Las columnas proceden de la consulta del módulo. */
+    public static function restrict(Builder $query, User $actor, string $resource, ?string $record, string $company, ?string $owner = null): Builder
+    {
+        if (! $actor->enabled()) {
+            return $query->whereRaw('false');
+        }
+        if ($actor->allows('view', $resource)) {
+            // Rol de oficial, concesión global o suplencia que incluye este recurso.
+            return $query;
+        }
+        $grants = AccessPolicy::grants($actor, 'view', $resource)
+            ->where(fn ($q) => $q->whereNull('resource_id')->when($record, fn ($g) => $g->orWhereColumn('resource_id', $record)))
+            ->where(fn ($q) => $q->whereNull('company_id')->orWhereColumn('company_id', $company));
+
+        return $query->where(fn ($q) => $q->whereExists($grants->selectRaw('1'))
+            ->when($owner, fn ($g) => $g->orWhere($owner, $actor->id)));
     }
 
     public static function actors(): Collection
