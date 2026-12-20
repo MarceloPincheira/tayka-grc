@@ -64,6 +64,7 @@ final class AccessPolicy
             ->whereNotExists(DB::table('audit_readers')->join('audits', 'audit_id', '=', 'audits.id')
                 ->whereColumn('user_id', 'users.id')->whereNull('revoked_at')->where('ends_on', '>=', today()))
             ->whereNotExists(DB::table('document_readers')->whereColumn('user_id', 'users.id')->whereNull('revoked_at'))
+            ->where(fn ($q) => $q->whereNull('users.person_id')->orWhereNotIn('users.person_id', Position::evidenceAssignments()))
             ->whereNotExists(DB::table('evidence_requests')->whereColumn('owner_id', 'users.id'))
             ->whereNotExists(DB::table('evidence_schedules')->whereColumn('owner_id', 'users.id')->whereNotNull('next_start'));
     }

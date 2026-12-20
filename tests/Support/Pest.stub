@@ -26,6 +26,8 @@ namespace Pest\PendingCalls;
  * @property int $other
  * @property array<string,mixed> $request
  * @property array<string,mixed> $base
+ * @property int $position
+ * @property int $custodianPosition
  * @property int $company
  * @property array<string,mixed> $action
  * @property array<string,mixed> $audit
