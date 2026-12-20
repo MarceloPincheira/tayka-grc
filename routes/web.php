@@ -13,6 +13,8 @@ require __DIR__.'/identity.php';
 Route::middleware(['auth', EnsureAccess::class])->group(function () {
     Route::get('/', [WorkspaceController::class, 'home'])->name('dashboard');
     Route::get('/bandeja', [WorkspaceController::class, 'inbox']);
+    Route::get('/bandeja/resumen', [WorkspaceController::class, 'notifications']);
+    Route::post('/bandeja/{id}/abrir', [WorkspaceController::class, 'open'])->whereNumber('id');
     Route::post('/bandeja/{id}', [WorkspaceController::class, 'read'])->whereNumber('id');
     Route::get('/bitacora', [WorkspaceController::class, 'audit']);
     require __DIR__.'/compliance.php';

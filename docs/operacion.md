@@ -38,6 +38,14 @@ docker compose exec web php artisan queue:failed
 
 Para verificar, abrir [el acceso local](http://localhost:8080/login), probar el segundo factor y revisar la bandeja. Si falla el arranque, detener las escrituras, conservar logs, versión y copia previa. Verificar compatibilidad del esquema antes de volver al código anterior. Si ya no es compatible, preparar una restauración en una base y almacenamiento separados, verificarla y redirigir el servicio solo después de reconciliar cambios posteriores. Evitar revertir migraciones de datos a ciegas.
 
+## Perfil y notificaciones
+
+Pulsa tu nombre al pie del menú para abrir [Mi perfil](http://localhost:8080/perfil). En móvil, abre primero el menú. El nombre visible pertenece a la cuenta. El correo de inicio de sesión es de solo lectura y la ficha de Organización se administra por separado.
+
+- **Foto de perfil.** Elige una imagen JPEG o PNG de hasta 2 MB y 4096 píxeles por lado. Comprueba el recorte central y pulsa **Guardar foto**. Al eliminarla vuelves a ver tus iniciales. Solo el titular puede consultar la imagen. La aplicación conserva una miniatura JPEG de hasta 320 × 320 en la base de datos. La tabla se crea con las migraciones habituales.
+- **Contraseña.** Indica la actual y confirma una nueva. Al guardar se renueva tu sesión y se cierran las demás. Conservas el segundo factor y los códigos de recuperación sin usar.
+- **Campana.** Muestra los tres avisos visibles más recientes. La cifra cuenta todos los pendientes. Pulsa un aviso para marcarlo leído y abrir su destino. **Ver más** lleva a la [bandeja](http://localhost:8080/bandeja). También puedes marcar un aviso como leído desde ahí sin abrir su destino.
+
 ## Trabajos, alertas y acceso
 
 - Horizon procesa las colas. Solo un técnico activo con autenticación multifactor y sesión vigente puede abrir su panel. Revisar trabajos fallidos, espera de la cola, memoria, reinicios y antigüedad de la salida pendiente. Consultar `docker compose logs --since 15m horizon scheduler` desde una terminal autorizada. Mantener el contenido de los registros fuera de los informes compartidos.

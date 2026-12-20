@@ -6,6 +6,8 @@ use App\Identity\EnsureAccess;
 use App\Identity\MfaController;
 use App\Identity\OrganizationController;
 use App\Identity\PrivilegeController;
+use App\Identity\ProfileController;
+use App\Identity\ProfilePhotoController;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
 use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
@@ -28,6 +30,13 @@ Route::middleware(['auth', EnsureAccess::class.':enroll'])->group(function () {
 });
 
 Route::middleware(['auth', EnsureAccess::class])->group(function () {
+    Route::get('/perfil', [ProfileController::class, 'show']);
+    Route::patch('/perfil/nombre', [ProfileController::class, 'name']);
+    Route::put('/perfil/contrasena', [ProfileController::class, 'password'])->middleware('throttle:5,1,profile-password');
+    Route::get('/perfil/foto', [ProfilePhotoController::class, 'show']);
+    Route::post('/perfil/foto', [ProfilePhotoController::class, 'store'])->middleware('throttle:10,1,profile-photo');
+    Route::delete('/perfil/foto', [ProfilePhotoController::class, 'destroy']);
+
     Route::prefix('organizacion')->whereNumber(['person', 'user'])->controller(OrganizationController::class)->group(function () {
         Route::get('/', 'index');
         Route::post('/empresas', 'company');

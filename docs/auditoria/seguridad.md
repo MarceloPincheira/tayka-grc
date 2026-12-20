@@ -25,6 +25,16 @@ Ampliación de los escenarios de la matriz del primer cambio. La revisión de [T
 
 Se usa la selección de [CIS Controls v8.1](https://www.cisecurity.org/controls/v8-1) para [seguridad del software de aplicación](https://www.cisecurity.org/controls/application-software-security). Para 16.1 y 16.14 se registran requisitos, escenarios, revisión y regresiones. Para 16.2 y 16.4 se conservan los resultados de dependencias e imágenes. Para 16.8 y 16.12 se usan redes y bases de prueba separadas y Larastan antes de cada commit. La propuesta asigna revisión de código a desarrollo, parcheo a operación y aceptación residual al propietario con el oficial. Estos roles de seguimiento necesitan confirmación operativa.
 
+## Perfil e interacción con avisos
+
+| Referencias de la matriz | Evidencia local |
+| --- | --- |
+| OWASP A01 y A07, MITRE ATT&CK T1078, CIS 5 y 6 | [Cuenta](../../tests/Feature/Identity/ProfileTest.php) comprueba identidad de sesión, límites de intentos, revocación de las demás sesiones y continuidad del segundo factor. [Perfil y avisos](../../tests/browser/personal.spec.ts) vuelve a iniciar sesión en móvil y escritorio con una cuenta aislada. |
+| OWASP A01 y A08, MITRE ATT&CK T1565, CIS 3 y 16 | [Foto](../../tests/Feature/Identity/ProfilePhotoTest.php) verifica límites, recodificación, caché privada y aislamiento entre usuarios. La bitácora registra la operación sin la imagen. |
+| OWASP A01 y A09, MITRE ATT&CK T1078, CIS 6 y 8 | [Avisos](../../tests/Feature/NoticeVisibilityTest.php) verifica el filtro previo al límite de tres, las bajas de permisos y la lectura idempotente. El servidor resuelve los destinos internos. |
+
+Las pruebas cubren el entorno local. Quedan pendientes la política de retención de imágenes en respaldos y la verificación de los límites de peticiones en el despliegue final.
+
 ## Retirada de la función 11
 
 Tras la auditoría se retiró la gestión de guardias. Estas pruebas de regresión complementan la revisión original.

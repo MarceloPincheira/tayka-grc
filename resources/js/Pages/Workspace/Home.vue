@@ -59,7 +59,8 @@ const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias'
         <div class="ds-panel">
             <h2 class="ds-title">Avisos sin leer</h2>
             <p v-if="!inbox.length" class="ds-description">Estás al día. Aquí aparecerán las solicitudes que requieren tu atención.</p>
-            <Link v-for="m in inbox" :key="m.id" :href="m.url||'/bandeja'" class="mt-3 block border-t border-line py-3 font-medium hover:text-brand">{{ m.message }}</Link>
+            <Link v-for="m in inbox" :key="m.id" as="button" method="post" :href="'/bandeja/'+m.id+'/abrir'" :preserve-state="false"
+                class="mt-3 block w-full border-t border-line py-3 text-left font-medium wrap-anywhere hover:text-brand hover:underline">{{ m.message }}</Link>
         </div>
     </section>
     <div v-else class="grid min-w-0 gap-5">

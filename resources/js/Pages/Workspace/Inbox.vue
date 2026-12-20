@@ -17,8 +17,10 @@ defineProps<{ messages: Pagination<Notice>; unread: boolean }>()
             <li v-for="m in messages.data" :key="m.id" class="flex flex-wrap items-center gap-4 py-4">
                 <Bell :size="18" :class="m.read_at?'text-muted':'text-brand'" aria-hidden="true"/>
                 <div class="min-w-40 flex-1 wrap-anywhere" :class="m.read_at?'text-muted':'font-semibold'">
-                    <Link v-if="m.url" :href="m.url" class="hover:text-brand hover:underline">{{ m.message }} <ArrowUpRight :size="14" class="inline" /></Link>
-                    <p v-else>{{ m.message }}</p>
+                    <Link as="button" method="post" :href="'/bandeja/'+m.id+'/abrir'" :preserve-state="false"
+                        class="w-full text-left hover:text-brand hover:underline">
+                        {{ m.message }} <ArrowUpRight v-if="m.url" :size="14" class="inline" aria-hidden="true" />
+                    </Link>
                     <p class="mt-1 text-xs font-normal text-muted">{{ dateTime(m.created_at) }} · {{ m.read_at ? 'Leído' : 'Sin leer' }}</p>
                 </div>
                 <TButton v-if="!m.read_at" variant="secondary" size="sm" @click="router.post('/bandeja/'+m.id, {}, {preserveScroll:true})"><template #icon><CheckCheck/></template>Marcar leído</TButton>
