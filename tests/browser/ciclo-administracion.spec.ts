@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 import { loginOfficer } from './auth'
 import { reviewPage } from './reviewPage'
 
-test('el perfil permite corregir una confirmación distinta antes de enviar y limpia los datos al salir', async ({ page }) => {
+test('el perfil permite corregir una confirmación distinta antes de enviar y limpia los datos al salir', async ({ page }, info) => {
     await loginOfficer(page)
     await page.goto('/perfil')
     const main = page.locator('main')
@@ -13,6 +13,14 @@ test('el perfil permite corregir una confirmación distinta antes de enviar y li
     await expect(main.getByRole('alert')).toContainText('contenga datos')
     await expect(button('Guardar foto')).toHaveCount(0)
     await button('Seguridad').click()
+    const factor = button('Cambiar autenticador')
+    await expect(factor).toBeInViewport()
+    if (process.env.WORKSPACE_SNAPSHOTS) await page.screenshot({ path: info.outputPath('perfil-seguridad.png'), animations: 'disabled' })
+    await factor.click()
+    await expect(page.getByRole('dialog').getByLabel('Contraseña actual')).toBeFocused()
+    await page.mouse.click(2, 2)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(factor).toBeFocused()
     const fields = main.locator('input[type=password]')
     const password = randomUUID()
     await fields.nth(0).fill(randomUUID())

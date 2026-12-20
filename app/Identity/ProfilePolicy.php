@@ -9,7 +9,10 @@ final class ProfilePolicy
 {
     public static function actor(Request $request): User
     {
-        $request->validate(['id' => 'missing', 'user_id' => 'missing', 'person_id' => 'missing', 'email' => 'missing']);
+        $request->validate([
+            'id' => 'missing', 'user_id' => 'missing', 'person_id' => 'missing', 'email' => 'missing',
+            'actor' => 'missing', 'actor_id' => 'missing',
+        ]);
 
         return $request->user();
     }

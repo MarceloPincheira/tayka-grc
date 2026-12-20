@@ -62,6 +62,16 @@ foreach (['desktop', 'mobile'] as $device) {
     }
 }
 
+// Al cambiar el autenticador se descartan todos los códigos de esta cuenta.
+$email = 'autenticador@tayka.invalid';
+$password = Str::random(32);
+$account = User::factory()->make(['name' => 'Cambio de autenticador', 'email' => $email, 'password' => $password]);
+$user = User::where('email', $email)->first() ?? new User;
+$user->forceFill($account->getAttributes())->save();
+$user->syncRoles([]);
+$recovery = $user->recoveryCodes();
+File::put("$directory/authenticator.json", json_encode(compact('email', 'password', 'recovery'), JSON_THROW_ON_ERROR));
+
 // El perfil de consulta usa una segunda reserva de códigos y nunca recibe el rol de oficial.
 $email = 'lectura@tayka.invalid';
 $password = Str::random(32);

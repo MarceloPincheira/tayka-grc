@@ -44,6 +44,9 @@ Pulsa tu nombre al pie del menú para abrir [Mi perfil](http://localhost:8080/pe
 
 - **Foto de perfil.** Elige una imagen JPEG o PNG de hasta 2 MB y 4096 píxeles por lado. Comprueba el recorte central y pulsa **Guardar foto**. Al eliminarla vuelves a ver tus iniciales. Solo el titular puede consultar la imagen. La aplicación conserva una miniatura JPEG de hasta 320 × 320 en la base de datos. La tabla se crea con las migraciones habituales.
 - **Contraseña.** Indica la actual y confirma una nueva. Al guardar se renueva tu sesión y se cierran las demás. Conservas el segundo factor y los códigos de recuperación sin usar.
+- **Cambiar autenticador.** En **Seguridad**, pulsa **Cambiar autenticador** y confirma tu contraseña con el código de la aplicación actual. Si perdiste el dispositivo, elige **Usar un código de recuperación**. Ese código se consume al mostrar el QR, incluso si cancelas después.
+- Escanea el QR con la nueva aplicación o introduce la clave manualmente. Confirma con los seis dígitos de esa aplicación antes de diez minutos. Hasta entonces el autenticador anterior sigue funcionando. Si caduca la solicitud, inicia otra.
+- Al confirmar, Tayka cierra las demás sesiones e invalida el autenticador y los códigos antiguos. Guarda los ocho códigos nuevos antes de pulsar **Ya guardé los códigos**. Solo se muestran una vez. Si también perdiste los códigos y no tienes acceso al autenticador, solicita el restablecimiento de la cuenta al responsable de accesos.
 - **Campana.** Muestra los tres avisos visibles más recientes. La cifra cuenta todos los pendientes. Pulsa un aviso para marcarlo leído y abrir su destino. **Ver más** lleva a la [bandeja](http://localhost:8080/bandeja). También puedes marcar un aviso como leído desde ahí sin abrir su destino.
 
 ## Trabajos, alertas y acceso
