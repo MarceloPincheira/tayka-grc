@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { Head, Link, router, usePage } from '@inertiajs/vue3'
 import { CalendarDays, ClipboardList, Landmark, Plus, Search, UsersRound } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
@@ -34,6 +34,17 @@ const shown = computed(() => list.value.filter(item =>
     normalizeSearch(['#' + item.id, item.title, item.details, labels[item.origin_type], descriptions[item.status]].join(' ')).includes(normalizeSearch(search.value))))
 const proposal = ref<HTMLDetailsElement>()
 const proposalVersion = ref(0)
+const lastVote = ref<number>()
+const voting = ref<number>()
+watch(() => props.topics, topics => {
+    const id = voting.value
+    if (!id || topics.find(t => t.id === id)?.can_vote !== false) return
+    voting.value = undefined
+    lastVote.value = id
+    const hash = '#asunto-' + id
+    if (location.hash === hash) void navigate()
+    else location.hash = hash
+}, { flush: 'post' })
 function resetSearch() {
     search.value = ''
     document.getElementById('buscar-asunto')?.focus()
@@ -211,7 +222,7 @@ onUnmounted(() => window.removeEventListener('hashchange', navigate))
                 </div>
                 <details v-if="t.can_vote" name="editar-comite">
                     <summary class="font-semibold text-brand">Emitir mi voto</summary>
-                    <TaskForm class="mt-3" :action="'/comite/asuntos/' + t.id + '/votar'" submit="Registrar voto definitivo">
+                    <TaskForm class="mt-3" :action="'/comite/asuntos/' + t.id + '/votar'" submit="Registrar voto definitivo" @busy="voting = $event ? t.id : undefined">
                         <label class="grid gap-1.5 font-medium">Mi voto
                             <select class="ds-input" name="vote" required>
                                 <option value="">Selecciona una opción</option><option value="si">A favor</option><option value="no">En contra</option><option value="abstencion">Abstención</option>
@@ -219,6 +230,9 @@ onUnmounted(() => window.removeEventListener('hashchange', navigate))
                         </label>
                     </TaskForm>
                 </details>
+                <p v-if="lastVote === t.id" role="status" class="font-medium text-success">
+                    Voto registrado. {{ t.resolved_at ? 'La votación ha terminado.' : 'La votación sigue abierta.' }}
+                </p>
                 <template v-if="t.resolved_at">
                     <p>Decisión del {{ date(t.resolved_at) }} UTC</p>
                     <ul class="grid gap-1 rounded-lg bg-soft p-3">
@@ -236,10 +250,10 @@ onUnmounted(() => window.removeEventListener('hashchange', navigate))
         </template>
         <template v-else-if="tab === 'sesiones'">
             <h2 class="text-2xl font-bold" id="sesiones">Sesiones y actas</h2>
-            <details v-if="officer" name="editar-comite" class="ds-panel">
+            <details v-if="officer" :key="meetings.length" name="editar-comite" class="ds-panel">
                 <summary class="font-semibold text-brand">Crear sesión</summary>
                 <p class="ds-description">Se añadirán los asuntos en agenda o postergados que todavía no tengan sesión.</p>
-                <TaskForm :key="meetings.length" class="mt-4" action="/comite/sesiones" submit="Crear sesión con pendientes">
+                <TaskForm class="mt-4" action="/comite/sesiones" submit="Crear sesión con pendientes">
                     <label class="grid gap-1.5 font-medium">Nombre de la sesión<input class="ds-input" name="name" required maxlength="255" /></label>
                     <label class="grid gap-1.5 font-medium">Inicio (UTC)<input class="ds-input min-w-0" required type="datetime-local" name="starts_at" /></label>
                 </TaskForm>

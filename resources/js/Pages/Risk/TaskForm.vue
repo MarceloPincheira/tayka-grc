@@ -9,7 +9,7 @@ const failure = ref('')
 </script>
 
 <template>
-    <Form :action="action" method="post" :options="{ preserveScroll: true }" disable-while-processing
+    <Form :action="action" method="post" :options="{ preserveScroll: true, preserveUrl: action.startsWith('/comite/') }" disable-while-processing
           :class="compact ? 'flex flex-wrap items-center gap-2' : 'grid min-w-0 grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2 [&_label]:min-w-0 [&_.ds-input]:min-w-0'"
           @start="failure = ''; $emit('busy', true)" @finish="$emit('busy', false)" @success="$emit('saved')"
           @http-exception="() => { failure = 'No se pudo guardar. Comprueba tus permisos y el estado actual del registro.'; return false }"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue'
+import { computed, nextTick, ref, useId } from 'vue'
 import { Link } from '@inertiajs/vue3'
 import { Check, Circle, Diamond } from 'lucide-vue-next'
 import TStatus from '../../Design/TStatus.vue'
@@ -18,6 +18,16 @@ const likelihood = ref(model?.likelihood ?? 1)
 const kind = ref('simulacion')
 const exception = ref('aceptacion')
 const review = ref('')
+const decisionVersion = ref(0)
+const decisionForm = ref<HTMLDetailsElement>()
+async function decisionSaved() {
+    if (decisionForm.value) decisionForm.value.open = false
+    decisionVersion.value++
+    exception.value = 'aceptacion'
+    review.value = ''
+    await nextTick()
+    document.getElementById('decision-' + props.entry.decisions[0]?.id)?.focus()
+}
 const matrixId = useId()
 const axis = computed(() => Number.isInteger(scale.value) && scale.value >= 2 && scale.value <= 10
     ? Array.from({ length: scale.value }, (_, i) => i + 1) : [])
@@ -152,7 +162,7 @@ function move(event: KeyboardEvent, probability: number, consequence: number) {
     <section class="ds-panel grid gap-4">
         <h2 class="ds-title">Aceptaciones y excepciones</h2>
         <p v-if="!entry.decisions.length" class="text-muted">Aún no hay decisiones registradas.</p>
-        <article v-for="d in entry.decisions" :key="d.id" class="grid gap-2 border-l-2 border-line pl-4">
+        <article v-for="d in entry.decisions" :key="d.id" :id="'decision-' + d.id" tabindex="-1" class="grid gap-2 border-l-2 border-line pl-4">
             <div class="flex flex-wrap items-center gap-3">
                 <strong>{{ descriptions[d.kind] }} #{{ d.id }}</strong>
                 <TStatus :tone="d.status === 'vigente' ? 'success' : d.status === 'pendiente' ? 'warning' : 'danger'">{{ descriptions[d.status] }}</TStatus>
@@ -162,9 +172,9 @@ function move(event: KeyboardEvent, probability: number, consequence: number) {
             <p v-if="d.compensation">Controles compensatorios · {{ d.compensation }}</p>
             <p class="text-xs text-muted">Revisión {{ date(d.review_on) }} · Vencimiento {{ date(d.expires_on) }}</p>
         </article>
-        <details name="editar-registro" v-if="entry.manage">
+        <details ref="decisionForm" name="editar-registro" v-if="entry.manage">
             <summary class="font-semibold text-brand">Aceptar riesgo o solicitar una excepción</summary>
-            <TaskForm class="mt-4" :action="'/riesgos/' + entry.id + '/decisiones'" :submit="exception === 'excepcion' ? 'Solicitar al comité' : 'Registrar aceptación'">
+            <TaskForm :key="decisionVersion" class="mt-4" :action="'/riesgos/' + entry.id + '/decisiones'" :submit="exception === 'excepcion' ? 'Solicitar al comité' : 'Registrar aceptación'" @saved="decisionSaved">
                 <label class="grid content-start gap-1.5 font-medium">Decisión
                     <select name="kind" class="ds-input" v-model="exception">
                         <option value="aceptacion">Aceptación</option><option value="excepcion">Excepción</option>
