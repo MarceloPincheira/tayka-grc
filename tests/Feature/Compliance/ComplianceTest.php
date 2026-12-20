@@ -3,6 +3,7 @@
 use App\Compliance\Coverage;
 use App\Compliance\VersionVault;
 use App\Models\User;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -516,4 +517,57 @@ it('exige una justificación al observar y controla los niveles de madurez de ce
     $this->post("/controles/decisiones/$decision/evaluaciones", $data + ['current_level' => 0])->assertInvalid('version_id');
     $this->post("/controles/decisiones/$decision/evaluaciones", $data + ['current_level' => 0, 'version_id' => $v])->assertValid();
     $this->get('/controles')->assertInertia(fn (Page $page) => $page->where('maturity.radar.0.gap', 5));
+});
+
+it('separa la lectura de certificación de la lectura documental y de las solicitudes de evidencia en ambos sentidos', function () {
+    $external = User::factory()->create();
+    $reader = User::factory()->create();
+    $audit = ['name' => 'Certificación', 'company_id' => $this->company, 'starts_on' => '2026-06-01', 'ends_on' => '2026-06-15'];
+    $this->post('/auditorias', $audit + ['reader_id' => $external->id])->assertRedirect()->assertValid();
+    $document = ['title' => 'Procedimiento', 'kind' => 'procedure', 'company_id' => $this->company, 'valid_from' => '2026-06-01', 'valid_until' => '2026-06-30'];
+    $this->post('/evidencias/documentos', $document + [
+        'reader_ids' => [$external->id], 'file' => UploadedFile::fake()->createWithContent('proceso.txt', 'Documento de prueba'),
+    ])->assertInvalid('reader_ids');
+    $this->post('/evidencias/documentos', $document + [
+        'reader_ids' => [$reader->id], 'file' => UploadedFile::fake()->createWithContent('proceso.txt', 'Documento de prueba'),
+    ])->assertRedirect()->assertValid();
+    $doc = DB::table('documents')->sole();
+    $this->post("/evidencias/documentos/$doc->id/acceso", ['user_id' => $external->id, 'enabled' => true])->assertInvalid('user_id');
+    $decision = controlDecision(controlScope($this->company), catalogEntry());
+    $this->post('/evidencias/solicitudes', [
+        'decision_ids' => [$decision], 'owner_id' => $external->id, 'title' => 'Operación', 'period_from' => '2026-06-01',
+        'period_until' => '2026-06-01', 'due_on' => '2026-06-02', 'interval_days' => 0,
+    ])->assertInvalid('owner_id');
+    $this->assertDatabaseCount('evidence_schedules', 0);
+    requestSupport($this->owner->id, [$decision]);
+    $id = DB::table('audits')->sole()->id;
+    foreach ([$reader, $this->owner] as $internal) {
+        $this->post("/auditorias/$id/lectores", ['reader_id' => $internal->id, 'revoke' => false])->assertInvalid('reader_id');
+    }
+    $this->assertDatabaseCount('audit_readers', 1);
+    expect(DB::table('document_readers')->sole()->user_id)->toBe($reader->id);
+    $this->post("/auditorias/$id/lectores", ['reader_id' => $external->id, 'revoke' => true])->assertRedirect()->assertValid();
+    $this->post("/evidencias/documentos/$doc->id/acceso", ['user_id' => $external->id, 'enabled' => true])->assertRedirect()->assertValid();
+});
+
+it('revalida los lectores si la autorización de certificación cambia durante una carga', function () {
+    $external = User::factory()->create();
+    $this->post('/auditorias', ['name' => 'Certificación', 'company_id' => $this->company, 'starts_on' => '2026-06-01',
+        'ends_on' => '2026-06-15'])->assertRedirect()->assertValid();
+    $audit = DB::table('audits')->sole()->id;
+    $pending = true;
+    DB::listen(function (QueryExecuted $query) use ($external, $audit, &$pending) {
+        if ($pending && str_starts_with($query->sql, 'insert into "document_versions"')) {
+            $pending = false;
+            DB::table('audit_readers')->insert(['audit_id' => $audit, 'user_id' => $external->id]);
+        }
+    });
+    $this->post('/evidencias/documentos', [
+        'title' => 'Contrato', 'kind' => 'procedure', 'company_id' => $this->company, 'valid_from' => '2026-06-01',
+        'valid_until' => '2026-06-30', 'reader_ids' => [$this->owner->id, $external->id],
+        'file' => UploadedFile::fake()->createWithContent('contrato.txt', 'Contrato de prueba'),
+    ])->assertInvalid('reader_ids');
+    $this->assertDatabaseCount('document_readers', 0);
+    $this->assertDatabaseCount('audit_readers', 1);
+    expect(DB::table('document_versions')->sole()->confirmed_at)->toBeNull();
 });

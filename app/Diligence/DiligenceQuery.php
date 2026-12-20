@@ -18,8 +18,9 @@ final class DiligenceQuery
         $item = $id ? $rows->firstWhere('id', $id) : null;
         abort_if($id && ! $item, 403);
         $companyNames = DB::table('companies')->whereIn('id', $rows->pluck('company_id'))->pluck('name', 'id');
-        $records = $rows->map(fn ($q) => $q->only(['id', 'company_id', 'title', 'scope', 'period_from', 'period_until', 'direction', 'recipient', 'previous_id', 'reviewed_at']) +
-            ['company' => $companyNames[$q->company_id]]);
+        $visible = $rows->keyBy('id');
+        $records = $rows->map(fn ($q) => $q->only(['id', 'company_id', 'title', 'scope', 'period_from', 'period_until', 'direction', 'recipient', 'reviewed_at']) +
+            ['company' => $companyNames[$q->company_id], 'previous_id' => $visible->has($q->previous_id) ? $q->previous_id : null]);
         $page = ['officer' => $officer, 'actor' => $user->id, 'companies' => Scope::companies($user, 'diligence', 'manage'), 'records' => $records, 'selected' => $id];
         if (! $item) {
             return $page;
@@ -37,7 +38,8 @@ final class DiligenceQuery
             ->where('a.company_id', $item->company_id)->where('a.starts_at', '<=', now())->where(fn ($q) => $q->whereNull('a.ends_at')->orWhere('a.ends_at', '>', now()))
             ->where('u.active', true)->get(['a.area_id', 's.name as area', 'u.id', 'u.name']);
         $available = $options ? Backing::versions($user, $item->company_id) : [];
-        $items = $answers->map(function (Answer $a) use ($item, $user, $manage, $suggestions, $library, $available) {
+        $previous = $visible->has($item->previous_id) ? Answer::where('questionnaire_id', $item->previous_id)->pluck('question', 'id') : collect();
+        $items = $answers->map(function (Answer $a) use ($item, $user, $manage, $suggestions, $library, $available, $previous) {
             $actions = DB::table('action_origins as o')->join('actions as t', 't.id', 'o.action_id')
                 ->join('action_commitments as c', 't.id', 'c.action_id')->where(['o.origin_type' => 'answer', 'o.origin_id' => $a->id, 'c.recipient' => $item->recipient])
                 ->get(['t.id', 't.name', 't.progress', 't.due_on', 'c.due_on as external_due'])->filter(fn ($task) => $user->allows('view', 'actions', $task->id, $item->company_id))->values();
@@ -57,12 +59,12 @@ final class DiligenceQuery
                     'versions' => $s->company_id === $item->company_id ? json_decode($s->versions, true) : [],
                     'controls' => $s->company_id === $item->company_id ? json_decode($s->controls, true) : []])->values();
 
-            return $a->toArray() + [
+            return $a->except('previous_id') + [
                 'owner' => $a->owner_id ? User::whereKey($a->owner_id)->value('name') : null,
                 'area' => $a->area_id ? DB::table('areas')->where('id', $a->area_id)->value('name') : null,
                 'editable' => ! $item->reviewed_at && ($manage || ($a->owner_id === $user->id && $item->accessible($user, 'update'))),
                 'suggestions' => $choices, 'stale' => $stale, 'actions' => $actions,
-                'previous_question' => $a->previous_id ? Answer::whereKey($a->previous_id)->value('question') : null,
+                'previous_question' => $previous->get($a->previous_id),
                 'published' => $library->where('answer_id', $a->id)->pluck('scope')->values(), 'replacements' => $replacements,
             ];
         });
@@ -71,11 +73,13 @@ final class DiligenceQuery
                 'exclude_codes' => json_decode($p->exclude_codes, true), 'exclude_versions' => json_decode($p->exclude_versions, true),
                 'redactions' => json_decode(Crypt::decryptString($p->redactions), true)]) : [];
         $packages = DB::table('diligence_packages as p')->join('users as u', 'u.id', 'p.authorized_by')->join('users as s', 's.id', 'p.sender_id')
+            ->when(! $options, fn ($q) => $q->whereIn('p.id', []))
             ->where('p.questionnaire_id', $id)->when(! $officer, fn ($q) => $q->where('p.sender_id', $user->id))->orderByDesc('p.id')
-            ->get(['p.id', 'p.profile_id', 'p.created_at', 'p.downloaded_at', 'p.sent_at', 'p.sender_id', 'p.recipient', 'p.versions', 'u.name as authorized', 's.name as sender'])
-            ->each(function ($package) {
+            ->get(['p.id', 'p.profile_id', 'p.created_at', 'p.downloaded_at', 'p.sent_at', 'p.sender_id', 'p.recipient', 'p.versions', 'p.answer_ids', 'u.name as authorized', 's.name as sender'])
+            ->each(function ($package) use ($items) {
                 $package->versions = json_decode($package->versions, true);
-                $package->stale = Backing::expired($package->versions);
+                $package->stale = $items->whereIn('id', json_decode($package->answer_ids, true))->pluck('stale')->flatten()->unique()->values();
+                unset($package->answer_ids);
             });
         $alerts = $officer ? DB::table('diligence_alerts as l')->join('diligence_packages as p', 'p.id', 'l.package_id')
             ->whereIn('l.version_id', $answers->pluck('versions')->flatten())->orderByDesc('l.id')
@@ -88,8 +92,8 @@ final class DiligenceQuery
             'controls' => $options ? DB::table('controls')->get(['id', 'name'])->filter(fn ($c) => $user->allows('view', 'control', $c->id, $item->company_id))->values() : [],
             'versions' => $available,
             'actions' => $manage ? DB::table('actions')->where('company_id', $item->company_id)->get(['id', 'name'])
-                ->filter(fn ($task) => $user->allows('manage','actions',$task->id,$item->company_id))->values() : [],
-            'canCreateAction' => $user->allows('manage','actions',null,$item->company_id),
+                ->filter(fn ($task) => $user->allows('manage', 'actions', $task->id, $item->company_id))->values() : [],
+            'canCreateAction' => $user->allows('manage', 'actions', null, $item->company_id),
             'profiles' => $profiles, 'packages' => $packages, 'alerts' => $alerts,
         ];
     }

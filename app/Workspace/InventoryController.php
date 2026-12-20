@@ -118,9 +118,9 @@ final class InventoryController
             if (! $created) {
                 throw ValidationException::withMessages(['source' => 'El vínculo ya existe.']);
             }
-            Audit::record('dependency.created','dependencies',$data['source'],$data);
+            Audit::record('dependency.created', 'dependencies', $data['source'], $data);
         });
 
-        return back()->with('success','Dependencia registrada.');
+        return back()->with('success', 'Dependencia registrada.');
     }
 }

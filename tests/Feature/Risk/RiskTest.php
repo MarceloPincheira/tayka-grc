@@ -177,3 +177,37 @@ it('revoca un lector individual y rechaza cuentas internas y evidencias de otra 
     $this->post("/auditorias/$id/lectores", ['reader_id' => $reader->id, 'revoke' => true])->assertRedirect()->assertValid();
     $this->actingAs($reader)->get("/auditorias?id=$id")->assertForbidden();
 });
+
+it('limita la certificación al expediente y hallazgos, incluso con la sesión abierta', function () {
+    $reader = User::factory()->create();
+    [, $version] = riskEvidence($this->company, $this->officer);
+    $this->post('/auditorias', [
+        'reader_id' => $reader->id, 'versions' => [$version],
+        'starts_on' => today()->addDay()->toDateString(), 'ends_on' => today()->addDays(2)->toDateString(),
+    ] + $this->audit)->assertRedirect()->assertValid();
+    $audit = DB::table('audits')->sole()->id;
+    $this->post("/auditorias/$audit/hallazgos", ['name' => 'Hallazgo visible', 'kind' => 'hallazgo', 'versions' => [$version]])->assertValid();
+    $finding = DB::table('findings')->sole()->id;
+    $member = User::factory()->create()->assignRole('comite');
+    $this->post('/comite/asuntos', ['origin_type' => 'finding', 'origin_id' => $finding, 'title' => 'Acuerdo interno'])->assertValid();
+    $topic = DB::table('committee_topics')->sole()->id;
+    $this->post("/comite/asuntos/$topic/abrir", ['quorum' => 1, 'majority' => 51, 'deadline' => now()->addHour()->toDateTimeString()])->assertValid();
+    $this->actingAs($member)->post("/comite/asuntos/$topic/votar", ['vote' => 'si'])->assertValid();
+    $this->actingAs($this->officer)->post('/acciones', $this->action + ['origin_type' => 'finding', 'origin_id' => $finding])->assertValid();
+    $this->post('/comite/suplencias', ['emergency' => false, 'holder_id' => $this->officer->id, 'delegate_id' => $reader->id,
+        'permissions' => ['audits'], 'starts_at' => now()->toDateTimeString(), 'ends_at' => now()->addDay()->toDateTimeString()])->assertForbidden();
+    $this->get("/auditorias?id=$audit")->assertInertia(fn (AssertableInertia $p) => $p->where('records.0.findings.0.topics.0.title', 'Acuerdo interno')
+        ->has('records.0.findings.0.actions', 1)->has('records.0.versions', 1));
+    $this->actingAs($reader)->get("/auditorias?id=$audit")->assertForbidden();
+    $this->travel(1)->day();
+    $this->get("/auditorias?id=$audit")->assertInertia(fn (AssertableInertia $p) => $p->where('records.0.certification', true)
+        ->where('records.0.findings.0.name', 'Hallazgo visible')->has('records.0.findings.0.topics', 0)
+        ->has('records.0.findings.0.actions', 0)->has('records.0.findings.0.versions', 0)->has('records.0.versions', 0)
+        ->has('options', 0)->has('files', 0)->missing('records.0.readers'));
+    $this->get("/evidencias/versiones/$version")->assertForbidden();
+    $this->get('/terceros')->assertForbidden();
+    $this->get('/comite')->assertForbidden();
+    $this->post("/hallazgos/$finding/seguimiento", ['status' => 'cerrado'])->assertForbidden();
+    $this->travel(2)->days();
+    $this->get("/auditorias?id=$audit")->assertForbidden();
+});

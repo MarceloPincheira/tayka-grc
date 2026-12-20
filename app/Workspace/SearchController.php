@@ -49,6 +49,7 @@ final class SearchController
                 }
                 $url = match ($resource) {
                     'inventory' => '/inventario?impact='.$table.':'.$id,
+                    'evidence' => '/evidencias?request_id='.$id,
                     'control' => '/controles?control_id='.$id.'&company_id='.$item->company_id,
                     default => '/'.$page.'?id='.$id,
                 };
@@ -61,6 +62,6 @@ final class SearchController
         $results = collect($results)->sortByDesc('rank')->values();
         Audit::record('search.read', 'search', 'query', ['length' => mb_strlen($q), 'matches' => $results->count()]);
 
-        return Inertia::render('Workspace/Search', compact('q','results'));
+        return Inertia::render('Workspace/Search', compact('q', 'results'));
     }
 }

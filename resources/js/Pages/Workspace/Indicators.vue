@@ -7,7 +7,7 @@ import { calendarDate, lookup, type Company } from './types'
 type Indicator={id:number;company_id:number;name:string;unit:string;kind:string;threshold:string|null;direction:string;objective:string;editable:boolean;history:{period:string;value:string}[]}
 defineProps<{ companies:Company[]; editable:number[]; indicators:Indicator[] }>()
 const form=useForm({name:'',kind:'KPI',company_id:'',objective:'',unit:'',threshold:'',direction:'min'})
-const record=useForm({period:'',value:''})
+import MeasureIndicator from './MeasureIndicator.vue'
 const format=(n:string)=>Number(n).toLocaleString('es-CL',{maximumFractionDigits:4})
 const ok=(x:Indicator)=>x.direction==='max'?Number(x.history[0].value)<=Number(x.threshold):Number(x.history[0].value)>=Number(x.threshold)
 </script>
@@ -28,7 +28,7 @@ const ok=(x:Indicator)=>x.direction==='max'?Number(x.history[0].value)<=Number(x
         </form>
     </details>
     <p v-if="!indicators.length" class="ds-description mt-4">Sin indicadores registrados.</p>
-    <details v-for="item in indicators" :key="item.id" class="mt-4 border-t border-line pt-4" @toggle="record.reset()">
+    <details v-for="item in indicators" :key="item.id" class="mt-4 border-t border-line pt-4">
         <summary class="flex flex-wrap items-center gap-3">
             <span class="font-semibold">{{ item.kind }} · {{ item.name }}</span>
             <span class="grow text-muted">{{ lookup(companies,item.company_id) }}</span>
@@ -36,11 +36,7 @@ const ok=(x:Indicator)=>x.direction==='max'?Number(x.history[0].value)<=Number(x
             <TStatus v-if="item.history.length && item.threshold!==null" :tone="ok(item)?'success':'warning'">{{ ok(item)?'Dentro del umbral':'Fuera del umbral' }}</TStatus>
         </summary>
         <p class="ds-description">{{ item.objective }} {{ item.threshold!==null?(item.direction==='max'?'Máximo ':'Mínimo ')+format(item.threshold)+' '+item.unit:'' }}</p>
-        <form v-if="item.editable" class="my-4 flex flex-wrap items-end gap-4" @submit.prevent="record.post('/indicadores/'+item.id+'/mediciones',{preserveScroll:true,onSuccess:()=>record.reset()})">
-            <label class="grid gap-2">Fecha<input type="date" class="ds-input" v-model="record.period" required/></label>
-            <TField label="Valor" v-model="record.value" inputmode="decimal" required/>
-            <TButton type="submit" :loading="record.processing">Registrar medición</TButton>
-        </form>
+        <MeasureIndicator v-if="item.editable" :id="item.id"/>
         <p v-for="row in item.history" :key="row.period" class="py-1 tabular-nums">{{ calendarDate(row.period) }} · {{ format(row.value) }} {{ item.unit }}</p>
     </details>
 </section>

@@ -3,6 +3,7 @@
 namespace App\Exchange;
 
 use App\Compliance\BenchmarkData;
+use App\Compliance\Participants;
 use App\Compliance\RecordBenchmark;
 use App\Models\User;
 use App\Support\Audit;
@@ -60,7 +61,7 @@ final class ExchangeController
         }
 
         return Inertia::render('Exchange/Index', compact('companies', 'company', 'modules', 'templates', 'canImport', 'canBenchmark', 'batches', 'preview') +
-            ['fields' => TemplateData::FIELDS, 'owners' => $canImport ? Scope::actors() : []]);
+            ['fields' => TemplateData::FIELDS, 'owners' => $canImport ? Participants::eligible()->orderBy('name')->get(['id', 'name'])->map(fn (User $owner) => $owner->only('id', 'name')) : []]);
     }
 
     public function template(Request $request, int $company): RedirectResponse
@@ -135,9 +136,11 @@ final class ExchangeController
         $mapping = $this->exports->mapping($item->template_id, $item->company_id);
         $rows = collect($this->plan->build($user, $item)['rows'])->filter(fn ($row) => $row['error'] !== null)
             ->map(fn ($row) => $row['fields'] + ['rejection' => $row['error']]);
+        $response = $this->workbook->download("rechazos-$batch", $mapping + ['rejection' => Workbook::REJECTION], $rows);
+        $this->policy->authorize($user->refresh(), $item->company_id, 'actions', true);
         Audit::record('exchange.rejections', 'exchange_batches', $batch, ['count' => $rows->count()]);
 
-        return $this->workbook->download("rechazos-$batch", $mapping + ['rejection' => Workbook::REJECTION], $rows);
+        return $response;
     }
 
     public function benchmarks(Request $request, int $company): RedirectResponse

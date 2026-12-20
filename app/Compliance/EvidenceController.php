@@ -89,12 +89,12 @@ final class EvidenceController
             'decision_ids' => 'required|array|min:1|max:100', 'decision_ids.*' => 'integer|distinct',
             'period_from' => 'required|date_format:Y-m-d', 'period_until' => 'required|date_format:Y-m-d|after_or_equal:period_from',
             'due_on' => 'required|date_format:Y-m-d|after_or_equal:period_until', 'interval_days' => 'required|integer|min:0|max:3650']);
-        Participants::require($data['owner_id']);
         $decisions = Coverage::decisions()->whereIn('d.id', $data['decision_ids'])->get();
         abort_unless($decisions->count() === count($data['decision_ids']) && $decisions->every(
             fn ($cell) => EvidencePolicy::request($request->user(), $cell)), 403);
         $data['decision_ids'] = json_encode($data['decision_ids'], JSON_THROW_ON_ERROR);
         DB::transaction(function () use ($data) {
+            Participants::require($data['owner_id']);
             $id = DB::table('evidence_schedules')->insertGetId($data + ['next_start' => $data['period_from']]);
             ProcessEvidence::generate($id, true);
         });

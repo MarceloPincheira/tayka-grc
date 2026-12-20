@@ -85,5 +85,5 @@ it('traslada el origen postergado, registra votos urgentes y exige firmas sobre 
     $this->post("/comite/sesiones/$meeting/actas", $minutes)->assertStatus(409);
     $this->post("/comite/actas/{$version->id}/enmiendas", ['correction' => 'El contrato se revisó el martes.'])->assertRedirect()->assertValid();
     expect(DB::table('committee_minutes')->sole()->agreements)->toBe($version->agreements);
-    $this->assertDatabaseCount('minute_amendments',1);
+    $this->assertDatabaseCount('minute_amendments', 1);
 });

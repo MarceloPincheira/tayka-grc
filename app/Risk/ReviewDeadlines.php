@@ -50,6 +50,6 @@ final class ReviewDeadlines
         $report = ['id' => $id, 'delegate_id' => $sub->delegate_id, 'from' => $start, 'until' => $end, 'events' => $events, 'pending' => $pending];
         DB::table('substitutions')->where('id', $id)->update(['reported_at' => now(), 'report' => json_encode($report, JSON_THROW_ON_ERROR)]);
         Audit::record('suplencia.informe', 'substitutions', $id);
-        Inbox::send($sub->holder_id,"suplencia.$id","Suplencia #$id finalizada. Informe de acciones, decisiones y pendientes disponible.",'/comite#informes');
+        Inbox::send($sub->holder_id, "suplencia.$id", "Suplencia #$id finalizada. Informe de acciones, decisiones y pendientes disponible.", '/comite#informes');
     }
 }

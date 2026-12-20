@@ -10,7 +10,7 @@ Las tareas cubren la aplicación real y operable con sus 28 funciones y procesos
 - [x] 1.4 Instalar y configurar Pest, Pint, Larastan, Vitest y Playwright; ejecutar sus comandos en contenedores y comprobar que el hook ejecuta Larastan y bloquea un commit con errores o sin analizador disponible.
 - [ ] 1.5 Configurar GitHub Actions, Gitleaks y Dependabot; ejecutar Larastan en CI con la configuración del hook, verificar el pipeline y documentar los comandos locales equivalentes.
 - [x] 1.6 Completar AGENTS.md con las convenciones Laravel, DTO, Policies, Actions, Eloquent y Query Objects acordadas; verificar que mantiene las preferencias existentes y describe los comandos aplicables.
-- [ ] 1.7 Ampliar la matriz de trazabilidad existente para enlazar cada función 01–28 a requisitos, tareas y pruebas; verificar sus entradas y actualizar resultados al completar cada módulo.
+- [x] 1.7 Ampliar la matriz de trazabilidad existente para enlazar cada función 01–28 a requisitos, tareas y pruebas; verificar sus entradas y actualizar resultados al completar cada módulo.
 
 ## 2. Identidad, organización y autorización (01, 12, 15)
 
@@ -28,9 +28,9 @@ Las tareas cubren la aplicación real y operable con sus 28 funciones y procesos
 
 - [x] 3.1 Implementar bitácora de actor, acción, objeto, fecha, resultado y cambios, además de consultas sensibles, descargas, exportaciones y permisos; probar que un fallo de bitácora revierte una operación crítica.
 - [x] 3.2 Implementar cargas a almacenamiento privado con metadatos, huella, estados pendiente y confirmado y conciliación; probar cargas interrumpidas, integridad y que solo versiones confirmadas respaldan evaluaciones.
-- [ ] 3.3 Aplicar autorización vigente y protección en tránsito y reposo para archivos; probar que una exportación solicitada con permiso válido se deniega si caduca antes de la descarga.
+- [x] 3.3 Aplicar autorización vigente y protección en tránsito y reposo para archivos; probar que una exportación solicitada con permiso válido se deniega si caduca antes de la descarga.
 - [x] 3.4 Despachar notificaciones después de confirmar transacciones e implementar reintentos idempotentes; probar que un aviso fallido no repite una aprobación ni su bitácora.
-- [ ] 3.5 Configurar persistencia de colas, política que evite expulsión de trabajos y acceso restringido a Horizon; probar que vaciar caché mantiene trabajos y datos.
+- [x] 3.5 Configurar persistencia de colas, política que evite expulsión de trabajos y acceso restringido a Horizon; probar que vaciar caché mantiene trabajos y datos.
 - [ ] 3.6 Configurar Scheduler contra ejecuciones duplicadas y documentar supervisión de colas; probar ejecución y reintento sin duplicar trabajos programados.
 
 ## 4. Inventarios, relaciones y responsables (02–04, 10, 11, 14)
@@ -97,22 +97,22 @@ Las tareas cubren la aplicación real y operable con sus 28 funciones y procesos
 
 ## 10. Debida diligencia y terceros (18)
 
-- [ ] 10.1 Implementar cuestionarios recibidos y solicitados con comparación de preguntas; probar detección de nuevas, modificadas e iguales y borrador de respuestas anteriores.
-- [ ] 10.2 Implementar biblioteca de respuestas aprobadas por ámbito y vínculos a respaldos; probar que un respaldo cambiado o vencido exige revalidación y avisa al responsable.
-- [ ] 10.3 Distribuir preguntas y plazos a áreas y señalar discrepancias comparables; probar revisión del conjunto por el oficial antes de exportar.
-- [ ] 10.4 Preparar paquetes por destinatario con filtros, copias con datos ocultos e índice por requisito; probar que los originales permanecen intactos y se incluyen solo archivos autorizados.
-- [ ] 10.5 Registrar envío confirmado por el área, destinatario, versiones y autorización; probar que generar o descargar el ZIP mantiene el envío pendiente.
-- [ ] 10.6 Implementar preparación desde entrega anterior, identificación de versiones y alertas por cambio o invalidación; probar trazabilidad de destinatarios y evidencias a actualizar.
-- [ ] 10.7 Vincular respuestas a acciones existentes o crear nuevas y conservar fechas externas separadas del plazo interno; probar alerta al oficial cuando se afecta un compromiso con tercero.
+- [x] 10.1 Implementar cuestionarios recibidos y solicitados con comparación de preguntas; probar detección de nuevas, modificadas e iguales y borrador de respuestas anteriores.
+- [x] 10.2 Implementar biblioteca de respuestas aprobadas por ámbito y vínculos a respaldos; probar que un respaldo cambiado o vencido exige revalidación y avisa al responsable.
+- [x] 10.3 Distribuir preguntas y plazos a áreas y señalar discrepancias comparables; probar revisión del conjunto por el oficial antes de exportar.
+- [x] 10.4 Preparar paquetes por destinatario con filtros, copias con datos ocultos e índice por requisito; probar que los originales permanecen intactos y se incluyen solo archivos autorizados.
+- [x] 10.5 Registrar envío confirmado por el área, destinatario, versiones y autorización; probar que generar o descargar el ZIP mantiene el envío pendiente.
+- [x] 10.6 Implementar preparación desde entrega anterior, identificación de versiones y alertas por cambio o invalidación; probar trazabilidad de destinatarios y evidencias a actualizar.
+- [x] 10.7 Vincular respuestas a acciones existentes o crear nuevas y conservar fechas externas separadas del plazo interno; probar alerta al oficial cuando se afecta un compromiso con tercero.
 
 ## 11. Intercambio Excel
 
-- [ ] 11.1 Implementar plantillas de mapeo por empresa; probar que la exportación autorizada conserva nombres y orden de columnas.
-- [ ] 11.2 Implementar coincidencias por identificador corporativo y confirmación para código local o descripción; probar agrupación sin perder vínculos.
-- [ ] 11.3 Implementar vista previa, corrección individual y masiva por filas seleccionadas, revalidación y carga parcial; probar corrección masiva, descarga de rechazos con motivo y recarga.
-- [ ] 11.4 Implementar actualización incremental con selección de cambios y conservación de ausentes; probar visualización de antes y después e idempotencia de filas procesadas.
-- [ ] 11.5 Implementar reversión auditada de importaciones; probar que protege ediciones posteriores sobre los registros cargados.
-- [ ] 11.6 Conectar importación de Benchmarks y exportaciones de los módulos aplicables; probar que mantienen las validaciones y permisos correspondientes.
+- [x] 11.1 Implementar plantillas de mapeo por empresa; probar que la exportación autorizada conserva nombres y orden de columnas.
+- [x] 11.2 Implementar coincidencias por identificador corporativo y confirmación para código local o descripción; probar agrupación sin perder vínculos.
+- [x] 11.3 Implementar vista previa, corrección individual y masiva por filas seleccionadas, revalidación y carga parcial; probar corrección masiva, descarga de rechazos con motivo y recarga.
+- [x] 11.4 Implementar actualización incremental con selección de cambios y conservación de ausentes; probar visualización de antes y después e idempotencia de filas procesadas.
+- [x] 11.5 Implementar reversión auditada de importaciones; probar que protege ediciones posteriores sobre los registros cargados.
+- [x] 11.6 Conectar importación de Benchmarks y exportaciones de los módulos aplicables; probar que mantienen las validaciones y permisos correspondientes.
 
 ## 12. Dirección e integración (28)
 

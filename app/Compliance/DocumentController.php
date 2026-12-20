@@ -45,6 +45,7 @@ final class DocumentController
         }
         VersionVault::store($user, $data['file'], $doc, $fields, function (object $version) use ($user, $data) {
             abort_unless(DocumentPolicy::manage($user, $version), 403);
+            Participants::require($data['reader_ids'] ?? [], 'reader_ids');
             foreach ($data['reader_ids'] ?? [] as $reader) {
                 $this->setReader($version->document_id, (int) $reader, true);
             }

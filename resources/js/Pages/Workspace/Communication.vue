@@ -18,12 +18,13 @@ const form=useForm({kind:props.settings.chat?'chat':'slack',body:'',slack_url:''
 function switchKind(value:boolean){
     privateView.value=value
     form.reset()
+    form.kind=props.settings.chat?'chat':'slack'
     form.clearErrors()
 }
 function send(){
     const [resource,object_id]=selected.value.split(':')
     form.transform(data=>({...data,kind:privateView.value?'private':data.kind,resource,object_id}))
-        .post(path,{preserveScroll:true,onSuccess:()=>form.reset()})
+        .post(path,{preserveScroll:true,onSuccess:()=>switchKind(privateView.value)})
 }
 </script>
 <template>

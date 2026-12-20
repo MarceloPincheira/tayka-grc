@@ -14,11 +14,14 @@ final class CommunicationController
 {
     public const TYPES = ['risks', 'findings', 'controls', 'evidence_requests', 'actions'];
 
-    private function topics(User $actor, int $company): array
+    public static function topics(User $actor, int $company, ?string $resource = null, ?int $object = null): array
     {
         $topics = [];
         foreach (self::TYPES as $type) {
-            $query = DB::table($type);
+            if ($resource !== null && $resource !== $type) {
+                continue;
+            }
+            $query = DB::table($type)->when($object !== null, fn ($q) => $q->where('id', $object));
             if ($type === 'controls') {
                 $query->whereIn('id', DB::table('control_decisions as d')->join('control_scopes as s', 's.id', 'd.scope_id')->where('s.company_id', $company)->select('control_id'));
             } else {
@@ -48,7 +51,7 @@ final class CommunicationController
         $officer = $actor->hasRole('oficial');
         abort_unless($company ? $companies->contains('id', $company) : $officer, 403);
         $settings = DB::table('channels')->where('company_id', $company)->first() ?? ['chat' => false, 'slack' => false];
-        $topics = $company ? $this->topics($actor, $company) : [];
+        $topics = $company ? self::topics($actor, $company) : [];
         $entries = DB::table('discussion_entries as e')->join('users as u', 'u.id', 'e.user_id')
             ->where('e.company_id', $company)->when(! $officer, fn ($q) => $q->where('e.kind', '!=', 'private'))
             ->orderByDesc('e.id')->get(['e.*', 'u.name as author'])
@@ -84,7 +87,7 @@ final class CommunicationController
             'slack_url' => ['exclude_unless:kind,slack', 'required', 'url:https', 'max:1500', 'regex:~^https://[a-z0-9][a-z0-9-]*\.slack\.com/archives/[a-zA-Z0-9]+/p[0-9]+(?:\?[^#\s]*)?$~D'],
             'remind_on' => 'exclude_unless:kind,slack|nullable|date_format:Y-m-d|after_or_equal:today',
         ]);
-        abort_unless(isset($this->topics($actor, $company)[$data['resource'].':'.$data['object_id']]), 403);
+        abort_unless(isset(self::topics($actor, $company, $data['resource'], (int) $data['object_id'])[$data['resource'].':'.$data['object_id']]), 403);
         DB::transaction(function () use ($data, $company, $actor) {
             $channel = DB::table('channels')->where('company_id', $company)->lockForUpdate()->first();
             $kind = $data['kind'];
@@ -102,8 +105,9 @@ final class CommunicationController
             ->orderBy('id')->chunkById(100, function ($items) {
                 foreach ($items as $entry) {
                     $actor = User::find($entry->user_id);
-                    if ($actor?->allows('view','communication',null,$entry->company_id)) {
-                        Inbox::send($actor->id,'slack.'.$entry->id,'Revisar compromiso de Slack del '.$entry->remind_on,'/comunicaciones?company='.$entry->company_id);
+                    if ($actor?->allows('view', 'communication', null, $entry->company_id)
+                        && isset(self::topics($actor, $entry->company_id, $entry->resource, $entry->object_id)[$entry->resource.':'.$entry->object_id])) {
+                        Inbox::send($actor->id, 'slack.'.$entry->id, 'Revisar compromiso de Slack del '.$entry->remind_on, '/comunicaciones?company='.$entry->company_id);
                     }
                 }
             });

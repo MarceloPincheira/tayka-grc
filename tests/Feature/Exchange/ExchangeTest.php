@@ -219,3 +219,53 @@ it('protege los cambios posteriores de vínculos y códigos de una acción duran
     $this->assertDatabaseHas('actions', ['corporate_code' => 'AC-52', 'name' => '1']);
     $this->assertDatabaseHas('exchange_changes', ['batch_id' => $id, 'outcome' => 'protected']);
 });
+
+it('omite tipos, identificadores y efectos de riesgos sin permiso incluso al reabrir una carga y descargar sus rechazos', function () {
+    $actor = User::factory()->create();
+    foreach (['exchange', 'actions', 'risks'] as $resource) {
+        DB::table('privilege_requests')->insert(['user_id' => $actor->id, 'requested_by' => $this->officer->id,
+            'resource' => $resource, 'action' => 'manage', 'reason' => 'Revisión de cartera', 'status' => 'granted',
+            'starts_at' => now(), 'company_id' => $this->company]);
+    }
+    $asset = DB::table('assets')->insertGetId(['name' => 'Red', 'company_id' => $this->company]);
+    $risk = DB::table('risks')->insertGetId(['name' => 'Riesgo interno', 'company_id' => $this->company, 'asset_id' => $asset, 'owner_id' => $actor->id, 'threat' => 'Caída', 'vulnerability' => 'Dependencia']);
+    $mapping = ['name' => 'Actividad', 'owner_id' => 'Cuenta', 'corporate_code' => 'Código', 'due_on' => 'Plazo', 'origin_type' => 'Tipo', 'origin_id' => 'Origen', 'effect' => 'Efecto'];
+    $columns = [];
+    foreach ($mapping as $field => $header) {
+        $columns[] = compact('field', 'header');
+    }
+    $this->actingAs($actor)->post("/intercambio/empresas/$this->company/plantillas", ['name' => 'Visibilidad', 'columns' => $columns])->assertSessionHasNoErrors();
+    $template = DB::table('exchange_templates')->value('id');
+    $file = exchangeFile([array_values($mapping), ['Acción A', $actor->id, 'A', '2030-01-01', 'risk', $risk, 'Información reservada'],
+        ['Acción B', $actor->id, 'B', 'fecha inválida', 'risk', $risk, 'Información reservada']]);
+    $this->post("/intercambio/plantillas/$template/cargas", compact('file'))->assertSessionHasNoErrors();
+    $id = DB::table('exchange_batches')->value('id');
+    $this->post("/intercambio/cargas/$id/aplicar", ['rows' => [2], 'revision' => actionPreview($id)['revision'], 'changes' => []])->assertSessionHasNoErrors();
+    $location = $this->get("/intercambio/empresas/$this->company/exportar/actions?template=$template")->headers->get('Location');
+    $visible = excelRows($this->get($location)->streamedContent());
+    expect($visible[1][6])->toBe('Información reservada');
+    DB::table('privilege_requests')->where('resource', 'risks')->update(['status' => 'revoked']);
+    $export = excelRows($this->get($location)->streamedContent());
+    $rejected = excelRows($this->get("/intercambio/cargas/$id/rechazos")->streamedContent());
+    foreach ([$rejected, $export] as $book) {
+        expect(array_slice($book[1], 4, 3))->toBe(['', '', '']);
+    }
+    foreach (actionPreview($id)['rows'] as $row) {
+        expect($row['fields']['effect'])->toBe('')->and($row['fields']['origin_id'])->toBe('');
+    }
+    $this->actingAs($this->officer)->get("/intercambio/cargas/$id/rechazos")->assertNotFound();
+});
+
+it('requiere la misma administración de controles que el catálogo original para consultar Benchmarks', function () {
+    $reader = User::factory()->create();
+    foreach (['control', 'exchange', 'inventory'] as $resource) {
+        DB::table('privilege_requests')->insert(['user_id' => $reader->id, 'requested_by' => $this->officer->id,
+            'resource' => $resource, 'action' => 'view', 'reason' => 'Consultar controles', 'status' => 'granted',
+            'starts_at' => now(), 'company_id' => $this->company]);
+    }
+    $this->actingAs($reader)->get("/intercambio/empresas/$this->company/exportar/benchmarks")->assertForbidden();
+    DB::table('privilege_requests')->where('resource', 'control')->update(['action' => 'manage', 'company_id' => null]);
+    $location = $this->get("/intercambio/empresas/$this->company/exportar/benchmarks")->assertRedirect()->headers->get('Location');
+    DB::table('privilege_requests')->where('resource', 'inventory')->update(['status' => 'revoked']);
+    $this->get($location)->assertForbidden();
+});

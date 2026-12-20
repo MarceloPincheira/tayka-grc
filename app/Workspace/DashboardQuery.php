@@ -19,10 +19,12 @@ final class DashboardQuery
             ->when($filters['company'] ?? null, fn ($list, $val) => $list->where('id', (int) $val))->pluck('id');
         $scope = (int) ($filters['scope'] ?? 0);
         $matrix = collect(Coverage::matrix($actor, null, $until));
-        $scopes = $matrix->pluck('cells')->flatten(1)->filter(fn ($c) => $ids->contains($c['company_id']))
-            ->mapWithKeys(fn ($c) => [$c['scope_id'] => $c['company'].' · '.$c['service']]);
+        $scopes = $matrix->pluck('cells')->flatten(1)->filter(fn ($c) => $companies->contains('id', $c['company_id']))
+            ->mapWithKeys(fn ($c) => [$c['scope_id'] => [
+                'company' => $c['company_id'], 'name' => $c['company'].' · '.$c['service'],
+            ]]);
         if ($scope) {
-            abort_unless($scopes->has($scope), 403);
+            abort_unless($scopes->has($scope) && $ids->contains($scopes[$scope]['company']), 403);
             $ids = $ids->intersect(DB::table('control_scopes')->where('id', $scope)->pluck('company_id'));
         }
         $controls = [];
@@ -60,7 +62,9 @@ final class DashboardQuery
                 }
             }
             $risks[] = ['id' => $risk->id, 'name' => $risk->name, 'score' => $assessment->score ?? null, 'scale' => $assessment->scale ?? null,
-                'date' => $assessment->assessed_on ?? null, 'pending' => $pending];
+                'date' => $assessment->assessed_on ?? null, 'pending' => $pending,
+                'critical' => $assessment && isset($filters['critical']) ? $assessment->score * 100 >= (int) $filters['critical'] * ($assessment->scale ** 2) : null,
+            ];
         }
         $risks = collect($risks)->sortByDesc(fn ($r) => $r['scale'] ? $r['score'] / ($r['scale'] ** 2) : -1)->values();
 
@@ -102,11 +106,11 @@ final class DashboardQuery
             ->orderByDesc('period')->get(['value', 'period', 'indicator_id'])->groupBy('indicator_id');
         foreach ($indicators as $indicator) {
             $indicator->history = $measurements->get($indicator->id, collect());
-            $indicator->editable = $actor->allows('manage','dashboard',null,$indicator->company_id);
+            $indicator->editable = $actor->allows('manage', 'dashboard', null, $indicator->company_id);
         }
-        $editable = Scope::companies($actor,'dashboard','manage')->pluck('id');
-        Audit::record('dashboard.read','dashboard','executive',$filters);
+        $editable = Scope::companies($actor, 'dashboard', 'manage')->pluck('id');
+        Audit::record('dashboard.read', 'dashboard', 'executive', $filters);
 
-        return compact('controls','risks','records','commitments','indicators','editable','scopes');
+        return compact('controls', 'risks', 'records', 'commitments', 'indicators', 'editable', 'scopes');
     }
 }

@@ -242,11 +242,11 @@ final class CommitteeController
             'starts_at' => 'required|date', 'ends_at' => 'required|date|after:starts_at|after:now',
             'deadline' => [Rule::requiredIf($emergency), 'nullable', 'date', 'after:now', 'before:ends_at'],
         ]);
-        $holder = User::role('oficial')->findOrFail($data['holder_id']);
-        $delegate = User::findOrFail($data['delegate_id']);
-        abort_unless($holder->enabled() && $delegate->enabled() && ! $delegate->hasAnyRole('tecnico', 'arranque') && ! RiskPolicy::external($delegate->id), 403);
-        abort_if(($actor->id === $holder->id) === $emergency, 403);
-        DB::transaction(function () use ($data, $holder, $delegate, $emergency) {
+        DB::transaction(function () use ($data, $actor, $emergency) {
+            $holder = User::role('oficial')->findOrFail($data['holder_id']);
+            $delegate = User::lockForUpdate()->findOrFail($data['delegate_id']);
+            abort_unless($holder->enabled() && $delegate->enabled() && ! $delegate->hasAnyRole('tecnico', 'arranque') && ! RiskPolicy::external($delegate->id), 403);
+            abort_if(($actor->id === $holder->id) === $emergency, 403);
             $id = DB::table('substitutions')->insertGetId([
                 'holder_id' => $holder->id, 'delegate_id' => $delegate->id, 'permissions' => json_encode($data['permissions']),
                 'starts_at' => $data['starts_at'], 'ends_at' => $data['ends_at'],
@@ -254,11 +254,11 @@ final class CommitteeController
             ]);
             if ($emergency) {
                 $details = implode(', ', $data['permissions'])." · {$data['starts_at']} – {$data['ends_at']}";
-                $topic = Committee::propose('substitution',$id,"Suplencia de {$holder->name} por {$delegate->name}",$details);
-                DB::table('substitutions')->where('id',$id)->update(['topic_id' => $topic->id]);
-                Committee::open($topic,$data,DB::table('substitutions')->find($id));
+                $topic = Committee::propose('substitution', $id, "Suplencia de {$holder->name} por {$delegate->name}", $details);
+                DB::table('substitutions')->where('id', $id)->update(['topic_id' => $topic->id]);
+                Committee::open($topic, $data, DB::table('substitutions')->find($id));
             }
-            Audit::record('suplencia.registrada','substitutions',$id,$data);
+            Audit::record('suplencia.registrada', 'substitutions', $id, $data);
         });
 
         return back();

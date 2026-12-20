@@ -18,9 +18,16 @@ final class Participants
                 ->whereNull('ar.revoked_at')->where('a.ends_on', '>=', today()->toDateString())->select('ar.user_id'));
     }
 
-    public static function require(int $id, string $field = 'owner_id'): void
+    /** @param int|array<int|string, int|string> $ids */
+    public static function require(int|array $ids, string $field = 'owner_id'): void
     {
-        if (! self::eligible()->whereKey($id)->exists()) {
+        $accounts = (array) $ids;
+        if (! $accounts) {
+            return;
+        }
+        // Comparte el bloqueo de certificación y vuelve a consultar permisos después de adquirirlo.
+        User::whereIn('id', $accounts)->orderBy('id')->lockForUpdate()->get(['id']);
+        if (self::eligible()->whereIn('id', $accounts)->count() !== count($accounts)) {
             throw ValidationException::withMessages([$field => 'Selecciona una cuenta interna habilitada.']);
         }
     }

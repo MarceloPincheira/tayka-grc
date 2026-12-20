@@ -63,6 +63,9 @@ it('integra cobertura, expiración por filial, respaldo histórico, tratamiento 
     $this->get('/')->assertInertia(fn (Page $page) => $page->component('Workspace/Home')
         ->where('controls.0.coverage', 100)->where('controls.0.verified', true)->has('controls.0.cells', 2)
         ->where('risks.0.score', 15)->where('risks.0.pending', false)->where('records.actions.0.name', 'Limitar permisos'));
+    $this->get('/?critical=60')->assertInertia(fn (Page $page) => $page->where('risks.0.critical', true));
+    $this->get('/?critical=61')->assertInertia(fn (Page $page) => $page->where('risks.0.critical', false));
+    $this->get('/?critical=101')->assertInvalid('critical');
     $this->travelTo('2026-06-03 10:00');
     $this->get('/')->assertInertia(fn (Page $page) => $page->where('controls.0.coverage', 100)
         ->where('controls.0.verified', false)->where('controls.0.cells.0.verified', true)->where('controls.0.cells.1.verified', false)

@@ -120,9 +120,17 @@ final class PackageArchive
     public function authorized(User $actor, object $package): Questionnaire
     {
         $item = Questionnaire::findOrFail($package->questionnaire_id);
-        abort_unless($item->accessible($actor) && ($actor->hasRole('oficial') || $package->sender_id === $actor->id), 403);
-        $fields = json_decode(DB::table('diligence_profiles')->where('id', $package->profile_id)->value('fields'), true);
-        $answers = Answer::whereIn('id', json_decode($package->answer_ids, true))->get();
+        abort_unless($item->accessible($actor) && ($actor->hasRole('oficial') ||
+            ($package->sender_id === $actor->id && $item->accessible($actor, 'update'))), 403);
+        $profile = DB::table('diligence_profiles')->where(['id' => $package->profile_id, 'company_id' => $item->company_id,
+            'recipient' => $item->recipient])->first();
+        abort_unless($profile && $package->recipient === $item->recipient && $item->reviewed_at !== null, 403);
+        $fields = json_decode($profile->fields, true);
+        $ids = json_decode($package->answer_ids, true);
+        $answers = Answer::where('questionnaire_id', $item->id)->whereIn('id', $ids)->get();
+        // Una respuesta también puede quedar obsoleta aunque el perfil excluya sus archivos.
+        abort_unless($answers->isNotEmpty() && $answers->count() === count($ids)
+            && Backing::expired($answers->pluck('versions')->flatten()->unique()->values()->all()) === [], 403);
         $controls = in_array('controls', $fields, true) ? $answers->pluck('controls')->flatten()->unique()->all() : [];
         foreach (json_decode($package->versions, true) as $version) {
             $file = Backing::current($version);
@@ -136,8 +144,8 @@ final class PackageArchive
     public function bytes(object $package): string
     {
         $body = Storage::disk('private')->get($package->object_key);
-        $bytes = $body ? base64_decode(Crypt::decryptString($body),true) : false;
-        abort_unless($bytes !== false && hash_equals($package->sha256,hash('sha256',$bytes)),409);
+        $bytes = $body ? base64_decode(Crypt::decryptString($body), true) : false;
+        abort_unless($bytes !== false && hash_equals($package->sha256, hash('sha256', $bytes)), 409);
 
         return $bytes;
     }

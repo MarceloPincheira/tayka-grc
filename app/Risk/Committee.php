@@ -113,8 +113,8 @@ final class Committee
 
     public static function informOfficers(string $key, string $message, string $url): void
     {
-        foreach (User::role('oficial')->where('active', true)->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at','>',now()))->pluck('id') as $id) {
-            Inbox::send($id,$key,$message,$url);
+        foreach (User::role('oficial')->where('active', true)->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))->pluck('id') as $id) {
+            Inbox::send($id, $key, $message, $url);
         }
     }
 }
