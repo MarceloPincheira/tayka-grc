@@ -77,15 +77,22 @@ export type EvidenceItem = Period & {
     due_on:string; original_due_on:string; late:boolean; can_submit:boolean; can_follow:boolean; can_review:boolean; versions:DocumentVersion[]
     events:{id:number; note:string; kind:keyof typeof eventNames; can_decide:boolean; date:string|null; created_at:string; approved:boolean|null; comment:string|null}[]
 }
+export type RequestScope = Period & {id:number; label:string; company_id:number; control_id:number; scope_id:number}
 export type Evidence = {
     schedules:EvidenceSchedule[]; staffed:Record<number,number[]>
     manage:boolean; officer:boolean; companies:Name[]; users:Name[]; people:Name[]; areas:Name[]; positions:Name[]; roles:string[]
     rules:{company_id:number; extension_role:string; segregation:boolean}[]; scopes:Scope[]; today:string
-    items:EvidenceItem[]; decisions:{id:number; label:string; company_id:number}[]; versions:DocumentVersion[]
+    items:EvidenceItem[]; decisions:RequestScope[]; versions:DocumentVersion[]
     readers:Record<number,{user_id:number; granted_at:string}[]>
     readings:(Attachment & {kind:keyof typeof documentKinds; valid_from:string; valid_until:string; due_on:string|null; read_on:string|null})[]
     pending:Record<number,(Name & {due_on:string})[]>
     history:Record<number,{id:number; person:string|null; reader:string|null; read_on:string; proof:string|null}[]>
+}
+export function sharedPeriod(scopes: Period[]) {
+    if (!scopes.length) return
+    const start = scopes.reduce((day, s) => day > s.period_from ? day : s.period_from, scopes[0].period_from)
+    const end = scopes.reduce((day, s) => day < s.period_until ? day : s.period_until, scopes[0].period_until)
+    return { start, end, overlaps: start <= end }
 }
 export const nameFor = (options:Name[],id:number) => options.find(item=>item.id===id)?.name ?? '#'+id
 export const matches = (label:string,search:string) => {

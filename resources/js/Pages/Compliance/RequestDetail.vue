@@ -1,16 +1,23 @@
 <script setup lang="ts">
-import {computed,ref} from 'vue'
+import {computed,nextTick,ref,watch} from 'vue'
+import {Link} from '@inertiajs/vue3'
 import {Download} from 'lucide-vue-next'
-import {eventNames,stateNames,type Evidence,type EvidenceItem} from './types'
+import {eventNames,stateNames,type Evidence,type EvidenceItem,type RequestScope} from './types'
 import WorkDialog from './WorkDialog.vue'
 import UploadField from './UploadField.vue'
 import PostForm from './PostForm.vue'
 import TStatus from '../../Design/TStatus.vue'
 import PositionField from '../../Design/PositionField.vue'
-const props=defineProps<{item:EvidenceItem} & Pick<Evidence,'today'|'positions'|'staffed'>>()
+const props=defineProps<{item:EvidenceItem; decision?:RequestScope} & Pick<Evidence,'today'|'positions'|'staffed'>>()
 defineEmits<{close:[]}>()
 const current=computed(()=>props.item.versions[0])
 const verdict=ref('')
+const heading=ref<HTMLElement>()
+watch(()=>props.item.status,async()=>{
+    verdict.value=''
+    await nextTick()
+    heading.value?.focus()
+})
 const pendingExtension=computed(()=>props.item.events.some(event=>event.kind==='extension' && event.approved===null))
 const nextDate=computed(()=>{
     const date=new Date(props.item.due_on+'T00:00:00Z')
@@ -18,16 +25,27 @@ const nextDate=computed(()=>{
     return date.toISOString().slice(0,10)
 })
 const follow=ref(props.item.can_submit?'promise':'follow')
+const proposedDate=ref('')
+const note=ref('')
+function followed() {
+    follow.value=props.item.can_submit?'promise':'follow'
+    proposedDate.value=''
+    note.value=''
+}
 const request=computed(()=>'/evidencias/solicitudes/'+props.item.id)
 </script>
 <template>
     <WorkDialog :title="item.title+' · '+item.code" @close="$emit('close')">
-        <article class="grid gap-5">
+        <article :key="item.status" class="grid gap-4">
             <div>
-                <h3>{{item.company}} · {{item.service}} · {{item.owner}}</h3>
+                <h3 ref="heading" tabindex="-1">{{item.company}} · {{item.service}} · {{item.owner}}</h3>
                 <p class="ds-description">Período del {{item.period_from}} al {{item.period_until}}</p>
                 <p class="ds-description">Plazo original {{item.original_due_on}} · Plazo vigente {{item.due_on}}</p>
-                <TStatus class="mt-2" :tone="item.late?'danger':item.status==='approved'?'success':'info'">{{stateNames[item.status]}}{{item.late?' · Atrasada':''}}</TStatus>
+                <TStatus role="status" class="mt-2" :tone="item.late?'danger':item.status==='approved'?'success':item.status==='review'?'info':'warning'">{{stateNames[item.status]}}{{item.late?' · Atrasada':''}}</TStatus>
+            </div>
+            <div v-if="item.status==='approved' && decision && decision.period_from<=today && today<=decision.period_until" class="grid gap-2 rounded-lg bg-soft p-3">
+                <p>La evidencia aprobada queda vinculada al control. Consulta su implementación y verifica si el respaldo cubre todo el período.</p>
+                <Link :href="'/controles?tab=aplicabilidad&control_id='+decision.control_id+'&scope_id='+decision.scope_id">Ver control en Aplicabilidad</Link>
             </div>
             <details v-if="item.can_assign" name="request-task" class="rounded-lg border border-line p-4">
                 <summary>Asignar cargo responsable</summary>
@@ -65,7 +83,7 @@ const request=computed(()=>'/evidencias/solicitudes/'+props.item.id)
                             <option value="0">Observar</option>
                         </select>
                     </label>
-                    <label class="col-span-full">Comentario de revisión{{verdict==='0'?' (obligatorio)':''}}
+                    <label>Comentario de revisión{{verdict==='0'?' (obligatorio)':''}}
                         <textarea name="comment" maxlength="4000" :required="verdict==='0'" placeholder="Si observas la evidencia, indica qué debe corregir el responsable."/>
                     </label>
                 </PostForm>
@@ -74,13 +92,13 @@ const request=computed(()=>'/evidencias/solicitudes/'+props.item.id)
             <details v-if="item.status!=='approved' && (item.can_submit || item.can_follow)" name="request-task" class="border-t border-line pt-4">
                 <summary>{{item.can_submit?'Registrar seguimiento o solicitar una prórroga':'Registrar seguimiento'}}</summary>
                 <p v-if="pendingExtension && item.can_submit" class="mb-3 text-muted">Ya hay una solicitud de prórroga sin resolver.</p>
-                <PostForm :action="request+'/seguimiento'" submit="Guardar seguimiento" @saved="follow=item.can_submit?'promise':'follow'">
+                <PostForm :action="request+'/seguimiento'" submit="Guardar seguimiento" @saved="followed">
                     <label>Gestión<select v-model="follow" name="kind">
                         <template v-if="item.can_submit"><option value="promise">Compromiso de entrega</option><option value="extension" :disabled="pendingExtension">Solicitud de prórroga</option></template>
                         <template v-if="item.can_follow"><option value="follow">Gestión del oficial</option><option value="escalate">Escalamiento manual</option></template>
                     </select></label>
-                    <label v-if="['promise','extension'].includes(follow)">Fecha propuesta<input type="date" name="date" required :min="nextDate"></label>
-                    <label class="col-span-full">Motivo o detalle<textarea name="note" required maxlength="4000"/></label>
+                    <label v-if="['promise','extension'].includes(follow)">Fecha propuesta<input v-model="proposedDate" type="date" name="date" required :min="nextDate"></label>
+                    <label class="col-span-full">Motivo o detalle<textarea v-model="note" name="note" required maxlength="4000"/></label>
                     <p class="col-span-full text-muted">Solo una prórroga aprobada modifica el plazo. La decisión de escalar se registra sin notificar automáticamente a la jefatura.</p>
                 </PostForm>
             </details>

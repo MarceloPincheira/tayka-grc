@@ -23,6 +23,8 @@ final class EvidenceController
         $decisions = Coverage::decisions()->where('applicable', true)->get()
             ->filter(fn ($cell) => EvidencePolicy::request($user, $cell))
             ->map(fn ($cell) => ['id' => $cell->id, 'company_id' => $cell->company_id,
+                'control_id' => $cell->control_id, 'scope_id' => $cell->scope_id,
+                'period_from' => $cell->period_from, 'period_until' => $cell->period_until,
                 'label' => "$cell->company · $cell->service · $cell->code · $cell->period_from / $cell->period_until"])->values();
         $items = DB::table('evidence_requests as r')->join('control_decisions as d', 'd.id', 'r.decision_id')
             ->join('control_scopes as s', 's.id', 'd.scope_id')->join('controls as c', 'c.id', 'd.control_id')
