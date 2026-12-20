@@ -29,7 +29,8 @@ test('rechaza credenciales incorrectas sin abrir el panel', async ({ page }) => 
 test('crea una cuenta, confirma TOTP y accede con un código de recuperación', async ({ page }) => {
     const person = 'Ana ' + randomUUID().slice(0, 8)
     const email = randomUUID() + '@tayka.invalid'
-    const password = randomUUID()
+    const initialPassword = randomUUID()
+    const personalPassword = randomUUID()
     await loginOfficer(page)
     await page.goto('/organizacion')
     const create = page.getByRole('button', { name: 'Crear ficha' })
@@ -40,10 +41,10 @@ test('crea una cuenta, confirma TOTP y accede con un código de recuperación', 
     await page.getByLabel('Buscar por nombre').fill(person)
     await page.getByRole('button', { name: 'Crear cuenta' }).click()
     await page.getByLabel('Correo de acceso').fill(email)
-    await page.locator('input[type=password]').fill(password)
+    await page.locator('input[type=password]').fill(initialPassword)
     await page.getByRole('button', { name: 'Guardar cuenta' }).click()
     await expect(page.getByText('TOTP pendiente')).toBeVisible()
-    async function relogin() {
+    async function relogin(password: string) {
         const menu = page.getByRole('button', { name: 'Abrir menú' })
         if (await menu.isVisible()) await menu.click()
         await page.getByRole('button', { name: 'Cerrar sesión' }).click()
@@ -51,8 +52,10 @@ test('crea una cuenta, confirma TOTP y accede con un código de recuperación', 
         await page.locator('input[type=password]').fill(password)
         await page.getByRole('button', { name: 'Continuar' }).click()
     }
-    await relogin()
+    await relogin(initialPassword)
     await page.getByRole('button', { name: 'Mostrar código QR' }).click()
+    await page.getByLabel('Nueva contraseña personal').fill(personalPassword)
+    await page.getByLabel('Repetir contraseña').fill(personalPassword)
     await page.getByText('Introducir la clave manualmente').click()
     await page.getByLabel('Código de verificación').fill(currentOtp(await page.locator('code').innerText()))
     await page.getByRole('button', { name: 'Confirmar código' }).click()
@@ -60,7 +63,7 @@ test('crea una cuenta, confirma TOTP y accede con un código de recuperación', 
     const recovery = await page.getByRole('listitem').first().innerText()
     await page.getByRole('button', { name: 'Ya los guardé. Continuar' }).click()
     await expect(page).toHaveURL('/')
-    await relogin()
+    await relogin(personalPassword)
     await page.getByRole('button', { name: 'Usar un código de recuperación' }).click()
     await page.getByLabel('Código de recuperación').fill(recovery)
     await page.getByRole('button', { name: 'Verificar e ingresar' }).click()

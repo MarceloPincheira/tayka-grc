@@ -7,6 +7,7 @@ use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -61,7 +62,7 @@ final class OrganizationController
         $request->merge(['email' => strtolower(trim((string) $request->string('email')))]);
         $fields = $request->validate([
             'email' => 'required|email|max:255|unique:users',
-            'password' => ['required', 'string', 'min:14', 'max:72', 'regex:/^.{14,72}$/s'],
+            'password' => Account::PASSWORD_RULES,
         ]);
 
         return $this->save(function () use ($fields, $person) {
@@ -69,9 +70,12 @@ final class OrganizationController
             if (User::where('person_id', $person)->exists()) {
                 throw ValidationException::withMessages(['email' => 'Esta ficha ya tiene una cuenta.']);
             }
-            $user = User::create($fields + ['person_id' => $person, 'name' => $profile->name]);
+            $user = User::create([
+                'email' => $fields['email'], 'password' => Hash::make($fields['password']),
+                'person_id' => $person, 'name' => $profile->name,
+            ]);
             Audit::record('account.created', 'user', $user->id, ['person_id' => $person]);
-        }, 'Cuenta creada sin roles. El segundo factor se configura al entrar.');
+        }, 'Cuenta creada sin roles. Al entrar deberá elegir su contraseña personal y configurar el segundo factor.');
     }
 
     public function transfer(Request $request, int $person): RedirectResponse
@@ -100,7 +104,7 @@ final class OrganizationController
             abort_unless($this->policy->canReset($actor, $target), 403);
             Account::invalidate($target);
             Audit::record('mfa.reset', 'user', $user, ['reason' => $reason]);
-        }, 'Sesiones cerradas. En el próximo ingreso deberá configurar el segundo factor.');
+        }, 'Sesiones cerradas. En el próximo ingreso deberá cambiar su contraseña y configurar el segundo factor.');
     }
 
     public function review(Request $request, int $user): RedirectResponse
@@ -203,6 +207,6 @@ final class OrganizationController
     {
         DB::transaction($action);
 
-        return back()->with('success',$message);
+        return back()->with('success', $message);
     }
 }

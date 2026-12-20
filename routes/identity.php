@@ -21,7 +21,7 @@ Route::middleware('guest')->group(function () {
 Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->middleware('auth')->name('logout');
 
 Route::middleware(['auth', EnsureAccess::class.':enroll'])->group(function () {
-    Route::inertia('/mfa', 'Identity/Mfa');
+    Route::get('/mfa', [MfaController::class, 'show']);
     Route::post('/mfa/activar', [MfaController::class, 'enroll'])->middleware('throttle:identity-factor');
     Route::post('/mfa/confirmar', [MfaController::class, 'confirm'])->middleware('throttle:identity-factor');
 });

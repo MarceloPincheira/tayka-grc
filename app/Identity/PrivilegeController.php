@@ -62,6 +62,6 @@ final class PrivilegeController
             throw $exception;
         }
 
-        return back()->with('success','Decisión registrada.');
+        return back()->with('success', 'Decisión registrada.');
     }
 }

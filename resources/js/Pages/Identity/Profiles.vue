@@ -87,7 +87,7 @@ function apply() {
             <form v-if="action === 'cuenta'" class="grid gap-4" @submit.prevent="account.post(url + '/cuenta', { onSuccess: complete, onFinish: () => account.reset('password') })">
                 <TField v-model="account.email" type="email" label="Correo de acceso" required autocomplete="off" :error="account.errors.email" />
                 <TField v-model="account.password" type="password" label="Contraseña inicial" required minlength="14" maxlength="72"
-                    hint="Usa al menos 14 caracteres. Entrégala a la persona por un canal seguro." autocomplete="new-password" :error="account.errors.password" />
+                    hint="Usa al menos 14 caracteres y un máximo de 72 bytes. Entrégala por un canal seguro. La persona deberá cambiarla al entrar." autocomplete="new-password" :error="account.errors.password" />
                 <div class="flex flex-wrap gap-3">
                     <TButton type="submit" :loading="account.processing">Guardar cuenta</TButton>
                     <TButton variant="secondary" @click="complete">Cancelar</TButton>
@@ -103,7 +103,7 @@ function apply() {
             </form>
             <form v-else-if="action" class="grid gap-4" @submit.prevent="apply">
                 <p class="rounded-lg bg-warning-soft p-3 text-warning">
-                    {{ action === 'baja' ? 'La baja se aplica a todo el grupo. Cerrará las sesiones y revocará todos los permisos y suplencias.' : 'Se cerrarán las sesiones y quedarán invalidados el segundo factor y los códigos de recuperación anteriores.' }}
+                    {{ action === 'baja' ? 'La baja se aplica a todo el grupo. Cerrará las sesiones y revocará todos los permisos y suplencias.' : 'Se cerrarán las sesiones y se invalidarán el segundo factor y los códigos de recuperación. Al entrar con su contraseña actual, la persona deberá cambiarla y volver a configurar TOTP.' }}
                 </p>
                 <TField v-model="decision.reason" label="Motivo" required minlength="5" maxlength="1000" :error="decision.errors.reason" />
                 <div class="flex flex-wrap gap-3">

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\User;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
@@ -23,10 +24,16 @@ final class DeliverNotice implements ShouldQueue
             if (! $item) {
                 return;
             }
-            DB::table('inbox_messages')->insertOrIgnore([
-                'user_id' => $item->user_id, 'key' => $item->key, 'message' => $item->message,
-                'url' => $item->url, 'created_at' => $item->created_at,
-            ]);
+            $recipient = User::findOrFail($item->user_id);
+            if (NoticeVisibility::filter($recipient, collect([$item->key]))->isNotEmpty()) {
+                DB::table('inbox_messages')->insertOrIgnore([
+                    'user_id' => $item->user_id, 'key' => $item->key, 'message' => $item->message,
+                    'url' => $item->url, 'created_at' => $item->created_at,
+                ]);
+            } else {
+                // El aviso caducado se consume una vez, sin reintentar tras una futura concesión.
+                Audit::record('notice.delivery.denied', 'notice_outbox', $item->id);
+            }
             DB::table('notice_outbox')->where('id', $item->id)->update(['delivered_at' => now()]);
         });
     }
