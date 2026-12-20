@@ -23,7 +23,10 @@ services:
     <<: *php
     command: php artisan schedule:work
   postgres:
-    image: postgres:17-alpine
+    build:
+      context: .
+      dockerfile: docker/postgres.Dockerfile
+    image: tayka-grc-postgres
     environment:
       POSTGRES_DB: tayka
       POSTGRES_USER: tayka
@@ -37,7 +40,7 @@ services:
       timeout: 4s
       retries: 20
   cache:
-    image: redis:7.4-alpine
+    image: tayka-grc-redis
     command: redis-server --save "" --appendonly no --maxmemory 128mb --maxmemory-policy allkeys-lru
     healthcheck: &redischeck
       test: ["CMD", "redis-cli", "ping"]
@@ -45,27 +48,30 @@ services:
       timeout: 4s
       retries: 20
   queue:
-    image: redis:7.4-alpine
+    build:
+      context: .
+      dockerfile: docker/redis.Dockerfile
+    image: tayka-grc-redis
     command: redis-server --appendonly yes --maxmemory-policy noeviction
     volumes:
       - jobs:/data
     healthcheck: *redischeck
   node:
-    image: node:24-bookworm-slim
+    image: node:24-trixie-slim
     working_dir: /app
     volumes:
       - .:/app
     profiles: ["tools"]
   test-postgres:
     profiles: ["tools"]
-    image: postgres:17-alpine
+    image: tayka-grc-postgres
     networks: [testing]
     environment:
       POSTGRES_DB: tayka_test_browser
       POSTGRES_USER: tayka
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Genera el archivo .env primero}
     tmpfs:
-      - /var/lib/postgresql/data
+      - /var/lib/postgresql/data:uid=70,gid=70,mode=0700
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "tayka", "-d", "tayka_test_browser"]
       interval: 2s

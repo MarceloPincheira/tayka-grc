@@ -1,0 +1,7 @@
+# Solo datos sintéticos de las pruebas de identidad y la ruta ficticia de un objeto.
+514477bc4f71380e03213bc2b9ace30afbc3a1c536a9d9105bf6c7d5caa84221:tests/Feature/Identity/AuthenticationTest.php:generic-api-key:130
+afe0f978c1a8b92addbfe74774aef859f60bb5d58c7077e969fd6b0248ab25f8:tests/Feature/Identity/AuthenticationTest.php:generic-api-key:42
+afe0f978c1a8b92addbfe74774aef859f60bb5d58c7077e969fd6b0248ab25f8:tests/Feature/Identity/BootstrapRecoveryTest.php:generic-api-key:56
+afe0f978c1a8b92addbfe74774aef859f60bb5d58c7077e969fd6b0248ab25f8:tests/Feature/Identity/BootstrapRecoveryTest.php:generic-api-key:91
+afe0f978c1a8b92addbfe74774aef859f60bb5d58c7077e969fd6b0248ab25f8:tests/Feature/NoticeVisibilityTest.php:generic-api-key:24
+e1c092db499f336443b81570a3228eb5a38dfa3eb5d09ad089ffece65e795462:tests/Feature/Identity/AuthenticationTest.php:generic-api-key:88

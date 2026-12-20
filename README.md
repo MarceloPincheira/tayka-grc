@@ -1,6 +1,6 @@
 # Tayka GRC
 
-Aplicación de gobierno, riesgo y cumplimiento para una organización con una o varias empresas. **En desarrollo.** La base técnica y el [sistema de diseño](docs/sistema-diseno.md) están en revisión. Los módulos de negocio siguen pendientes. El proyecto conserva las 28 funciones del [alcance funcional](GRC-alcance-funcional.md) y la [arquitectura acordada](Tayka-GRC-arquitectura.md).
+Aplicación de gobierno, riesgo y cumplimiento para una organización con una o varias empresas. El entorno local permite trabajar con identidad y segundo factor, organización, inventarios, cumplimiento, evidencias, riesgos, auditorías, comité, terceros, Excel, comunicaciones y panel ejecutivo. La [trazabilidad](openspec/changes/desarrollo-completo-tayka-grc/trazabilidad.md) vincula cada función con su prueba. La instalación de producción sigue pendiente de las decisiones de [operación](docs/operacion.md). El proyecto conserva las 28 funciones del [alcance funcional](GRC-alcance-funcional.md) y la [arquitectura acordada](Tayka-GRC-arquitectura.md).
 
 ## Primer arranque local
 
@@ -9,17 +9,31 @@ Necesitas Git, Docker con Compose, una terminal POSIX y OpenSSL. Desde la raíz 
 ```sh
 sh bin/init-env
 git config --local core.hooksPath .githooks
-docker compose build web
+docker compose build web postgres queue
 docker compose run --rm --no-deps web composer install
 docker compose run --rm node npm ci
 docker compose run --rm node npm run build
 docker compose run --rm web php artisan migrate
-docker compose up -d
+docker compose up -d --wait web horizon scheduler
 ```
 
 `bin/init-env` crea `.env` con una clave de aplicación y una contraseña de PostgreSQL si el archivo todavía no existe. Conserva el archivo en local. El hook [pre-commit](.githooks/pre-commit) ejecuta Larastan en el contenedor `web` sobre los archivos preparados para cada commit.
 
-Abre la [guía interactiva](http://localhost:8080/diseno). Usa datos ficticios. La ruta está habilitada en desarrollo local y pruebas, y queda fuera de producción. Para ver cambios de Vue o CSS, repite `docker compose run --rm node npm run build` y recarga la página.
+### Primer acceso al GRC
+
+En una instalación vacía, ejecuta una sola vez el siguiente comando con el correo de quien realiza el arranque. La contraseña se introduce de forma oculta y admite de 14 a 72 bytes.
+
+```sh
+docker compose exec web php artisan tayka:bootstrap tu-correo@tu-organizacion.cl
+```
+
+1. Abre [Iniciar sesión](http://localhost:8080/login). Vincula un autenticador TOTP, confirma el código antes de que expire la inscripción y guarda los códigos de recuperación en un lugar seguro. Cada código sirve una vez.
+2. En **Organización**, registra la ficha del primer oficial y habilita su cuenta con un correo propio, distinto del correo de arranque.
+3. En **Accesos**, solicita asignar el rol de oficial de seguridad a esa cuenta. Aprueba y confirma la decisión. Esta excepción inicial permite comenzar antes de constituir el comité.
+4. En **Organización**, finaliza el arranque. La cuenta inicial se desactiva. El oficial inicia sesión, elige una contraseña personal diferente de la temporal y confirma su propio segundo factor.
+5. Registra las empresas y administra los tres catálogos de áreas, cargos y funciones. Asigna cada responsabilidad a una empresa con vigencia explícita. Las asignaciones heredadas sin empresa requieren revisión. El sistema conserva la historia sin deducir una filial.
+
+Consulta la [guía de riesgos, comité y terceros](docs/riesgos-y-diligencia.md) y la [guía de intercambio Excel](docs/intercambio.md). El [sistema de diseño](docs/sistema-diseno.md) se puede consultar en la [guía interactiva](http://localhost:8080/diseno). La ruta está habilitada en desarrollo local y pruebas, y queda fuera de producción. Para ver cambios de Vue o CSS, repite `docker compose run --rm node npm run build` y recarga la página.
 
 ## Comprobaciones locales
 
@@ -30,17 +44,19 @@ docker compose exec web vendor/bin/pint --test
 docker compose exec web composer test
 docker compose run --rm node npm run check
 docker compose run --rm node npm test
-docker compose run --rm browser npm run e2e
+docker compose up -d --wait --force-recreate test-web
+docker compose run --rm browser npm run e2e -- --workers=3
+sh bin/verify-recovery
 ```
 
 Consulta el alcance y los pendientes de OWASP Top 10, MITRE ATT&CK y CIS Controls en la [matriz de validación de seguridad](openspec/changes/desarrollo-completo-tayka-grc/seguridad-validacion.md).
 
 ## Integración continua
 
-Tras el arranque, `sh bin/verify` usa el mismo hook Larastan que Git y ejecuta Pint, Pest, TypeScript, Vitest, Vite y Playwright. Preparar los cambios con Git antes de probar el hook. En GitHub Actions, [.github/workflows/calidad.yml](.github/workflows/calidad.yml) añade el análisis del historial con Gitleaks y la revisión de dependencias. Dependabot revisa Composer, npm, Docker y GitHub Actions cada semana. Se puede verificar localmente con estos comandos.
+Tras el arranque, `sh bin/verify` usa el mismo hook Larastan que Git y ejecuta Pint, Pest, TypeScript, Vitest, Vite, Playwright y la prueba de recuperación aislada. Preparar los cambios con Git antes de probar el hook. En GitHub Actions, [.github/workflows/calidad.yml](.github/workflows/calidad.yml) añade el análisis del historial con Gitleaks y la revisión de dependencias. Dependabot revisa Composer, npm, Docker y GitHub Actions cada semana. Se puede verificar localmente con estos comandos.
 
 ```sh
-docker run --rm --network none -v "$PWD:/src:ro" zricethezav/gitleaks:v8.24.3 git --redact --no-banner /src
+docker run --rm --network none -v "$PWD:/src:ro" zricethezav/gitleaks:v8.24.3 git --redact --no-banner --gitleaks-ignore-path /src/.gitleaksignore /src
 docker compose run --rm --no-deps -T web composer audit --locked
 docker compose run --rm -T node npm audit --audit-level=high
 ```

@@ -35,6 +35,14 @@ final class RiskQuery
         return $current;
     }
 
+    /** La comparación del comité requiere las puntuaciones y fechas, sin referencias documentales. */
+    public static function committeeSummary(array $snapshot): array
+    {
+        unset($snapshot['inherent']['support'], $snapshot['residual']['support']);
+
+        return $snapshot;
+    }
+
     private function linkedActions(User $user, string $type, int $id): Collection
     {
         return DB::table('actions as a')->join('action_origins as o', 'o.action_id', 'a.id')
@@ -52,7 +60,7 @@ final class RiskQuery
                 }
             })->get(['id', 'title', 'resolved_at', 'status', 'snapshot'])
             ->each(function ($row) {
-                $row->snapshot = json_decode($row->snapshot ?? 'null', true);
+                $row->snapshot = $row->snapshot ? self::committeeSummary(json_decode($row->snapshot, true)) : null;
             });
     }
 
@@ -77,6 +85,18 @@ final class RiskQuery
                 });
             $row->projected = $row->history->firstWhere('kind', 'simulacion');
             $row->asset = $user->allows('view', 'inventory', $row->asset_id, $row->company_id) ? DB::table('assets')->where('id', $row->asset_id)->value('name') : null;
+            if (! $row->asset) {
+                unset($row->asset_id);
+            }
+            $visible = [];
+            foreach ($row->history as $entry) {
+                foreach (array_keys($entry->support) as $control) {
+                    $visible[$control] ??= $user->allows('view', 'control', $control, $row->company_id);
+                    if (! $visible[$control]) {
+                        unset($entry->support[$control]);
+                    }
+                }
+            }
             $row->controls = DB::table('risk_controls')->join('controls', 'controls.id', 'risk_controls.control_id')
                 ->where('risk_id', $id)->get(['controls.id', 'controls.name'])->filter(fn ($control) => $user->allows('view', 'control', $control->id, $row->company_id))->values();
             $row->decisions = DB::table('risk_decisions')->where('risk_id', $id)->orderByDesc('id')->get()->each(function ($item) {
@@ -87,7 +107,8 @@ final class RiskQuery
             $row->topics = $this->topics('risk', $id);
             $row->actions = $this->linkedActions($user, 'risk', $id);
 
-            return (array) $row + self::snapshot($id);
+            // Los identificadores de respaldo se reponen desde el historial ya autorizado.
+            return (array) $row + self::committeeSummary(self::snapshot($id));
         }
         if ($resource === 'audits') {
             // La autorización individual de certificación cubre el expediente y los hallazgos.
@@ -110,13 +131,17 @@ final class RiskQuery
         }
         if ($resource === 'incidents') {
             $row->service = $user->allows('view', 'inventory', $row->service_id, $row->company_id) ? DB::table('services')->where('id', $row->service_id)->value('name') : null;
+            if (! $row->service) {
+                unset($row->service_id);
+            }
             $row->contacts = json_decode($row->contacts ?? 'null', true);
             $row->actions = $this->linkedActions($user, 'incident', $id);
             $row->risks = DB::table('risks')->join('incident_risks', 'incident_risks.risk_id', 'risks.id')->where('incident_id', $id)
                 ->get(['risks.id', 'risks.name', 'risks.company_id'])->filter(fn ($risk) => $this->policy->view($user, 'risks', $risk))->values();
         }
         if ($resource === 'actions') {
-            $row->commitments = DB::table('action_commitments')->where('action_id', $id)->get();
+            $row->commitments = $user->allows('view', 'diligence', null, $row->company_id)
+                ? DB::table('action_commitments')->where('action_id', $id)->get(['id', 'recipient', 'due_on']) : [];
             $row->origins = DB::table('action_origins')->where('action_id', $id)->get()->map(function ($link) use ($user, $row) {
                 if ($link->origin_type === 'answer') {
                     $answer = DB::table('diligence_answers')->where('id', $link->origin_id)->first();
@@ -198,6 +223,25 @@ final class RiskQuery
         $files = DocumentPolicy::versions()->whereIn('v.id', $ids)->get()
             ->filter(fn ($file) => DocumentPolicy::download($user, $file))
             ->mapWithKeys(fn ($file) => [$file->id => $file->title.' · v'.$file->number]);
+        $permitted = fn (array $versions) => array_values(array_filter($versions, fn ($id) => $files->has($id)));
+        $rows = $rows->map(function (array $record) use ($permitted) {
+            if (isset($record['versions'])) {
+                $record['versions'] = $permitted($record['versions']);
+            }
+            foreach ($record['findings'] ?? [] as $finding) {
+                $finding->versions = $permitted($finding->versions);
+            }
+            foreach ($record['history'] ?? [] as $entry) {
+                $entry->support = array_map($permitted, $entry->support);
+                foreach (['inherent', 'residual'] as $kind) {
+                    if (($record[$kind]['id'] ?? null) === $entry->id) {
+                        $record[$kind]['support'] = $entry->support;
+                    }
+                }
+            }
+
+            return $record;
+        });
 
         return ['resource' => $resource, 'records' => $rows, 'companies' => $companies, 'options' => $options, 'officer' => $user->hasRole('oficial'), 'files' => $files];
     }

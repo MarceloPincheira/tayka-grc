@@ -28,5 +28,5 @@ Route::controller(RiskController::class)->group(function () {
     Route::post('auditorias/{id}/hallazgos', 'finding')->whereNumber('id');
     Route::post('auditorias/{id}/lectores', 'auditor')->whereNumber('id');
     Route::post('incidentes/{id}/seguimiento', 'followUp')->whereNumber('id');
-    Route::post('hallazgos/{id}/seguimiento','followUpFinding')->whereNumber('id');
+    Route::post('hallazgos/{id}/seguimiento', 'followUpFinding')->whereNumber('id');
 });

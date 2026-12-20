@@ -33,7 +33,8 @@ final class CommitteeController
                 $topic->actions = DB::table('actions')->join('action_origins as o', 'actions.id', 'o.action_id')
                     ->where(['o.origin_type' => 'topic', 'o.origin_id' => $topic->id])->get(['actions.id', 'name', 'progress', 'due_on']);
                 if ($topic->snapshot) {
-                    $topic->current = RiskQuery::snapshot($topic->snapshot['id']);
+                    $topic->current = RiskQuery::committeeSummary(RiskQuery::snapshot($topic->snapshot['id']));
+                    $topic->snapshot = RiskQuery::committeeSummary($topic->snapshot);
                 }
             }
         });

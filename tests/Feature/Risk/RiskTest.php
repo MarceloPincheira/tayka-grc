@@ -211,3 +211,39 @@ it('limita la certificación al expediente y hallazgos, incluso con la sesión a
     $this->travel(2)->days();
     $this->get("/auditorias?id=$audit")->assertForbidden();
 });
+
+it('revalida compromisos, controles y versiones en la ficha, el historial y los acuerdos', function () {
+    [$control, $version] = riskEvidence($this->company, $this->officer);
+    $member = User::factory()->create()->assignRole('comite');
+    $this->post('/riesgos', $this->risk + ['controls' => [$control]])->assertValid();
+    $risk = DB::table('risks')->sole()->id;
+    $this->post("/riesgos/$risk/evaluaciones", ['kind' => 'residual', 'scale' => 5, 'impact' => 3, 'likelihood' => 4,
+        'assessed_on' => today()->toDateString(), 'justification' => 'Revisión', 'controls' => [$control]])->assertValid();
+    $this->post('/comite/asuntos', ['origin_type' => 'risk', 'origin_id' => $risk, 'title' => 'Continuidad'])->assertValid();
+    $topic = DB::table('committee_topics')->sole()->id;
+    $this->post("/comite/asuntos/$topic/abrir", ['deadline' => now()->addHour()->toDateTimeString(), 'majority' => 51, 'quorum' => 1])->assertValid();
+    $this->actingAs($member)->post("/comite/asuntos/$topic/votar", ['vote' => 'si'])->assertValid();
+    $this->get('/comite')->assertInertia(fn (AssertableInertia $p) => $p->where('topics.0.snapshot.residual.score', 12)
+        ->missing('topics.0.snapshot.residual.support')->missing('topics.0.current.residual.support'));
+    $this->actingAs($this->officer)->post('/auditorias', $this->audit + ['versions' => [$version]])->assertValid();
+    $audit = DB::table('audits')->sole()->id;
+    $this->post("/auditorias/$audit/hallazgos", ['name' => 'Pendiente', 'kind' => 'hallazgo', 'versions' => [$version]])->assertValid();
+    $action = DB::table('actions')->insertGetId($this->action + ['versions' => json_encode([$version])]);
+    DB::table('action_commitments')->insert(['action_id' => $action, 'recipient' => 'Banco', 'due_on' => today()]);
+    foreach (['risks', 'actions', 'audits', 'evidence', 'control', 'diligence'] as $resource) {
+        DB::table('privilege_requests')->insert(['user_id' => $member->id, 'requested_by' => $this->officer->id, 'resource' => $resource,
+            'action' => 'view', 'company_id' => $this->company, 'status' => 'granted', 'reason' => 'Revisión', 'starts_at' => now()]);
+    }
+    $this->actingAs($member)->get('/acciones')->assertInertia(fn (AssertableInertia $p) => $p
+        ->where('records.0.commitments.0.recipient', 'Banco')->where('records.0.versions.0', $version));
+    $this->get('/riesgos')->assertInertia(fn (AssertableInertia $p) => $p->where("records.0.residual.support.$control.0", $version));
+    DB::table('privilege_requests')->whereIn('resource', ['diligence', 'evidence'])->update(['status' => 'revoked']);
+    $this->get('/acciones')->assertInertia(fn (AssertableInertia $p) => $p->has('records.0.commitments', 0)->has('records.0.versions', 0)->has('files', 0));
+    $this->get('/auditorias')->assertInertia(fn (AssertableInertia $p) => $p->has('records.0.versions', 0)->has('records.0.findings.0.versions', 0));
+    $this->get('/riesgos')->assertInertia(fn (AssertableInertia $p) => $p->where('records.0.residual.score', 12)
+        ->has("records.0.residual.support.$control", 0)->has("records.0.history.0.support.$control", 0)->has('files', 0)
+        ->missing('records.0.topics.0.snapshot.residual.support')->missing('records.0.asset_id'));
+    DB::table('privilege_requests')->where('resource', 'control')->update(['status' => 'revoked']);
+    $this->get('/riesgos')->assertInertia(fn (AssertableInertia $p) => $p->has('records.0.residual.support', 0)->has('records.0.history.0.support', 0));
+    expect(json_decode(DB::table('committee_topics')->sole()->snapshot, true)['residual']['support'][$control])->toBe([$version]);
+});

@@ -1,0 +1,90 @@
+# Operación de Tayka GRC
+
+## Límites del entorno comprobado
+
+El 20 de diciembre de 2026 se probó la instalación local en Docker Compose, Linux arm64. El código y las dependencias de desarrollo se montan en los contenedores. El servidor de desarrollo de Laravel solo publica el puerto 8080 en la interfaz de bucle local. Las conexiones a PostgreSQL y Redis son internas. Consulta el [primer arranque y el alta del oficial](../README.md#primer-arranque-local).
+
+Las decisiones de infraestructura siguen abiertas. Antes de asignar un entorno de producción se necesita confirmar los siguientes puntos con los responsables de la instalación.
+
+| Decisión | Datos que debe aportar la instalación | Estado |
+| --- | --- | --- |
+| Proveedor y entornos | Regiones, separación de desarrollo, pruebas y producción, residencia de datos, red y entrada HTTPS | Pendiente |
+| Identidad y claves | Custodia de secretos, acceso del operador a Artisan, rotación de claves y recuperación de claves históricas | Pendiente |
+| Documentos | Bucket privado, versionado, política de acceso, cifrado, restauración y eliminación | Pendiente |
+| Continuidad | Frecuencia, retención y ubicación de copias, pérdida de datos tolerable (RPO) y plazo máximo para recuperar el servicio (RTO) | Pendiente |
+| Capacidad | Concurrencia, memoria y tiempos de trabajos, reintentos operativos, pruebas de carga y responsables de guardia | Pendiente |
+| Entrega | Aprobación de la versión, construcción del artefacto, firma, promoción, reversión y monitoreo | Pendiente |
+
+El despliegue de producción debe entregar HTTPS al servidor de la aplicación o terminar TLS en un proxy expresamente identificado y confiable. La aplicación rechaza HTTP en producción, no acepta que el cliente declare por sí solo el protocolo y exige una conexión segura al endpoint configurado para almacenamiento. La configuración local guarda objetos privados cifrados en disco. Está disponible el adaptador S3, cuya conexión y permisos se deben validar contra el proveedor elegido. Conservar las claves necesarias para leer documentos y TOTP junto al plan de recuperación, con custodia separada de las copias de datos.
+
+## Operación local
+
+Antes de actualizar una instalación con datos, respaldar PostgreSQL, los objetos y la configuración de la revisión actual. Registrar la revisión de Git y los identificadores de imagen. Al pasar de la versión de desarrollo inicial a esta revisión, construir también las imágenes de PostgreSQL y Redis. No eliminar sus volúmenes.
+
+```sh
+docker compose build --pull web postgres queue
+docker compose stop scheduler horizon
+docker compose up -d --wait postgres cache queue
+docker compose run --rm --no-deps web composer install
+docker compose run --rm node npm ci
+docker compose run --rm node npm run build
+docker compose run --rm --no-deps web php artisan migrate
+docker compose up -d --wait web horizon scheduler
+docker compose exec web php artisan migrate:status
+docker compose exec web php artisan horizon:status
+docker compose exec web php artisan schedule:list
+docker compose exec web php artisan queue:failed
+```
+
+Para verificar, abrir [el acceso local](http://localhost:8080/login), probar el segundo factor y revisar la bandeja. Si falla el arranque, detener las escrituras, conservar logs, versión y copia previa. Verificar compatibilidad del esquema antes de volver al código anterior. Si ya no es compatible, preparar una restauración en una base y almacenamiento separados, verificarla y redirigir el servicio solo después de reconciliar cambios posteriores. Evitar revertir migraciones de datos a ciegas.
+
+## Trabajos, alertas y acceso
+
+- Horizon procesa las colas. Solo un técnico activo con autenticación multifactor y sesión vigente puede abrir su panel. Revisar trabajos fallidos, espera de la cola, memoria, reinicios y antigüedad de la salida pendiente. Consultar `docker compose logs --since 15m horizon scheduler` desde una terminal autorizada. Mantener el contenido de los registros fuera de los informes compartidos.
+- Redis de colas usa AOF, almacenamiento persistente y `noeviction`. Redis de caché es independiente y permite expulsión. Verificar tanto el espacio para AOF como el consumo de memoria. Un Redis sin capacidad puede rechazar escrituras.
+- Al confirmar una operación se conserva el evento en `notice_outbox`. El consumidor usa bloqueo y clave de evento por destinatario. Hay cuatro intentos con pausas de 10, 60 y 180 segundos. Cada cinco minutos `tayka:avisos` reencola pendientes de al menos cinco minutos. Ante un fallo, corregir la dependencia y ejecutar `docker compose exec web php artisan tayka:avisos`. Verificar la bandeja y la bitácora, sin volver a aprobar el acto original. Un destinatario ya sin permiso no recibe los datos.
+- La planificación se expresa en UTC. Todos los trabajos programados usan exclusión entre servidores y bloqueo de solapamiento. El control periódico de privilegios aplica en cada solicitud incluso si se detiene el programador. Confirmar `schedule:list` y revisar la ejecución efectiva en los logs después de reinicios.
+- La política local de [alertas](../config/security.php) usa ventanas UTC de 15 minutos, cinco eventos de denegación o un cambio de privilegio. Las variables son `SECURITY_ALERTS_ENABLED`, `SECURITY_ALERTS_WINDOW_MINUTES`, `SECURITY_DENIAL_THRESHOLD` y `SECURITY_PRIVILEGE_THRESHOLD`. Se revisan la ventana actual y la anterior cada minuto. Para interrupciones mayores hay que revisar también los intervalos omitidos en la bitácora. El destino es la bandeja de oficiales activos. Estos valores iniciales siguen sujetos a aprobación operativa.
+
+### Recuperación excepcional de arranque
+
+Solo el operador autorizado puede recuperar la cuenta original desactivada o vencida. Utilizar la misma dirección y registrar el motivo real. El comando solicita una contraseña oculta. El plazo permitido está entre uno y sesenta minutos. La recuperación invalida sesiones y factores anteriores. Configurar TOTP y finalizar el arranque en cuanto se resuelva la incidencia.
+
+```sh
+docker compose exec web php artisan tayka:bootstrap correo-original@tu-organizacion.cl --recover --minutes=10 --reason="Referencia de la incidencia autorizada"
+```
+
+Si la instalación sigue inconclusa y se perdieron los factores de la cuenta inicial aún activa, agregar `--restart-setup` al mismo comando de recuperación. El operador debe verificar la identidad y registrar la incidencia. La opción no extiende una recuperación temporal vigente. No se admite la contraseña anterior. Tras vencer el plazo se usa `--recover` sin `--restart-setup`.
+
+## Ensayo de respaldo y restauración
+
+Ejecutar `sh bin/verify-recovery` después de construir las tres imágenes. El [script](../bin/verify-recovery) crea un proyecto efímero y una red interna independientes. La [prueba](../tests/RecoveryFixture.php) exige el entorno de pruebas, sus hosts y sus bases específicas. No utiliza el bucket ni la base de la instalación.
+
+1. Crea una identidad y un documento con dos versiones distintas. Cifra y confirma ambos archivos. Genera un aviso y comprueba que al vaciar la caché de prueba se conservan los permisos y el trabajo.
+2. Sin escritores activos, captura la base mediante `pg_dump -Fc` y el árbol de objetos en un TAR. Reinicia la cola, procesa el aviso y verifica los originales.
+3. Restaura con `pg_restore --exit-on-error` en otra base y extrae los objetos en otro directorio. Simula que se perdió el trabajo de Redis. Recupera el aviso desde la salida transaccional, comprueba el destinatario y verifica que se registra una sola entrega.
+4. Comprueba el descifrado, la huella y el contenido de cada versión, la relación con el documento, las autorizaciones y la bitácora. Al salir elimina únicamente el proyecto y los archivos temporales del ensayo.
+
+**Resultado local**. Se restauraron ambas versiones, con conciliación sin incidencias y una sola entrega. También pasó la prueba de fallo de escritura del aviso seguida de reintento en [OperationsTest](../tests/Feature/OperationsTest.php). En la nube será necesario coordinar una instantánea consistente con las versiones de objetos, custodiar copias cifradas y medir pérdida y duración de recuperación frente a los objetivos aprobados.
+
+## Procedencia de la entrega
+
+`sh bin/test-source` prueba el verificador de fuentes con un TAR de Git y una copia alterada. Para una comprobación independiente, usar `sh bin/verify-source SHA_COMPLETO archivo.tar` desde el repositorio confiable. El identificador debe proceder de la revisión aprobada, por un canal independiente del archivo. Un error impide continuar. El paso de CI compara el checkout con el evento de GitHub. El TAR contiene las fuentes versionadas según los atributos de exportación. El binario final, las imágenes y las dependencias requieren su propia verificación y firma cuando se acuerde el despliegue.
+
+## Imágenes
+
+Ejecutar `sh bin/scan-images` tras construir las imágenes y descargar Node y Playwright. El escáner obtiene su base de vulnerabilidades, guarda cada imagen por separado y analiza los archivos sin red ni acceso al socket de Docker. Los informes en `.codex/trivy/scan.*` no se versionan. Revisar cada hallazgo antes de promover una versión. Ver la [matriz de seguridad](../openspec/changes/desarrollo-completo-tayka-grc/seguridad-validacion.md).
+
+### Registro del 20 de diciembre de 2026
+
+Trivy 0.69.3, base actualizada a las 07:12 UTC. El [inventario](imagenes.csv) conserva el identificador de imagen, paquete y versión por alerta. El recuento considera identificadores CVE distintos por imagen. Un mismo CVE puede aparecer en más de una fila o servicio.
+
+| Imagen local y uso | Críticas | Altas | Tratamiento propuesto |
+| --- | ---: | ---: | --- |
+| PHP 8.4.29, web, Horizon y Scheduler | 0 | 2 | Actualizar BusyBox y SQLite cuando los paquetes corregidos estén disponibles en el repositorio de la base. Repetir las pruebas y el escaneo. |
+| PostgreSQL 17.12 | 0 | 1 | Revisar BusyBox con el mismo criterio. Se inicia con el usuario postgres sin el programa auxiliar gosu. |
+| Redis 7.4.12, caché y colas | 0 | 0 | Mantener la separación y revisar de nuevo en cada reconstrucción. |
+| Node 24, compilación | 0 | 37 | Actualizar la imagen de herramientas y comprobar los avisos del paquete tar y las bibliotecas de sistema. |
+| Playwright 1.66.1, pruebas | 0 | 23 | Revisar los avisos de tar y GStreamer. Conservar el aislamiento de navegador y limitar el contenido ejecutado a las pruebas del repositorio. |
+
+El primer análisis encontró alertas críticas en las imágenes de PHP, PostgreSQL y Node. Se cambiaron las bases, se actualizaron paquetes y se retiraron herramientas de compilación de la imagen PHP. La tabla recoge los resultados de las imágenes reconstruidas. Trivy avisó de información incompleta sobre el ciclo de soporte de Alpine y de una referencia sin detalles. El alcance se limita a componentes detectables por el escáner. Los avisos altos quedan abiertos para evaluación de aplicabilidad y corrección por Desarrollo y Operación antes de producción. No hay una excepción de riesgo aprobada.
