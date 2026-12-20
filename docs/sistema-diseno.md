@@ -1,0 +1,156 @@
+# Libro de estilo de Tayka GRC
+
+**Propuesta en revisión.** Abre [la guía local](http://localhost:8080/diseno) tras el [primer arranque](../README.md#primer-arranque-local). El menú cambia la sección que aparece después de `#` en la dirección. Copia esa dirección para compartir un ejemplo con quien también tenga el proyecto en marcha.
+
+La [ruta `/diseno`](../routes/web.php) está disponible en desarrollo local y pruebas. En producción queda deshabilitada. Los ejemplos usan datos ficticios y las decisiones de revisión se simulan en el navegador. Usa información inventada al probarlos.
+
+## Fundamentos
+
+### [Colores](http://localhost:8080/diseno#colores)
+
+Elige el color por su función. Los tokens son valores con nombre que comparten los componentes. Puedes descargarlos desde la guía. Al escribir una vista, usa las clases de Tailwind CSS 4 definidas en [`resources/css/app.css`](../resources/css/app.css).
+
+| Clase | Color | Dónde usarla |
+| --- | --- | --- |
+| `text-ink` | `#102f3c` | Títulos, nombres de controles y valores que hay que comparar |
+| `text-muted` | `#526775` | Ayudas, identificadores y fechas |
+| `text-brand` | `#08796b` | Enlaces y acciones sobre fondos claros |
+| `border-line` | `#e1e7ec` | Separadores entre grupos y contornos de paneles |
+| `bg-soft` | `#f6f8fa` | Fondo de página y superficies de ejemplo |
+
+En un estado como «Aprobada», acompaña el color con la palabra y un icono de confirmación para que se entienda también en escala de grises.
+
+### [Tipografía](http://localhost:8080/diseno#tipografia)
+
+Usa **Manrope** (`font-display`) en títulos e **Inter** (`font-sans`) en párrafos, controles y datos. Elige el nivel del encabezado por el orden del contenido. En «Texto de prueba» escribe un nombre largo y compara cómo se lee en cada nivel de la [escala tipográfica](../resources/js/Design/TypeSection.vue).
+
+| Uso | Tamaño e interlineado | Peso | Ejemplo |
+| --- | --- | --- | --- |
+| Página | 32 / 40 px | 800 | Solicitud de evidencias |
+| Sección | 24 / 32 px | 700 | Revisión trimestral de accesos |
+| Panel | 18 / 28 px | 700 | Correcciones recibidas |
+| Subtítulo | 16 / 24 px | 700 | Matriz de permisos |
+| Cuerpo | 14 / 20 px | 400 | Quedan dos documentos por revisar. |
+| Etiqueta | 14 / 20 px | 500 | Fecha de revisión |
+| Ayuda | 12 / 16 px | 400 | Indica cuándo revisaste el documento. |
+
+Escribe en castellano con mayúscula inicial. Nombra el objeto en los títulos y empieza las acciones con un verbo, como «Crear control» o «Limpiar filtros». Alinea las cifras comparables con `tabular-nums`. Acompaña el porcentaje con su base cuando ayude a interpretarlo, por ejemplo «4 de 5 filiales · 80 %».
+
+### [Espaciado](http://localhost:8080/diseno#espaciado)
+
+Acerca las piezas que se leen juntas y separa las que requieren otra decisión. Prueba `gap-2` entre icono y texto, `gap-3` entre acciones, `gap-5` entre campos y `p-6` dentro de un panel amplio. En una pantalla estrecha, deja que los botones pasen a otra línea con `flex-wrap` y apila los campos antes de recortar sus etiquetas.
+
+### [Iconos](http://localhost:8080/diseno#iconos)
+
+Importa por nombre desde `lucide-vue-next`. Usa `Plus` para crear, `Download` para descargar y `X` para cerrar. Si hay texto visible, oculta el icono decorativo a los lectores de pantalla con `aria-hidden="true"`. El espacio `#icon` de `TButton` ya lo hace. Si el botón solo muestra un icono, dale un nombre que identifique el objeto, como `aria-label="Ver detalle de Gestión de accesos"`.
+
+## Componentes
+
+Los [componentes Vue](../resources/js/Design) usan TypeScript. PrimeVue 4 aporta controles en modo `unstyled` y Tailwind define su aspecto. Reutiliza `TButton` y `TField` para mantener el mismo foco, espaciado y comportamiento entre vistas. Para consultar una composición completa, abre el archivo de la sección correspondiente.
+
+### [Botones](http://localhost:8080/diseno#botones)
+
+| Variante de [`TButton`](../resources/js/Design/TButton.vue) | Cuándo elegirla | Ejemplo |
+| --- | --- | --- |
+| `primary` | Acción principal del grupo | Crear control |
+| `secondary` | Alternativa visible | Exportar |
+| `ghost` | Acción auxiliar que se repite | Ver detalle |
+| `danger` | Acción destructiva | Eliminar |
+
+En la vista previa cambia entre `sm`, `md` y `lg`. Parte de `md` para formularios y comprueba si `sm` resulta cómodo en las filas de una tabla. Activa «En carga» para ver cómo `loading` bloquea otra pulsación mientras se procesa la acción. Usa `disabled` si falta un requisito y explica cerca del botón cómo cumplirlo.
+
+### [Formularios](http://localhost:8080/diseno#formularios)
+
+Pon una etiqueta visible en cada [`TField`](../resources/js/Design/TField.vue). Usa `hint` para indicar qué se espera y `placeholder` para un ejemplo. Cuando hay un error, el componente sustituye la ayuda por el mensaje asociado al campo. Propón una corrección concreta, como «Indica qué evidencia necesitas».
+
+Este ejemplo se puede probar en un componente dentro de `resources/js/Pages`. Envía el formulario vacío y después escribe un nombre para comprobar que se retira el error.
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue'
+import { FileText } from 'lucide-vue-next'
+import TButton from '../Design/TButton.vue'
+import TField from '../Design/TField.vue'
+
+const evidencia = ref('')
+const revisado = ref(false)
+</script>
+
+<template>
+    <form class="grid gap-5" novalidate @submit.prevent="revisado = true">
+        <TField
+            v-model="evidencia"
+            label="Evidencia solicitada"
+            hint="Nombra el documento que necesitas revisar."
+            placeholder="Informe de accesos"
+            :error="revisado && !evidencia.trim() ? 'Indica qué evidencia necesitas.' : ''"
+            required
+        >
+            <template #icon><FileText /></template>
+        </TField>
+        <TButton type="submit" class="justify-self-start">Validar campo</TButton>
+        <p role="status">{{ revisado && evidencia.trim() ? 'Campo válido' : '' }}</p>
+    </form>
+</template>
+```
+
+### [Estados](http://localhost:8080/diseno#estados)
+
+Usa [`TStatus`](../resources/js/Design/TStatus.vue) para el resultado y [`TProgress`](../resources/js/Design/TProgress.vue) para la magnitud. Nombra siempre lo que mide cada barra. Reserva `neutral` para «Sin evaluar», `info` para «En revisión», `success` para «Aprobada», `warning` para «Por vencer» y `danger` para «Vencida».
+
+```vue
+<TProgress :value="100" label="Implementación corporativa" />
+<TStatus tone="warning">Verificación pendiente</TStatus>
+```
+
+En «Cobertura del control», pasa de «Cinco filiales» a «Evidencia vencida». Al vencer el último respaldo suficiente de México, la verificación vuelve a pendiente. El avance sigue al 100 % y el riesgo residual conserva su valor y fecha hasta una nueva evaluación. Es la [regla de vigencia de evidencias](../GRC-alcance-funcional.md#23-solicitudes-y-revisión-de-evidencias).
+
+Para la respuesta de la interfaz, indica qué aparecerá cuando la lista esté vacía, qué se consulta durante la carga y cuántos elementos llegaron al terminar. Si falla la consulta, explica qué ocurrió y ofrece «Reintentar». Usa `role="status"` para el progreso y `role="alert"` para un error que requiera atención inmediata.
+
+### [Tablas](http://localhost:8080/diseno#tablas)
+
+La [tabla de controles](../resources/js/Design/TablesSection.vue) combina `DataTable` y `Column` de PrimeVue. Identifica las filas con `dataKey`, habilita `sortable` en columnas comparables y aplica clases y nombres accesibles a las partes internas mediante `pt`. En móvil, reúne responsable, avance y verificación junto al nombre del control. Mantén visible el acceso al detalle.
+
+Prueba a buscar «gestion» sin tilde y filtrar por «Pendiente». Abre «Gestión de accesos» y pulsa Escape. El foco debe volver al botón que abrió el detalle. Busca «CT-002» con el mismo filtro para comprobar que «Sin coincidencias» permite recuperar la lista con «Limpiar filtros».
+
+### [Diálogos y avisos](http://localhost:8080/diseno#dialogos)
+
+Explica el efecto de confirmar y nombra el objeto afectado. En una eliminación, ofrece «Cancelar» como foco inicial. Al cerrar con Escape, devuelve el foco a la acción de origen. Si la acción termina, anuncia el resultado y permite cerrar el aviso sin perder el contexto.
+
+### [Gráficos](http://localhost:8080/diseno#graficos)
+
+Compara series con la misma escala, usa marcas y trazos distintos y ofrece una tabla con los datos. En la cobertura del grupo, indica el denominador y distingue la implementación de la verificación. Al cambiar de control deben cambiar juntos el gráfico, los indicadores y la tabla.
+
+## Patrones
+
+### [Matriz de riesgos](http://localhost:8080/diseno#riesgos)
+
+Los marcadores distinguen la exposición inherente, la última evaluación y la proyección. La selección de una celda con el teclado o el puntero cambia solo la proyección. Conserva la fecha y el valor del residual actual. La escala de cinco por cinco y los umbrales son ilustrativos y quedan sujetos al método de evaluación que adopte la organización.
+
+### [Revisión de evidencias](http://localhost:8080/diseno#patrones)
+
+La [revisión de evidencias](../resources/js/Design/PatternsSection.vue) combina etiquetas, progreso, lista y diálogo. Al diseñar una revisión, muestra la versión, la observación anterior y la corrección antes de pedir una decisión. Distingue la cantidad de evidencias aprobadas del porcentaje de implementación del control.
+
+1. Empieza con ocho de diez evidencias aprobadas. La implementación ya está al 100 %.
+2. Abre «Matriz de permisos», justifica una observación y aprueba el acta. Quedan nueve aprobaciones y la verificación sigue pendiente.
+3. Pulsa «Restablecer ejemplo» y aprueba las dos correcciones con sus respectivas justificaciones. El indicador llega a diez de diez y la verificación cambia a «Verificada».
+
+Este ejemplo ilustra la presentación de una decisión. La [arquitectura](../Tayka-GRC-arquitectura.md#flujo-de-referencia--revisión-de-evidencia) asigna al servidor la autorización, la segregación de funciones y el registro de cada decisión por versión.
+
+## Evidencias de seguridad del catálogo
+
+Las comprobaciones se limitan a esta guía y se relacionan con la [matriz del proyecto](../openspec/changes/desarrollo-completo-tayka-grc/seguridad-validacion.md).
+
+| Referencia | Evidencia reproducible | Pendiente para la aplicación |
+| --- | --- | --- |
+| OWASP A01 y A02, MITRE ATT&CK T1190 | [Pest](../tests/Unit/DesignRoutesTest.php) comprueba que Laravel omite la ruta de diseño en producción. La [prueba local](../tests/Feature/DesignTest.php) comprueba las propiedades de la página y la denegación de Horizon. | Revisar rutas, permisos efectivos y exposición del despliegue final. |
+| MITRE ATT&CK T1565 | [Revisión de evidencias](../tests/browser/design-patterns.spec.ts) y [diálogos](../tests/browser/design-dialogs.spec.ts) detectan escrituras al servidor durante los ejemplos. | Probar autorización, integridad del historial y auditoría en los módulos con persistencia. |
+| CIS Controls 16.8 y 16.12 | El servicio de pruebas de la guía usa una red aislada con estado en memoria. El [hook](../.githooks/pre-commit) analiza PHP antes del commit. | Ejecutar análisis en CI y validar la separación de los entornos de despliegue. |
+
+## Antes de publicar un cambio en la guía
+
+- Actualiza el componente y su ejemplo en [`Design`](../resources/js/Design). Revisa el enlace directo en [la navegación](../resources/js/Design/navigation.ts).
+- Recorre el ejemplo con teclado y en móvil. Comprueba foco visible, nombres accesibles, mensajes de error y lectura de etiquetas largas. Verifica el contraste de cada combinación de texto y fondo que cambies.
+- Amplía las [pruebas de navegador](../tests/browser) cuando cambie una interacción y ejecuta las [comprobaciones locales](../README.md#comprobaciones-locales).
+
+Quedan pendientes la aprobación de la propuesta visual y la revisión integral de accesibilidad y seguridad. La [matriz de seguridad](../openspec/changes/desarrollo-completo-tayka-grc/seguridad-validacion.md) recoge los controles, las evidencias previstas y los pendientes del proyecto.

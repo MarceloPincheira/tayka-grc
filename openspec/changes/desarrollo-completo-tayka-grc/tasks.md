@@ -7,7 +7,7 @@ Las tareas cubren la aplicación real y operable con sus 28 funciones y procesos
 - [x] 1.1 Fijar versiones compatibles de PHP, Laravel, Vue, TypeScript y dependencias acordadas; verificar su instalación reproducible y registrar versiones.
 - [x] 1.2 Crear el monolito modular Laravel e integrar Inertia, Vue, Tailwind CSS, PrimeVue Community y Chart.js; verificar instalación, compilación de frontend y compatibilidad de estilos en componentes.
 - [x] 1.3 Configurar PostgreSQL, Redis de caché y Redis de colas separados, servicio `web`, Horizon y Scheduler en Compose; verificar arranque, página servida, persistencia y conexión entre servicios.
-- [ ] 1.4 Instalar y configurar Pest, Pint, Larastan, Vitest y Playwright; ejecutar sus comandos en contenedores y comprobar que el hook ejecuta Larastan y bloquea un commit con errores o sin analizador disponible.
+- [x] 1.4 Instalar y configurar Pest, Pint, Larastan, Vitest y Playwright; ejecutar sus comandos en contenedores y comprobar que el hook ejecuta Larastan y bloquea un commit con errores o sin analizador disponible.
 - [ ] 1.5 Configurar GitHub Actions, Gitleaks y Dependabot; ejecutar Larastan en CI con la configuración del hook, verificar el pipeline y documentar los comandos locales equivalentes.
 - [ ] 1.6 Completar AGENTS.md con las convenciones Laravel, DTO, Policies, Actions, Eloquent y Query Objects acordadas; verificar que mantiene las preferencias existentes y describe los comandos aplicables.
 - [ ] 1.7 Ampliar la matriz de trazabilidad existente para enlazar cada función 01–28 a requisitos, tareas y pruebas; verificar sus entradas y actualizar resultados al completar cada módulo.
