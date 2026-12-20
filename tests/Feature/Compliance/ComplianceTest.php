@@ -777,3 +777,69 @@ it('impide escribir fuera del alcance terminado y mantiene consultable la evalua
     $this->assertDatabaseCount('control_assessments', 1);
     $this->assertDatabaseCount('control_support', 0);
 });
+
+it('calcula el plazo de lectura desde el acceso efectivo al asumir como oficial y conserva permisos anteriores', function () {
+    $version = publishPolicy($this->company, [$this->owner->id]);
+    $document = DB::table('documents')->sole()->id;
+    $readers = [];
+    foreach (['cargo', 'individual', 'permiso'] as $name) {
+        $person = DB::table('people')->insertGetId(['name' => $name]);
+        DB::table('employments')->insert(['person_id' => $person, 'company_id' => $this->company, 'starts_at' => now()]);
+        $readers[$name] = User::factory()->create(['person_id' => $person]);
+    }
+    $this->travelTo('2026-06-03 09:00');
+    $this->post("/evidencias/documentos/$document/acceso", ['user_id' => $readers['individual']->id, 'enabled' => true])->assertValid();
+    $grant = ['requested_by' => $this->officer->id, 'status' => 'granted', 'reason' => 'Prueba de acceso', 'starts_at' => now()];
+    DB::table('privilege_requests')->insert($grant + [
+        'user_id' => $readers['permiso']->id, 'resource' => 'document', 'action' => 'manage',
+        'company_id' => $this->company, 'resource_id' => $document, 'granted_at' => '2026-06-04 10:00:00',
+    ]);
+    $this->travelTo('2026-06-20 09:00');
+    foreach ($readers as $reader) {
+        DB::table('privilege_requests')->insert($grant + [
+            'user_id' => $reader->id, 'resource' => 'oficial', 'action' => 'grant', 'granted_at' => now(),
+        ]);
+        $reader->assignRole('oficial');
+    }
+    $deadlines = ['cargo' => '2026-06-30', 'individual' => '2026-06-13', 'permiso' => '2026-06-14'];
+    foreach ($readers as $name => $reader) {
+        $this->actingAs($reader)->get('/evidencias')->assertInertia(fn (Page $page) => $page
+            ->where('readings.0.id', $version)->where('readings.0.due_on', $deadlines[$name]));
+    }
+    $this->actingAs($this->officer)->get('/evidencias')->assertInertia(fn (Page $page) => $page
+        ->where("pending.$version", fn ($pending) => collect($pending)->pluck('due_on', 'id')->all() === [
+            $readers['cargo']->id => '2026-06-30', $readers['individual']->id => '2026-06-13', $readers['permiso']->id => '2026-06-14',
+        ]));
+    $readers['cargo']->removeRole('oficial');
+    $this->actingAs($readers['cargo'])->get("/evidencias/versiones/$version")->assertForbidden();
+});
+
+it('excluye respaldo de un período futuro de la madurez y las versiones del residual hasta su inicio', function () {
+    $decision = controlDecision(controlScope($this->company), catalogEntry());
+    $control = DB::table('controls')->sole()->id;
+    measureControl($decision, $this->owner->id);
+    $first = requestSupport($this->owner->id, [$decision]);
+    $this->post('/evidencias/solicitudes', [
+        'decision_ids' => [$decision], 'owner_id' => $this->owner->id, 'title' => 'Segundo día',
+        'period_from' => '2026-06-02', 'period_until' => '2026-06-02', 'due_on' => '2026-06-02', 'interval_days' => 0,
+    ])->assertValid();
+    $second = DB::table('evidence_requests')->max('id');
+    $this->actingAs($this->owner);
+    $current = sendSupport($first);
+    $future = sendSupport($second);
+    $this->actingAs($this->officer);
+    reviewSupport($current);
+    reviewSupport($future);
+    $this->get("/evidencias/versiones/$future")->assertDownload();
+    $this->get('/controles')->assertInertia(fn (Page $page) => $page
+        ->has('matrix.0.cells.0.documents', 1)->where('matrix.0.cells.0.documents.0.id', $current));
+    $this->post("/controles/decisiones/$decision/evaluaciones", [
+        'implemented' => true, 'owner_id' => $this->owner->id, 'measure' => 'Revisión', 'justification' => 'Prueba de cobertura',
+        'current_level' => 2, 'target_level' => 4, 'version_id' => $future,
+    ])->assertInvalid('version_id');
+    $this->travelTo('2026-06-02 10:00');
+    measureControl($decision, $this->owner->id, $future);
+    expect(Coverage::versions($control, $this->company, '2026-06-01'))->toBe([$current])
+        ->and(Coverage::versions($control, $this->company, '2026-06-02'))->toEqualCanonicalizing([$current, $future])
+        ->and(Coverage::versions($control, $this->company, '2026-06-03'))->toBe([]);
+});

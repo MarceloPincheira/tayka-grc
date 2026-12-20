@@ -84,20 +84,19 @@ final class DiligenceQuery
         $packages = DB::table('diligence_packages as p')->join('users as u', 'u.id', 'p.authorized_by')->join('users as s', 's.id', 'p.sender_id')
             ->when(! $options, fn ($q) => $q->whereIn('p.id', []))
             ->where('p.questionnaire_id', $id)->when(! $officer, fn ($q) => $q->where('p.sender_id', $user->id))->orderByDesc('p.id')
-            ->get(['p.id', 'p.questionnaire_id', 'p.profile_id', 'p.created_at', 'p.downloaded_at', 'p.sent_at', 'p.sender_id', 'p.recipient', 'p.versions', 'p.answer_ids', 'u.name as authorized', 's.name as sender'])
-            ->each(function ($package) use ($user, $items, $visibleFiles) {
+            ->get(['p.id', 'p.questionnaire_id', 'p.profile_id', 'p.created_at', 'p.downloaded_at', 'p.sent_at', 'p.confirmed_by', 'p.sender_id', 'p.recipient', 'p.versions', 'p.answer_ids', 'u.name as authorized', 's.name as sender'])
+            ->each(function ($package) use ($user, $item, $items, $visibleFiles) {
                 try {
-                    (new PackageArchive)->authorized($user, $package);
-                    $package->available = true;
+                    [$package->available, $package->repeatable] = (new PackageArchive)->access($user, $item, $package);
                 } catch (HttpExceptionInterface $denied) {
                     if ($denied->getStatusCode() !== 403) {
                         throw $denied;
                     }
-                    $package->available = false;
+                    $package->available = $package->repeatable = false;
                 }
                 $package->versions = $visibleFiles(json_decode($package->versions, true));
                 $package->stale = $items->whereIn('id', json_decode($package->answer_ids, true))->pluck('stale')->flatten()->unique()->values();
-                unset($package->answer_ids);
+                unset($package->answer_ids, $package->confirmed_by);
             });
         $alerts = $officer ? DB::table('diligence_alerts as l')->join('diligence_packages as p', 'p.id', 'l.package_id')
             ->whereIn('l.version_id', $answers->pluck('versions')->flatten())->orderByDesc('l.id')

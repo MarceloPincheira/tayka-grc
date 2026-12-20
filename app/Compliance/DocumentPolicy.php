@@ -2,6 +2,7 @@
 
 namespace App\Compliance;
 
+use App\Identity\AccessPolicy;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -45,20 +46,21 @@ final class DocumentPolicy
         }
         $granted = DB::table('document_readers')->where('document_id', $version->document_id)
             ->where('user_id', $user->id)->whereNull('revoked_at')->where('granted_at', '<=', now())->value('granted_at');
-        if (! $user->allows('view', 'document', $version->document_id, $version->company_id)) {
-            return $granted;
-        }
+        $role = null;
         if ($user->hasRole('oficial')) {
-            return $version->created_at;
+            // La solicitud puede ser anterior a la concesión efectiva por el comité.
+            $role = DB::table('privilege_requests')->where([
+                'user_id' => $user->id, 'resource' => 'oficial', 'action' => 'grant', 'status' => 'granted',
+            ])->where('starts_at', '<=', now())->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+                ->min(DB::raw('greatest(starts_at, granted_at)'))
+                ?? $user->created_at?->toDateTimeString() ?? $version->created_at;
         }
-        $permission = DB::table('privilege_requests')->where('user_id', $user->id)->where('resource', 'document')
-            ->where('status', 'granted')->whereIn('action', ['view', 'manage'])
+        $permission = AccessPolicy::grants($user, 'view', 'document')
             ->where(fn ($q) => $q->whereNull('resource_id')->orWhere('resource_id', $version->document_id))
             ->where(fn ($q) => $q->whereNull('company_id')->orWhere('company_id', $version->company_id))
-            ->where('starts_at', '<=', now())->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
             ->min(DB::raw('greatest(starts_at, granted_at)'));
 
-        return collect([$granted, $permission])->filter()->min() ?? $version->created_at;
+        return collect([$granted, $permission, $role])->filter()->min();
     }
 
     public static function download(User $user, object $version): bool

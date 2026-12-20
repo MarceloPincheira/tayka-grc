@@ -15,6 +15,9 @@ import Packages from './Packages.vue'
 const props = defineProps<PageData>()
 const active = computed(() => props.records.find(row => row.id === Number(props.selected)))
 const creating = ref(false)
+const packageId = ref<number | ''>('')
+const shipments = computed(() => (props.packages ?? []).filter(p => p.repeatable && p.sent_at)
+    .sort((a, b) => Date.parse(b.sent_at!) - Date.parse(a.sent_at!) || b.id - a.id))
 const filter = ref('')
 const direction = ref('')
 const search = ref('')
@@ -26,6 +29,7 @@ const shown = computed(() => props.answers.filter(a => !filter.value || a.compar
 
 async function toggleForm(open: boolean, created = false) {
     creating.value = open
+    packageId.value = ''
     if (created) filter.value = ''
     await nextTick()
     document.getElementById(open ? 'titulo-cuestionario' : created ? 'nombre-cuestionario' : 'crear-cuestionario')?.focus()
@@ -61,6 +65,15 @@ async function resetSearch() {
             </div>
             <TaskForm action="/terceros" submit="Crear borrador" @saved="toggleForm(false, true)">
                 <input v-if="active" type="hidden" name="previous_id" :value="active.id" />
+                <label v-if="active && shipments.length" class="grid min-w-0 gap-1.5 font-medium sm:col-span-2">Origen del borrador
+                    <select v-model="packageId" name="package_id" class="ds-input w-full min-w-0">
+                        <option value="">Cuestionario completo</option>
+                        <option v-for="(p, i) in shipments" :value="p.id" :key="p.id">
+                            {{ i === 0 ? 'Última entrega' : 'Entrega' }} #{{ p.id }} · {{ date(p.sent_at) }} UTC · Perfil #{{ p.profile_id }}
+                        </option>
+                    </select>
+                    <span v-if="packageId" class="text-xs font-normal text-muted">Se recuperan las preguntas incluidas, el texto entregado y las referencias autorizadas del paquete. Revisa los respaldos y confirma de nuevo cada respuesta. El borrador no envía archivos.</span>
+                </label>
                 <label class="grid gap-1.5 font-medium">Título<input id="titulo-cuestionario" class="ds-input" name="title" maxlength="255" required :value="active?.title" /></label>
                 <label class="grid gap-1.5 font-medium">Empresa
                     <select class="ds-input min-w-0" name="company_id" required>
@@ -75,11 +88,11 @@ async function resetSearch() {
                     </select>
                 </label>
                 <label class="grid gap-1.5 font-medium">Tercero<input class="ds-input" name="recipient" maxlength="255" :value="active?.recipient" :readonly="!!active" required /></label>
-                <label class="grid gap-1.5 font-medium sm:col-span-2">Alcance<input class="ds-input" name="scope" maxlength="255" :value="active?.scope" required /></label>
+                <label class="grid gap-1.5 font-medium sm:col-span-2">Alcance<input class="ds-input" name="scope" maxlength="255" :key="packageId" :readonly="!!packageId" :value="active?.scope" required /></label>
                 <label class="grid gap-1.5 font-medium">Inicio del período<input class="ds-input min-w-0" name="period_from" type="date" :value="active?.period_from" required /></label>
                 <label class="grid gap-1.5 font-medium">Fin del período<input class="ds-input min-w-0" name="period_until" type="date" :value="active?.period_until" required /></label>
-                <label class="grid gap-1.5 font-medium sm:col-span-2">Preguntas · Una por línea
-                    <textarea name="questions" class="ds-input h-auto py-2" rows="6" :required="!active" maxlength="100000" placeholder="A01 | ¿Qué controles de acceso se aplican?" />
+                <label v-show="!packageId" class="grid gap-1.5 font-medium sm:col-span-2">Preguntas · Una por línea
+                    <textarea name="questions" class="ds-input h-auto py-2" rows="6" :disabled="!!packageId" :required="!active" maxlength="100000" placeholder="A01 | ¿Qué controles de acceso se aplican?" />
                     <span class="text-xs font-normal text-muted">Usa el mismo código en las versiones siguientes. {{ active ? 'Deja el campo vacío para copiar todas las preguntas y recuperar sus respuestas como borradores.' : 'Separa el código y la pregunta con una barra vertical.' }}</span>
                 </label>
             </TaskForm>

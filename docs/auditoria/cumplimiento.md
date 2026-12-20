@@ -31,6 +31,11 @@ Cada enlace de prueba apunta a un caso Pest ejecutado con datos sintéticos. Los
 | 23. Solicitudes y revisión | [ProcessEvidence](../../app/Compliance/ProcessEvidence.php) registra al autorizador de la sesión y revalida la serie completa. Antes podían generarse solicitudes tras una baja o un vencimiento. El decisor que solo resuelve prórrogas ve la petición pendiente y queda fuera del resto del seguimiento y de los archivos. | [Pausa y reanudación](../../tests/Feature/Compliance/ComplianceTest.php#L576), [baja](../../tests/Feature/Compliance/ComplianceTest.php#L625), [visibilidad](../../tests/Feature/Compliance/ComplianceTest.php#L647), [ocho de diez](../../tests/Feature/Compliance/ComplianceTest.php#L168) y [suplencia](../../tests/Feature/Compliance/ComplianceTest.php#L379). Reasignar la serie solo cambia períodos por emitir. |
 | 24. Distribución y lectura | [DocumentPolicy](../../app/Compliance/DocumentPolicy.php) separa el aviso al aprobar del comienzo del plazo. Se usa la fecha más tardía de publicación, vigencia, acceso y pertenencia al grupo obligado. El lector ordinario solo consulta la versión vigente. | [Acceso tardío y constancia externa](../../tests/Feature/Compliance/ComplianceTest.php#L255) y [empresa, área, cargo y confirmación por versión](../../tests/Feature/Compliance/ComplianceTest.php#L468). Las pruebas comprueban el registro de la confirmación. La organización verifica la autenticidad de una constancia externa. |
 
+## Vigencia al combinar distintos accesos y períodos
+
+- **Lectura por nombramiento (24).** Una política publicada y vigente el 1 de junio aparecía vencida el 11 para un oficial nombrado el 20. Con diez días de plazo, la fecha correcta es el 30. La [prueba con tres perfiles](../../tests/Feature/Compliance/ComplianceTest.php#L781) comprueba la fecha en la vista personal y en los pendientes del oficial. Se toma la primera vía de acceso aún vigente entre la concesión individual, el permiso documental y el nombramiento efectivo. Un acceso anterior del 3 o del 4 conserva su vencimiento el 13 o el 14. Si un rol de oficial se asignó directamente sin registro de concesión, la fecha de alta de la cuenta sirve de referencia. Esa fecha no permite reconstruir por sí sola un nombramiento posterior.
+- **Respaldo aprobado por adelantado (09, 21 y 23).** Una versión aprobada el 1 de junio para el período que empieza el 2 se podía seleccionar para madurez y citar en la evaluación residual del día 1. La [prueba de fechas de corte](../../tests/Feature/Compliance/ComplianceTest.php#L817) comprueba que la versión siga descargable para quien tenga permiso y que entre en el cálculo a partir del día 2. Las evidencias de períodos anteriores siguen sumando si cubren los días exigidos y mantienen su vigencia.
+
 ## Operación y seguridad
 
 La [migración aditiva](../../database/migrations/2026_01_02_030001_authorize_evidence_schedules.php) conserva los períodos emitidos. Una serie anterior sin autorizador comprobable queda en pausa hasta una revisión explícita del oficial. Si se pierde el permiso para una filial, la serie agrupada se pausa antes de emitir solicitudes. El evento `evidence.schedule.denied` conserva el motivo y el intervalo. La bandeja recibe un aviso para el oficial. La pausa y reanudación manuales quedan en bitácora.
@@ -45,11 +50,12 @@ Con los servicios de prueba preparados según el [README](../../README.md#compro
 
 ```sh
 docker compose exec -T -e DB_DATABASE=tayka_test_compliance -e TEST_TOKEN=compliance web vendor/bin/pest tests/Feature/Compliance --colors=never
+docker compose exec -T -e DB_DATABASE=tayka_test_compliance -e TEST_TOKEN=compliance web vendor/bin/pest tests/Feature/Risk tests/Feature/Diligence tests/Feature/NoticeVisibilityTest.php tests/Feature/WorkspaceTest.php --colors=never
 docker compose run --rm browser npm run e2e -- tests/browser/audit-compliance.spec.ts tests/browser/compliance.spec.ts
 docker compose run --rm -e WORKSPACE_A11Y=1 -e WORKSPACE_SNAPSHOTS=1 browser npm run e2e -- tests/browser/workspace.spec.ts
 ```
 
-Pasaron **34 pruebas Pest con 1.245 aserciones**, incluidas nueve regresiones nuevas. Pint y Larastan pasaron en los archivos revisados. Los dos recorridos de cumplimiento pasaron en escritorio y móvil de 390 × 844.
+Pasaron **36 pruebas Pest de cumplimiento con 1.327 aserciones**, incluidas once regresiones nuevas. Las dos últimas reprodujeron los errores de fechas antes de aplicar las correcciones. La comprobación complementaria de riesgos, diligencia, bandeja y espacio de trabajo pasó 54 pruebas con 1.509 aserciones. Pint y Larastan pasaron en los archivos revisados. Los dos recorridos de cumplimiento pasaron en escritorio y móvil de 390 × 844.
 
 - El [recorrido del oficial](../../tests/browser/audit-compliance.spec.ts) verificó la creación de alcance y edición CIS, la apertura y el cierre por teclado con retorno del foco, una obligación legal, la solicitud y la pausa y reanudación de la serie.
 - El [recorrido documental](../../tests/browser/compliance.spec.ts) verificó publicación, lectura, evidencia y madurez. La excepción de segregación se configuró únicamente para la filial sintética de esa prueba.

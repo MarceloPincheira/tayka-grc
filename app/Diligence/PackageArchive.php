@@ -5,11 +5,13 @@ namespace App\Diligence;
 use App\Compliance\DocumentPolicy;
 use App\Compliance\VersionVault;
 use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
+use Throwable;
 use ZipArchive;
 
 final class PackageArchive
@@ -135,6 +137,34 @@ final class PackageArchive
     public function authorized(User $actor, object $package): Questionnaire
     {
         $item = Questionnaire::findOrFail($package->questionnaire_id);
+        [$available] = $this->access($actor, $item, $package);
+        abort_unless($available, 403);
+
+        return $item;
+    }
+
+    /** @return array{bool, bool} Permisos de descarga y preparación de un nuevo borrador. */
+    public function access(User $actor, Questionnaire $item, object $package): array
+    {
+        [$answers] = $this->source($actor, $item, $package);
+
+        return [
+            // Una respuesta puede caducar aunque el perfil excluya sus archivos.
+            Backing::expired($answers->pluck('versions')->flatten()->unique()->values()->all()) === [],
+            $this->repeatable($actor, $item, $package),
+        ];
+    }
+
+    private function repeatable(User $actor, Questionnaire $item, object $package): bool
+    {
+        return $package->sent_at && $package->confirmed_by === $package->sender_id
+            && $actor->allows('manage', 'diligence', null, $item->company_id);
+    }
+
+    /** La copia conserva referencias históricas autorizadas sin habilitar la descarga de un ZIP obsoleto. */
+    private function source(User $actor, Questionnaire $item, object $package): array
+    {
+        abort_unless($item->id === $package->questionnaire_id, 403);
         abort_unless($item->accessible($actor) && ($actor->hasRole('oficial') ||
             ($package->sender_id === $actor->id && $item->accessible($actor, 'update'))), 403);
         $profile = DB::table('diligence_profiles')->where(['id' => $package->profile_id, 'company_id' => $item->company_id,
@@ -142,18 +172,56 @@ final class PackageArchive
         abort_unless($profile && $package->recipient === $item->recipient && $item->reviewed_at !== null, 403);
         $fields = json_decode($profile->fields, true);
         $ids = json_decode($package->answer_ids, true);
-        $answers = Answer::where('questionnaire_id', $item->id)->whereIn('id', $ids)->get();
-        // Una respuesta también puede quedar obsoleta aunque el perfil excluya sus archivos.
-        abort_unless($answers->isNotEmpty() && $answers->count() === count($ids)
-            && Backing::expired($answers->pluck('versions')->flatten()->unique()->values()->all()) === [], 403);
+        $answers = Answer::where('questionnaire_id', $item->id)->whereIn('id', $ids)->orderBy('id')->get();
+        abort_unless($answers->isNotEmpty() && $answers->modelKeys() === $ids, 403);
         $controls = in_array('controls', $fields, true) ? $answers->pluck('controls')->flatten()->unique()->all() : [];
-        foreach (json_decode($package->versions, true) as $version) {
-            $file = Backing::current($version);
-            abort_unless($file && $file->company_id === $item->company_id && DocumentPolicy::download($actor, $file), 403);
+        $versions = json_decode($package->versions, true);
+        $expected = in_array('files', $fields, true)
+            ? $answers->pluck('versions')->flatten()->diff(json_decode($profile->exclude_versions, true))->unique()->values()->all() : [];
+        abort_unless($versions === $expected, 403);
+        if ($versions) {
+            $files = DocumentPolicy::versions()->whereIn('v.id', $versions)->where('v.company_id', $item->company_id)->get();
+            abort_unless($files->count() === count($versions) && $files->every(fn ($v) => DocumentPolicy::download($actor, $v)), 403);
         }
         Backing::validate($actor, $item->company_id, [], $controls);
 
-        return $item;
+        return [$answers, $versions, $controls];
+    }
+
+    public function draftAnswers(User $actor, Questionnaire $item, int $id): Collection
+    {
+        $package = DB::table('diligence_packages')->where('questionnaire_id', $item->id)->lockForUpdate()->find($id);
+        abort_unless(is_object($package) && $this->repeatable($actor, $item, $package), 403);
+        [$answers, $versions, $controls] = $this->source($actor, $item, $package);
+        // Solo se lee el índice verificado. La respuesta entregada puede estar oculta
+        // en parte o haberse excluido por completo, a diferencia del original interno.
+        $path = tempnam(sys_get_temp_dir(), 'grc-');
+        abort_unless($path, 503);
+        $zip = new ZipArchive;
+        try {
+            $bytes = $this->bytes($package);
+            if (file_put_contents($path, $bytes) !== strlen($bytes) || $zip->open($path, ZipArchive::RDONLY) !== true) {
+                throw new RuntimeException('No se pudo leer el paquete.');
+            }
+            $manifest = json_decode((string) $zip->getFromName('indice.json'), true, 512, JSON_THROW_ON_ERROR);
+            if (! is_array($manifest) || count($manifest) !== $answers->count()) {
+                throw new RuntimeException('El índice no coincide con la entrega.');
+            }
+            foreach ($answers as $index => $answer) {
+                $answer->answer = $manifest[$index]['respuesta'] ?? null;
+                $answer->versions = array_values(array_intersect($answer->versions, $versions));
+                $answer->controls = array_values(array_intersect($answer->controls, $controls));
+                $answer->metric = $answer->value = null;
+            }
+
+            return $answers->keyBy('code');
+        } catch (Throwable $error) {
+            report($error);
+            throw ValidationException::withMessages(['package_id' => 'No se pudo verificar el paquete confirmado. Revisa su integridad antes de repetir la entrega.']);
+        } finally {
+            unset($zip);
+            unlink($path);
+        }
     }
 
     public function bytes(object $package): string
