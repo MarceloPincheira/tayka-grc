@@ -1,0 +1,71 @@
+export type Entry = { id: number, name: string }
+export type Company = Entry & { country: string }
+export type Person = Entry & { contact: string | null, terminated_at: string | null }
+export type Account = Entry & { roles: string[], review_due_since: string | null, active: boolean }
+export type User = Account & {
+    person_id: number | null
+    email: string
+    confirmed: boolean
+    can_reset: boolean
+    can_terminate: boolean
+}
+export type Period = { id: number, starts_at: string, ends_at: string | null }
+export type Employment = Period & { person_id: number, company_id: number }
+export type Assignment = Employment & { area_id: number, position_id: number, function_id: number }
+export type Catalog = 'areas' | 'positions' | 'functions'
+export type Resource = Entry & { company_id?: number }
+export type Kind = 'suppliers' | 'assets' | 'clients'
+export type Activity = Period & {
+    type: Kind
+    activity: string
+    resource_id: number
+    responsible_id: number
+    accountable_id: number
+    consulted_id: number
+    informed_id: number
+}
+export type Shift = Period & {
+    service_id: number
+    severity: string
+    primary_id: number
+    substitute_id: number
+    escalation_id: number
+}
+export type Pending = Entry & { owner_id: number, due_on: string | null, kind: string }
+export interface Directory {
+    people: Person[]
+    users: User[]
+    companies: Company[]
+    employments: Employment[]
+    functional: boolean
+    bootstrap: boolean
+    assignments: Assignment[]
+    catalogs: Record<Catalog, Entry[]>
+    resources: Record<Kind | 'services', Resource[]>
+    raci: Activity[]
+    duties: Shift[]
+    pending: Pending[]
+}
+
+export const roles: Record<string, string> = {
+    oficial: 'Oficial de seguridad', tecnico: 'Administración técnica', arranque: 'Arranque', comite: 'Integrante del comité',
+}
+
+export function nameOf(entries: Entry[], id: number) {
+    return entries.find(item => item.id === id)?.name ?? (id ? '#' + id : 'Sin empresa')
+}
+export function instant(value: string) {
+    return new Date(value.replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00')).valueOf()
+}
+export function dateTime(value: string | null) {
+    if (!value) return 'Sin término'
+    return new Intl.DateTimeFormat('es-CL', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(instant(value))
+}
+export function period(item: Period) {
+    if (item.ends_at && instant(item.ends_at) <= instant(item.starts_at)) return 'Cancelada'
+    if (item.ends_at && instant(item.ends_at) <= Date.now()) return 'Finalizada'
+    return instant(item.starts_at) > Date.now() ? 'Programada' : 'Vigente'
+}
+export function interval(item: Period) {
+    return dateTime(item.starts_at) + ' — ' + dateTime(item.ends_at) + ' · UTC'
+}

@@ -7,7 +7,7 @@ use Tests\TestCase;
 
 pest()->extend(TestCase::class);
 
-it('no registra la guía de diseño ni la redirección de la raíz en producción', function () {
+it('omite la guía de diseño y protege el panel en producción', function () {
     app()->instance('env', 'production');
     config(['app.env' => 'production']);
 
@@ -15,8 +15,10 @@ it('no registra la guía de diseño ni la redirección de la raíz en producció
     Route::setRoutes(new RouteCollection);
     Route::middleware('web')->group(base_path('routes/web.php'));
 
+    Route::getRoutes()->refreshNameLookups();
     $uris = collect(Route::getRoutes())->map(fn ($route) => $route->uri());
 
     Assert::assertNotContains('diseno', $uris);
-    Assert::assertNotContains('/', $uris);
+    Assert::assertContains('/', $uris);
+    Assert::assertContains('auth', Route::getRoutes()->getByName('dashboard')->middleware());
 });

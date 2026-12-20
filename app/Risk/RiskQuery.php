@@ -1,0 +1,196 @@
+<?php
+
+namespace App\Risk;
+
+use App\Compliance\Coverage;
+use App\Compliance\DocumentPolicy;
+use App\Models\User;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+final class RiskQuery
+{
+    public function __construct(private RiskPolicy $policy) {}
+
+    /** El último residual se ordena por fecha evaluada. La vigencia de sus respaldos se consulta por separado. */
+    public static function snapshot(int $riskId): array
+    {
+        $risk = DB::table('risks')->where('id', $riskId)->firstOrFail();
+        $current = ['id' => $risk->id, 'name' => $risk->name, 'pending' => false];
+        foreach (['inherente' => 'inherent', 'residual' => 'residual'] as $kind => $key) {
+            $row = DB::table('risk_assessments')->where(['risk_id' => $riskId, 'kind' => $kind])
+                ->orderByDesc('assessed_on')->orderByDesc('id')->first(['id', 'score', 'scale', 'likelihood', 'impact', 'assessed_on', 'support']);
+            $current[$key] = null;
+            if ($row) {
+                $row->support = json_decode($row->support, true);
+                $current[$key] = (array) $row;
+                foreach (array_keys($row->support) as $control) {
+                    if (! Coverage::versions($control, $risk->company_id, today()->toDateString())) {
+                        $current['pending'] = true;
+                    }
+                }
+            }
+        }
+
+        return $current;
+    }
+
+    private function linkedActions(User $user, string $type, int $id): Collection
+    {
+        return DB::table('actions as a')->join('action_origins as o', 'o.action_id', 'a.id')
+            ->where(['o.origin_type' => $type, 'o.origin_id' => $id])->get(['a.id', 'a.company_id', 'a.name', 'a.progress', 'a.due_on', 'o.effect'])
+            ->filter(fn ($a) => $this->policy->view($user, 'actions', $a))->values();
+    }
+
+    private function topics(string $type, int $id): Collection
+    {
+        return DB::table('committee_topics')->whereNotNull('resolved_at')
+            ->where(function ($q) use ($type, $id) {
+                $q->where(['origin_type' => $type, 'origin_id' => $id]);
+                if ($type === 'risk') {
+                    $q->orWhereIn('id', DB::table('risk_decisions')->where('risk_id', $id)->select('topic_id'));
+                }
+            })->get(['id', 'title', 'resolved_at', 'status', 'snapshot'])
+            ->each(function ($row) {
+                $row->snapshot = json_decode($row->snapshot ?? 'null', true);
+            });
+    }
+
+    private function detail(User $user, string $resource, object $row): array
+    {
+        $id = $row->id;
+        $row->manage = $user->allows('manage', $resource, $id, $row->company_id);
+        $row->actionable = $user->allows('manage', 'actions', null, $row->company_id);
+        $row->company = DB::table('companies')->where('id', $row->company_id)->value('name');
+        if (isset($row->versions)) {
+            $row->versions = json_decode($row->versions, true);
+        }
+        if (isset($row->owner_id)) {
+            $row->owner = User::where('id', $row->owner_id)->value('name');
+        }
+        if ($resource === 'risks') {
+            $row->history = DB::table('risk_assessments as a')->join('users as u', 'u.id', 'a.user_id')->where('risk_id', $id)
+                ->where(fn ($q) => $q->where('a.kind', '!=', 'simulacion')->orWhere('a.user_id', $user->id))
+                ->orderByDesc('a.assessed_on')->orderByDesc('a.id')->get(['a.*', 'u.name as author'])
+                ->each(function ($entry) {
+                    $entry->support = json_decode($entry->support, true);
+                });
+            $row->projected = $row->history->firstWhere('kind', 'simulacion');
+            $row->asset = $user->allows('view', 'inventory', $row->asset_id, $row->company_id) ? DB::table('assets')->where('id', $row->asset_id)->value('name') : null;
+            $row->controls = DB::table('risk_controls')->join('controls', 'controls.id', 'risk_controls.control_id')
+                ->where('risk_id', $id)->get(['controls.id', 'controls.name'])->filter(fn ($control) => $user->allows('view', 'control', $control->id, $row->company_id))->values();
+            $row->decisions = DB::table('risk_decisions')->where('risk_id', $id)->orderByDesc('id')->get()->each(function ($item) {
+                if ($item->status === 'vigente' && $item->expires_on && $item->expires_on < today()->toDateString()) {
+                    $item->status = 'vencida';
+                }
+            });
+            $row->topics = $this->topics('risk', $id);
+            $row->actions = $this->linkedActions($user, 'risk', $id);
+
+            return (array) $row + self::snapshot($id);
+        }
+        if ($resource === 'audits') {
+            if ($user->hasRole('oficial')) {
+                $row->readers = DB::table('audit_readers as r')->join('users as u', 'u.id', 'r.user_id')
+                    ->where('r.audit_id', $id)->whereNull('r.revoked_at')->get(['u.id', 'u.name']);
+            }
+            $row->findings = DB::table('findings')->where('audit_id', $id)->orderBy('id')->get()->each(function ($finding) use ($user) {
+                $finding->actions = $this->linkedActions($user, 'finding', $finding->id);
+                $finding->topics = $this->topics('finding', $finding->id);
+                $finding->versions = json_decode($finding->versions, true);
+            });
+        }
+        if ($resource === 'incidents') {
+            $row->service = $user->allows('view', 'inventory', $row->service_id, $row->company_id) ? DB::table('services')->where('id', $row->service_id)->value('name') : null;
+            $row->contacts = json_decode($row->contacts ?? 'null', true);
+            $row->actions = $this->linkedActions($user, 'incident', $id);
+            $row->risks = DB::table('risks')->join('incident_risks', 'incident_risks.risk_id', 'risks.id')->where('incident_id', $id)
+                ->get(['risks.id', 'risks.name', 'risks.company_id'])->filter(fn ($risk) => $this->policy->view($user, 'risks', $risk))->values();
+        }
+        if ($resource === 'actions') {
+            $row->commitments = DB::table('action_commitments')->where('action_id', $id)->get();
+            $row->origins = DB::table('action_origins')->where('action_id', $id)->get()->map(function ($link) use ($user, $row) {
+                if ($link->origin_type === 'answer') {
+                    $answer = DB::table('diligence_answers')->where('id', $link->origin_id)->first();
+
+                    return $answer && $user->allows('view', 'diligence', $answer->questionnaire_id, $row->company_id) ? (array) $link + ['name' => 'Respuesta a tercero', 'questionnaire_id' => $answer->questionnaire_id] : null;
+                }
+                $origin = $this->policy->origin($user, $link->origin_type, $link->origin_id, $row->company_id);
+
+                return $origin ? (array) $link + ['name' => $origin->name, 'audit_id' => $origin->audit_id ?? null] : null;
+            })->filter()->values();
+            $row->topics = $this->topics('action', $id);
+        }
+
+        return (array) $row;
+    }
+
+    public function page(User $user, string $resource, ?int $id, ?int $control): array
+    {
+        $records = DB::table($resource)->when($id, fn ($q) => $q->where('id', $id))
+            ->when($control && $resource === 'risks', fn ($q) => $q->whereIn('id', DB::table('risk_controls')->where('control_id', $control)->select('risk_id')))
+            ->orderByDesc('id')->get()->filter(fn ($row) => $this->policy->view($user, $resource, $row))->values();
+        abort_if($id && $records->isEmpty(), 403);
+        $entities = DB::table('companies')->orderBy('name')->get(['id', 'name']);
+        $companies = $entities->filter(fn ($c) => $user->allows('manage', $resource, null, $c->id))->values();
+        abort_unless($records->isNotEmpty() || $user->allows('view', $resource) || $entities->contains(fn ($c) => $user->allows('view', $resource, null, $c->id)), 403);
+        $rows = $records->map(fn ($record) => $this->detail($user, $resource, $record));
+        $scopes = $companies->pluck('id')->merge($rows->where('manage', true)->pluck('company_id'))->unique();
+        $options = [];
+        if ($scopes->isNotEmpty()) {
+            $options['users'] = User::where('active', true)->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))->orderBy('name')->get(['id', 'name'])
+                ->filter(fn ($u) => $resource === 'audits' || ! RiskPolicy::external($u->id))->values();
+            if ($resource === 'risks') {
+                $options['assets'] = DB::table('assets')->whereIn('company_id', $scopes)->get(['id', 'name', 'company_id'])
+                    ->filter(fn ($a) => $user->allows('view', 'inventory', $a->id, $a->company_id))->values();
+                $options['controls'] = [];
+                $controls = DB::table('controls')->orderBy('name')->get(['id', 'name']);
+                foreach ($scopes as $scope) {
+                    foreach ($controls as $control) {
+                        if ($user->allows('view', 'control', $control->id, $scope)) {
+                            $options['controls'][] = (array) $control + ['company_id' => $scope];
+                        }
+                    }
+                }
+            } else {
+                $options['versions'] = [];
+                foreach ($scopes as $scope) {
+                    foreach ($this->policy->available($user, $scope) as $version => $title) {
+                        $options['versions'][] = ['id' => $version, 'name' => $title, 'company_id' => $scope];
+                    }
+                }
+            }
+            if ($resource === 'incidents') {
+                $options['services'] = DB::table('services')->whereIn('company_id', $scopes)->get(['id', 'name', 'company_id'])
+                    ->filter(fn ($s) => $user->allows('view', 'inventory', $s->id, $s->company_id))->values();
+            }
+            if (in_array($resource, ['actions', 'incidents'], true)) {
+                $options['origins'] = [];
+                $kinds = $resource === 'incidents' ? ['risk' => 'risks'] : ['risk' => 'risks', 'incident' => 'incidents', 'finding' => 'findings'];
+                foreach ($kinds as $kind => $table) {
+                    $options['origins'][$kind] = DB::table($table)->whereIn('company_id', $scopes)->get(['id', 'name', 'company_id'])
+                        ->filter(fn ($item) => $this->policy->origin($user, $kind, $item->id, $item->company_id) !== null)->values();
+                }
+                if ($resource === 'actions' && $user->hasRole('oficial')) {
+                    $options['origins']['topic'] = Topic::where('status', 'aprobado')->get(['id', 'title as name']);
+                }
+            }
+        }
+        $ids = $rows->flatMap(function (array $record) {
+            $files = collect($record['versions'] ?? []);
+            foreach ($record['findings'] ?? [] as $finding) {
+                $files = $files->merge($finding->versions);
+            }
+            foreach ($record['history'] ?? [] as $entry) {
+                $files = $files->merge(collect($entry->support)->flatten());
+            }
+
+            return $files;
+        })->unique();
+        $files = DocumentPolicy::versions()->whereIn('v.id',$ids)->get()
+            ->filter(fn ($file) => DocumentPolicy::download($user,$file))
+            ->mapWithKeys(fn ($file) => [$file->id => $file->title.' · v'.$file->number]);
+
+        return ['resource' => $resource, 'records' => $rows, 'companies' => $companies, 'options' => $options, 'officer' => $user->hasRole('oficial'), 'files' => $files];
+    }
+}

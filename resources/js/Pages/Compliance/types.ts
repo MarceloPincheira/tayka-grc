@@ -1,0 +1,65 @@
+export type Name = { id:number; name:string }
+export type Company = Name & {country:string}
+export type Period = {period_from:string; period_until:string}
+export type Scope = Period & {
+    id:number; service:string; company_id:number; processes:string; stakeholders:string; needs:string
+    cis_edition:string|null; cis_group:number|null; extension_role?:string|null
+}
+export const framework = {requirement:'ISO 27001 · Requisito',annex:'ISO 27001 · Anexo A',cis:'CIS Controls'}
+export type Edition = Name & {code:string; control_id:number; framework:keyof typeof framework; edition:string; guidance:string|null}
+export type Attachment = {id:number; title:string; number:number}
+export type Assessment = {
+    owner:string|null; owner_id:number; implemented:boolean; current_level:number|null; target_level:number|null
+    measure:string|null; justification:string
+}
+export type Cell = Assessment & Scope & Edition & {
+    scope_id:number; country:string; company:string; applicable:boolean; verified:boolean; editable:boolean
+    requestable:boolean; review_on:string; documents:(Attachment & Period)[]
+    history:(Assessment & {id:number; version_id:number|null; document_version_id:number|null; created_at:string; edition:string})[]
+}
+export type Row = Name & {
+    code:string; cells:Cell[]; coverage:number|null; implemented_count:number; company_count:number; verified:boolean
+}
+export const resultNames = {pass:'Conformidad',fail:'Fallo',exception:'Excepción',untested:'Sin evaluar'}
+export const legalStatus = {pending:'Pendiente',partial:'Parcial',compliant:'Cumplida',non_compliant:'Incumplida'}
+export type Legal = { id:number; decision_id:number; regulation:string; article:string; duty:string; owner_id:number
+    owner:string; status:keyof typeof legalStatus; version_id:number|null; valid_from:string; valid_until:string }
+export type Controls = {
+    company_id?:number; manage:boolean; today:string; companies:Company[]; scopes:Scope[]; matrix:Row[]; users:Name[]
+    editions:Edition[]; obligations:Legal[]; policies:Attachment[]; evidence:(Attachment & Period & {company_id:number})[]
+    links:{id:number; control_id:number; equivalent_id:number}[]; assets:(Name & {company_id:number})[]
+    benchmarks:{id:number; asset_id:number; profile:string; technology:string; version:string; tested_on:string; source:string; result:keyof typeof resultNames}[]
+    maturity:{radar:{label:string; current:number; target:number; gap:number}[]; average:number|null; unrated:number}
+    cis:{label:string; selected:string[]; excluded:string[]; progress:number|null}[]
+    filters:{company_id?:number; control_id?:number; date?:string; country?:string; scope_id?:number}
+    can_risk:boolean; can_committee:boolean
+}
+export const stateNames = {
+    draft:'Borrador',review:'En revisión',approved:'Aprobada',observed:'Observada',published:'Publicada',obsolete:'Obsoleta',open:'Pendiente',
+}
+export const eventNames = {promise:'Compromiso',extension:'Prórroga',follow:'Gestión',escalate:'Escalamiento'}
+export const documentKinds = {policy:'Política',procedure:'Procedimiento'}
+export type DocumentVersion = Attachment & {
+    document_id:number; kind:keyof typeof documentKinds; status:keyof typeof stateNames; current:boolean; can_manage:boolean; can_approve:boolean
+    valid_from:string; valid_until:string; company_id:number; created_at:string; published_at:string|null; obsolete_at:string|null; damaged_at:string|null
+    comment:string|null; target_company_id:number|null; position_id:number|null; area_id:number|null; reading_days:number|null; confirmation:boolean
+}
+export type EvidenceItem = Period & {
+    id:number; schedule_id:number; decision_id:number; company:string; service:string; code:string; title:string; owner:string; status:keyof typeof stateNames
+    due_on:string; original_due_on:string; late:boolean; can_submit:boolean; can_follow:boolean; can_review:boolean; versions:DocumentVersion[]
+    events:{id:number; note:string; kind:keyof typeof eventNames; can_decide:boolean; date:string|null; created_at:string; approved:boolean|null; comment:string|null}[]
+}
+export type Evidence = {
+    manage:boolean; officer:boolean; companies:Name[]; users:Name[]; people:Name[]; areas:Name[]; positions:Name[]; roles:string[]
+    rules:{company_id:number; extension_role:string; segregation:boolean}[]; scopes:Scope[]; today:string
+    items:EvidenceItem[]; decisions:{id:number; label:string}[]; versions:DocumentVersion[]
+    readers:Record<number,{user_id:number; granted_at:string}[]>
+    readings:(Attachment & {kind:keyof typeof documentKinds; valid_from:string; valid_until:string; due_on:string|null; read_on:string|null})[]
+    pending:Record<number,(Name & {due_on:string})[]>
+    history:Record<number,{id:number; person:string|null; reader:string|null; read_on:string; proof:string|null}[]>
+}
+export const nameFor = (options:Name[],id:number) => options.find(item=>item.id===id)?.name ?? '#'+id
+export const matches = (label:string,search:string) => {
+    const clean=(value:string)=>value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().trim()
+    return clean(label).includes(clean(search))
+}

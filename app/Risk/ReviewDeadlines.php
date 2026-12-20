@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Risk;
+
+use App\Support\Audit;
+use App\Support\Inbox;
+use Illuminate\Support\Facades\DB;
+
+final class ReviewDeadlines
+{
+    public function run(): void
+    {
+        Topic::where('status', 'votacion')->where('deadline', '<=', now())->eachById(function (Topic $topic) {
+            DB::transaction(fn () => Committee::resolve(Topic::lockForUpdate()->findOrFail($topic->id)));
+        });
+        DB::table('risk_decisions')->where('status', 'vigente')->eachById(function (object $decision) {
+            DB::transaction(function () use ($decision) {
+                $day = today()->toDateString();
+                $soon = today()->addDays(7)->toDateString();
+                foreach (['review_on' => 'Revisar', 'expires_on' => 'Vencimiento de'] as $key => $text) {
+                    if ($decision->$key && $soon >= $decision->$key) {
+                        Committee::informOfficers("decision.$key.$decision->id", "$text decisión #$decision->id · {$decision->$key}", "/riesgos?id=$decision->risk_id");
+                    }
+                }
+                if ($decision->expires_on && $decision->expires_on < $day) {
+                    if (DB::table('risk_decisions')->where(['id' => $decision->id, 'status' => 'vigente'])->update(['status' => 'vencida', 'updated_at' => now()])) {
+                        Audit::record('riesgo.vencida', 'risk_decisions', $decision->id);
+                    }
+                }
+            });
+        });
+        DB::table('substitutions')->whereNotNull('approved_at')->whereNull('reported_at')
+            ->where(fn ($q) => $q->where('ends_at', '<=', now())->orWhereNotNull('revoked_at'))
+            ->eachById(fn (object $row) => DB::transaction(fn () => $this->report($row->id)));
+    }
+
+    private function report(int $id): void
+    {
+        $sub = DB::table('substitutions')->where('id', $id)->whereNull('reported_at')->lockForUpdate()->first();
+        if (! $sub) {
+            return;
+        }
+        $start = max($sub->starts_at, $sub->approved_at);
+        $end = min($sub->ends_at, $sub->revoked_at ?? $sub->ends_at);
+        $events = DB::table('audit_events')->where('user_id', $sub->delegate_id)->whereBetween('created_at', [$start, $end])
+            ->whereIn('object_type', ['actions', 'risk_decisions', 'risk_assessments', 'risks', 'incidents', 'audits', 'findings', 'evidence_requests', 'document_versions'])
+            ->orderBy('id')->get(['object_type', 'object_id', 'event', 'created_at']);
+        $actions = $events->where('object_type', 'actions')->pluck('object_id')->filter(fn ($value) => is_numeric($value));
+        $pending = DB::table('actions')->whereIn('id', $actions)->where('progress', '<', 100)->get(['id', 'name', 'due_on', 'progress']);
+        $report = ['id' => $id, 'delegate_id' => $sub->delegate_id, 'from' => $start, 'until' => $end, 'events' => $events, 'pending' => $pending];
+        DB::table('substitutions')->where('id', $id)->update(['reported_at' => now(), 'report' => json_encode($report, JSON_THROW_ON_ERROR)]);
+        Audit::record('suplencia.informe', 'substitutions', $id);
+        Inbox::send($sub->holder_id,"suplencia.$id","Suplencia #$id finalizada. Informe de acciones, decisiones y pendientes disponible.",'/comite#informes');
+    }
+}

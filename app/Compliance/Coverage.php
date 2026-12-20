@@ -1,0 +1,178 @@
+<?php
+
+namespace App\Compliance;
+
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+final class Coverage
+{
+    public static function decisions(): Builder
+    {
+        return DB::table('control_decisions as d')
+            ->join('control_scopes as s', 's.id', 'd.scope_id')
+            ->join('companies as c', 'c.id', 's.company_id')
+            ->join('controls as k', 'k.id', 'd.control_id')
+            ->join('control_editions as e', 'e.id', 'd.edition_id')
+            ->leftJoin('users as lead', 'lead.id', 'd.owner_id')
+            ->select('s.*', 'd.*', 'c.name as company', 'c.country', 'k.name', 'k.code', 'e.framework', 'e.edition', 'e.guidance', 'lead.name as lead_name')
+            ->orderBy('d.id');
+    }
+
+    public static function valid(string $date): Builder
+    {
+        return DB::table('document_versions as v')
+            ->join('documents as doc', 'doc.id', 'v.document_id')
+            ->join('evidence_requests as r', 'r.id', 'doc.request_id')
+            ->where('v.status', 'approved')->whereNotNull('v.confirmed_at')->whereNull('v.damaged_at')
+            ->where('v.valid_from', '<=', $date)->where('v.valid_until', '>=', $date)
+            ->whereDate('v.reviewed_at', '<=', $date)
+            ->where(fn ($q) => $q->whereNull('v.obsolete_at')->orWhereDate('v.obsolete_at', '>', $date));
+    }
+
+    public static function requireSupport(User $user, int $decision, int $version): void
+    {
+        $request = self::valid(today()->toDateString())->join('control_support as cs', 'cs.version_id', 'v.id')
+            ->where('cs.decision_id', $decision)->where('v.id', $version)->first(['r.*']);
+        if (! $request || ! EvidencePolicy::file($user, $request)) {
+            throw ValidationException::withMessages(['version_id' => 'Selecciona una evidencia autorizada, vigente y aprobada para este alcance.']);
+        }
+    }
+
+    /** @return array<int,string> */
+    public static function available(int $companyId, string $date): array
+    {
+        return self::valid($date)->where('v.company_id', $companyId)->pluck('v.title', 'v.id')->all();
+    }
+
+    /** @return list<int> */
+    public static function versions(int $controlId, int $companyId, string $date): array
+    {
+        $cells = self::cells($date, $controlId, $companyId)->where('applicable', true);
+        if ($cells->isEmpty() || $cells->contains('verified', false)) {
+            return [];
+        }
+
+        return $cells->pluck('versions')->flatten()->unique()->values()->all();
+    }
+
+    /** La fecha de consulta limita el período requerido. Un día sin respaldo interrumpe la cobertura. */
+    private static function supports(object $cell, Collection $files, string $date): bool
+    {
+        $next = $cell->period_from;
+        foreach ($files->sortBy('period_from') as $file) {
+            if ($file->period_from > $next) {
+                break;
+            }
+            if ($file->period_until >= min($cell->period_until, $date)) {
+                return true;
+            }
+            $next = max($next, CarbonImmutable::parse($file->period_until)->addDay()->toDateString());
+        }
+
+        return false;
+    }
+
+    private static function cells(string $date, ?int $controlId = null, ?int $companyId = null): Collection
+    {
+        $decisions = self::decisions()->whereDate('d.created_at', '<=', $date)->where('s.period_from', '<=', $date)->where('s.period_until', '>=', $date)
+            ->when($controlId, fn ($q) => $q->where('d.control_id', $controlId))
+            ->when($companyId, fn ($q) => $q->where('s.company_id', $companyId))->get();
+        $ids = $decisions->pluck('id');
+        $support = self::valid($date)->join('control_support as cs', 'cs.version_id', 'v.id')
+            ->whereIn('cs.decision_id', $ids)->whereDate('cs.created_at', '<=', $date)
+            ->get(['cs.decision_id', 'v.id', 'v.title', 'v.number', 'r.period_from', 'r.period_until', 'r.id as request_id', 'r.company_id', 'r.owner_id'])->groupBy('decision_id');
+        $assessments = DB::table('control_assessments as a')->join('users as u', 'u.id', 'a.owner_id')
+            ->whereIn('a.decision_id', $ids)->whereDate('a.created_at', '<=', $date)
+            ->orderByDesc('a.id')->get(['a.*', 'u.name as owner'])->groupBy('decision_id');
+
+        return $decisions->map(function (object $cell) use ($support, $assessments, $date) {
+            $documents = $support->get($cell->id, collect());
+            $history = $assessments->get($cell->id, collect());
+            $last = $history->first();
+            $implemented = $last->implemented ?? false;
+
+            return [
+                ...(array) $cell,
+                'implemented' => $implemented,
+                'verified' => $implemented && self::supports($cell, $documents, $date),
+                'versions' => $documents->pluck('id')->all(),
+                'documents' => $documents->all(),
+                'measure' => $last?->measure, 'owner' => $last->owner ?? $cell->lead_name, 'owner_id' => $last->owner_id ?? $cell->owner_id,
+                'review_on' => $cell->review_on ?? $cell->period_until,
+                'current_level' => $last?->current_level, 'target_level' => $last?->target_level,
+                'history' => $history->map(fn ($row) => [...(array) $row, 'edition' => $cell->edition])->all(),
+            ];
+        });
+    }
+
+    public static function matrix(User $user, ?int $companyId = null, ?string $date = null, array $filters = []): array
+    {
+        $rows = [];
+        $groups = self::cells($date ?? today()->toDateString(), isset($filters['control_id']) ? (int) $filters['control_id'] : null)->groupBy('control_id');
+        foreach ($groups as $id => $group) {
+            // Una filial que tenga varios servicios cuenta una vez, al completarlos todos.
+            $companies = $group->where('applicable', true)->groupBy('company_id');
+            $implemented = $companies->filter(fn ($cells) => $cells->every('implemented', true))->count();
+            $visible = $group->filter(fn ($cell) => ($companyId === null || $cell['company_id'] === $companyId)
+                && (! isset($filters['scope_id']) || $cell['scope_id'] === (int) $filters['scope_id'])
+                && (! isset($filters['country']) || $cell['country'] === $filters['country'])
+                && ($user->allows('view', 'control', $id, $cell['company_id']) || $user->allows('update', 'control', $id, $cell['company_id'])));
+            if ($visible->isEmpty()) {
+                continue;
+            }
+            $rows[] = [
+                'id' => $id, 'code' => $group->first()['code'], 'name' => $group->first()['name'],
+                'implemented_count' => $implemented, 'company_count' => $companies->count(),
+                'coverage' => $companies->isEmpty() ? null : round(100 * $implemented / $companies->count(), 2),
+                'verified' => $companies->isNotEmpty() && $companies->every(fn ($cells) => $cells->every('verified', true)),
+                'cells' => $visible->values()->map(function ($cell) use ($user, $id) {
+                    $cell['editable'] = $user->allows('update', 'control', $id, $cell['company_id']);
+                    $cell['requestable'] = $user->allows('create', 'evidence', null, $cell['company_id']);
+                    $cell['documents'] = collect($cell['documents'])->filter(fn ($file) => EvidencePolicy::file($user, (object) [
+                        'id' => $file->request_id, 'company_id' => $file->company_id, 'owner_id' => $file->owner_id,
+                    ]))->map(fn ($file) => ['id' => $file->id, 'title' => $file->title, 'number' => $file->number,
+                        'period_from' => $file->period_from, 'period_until' => $file->period_until])->values()->all();
+                    $cell['versions'] = array_column($cell['documents'], 'id');
+                    unset($cell['extension_role']);
+
+                    return $cell;
+                })->all(),
+            ];
+        }
+
+        return $rows;
+    }
+
+    public static function metrics(array $matrix): array
+    {
+        $cells = collect($matrix)->flatMap(fn ($row) => $row['cells']);
+        $applicable = $cells->where('applicable', true);
+        $rated = $applicable->whereNotNull('current_level');
+        $radar = $rated->map(fn ($cell) => [
+            'label' => $cell['code'].' · '.$cell['company'].' · '.$cell['service'],
+            'current' => $cell['current_level'], 'target' => $cell['target_level'],
+            'gap' => $cell['target_level'] - $cell['current_level'],
+        ])->values();
+        $cis = $cells->where('framework', 'cis')->groupBy('scope_id')->map(function ($group) {
+            $selected = $group->where('applicable', true);
+            $scope = $group->first();
+
+            return [
+                'label' => $scope['company'].' · '.$scope['service'].' · '.$scope['cis_edition'].' IG'.$scope['cis_group'],
+                'selected' => $selected->pluck('code'), 'excluded' => $group->where('applicable', false)->pluck('code'),
+                'progress' => $selected->isEmpty() ? null : round(100 * $selected->where('implemented',true)->count() / $selected->count(),2),
+            ];
+        })->values();
+
+        return [
+            'maturity' => ['radar' => $radar, 'average' => $rated->isEmpty() ? null : round($rated->avg('current_level'),2),
+                'unrated' => $applicable->count() - $rated->count()],
+            'cis' => $cis,
+        ];
+    }
+}

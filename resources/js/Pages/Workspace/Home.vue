@@ -1,0 +1,120 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { Link, usePage, useForm } from '@inertiajs/vue3'
+import { ArrowUpRight, Inbox, ClipboardCheck, ShieldAlert, ListChecks, CircleAlert, Filter, Network } from 'lucide-vue-next'
+import TButton from '../../Design/TButton.vue'
+import TStatus from '../../Design/TStatus.vue'
+import TProgress from '../../Design/TProgress.vue'
+import PageTitle from './PageTitle.vue'
+import Indicators from './Indicators.vue'
+import { calendarDate, type Company, type Notice } from './types'
+
+type Cell={company:string;service:string;implemented:boolean;applicable:boolean;verified:boolean;history:{date:string;level:number|null;implemented:boolean}[]}
+type Control={id:number;name:string;code:string;coverage:number|null;verified:boolean;cells:Cell[]}
+type Risk={id:number;name:string;score:number|null;scale:number;date:string|null;pending:boolean}
+type Item={id:number;name:string;date:string;status:string;progress:number|null}
+type Due={id:number;action_id:number;name:string;recipient:string;due_on:string;internal:string;overdue:boolean}
+type Indicator={id:number;company_id:number;name:string;unit:string;kind:string;threshold:string|null;direction:string;objective:string;editable:boolean;history:{period:string;value:string}[]}
+
+const props=defineProps<{
+    companies:Company[];inbox:Notice[];filter:Record<string,string>;controls?:Control[];risks?:Risk[];
+    records?:Record<string,Item[]>;commitments?:Due[];indicators?:Indicator[];editable?:number[];scopes?:Record<string,string>
+}>()
+const auth=usePage().props.auth as {name:string;nav:string[];roles:string[]}
+const form=useForm({company:props.filter.company??'',country:props.filter.country??'',scope:props.filter.scope??'',from:props.filter.from??'',until:props.filter.until??''})
+const allowedCompanies=computed(()=>props.companies.filter(c=>!form.country || form.country===c.country))
+const active=ref('controls')
+const summaries=computed(()=>[
+    {key:'controls',name:'Controles',value:props.controls?.length,icon:ClipboardCheck,note:(props.controls?.filter(i=>!i.verified && i.coverage!==null).length??0)+' por verificar'},
+    {key:'risks',name:'Riesgos',value:props.risks?.length,icon:ShieldAlert,note:'Por exposición residual'},
+    {key:'incidents',name:'Incidentes',value:props.records?.incidents.length,icon:CircleAlert,note:(props.records?.findings.length??0)+' hallazgos'},
+    {key:'actions',name:'Acciones',value:props.records?.actions.length,icon:ListChecks,note:(props.commitments?.filter(c=>c.overdue).length??0)+' compromisos vencidos'}
+])
+const labels:Record<string,string>={incidents:'Incidentes',findings:'Hallazgos',actions:'Acciones'}
+const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias',actions:'/acciones'}
+</script>
+<template>
+    <PageTitle :title="records?'Panel ejecutivo':'Resumen'" :description="records?'Consulta el avance y los registros que respaldan cada indicador.':'Te damos la bienvenida, '+auth.name+'.'">
+        <Link href="/bandeja" class="flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 font-semibold text-white"><Inbox :size="17"/>Ver bandeja</Link>
+    </PageTitle>
+    <section v-if="!records" class="grid gap-5">
+        <div v-if="auth.nav.includes('/organizacion')" class="ds-panel">
+            <Network class="mb-4 text-brand"/>
+            <h2 class="ds-title">Organización y accesos</h2>
+            <p class="ds-description">Registra las empresas y las personas del grupo antes de asignar cuentas y responsabilidades.</p>
+            <Link href="/organizacion" class="mt-5 inline-flex items-center gap-2 font-semibold text-brand">Abrir organización <ArrowUpRight :size="16"/></Link>
+        </div>
+        <div class="ds-panel">
+            <h2 class="ds-title">Avisos sin leer</h2>
+            <p v-if="!inbox.length" class="ds-description">Estás al día. Aquí aparecerán las solicitudes que requieren tu atención.</p>
+            <Link v-for="m in inbox" :key="m.id" :href="m.url||'/bandeja'" class="mt-3 block border-t border-line py-3 font-medium hover:text-brand">{{ m.message }}</Link>
+        </div>
+    </section>
+    <div v-else class="grid min-w-0 gap-5">
+        <form @submit.prevent="form.get('/')" class="ds-panel flex flex-wrap items-end gap-3">
+            <label class="ds-label grid grow gap-2">País<select class="ds-input" v-model="form.country" @change="form.company='';form.scope=''"><option value="">Todos</option><option v-for="c in new Set(companies.map(c=>c.country))" :key="c">{{ c }}</option></select></label>
+            <label class="ds-label grid min-w-0 grow gap-2">Empresa<select class="ds-input min-w-0" v-model="form.company" @change="form.scope=''"><option value="">Grupo</option><option v-for="c in allowedCompanies" :key="c.id" :value="c.id">{{ c.name }}</option></select></label>
+            <label class="ds-label grid min-w-0 grow gap-2">Alcance<select class="ds-input min-w-0" v-model="form.scope"><option value="">Todos</option><option v-for="(name,id) in scopes" :key="id" :value="id">{{ name }}</option></select></label>
+            <label class="ds-label grid grow gap-2">Desde<input type="date" v-model="form.from" class="ds-input"/></label>
+            <label class="ds-label grid grow gap-2">Hasta<input type="date" v-model="form.until" class="ds-input"/></label>
+            <TButton type="submit" :loading="form.processing"><template #icon><Filter/></template>Aplicar</TButton><Link href="/" class="px-2 py-2.5 font-medium text-brand">Limpiar</Link>
+        </form>
+        <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            <button v-for="card in summaries" :key="card.key" class="ds-panel text-left hover:border-brand aria-pressed:border-brand aria-pressed:ring-1 aria-pressed:ring-brand"
+                :aria-pressed="active===card.key" @click="active=card.key">
+                <span class="flex items-center justify-between gap-1 text-[13px] font-medium text-muted">{{ card.name }} <component :is="card.icon" :size="18" class="text-brand"/></span>
+                <span class="my-2 block font-display text-3xl font-extrabold tabular-nums">{{ card.value }}</span>
+                <span class="text-xs text-muted">{{ card.note }}</span>
+            </button>
+        </div>
+        <section v-if="active==='controls'" class="ds-panel">
+            <h2 class="ds-title">Cobertura del grupo</h2>
+            <p class="ds-description mb-4">Los filtros delimitan el detalle. El porcentaje considera todas las filiales aplicables.</p>
+            <p v-if="!controls?.length" class="text-muted">No hay controles en el alcance seleccionado.</p>
+            <details v-for="control in controls" :key="control.id" class="border-t border-line">
+                <summary class="grid items-center gap-4 py-4 md:grid-cols-[2fr_1fr_140px]">
+                    <span class="font-semibold">{{ control.code }} · {{ control.name }}</span>
+                    <TProgress v-if="control.coverage!==null" :value="control.coverage" :label="'Implementación de '+control.name"/>
+                    <span v-else class="text-muted">Sin alcance aplicable</span>
+                    <TStatus class="justify-self-start" :tone="control.coverage===null?'neutral':control.verified?'success':'warning'">{{ control.coverage===null?'No aplica':control.verified?'Verificado':'Pendiente' }}</TStatus>
+                </summary>
+                <div v-for="(cell,i) in control.cells" :key="i" class="mb-2 rounded-lg bg-soft p-4">
+                    <h3 class="font-bold">{{ cell.company }} · {{ cell.service }}</h3>
+                    <p>{{ !cell.applicable?'No aplica':(cell.implemented?'Implementado':'En proceso')+' · '+(cell.verified?'Verificado':'Verificación pendiente') }}</p>
+                    <ul class="mt-2 space-y-1 text-xs text-muted"><li v-for="(h,j) in cell.history" :key="j">{{ calendarDate(h.date) }} · {{ h.implemented?'Implementado':'En proceso' }} · Madurez {{ h.level??'sin evaluar' }}</li></ul>
+                </div>
+                <Link class="mb-4 block font-medium text-brand" :href="'/controles?control_id='+control.id">Consultar control ↗</Link>
+            </details>
+        </section>
+        <section v-else-if="active==='risks'" class="ds-panel">
+            <h2 class="ds-title">Última evaluación residual</h2>
+            <p class="ds-description">Abre cada riesgo para consultar sus decisiones y acciones vinculadas.</p>
+            <p v-if="!risks?.length" class="pt-5 text-muted">Sin riesgos en este alcance.</p>
+            <Link v-for="r in risks" :key="r.id" :href="'/riesgos?id='+r.id" class="mt-3 flex flex-wrap items-center gap-3 border-t border-line py-3">
+                <strong class="grow text-brand">{{ r.name }} ↗</strong>
+                <TStatus v-if="r.pending" tone="warning">Verificación pendiente</TStatus>
+                <span>{{ calendarDate(r.date) }}</span>
+                <strong>{{ r.score===null?'Sin evaluar':r.score+' / '+r.scale**2 }}</strong>
+            </Link>
+        </section>
+        <template v-else>
+            <section v-for="key in active==='incidents'?['incidents','findings']:['actions']" :key="key" class="ds-panel">
+                <h2 class="ds-title">{{ labels[key] }}</h2>
+                <p v-if="!records[key]?.length" class="ds-description">Sin registros para este período.</p>
+                <Link v-for="row in records[key]" :key="row.id+'-'+row.name" :href="urls[key]+'?id='+row.id" class="mt-3 flex flex-wrap items-center gap-4 border-t border-line py-3">
+                    <strong class="grow text-brand">{{ row.name }} ↗</strong><span>{{ calendarDate(row.date) }}</span>
+                    <TProgress class="min-w-40" v-if="row.progress!==null" :value="row.progress" :label="row.name"/><span v-else>{{ row.status }}</span>
+                </Link>
+            </section>
+            <section v-if="active==='actions'" class="ds-panel">
+                <h2 class="ds-title">Compromisos externos</h2>
+                <p v-if="!commitments?.length" class="ds-description">Sin compromisos pendientes.</p>
+                <Link v-for="c in commitments" :key="c.id" :href="'/acciones?id='+c.action_id" class="mt-3 flex flex-wrap items-center gap-4 border-t border-line py-3">
+                    <strong class="grow">{{ c.name }} · {{ c.recipient }}</strong><span>Interno {{ calendarDate(c.internal) }}</span>
+                    <TStatus :tone="c.overdue?'danger':'info'">Externo {{ calendarDate(c.due_on) }}</TStatus>
+                </Link>
+            </section>
+        </template>
+        <Indicators :companies="companies" :editable="editable??[]" :indicators="indicators??[]"/>
+    </div>
+</template>

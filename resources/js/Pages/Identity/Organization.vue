@@ -1,0 +1,112 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { Head, Link, useForm } from '@inertiajs/vue3'
+import { Building2, CalendarClock, ClipboardList, GitFork, KeyRound, ListChecks, Plus, Users } from 'lucide-vue-next'
+import TButton from '../../Design/TButton.vue'
+import TField from '../../Design/TField.vue'
+import TStatus from '../../Design/TStatus.vue'
+import SelectEntry from './SelectEntry.vue'
+import Profiles from './Profiles.vue'
+import Assignments from './Assignments.vue'
+import Activities from './Activities.vue'
+import Duties from './Duties.vue'
+import { nameOf, type Directory } from './organization'
+
+const data = defineProps<Directory>()
+const tab = ref('Personas')
+const sections = computed(() => [
+    { label: 'Personas', icon: Users },
+    { label: 'Empresas', icon: Building2 },
+    ...(data.functional ? [
+        { label: 'Asignaciones', icon: GitFork },
+        { label: 'Matriz RACI', icon: ClipboardList },
+        { label: 'Guardias', icon: CalendarClock },
+        { label: 'Reasignación', icon: ListChecks },
+    ] : []),
+])
+const company = useForm({ name: '', country: '' })
+const person = useForm({ name: '', contact: '', company_id: null as number | null })
+const showForm = ref(false)
+const finish = useForm({})
+const ready = computed(() => data.users.some(item => item.roles.includes('oficial') && item.active))
+
+function createPerson() {
+    person.post('/organizacion/personas', { onSuccess: () => { person.reset(); showForm.value = false } })
+}
+</script>
+
+<template>
+    <Head title="Organización" />
+    <header class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <h1 class="text-[32px] leading-10 font-extrabold">Organización</h1>
+            <p class="ds-description">Gestiona las fichas personales y las cuentas del grupo.</p>
+        </div>
+        <Link href="/accesos" class="flex items-center gap-2 font-semibold text-brand"><KeyRound :size="16" aria-hidden="true" />Gestionar accesos</Link>
+    </header>
+    <section v-if="bootstrap" class="ds-panel mt-5 border-info/30 bg-info-soft">
+        <h2 class="ds-title">Configurar la instalación</h2>
+        <p class="mt-2 leading-6">Crea la ficha y la cuenta del oficial. En Accesos, solicita el rol de oficial de seguridad y aprueba la solicitud.</p>
+        <p class="mt-2 mb-4">Al finalizar se cerrará esta sesión y quedará desactivada la cuenta de arranque.</p>
+        <TButton :disabled="!ready" :loading="finish.processing" @click="finish.post('/organizacion/finalizar')">Finalizar arranque</TButton>
+    </section>
+    <nav aria-label="Organización" class="my-6 flex flex-wrap gap-x-4 gap-y-1 border-b border-line">
+        <button v-for="section in sections" :key="section.label" :aria-current="tab === section.label ? 'page' : undefined"
+            class="flex items-center gap-2 border-b-2 py-2.5 text-sm font-semibold"
+            :class="tab === section.label ? 'border-brand text-brand' : 'border-transparent text-muted hover:text-ink'"
+            @click="tab = section.label">
+            <component :is="section.icon" :size="16" aria-hidden="true" />{{ section.label }}
+            <span v-if="section.label === 'Reasignación' && pending.length" class="rounded-full bg-warning-soft px-2 text-warning">{{ pending.length }}</span>
+        </button>
+    </nav>
+    <div v-if="tab === 'Personas'" class="grid gap-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="ds-title">Directorio · {{ people.length }}</h2>
+            <TButton v-if="!showForm && people.length" @click="showForm = true"><template #icon><Plus /></template>Crear ficha</TButton>
+        </div>
+        <form v-if="showForm || !people.length" class="ds-panel grid gap-5" @submit.prevent="createPerson">
+            <h3 class="ds-title">Nueva ficha personal</h3>
+            <div class="grid gap-5 md:grid-cols-3">
+                <TField v-model="person.name" label="Nombre completo" required maxlength="255" :error="person.errors.name" />
+                <TField v-model="person.contact" label="Contacto" hint="Correo o teléfono de la persona." maxlength="255" />
+                <SelectEntry v-model="person.company_id" label="Empresa contratante" :options="companies" empty="Sin empresa" />
+            </div>
+            <div class="flex flex-wrap gap-3">
+                <TButton type="submit" :loading="person.processing">Guardar ficha</TButton>
+                <TButton v-if="people.length" variant="secondary" @click="person.reset(); showForm = false">Cancelar</TButton>
+            </div>
+        </form>
+        <Profiles v-if="people.length" :people="people" :users="users" :companies="companies" :employments="employments" />
+    </div>
+    <div v-else-if="tab === 'Empresas'" class="grid items-start gap-5 xl:grid-cols-[1fr_2fr]">
+        <form class="ds-panel grid gap-5" @submit.prevent="company.post('/organizacion/empresas', { onSuccess: () => company.reset() })">
+            <h2 class="ds-title">Registrar empresa</h2>
+            <TField v-model="company.name" label="Razón social" required maxlength="255" :error="company.errors.name" />
+            <TField v-model="company.country" label="País" maxlength="255" required />
+            <TButton type="submit" :loading="company.processing">Guardar empresa</TButton>
+        </form>
+        <section class="ds-panel">
+            <h2 class="ds-title mb-3">Empresas del grupo</h2>
+            <p v-if="!companies.length" class="ds-description">Las empresas que registres aparecerán aquí.</p>
+            <ul class="divide-y divide-line">
+                <li v-for="item in companies" :key="item.id" class="flex flex-wrap justify-between gap-2 py-3">
+                    <strong>{{ item.name }}</strong><span class="text-muted">{{ item.country }}</span>
+                </li>
+            </ul>
+        </section>
+    </div>
+    <Assignments v-else-if="tab === 'Asignaciones'" :data="data" />
+    <Activities v-else-if="tab === 'Matriz RACI'" :data="data" />
+    <Duties v-else-if="tab === 'Guardias'" :data="data" />
+    <section v-else class="ds-panel">
+        <h2 class="ds-title">Tareas de cuentas inactivas</h2>
+        <p class="ds-description mb-4">Usa el identificador de cada registro para revisar la responsabilidad en su módulo de origen.</p>
+        <TStatus v-if="!pending.length" tone="success">Sin tareas pendientes de reasignación</TStatus>
+        <ul class="divide-y divide-line">
+            <li v-for="item in pending" :key="item.kind + item.id" class="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div><p class="ds-label">{{ item.kind }} #{{ item.id }}</p><strong>{{ item.name }}</strong></div>
+                <p class="text-muted">{{ nameOf(users, item.owner_id) }} <span v-if="item.due_on">· {{ item.due_on }}</span></p>
+            </li>
+        </ul>
+    </section>
+</template>

@@ -78,7 +78,7 @@ services:
     depends_on:
       test-postgres:
         condition: service_healthy
-    command: sh -ec 'php artisan migrate --force && exec php artisan serve --no-reload --host=127.0.0.1 --port=8000'
+    command: sh -ec 'php artisan migrate --force && php tests/BrowserFixture.php && exec php artisan serve --no-reload --host=127.0.0.1 --port=8000'
     environment:
       APP_ENV: testing
       APP_URL: http://localhost:8000
@@ -91,7 +91,7 @@ services:
       - .:/app
     healthcheck:
       test: ["CMD", "php", "-r", "exit(@fsockopen('127.0.0.1', 8000) ? 0 : 1);"]
-      interval: 1s
+      interval: 5s
       timeout: 3s
       retries: 20
   browser:

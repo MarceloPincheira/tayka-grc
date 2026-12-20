@@ -1,0 +1,13 @@
+<?php
+
+use App\Support\Inbox;
+use App\Workspace\CommunicationController;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
+
+Artisan::command('tayka:avisos', function () {
+    Inbox::retry();
+})->purpose('Reencolar avisos pendientes de entrega');
+Schedule::command('tayka:avisos')->everyFiveMinutes()->withoutOverlapping(10)->onOneServer();
+
+Schedule::call(fn () => CommunicationController::remind())->name('tayka:recordatorios')->dailyAt('08:00')->withoutOverlapping(30)->onOneServer();
