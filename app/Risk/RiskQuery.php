@@ -13,23 +13,31 @@ use Illuminate\Support\Facades\DB;
 
 final class RiskQuery
 {
+    private const SCORE = ['a.id', 'a.score', 'a.scale', 'a.likelihood', 'a.impact', 'a.assessed_on', 'a.support', 'a.factors', 'a.baseline_id'];
+
     public function __construct(private RiskPolicy $policy) {}
+
+    private static function decodeAssessment(object $row): void
+    {
+        $row->support = json_decode($row->support, true);
+        $row->factors = $row->factors === null ? null : json_decode($row->factors, true);
+    }
 
     /** El último residual se ordena por fecha evaluada. La vigencia de sus respaldos se consulta por separado. */
     public static function snapshot(int $riskId): array
     {
-        $risk = Risk::with('ownerPosition:id,name')->findOrFail($riskId, ['id', 'name', 'company_id', 'owner_position_id']);
+        $risk = Risk::with('ownerPosition:id,name')->findOrFail($riskId, ['id', 'name', 'method', 'company_id', 'owner_position_id']);
         $current = [
-            'id' => $risk->id, 'name' => $risk->name, 'pending' => false,
+            'id' => $risk->id, 'name' => $risk->name, 'method' => $risk->method, 'pending' => false,
             'owner_position_id' => $risk->owner_position_id,
             'owner' => $risk->ownerPosition->name ?? 'Cargo pendiente',
         ];
         foreach (['inherente' => 'inherent', 'residual' => 'residual'] as $kind => $key) {
-            $row = DB::table('risk_assessments')->where(['risk_id' => $riskId, 'kind' => $kind])
-                ->orderByDesc('assessed_on')->orderByDesc('id')->first(['id', 'score', 'scale', 'likelihood', 'impact', 'assessed_on', 'support']);
+            $row = DB::table('risk_assessments as a')->where(['risk_id' => $riskId, 'kind' => $kind])
+                ->orderByDesc('assessed_on')->orderByDesc('id')->first(self::SCORE);
             $current[$key] = null;
             if ($row) {
-                $row->support = json_decode($row->support, true);
+                self::decodeAssessment($row);
                 $current[$key] = (array) $row;
                 if ($kind !== 'residual') {
                     continue;
@@ -49,6 +57,12 @@ final class RiskQuery
     public static function committeeSummary(array $snapshot): array
     {
         unset($snapshot['inherent']['support'], $snapshot['residual']['support'], $snapshot['owner_id']);
+        $snapshot['method'] ??= 'simple';
+        foreach (['inherent', 'residual'] as $phase) {
+            if (isset($snapshot[$phase])) {
+                $snapshot[$phase] += ['factors' => null, 'baseline_id' => null];
+            }
+        }
 
         return $snapshot;
     }
@@ -114,14 +128,17 @@ final class RiskQuery
         if ($resource === 'risks') {
             $row->history = DB::table('risk_assessments as a')->join('users as u', 'u.id', 'a.user_id')->where('risk_id', $id)
                 ->where(fn ($q) => $q->where('a.kind', '!=', 'simulacion')->orWhere('a.user_id', $user->id))
-                ->orderByDesc('a.assessed_on')->orderByDesc('a.id')->get(['a.*', 'u.name as author'])
-                ->each(function ($entry) {
-                    $entry->support = json_decode($entry->support, true);
-                });
+                ->orderByDesc('a.assessed_on')->orderByDesc('a.id')
+                ->get([...self::SCORE, 'a.kind', 'a.justification', 'u.name as author'])
+                ->each(self::decodeAssessment(...));
             $row->projected = $row->history->firstWhere('kind', 'simulacion');
-            $row->asset = InventoryQuery::visible($user, 'assets')->where(['id' => $row->asset_id, 'company_id' => $row->company_id])->value('name');
-            if (! $row->asset) {
-                unset($row->asset_id);
+            foreach (['asset' => 'assets', 'process' => 'processes'] as $name => $table) {
+                $key = $name.'_id';
+                $row->$name = $row->$key === null ? null : InventoryQuery::visible($user, $table)
+                    ->where(['id' => $row->$key, 'company_id' => $row->company_id])->value('name');
+                if ($row->$name === null) {
+                    unset($row->$key);
+                }
             }
             $visible = [];
             foreach ($row->history as $entry) {
@@ -199,7 +216,7 @@ final class RiskQuery
         abort_if($control && ($resource !== 'risks' || $permitted->isEmpty()), 403);
         $query = match ($resource) {
             'actions' => self::actions()->addSelect('actions.owner_position_id', 'actions.versions'),
-            'risks' => DB::table('risks')->select(['id', 'name', 'company_id', 'asset_id', 'threat', 'vulnerability']),
+            'risks' => DB::table('risks')->select(['id', 'name', 'company_id', 'method', 'asset_id', 'process_id', 'threat', 'vulnerability']),
             'incidents' => DB::table('incidents')->select(['id', 'name', 'company_id', 'service_id', 'severity', 'occurred_at', 'status', 'measures', 'versions']),
             default => DB::table($resource),
         };
@@ -220,7 +237,9 @@ final class RiskQuery
                 $options['staffed'] = Position::staffed($scopes->all());
             }
             if ($resource === 'risks') {
-                $options['assets'] = InventoryQuery::visible($user, 'assets')->whereIn('company_id', $scopes)->get(['id', 'name', 'company_id']);
+                foreach (['assets', 'processes'] as $table) {
+                    $options[$table] = InventoryQuery::visible($user, $table)->whereIn('company_id', $scopes)->get(['id', 'name', 'company_id']);
+                }
                 $options['controls'] = [];
                 $controls = DB::table('controls')->orderBy('name')->get(['id', 'name']);
                 foreach ($scopes as $scope) {

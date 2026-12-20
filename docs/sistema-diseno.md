@@ -120,9 +120,15 @@ La [tabla de controles](../resources/js/Design/TablesSection.vue) combina `DataT
 
 Prueba a buscar «gestion» sin tilde y filtrar por «Pendiente». Abre «Gestión de accesos» y pulsa Escape. El foco debe volver al botón que abrió el detalle. Busca «CT-002» con el mismo filtro para comprobar que «Sin coincidencias» permite recuperar la lista con «Limpiar filtros».
 
+### Navegación en escritorio
+
+**Contraer barra lateral** deja 72 px para los iconos y devuelve el espacio al contenido. El nombre de cada opción aparece al pasar el puntero o enfocar con teclado. **Expandir barra lateral** recupera los 240 px. El navegador guarda la preferencia si admite almacenamiento local. En pantallas pequeñas el menú se abre completo.
+
 ### [Diálogos y avisos](http://localhost:8080/diseno#dialogos)
 
 Usa `ds-dialog` con una cabecera `ds-dialog-header` y un cuerpo `ds-dialog-body`. El título y el botón «Cerrar» permanecen visibles al recorrer el contenido. Permite llegar a la última acción con teclado y en una pantalla baja. Las [pruebas de desplazamiento](../tests/browser/dialog-scroll.spec.ts) verifican la posición del botón y el retorno del foco.
+
+Un clic que empieza y termina fuera del diálogo solicita el mismo cierre que Escape. Arrastrar desde un campo hacia afuera conserva el diálogo. Respeta las confirmaciones de descarte y los guardados en curso. Al mostrar los códigos de recuperación, requiere la confirmación explícita de que se han guardado antes de cerrar.
 
 Explica el efecto de confirmar y nombra el objeto afectado. En una eliminación, ofrece «Cancelar» como foco inicial. Al cerrar con Escape, devuelve el foco a la acción de origen. Si la acción termina, anuncia el resultado y permite cerrar el aviso sin perder el contexto.
 
@@ -137,6 +143,8 @@ Compara series con la misma escala, usa marcas y trazos distintos y ofrece una t
 La [redacción de documentos](gestion-documental.md) empieza en modo visual. Usa una barra con texto para identificar el formato activo y muestra las acciones de tabla al entrar en una celda. Deja la comparación y el código fuente como opciones. Mantén visibles el cierre y el guardado del borrador mientras se recorre el diálogo. Reserva espacio para que el pie deje a la vista los campos enfocados. Distingue en el historial la versión vigente de la última edición.
 
 ### [Matriz de riesgos](http://localhost:8080/diseno#riesgos)
+
+El [panel ejecutivo](http://localhost:8080/) muestra el número de escenarios de cada celda. La ficha muestra su puntaje. Los [métodos guiados](riesgos-y-diligencia.md#elegir-el-método) usan una matriz por método y escala. El resumen GAP compara los niveles sobre cinco y acompaña el gráfico con los valores de cada control. Si hay menos de tres evaluaciones, usa barras.
 
 La guía y el módulo comparten [TRiskMatrix](../resources/js/Design/TRiskMatrix.vue). En el listado se elige un escenario entre los resultados filtrados. En la ficha, la cuadrícula sigue visible con el formulario cerrado y en modo de lectura. Hasta diez niveles se muestran todos los cruces. En escalas mayores los ejes abrevian las marcas e incluyen los puntos evaluados.
 

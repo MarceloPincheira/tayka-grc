@@ -17,13 +17,36 @@ Usa tu cuenta individual con segundo factor. El oficial concede los permisos fun
 
 ## Evaluar y tratar un riesgo
 
-1. En **Riesgos**, elige **Registrar riesgo**. Indica la empresa, el cargo propietario, el escenario, el activo, la amenaza y la vulnerabilidad. Vincula los controles pertinentes.
-2. Abre el riesgo y selecciona **Evaluar riesgo o simular cambios**. El puntaje se obtiene multiplicando probabilidad por impacto. La escala por eje admite enteros de 2 a 100. Compara resultados de la misma escala.
-3. Elige **Inherente** para registrar la exposición previa a los controles. En **Residual actual**, incluye los controles verificados en la fecha evaluada. El historial conserva fecha, autor, justificación y referencias a las versiones utilizadas.
-4. En **Simulación privada**, añade o retira controles y estima los valores de los dos ejes. Hasta diez niveles por eje se pueden seleccionar en la cuadrícula. Para escalas mayores usa los campos numéricos. El borrador permanece privado y separado del dato vigente. La simulación carece de envío al comité y de generación automática de planes.
+1. En **Riesgos**, elige **Registrar riesgo**. Selecciona el [método](#elegir-el-método), la empresa, el activo o proceso del inventario y el cargo propietario. Describe el escenario, la amenaza y la vulnerabilidad. Vincula los controles pertinentes.
+2. Abre el riesgo y selecciona **Evaluar riesgo o simular cambios**. Guarda el **Inherente** antes de estimar un residual guiado. La matriz y el cálculo se actualizan a medida que completas los factores.
+3. En **Residual actual**, revisa el inherente de referencia. Se usa el más reciente hasta la fecha elegida. Para justificar una reducción en los métodos guiados, selecciona al menos un control verificado a esa fecha. El historial conserva los factores, la fecha, el autor, la justificación y las referencias utilizadas.
+4. En **Simulación privada**, añade o retira controles y estima el resultado. El borrador permanece privado y separado del dato vigente. La simulación carece de envío al comité y de generación automática de planes.
 5. En **Aceptaciones y excepciones**, indica condiciones, límites y fechas. Una excepción requiere controles compensatorios, revisión y decisión del comité. Los plazos vencen sin renovación automática.
 
 Si la última evaluación residual dio 15 y el borrador proyecta 10, el residual seguirá en 15 hasta otra evaluación. Cuando falte respaldo vigente, revisa la indicación **Verificación pendiente** y el historial. Usa **Impacto de** para consultar los riesgos de un control compartido y abre cada riesgo para ver sus decisiones y acciones.
+
+### Elegir el método
+
+El método se conserva durante la vida del escenario. Los registros anteriores mantienen la **Matriz simple**, que multiplica probabilidad por impacto. Cada eje admite entre 2 y 100 niveles. Puedes elegir una celda si hay hasta 10 niveles y usar los campos numéricos en escalas mayores.
+
+**Por activo**. Valora confidencialidad, integridad y disponibilidad de 1 a 5. Multiplica su promedio sin redondear por la frecuencia de la amenaza y por la vulnerabilidad, ambas entre 1 y 4. La matriz de 4 × 4 muestra el resultado sobre 80. En evaluaciones derivadas se conservan las tres dimensiones del activo. Por ejemplo, con niveles 5, 4 y 2, amenaza 4 y vulnerabilidad 2, el inherente es 29,33. Si los ejes bajan a 2 y 1, el residual es 7,33.
+
+**Por proceso**. La probabilidad parte de 1 y aumenta en un punto por cada respuesta afirmativa sobre exposición, frecuencia, participación e incidentes. Multiplícala por el impacto de 1 a 5. Para el residual, elige controles y valora su aplicación, seguimiento, responsabilidad, prevención y documentación. El promedio redondeado al entero más próximo determina el grado de protección.
+
+| Protección | Grado 1 | Grado 2 | Grado 3 | Grado 4 | Grado 5 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Específica | 1 | 0,80 | 0,60 | 0,40 | 0,20 |
+| Genérica | 1 | 0,95 | 0,90 | 0,85 | 0,80 |
+
+Sin controles el factor es 1. Tres respuestas afirmativas e impacto 5 dan un inherente de 20 sobre 25. Una protección específica de grado 4 da un residual de 8. La posición en la matriz sigue siendo probabilidad 4 e impacto 5, y el color refleja el puntaje ajustado.
+
+Las bandas son orientativas. En activos, los límites superiores son 4, 18, 48 y 80. En procesos, los cortes 3, 5, 10 y 15 pertenecen a la banda que empieza en ese valor. El grupo debe definir su apetito de riesgo y los criterios de aceptación. Cada decisión requiere el flujo de aprobación correspondiente.
+
+### Revisar el estado del SGSI
+
+En **Resumen**, aplica los filtros del panel. La matriz cuenta el último residual de cada riesgo al corte, separando métodos y escalas. Selecciona una celda ocupada para identificar los escenarios. Si comparten posición con puntajes ajustados distintos, se muestra el color del mayor. Los escenarios sin residual se cuentan aparte. El umbral porcentual opcional se compara con el máximo de cada método.
+
+En **Análisis GAP**, cada punto es un control aplicable en un alcance. La brecha es el objetivo menos el nivel actual. El radar prioriza hasta doce brechas, y los promedios incluyen todas las evaluaciones del corte. La proyección solo promedia los valores registrados. Usa **Ver análisis** para consultar el detalle. **Requieren atención** reúne las tres fechas pendientes más próximas, incluidas las vencidas, y hasta tres controles por verificar. Las tarjetas y los encabezados abren las listas completas.
 
 ### Una acción para varios orígenes
 

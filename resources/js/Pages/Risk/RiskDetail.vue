@@ -3,6 +3,9 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { Link } from '@inertiajs/vue3'
 import { RotateCcw } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
+import GuidedAssessment from './GuidedAssessment.vue'
+import FactorHistory from './FactorHistory.vue'
+import { formatRisk } from '../../Design/guidedRisk'
 import TRiskMatrix from '../../Design/TRiskMatrix.vue'
 import { validPoint, validScale, type RiskPoint } from '../../Design/riskMatrix'
 import TStatus from '../../Design/TStatus.vue'
@@ -55,6 +58,8 @@ const selected = computed(() => Object.keys((kind.value === 'simulacion' ? props
 
 <template>
     <section class="ds-panel grid min-w-0 grid-cols-1 gap-4">
+        <GuidedAssessment v-if="entry.method && entry.method !== 'simple'" :key="entry.id" :method="entry.method" :entry="entry" :today="today" :options="options" />
+        <template v-else>
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="ds-title">Matriz de riesgo</h2>
             <TButton v-if="entry.manage && kind === 'simulacion'" size="sm" variant="secondary"
@@ -99,10 +104,13 @@ const selected = computed(() => Object.keys((kind.value === 'simulacion' ? props
                 </label>
             </TaskForm>
         </details>
+        </template>
         <details v-if="entry.history.length">
             <summary class="font-semibold text-brand">Historial de evaluaciones · {{ entry.history.length }}</summary>
             <article v-for="h in entry.history" :key="h.id" class="mt-4 grid gap-2 border-t border-line pt-3">
-                <p><strong>{{ descriptions[h.kind] }} · {{ h.score }} / {{ h.scale ** 2 }}</strong> ({{ h.likelihood }} × {{ h.impact }}) · {{ date(h.assessed_on) }} · {{ h.author }}</p>
+                <p><strong>{{ descriptions[h.kind] }} · {{ formatRisk(h.score) }} / {{ entry.method === 'asset' ? 80 : h.scale ** 2 }}</strong>
+                    <span v-if="!h.factors"> ({{ h.likelihood }} × {{ h.impact }})</span> · {{ date(h.assessed_on) }} · {{ h.author }} · #{{ h.id }}</p>
+                <FactorHistory v-if="h.factors" :factors="h.factors" :baseline="h.baseline_id" />
                 <p class="whitespace-pre-wrap">{{ h.justification }}</p>
                 <div v-for="(list, control) in h.support" :key="control" class="flex flex-wrap items-center gap-2">
                     <span>Control #{{ control }}</span><Files :versions="list" />
@@ -113,7 +121,7 @@ const selected = computed(() => Object.keys((kind.value === 'simulacion' ? props
     <section class="ds-panel grid gap-4">
         <h2 class="ds-title">Escenario del riesgo</h2>
         <dl class="grid gap-3 md:grid-cols-3">
-            <div><dt class="ds-label">Activo</dt><dd>{{ entry.asset ?? 'Acceso restringido' }}</dd></div>
+            <div><dt class="ds-label">{{ entry.method === 'process' ? 'Proceso' : 'Activo' }}</dt><dd>{{ (entry.method === 'process' ? entry.process : entry.asset) ?? 'Acceso restringido' }}</dd></div>
             <div><dt class="ds-label">Amenaza</dt><dd>{{ entry.threat }}</dd></div>
             <div><dt class="ds-label">Vulnerabilidad</dt><dd>{{ entry.vulnerability }}</dd></div>
         </dl>

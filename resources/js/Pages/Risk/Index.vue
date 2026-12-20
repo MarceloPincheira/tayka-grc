@@ -7,6 +7,8 @@ import DataTable from 'primevue/datatable'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
 import TProgress from '../../Design/TProgress.vue'
+import TGuidedRiskMatrix from '../../Design/TGuidedRiskMatrix.vue'
+import { formatRisk } from '../../Design/guidedRisk'
 import TRiskMatrix from '../../Design/TRiskMatrix.vue'
 import TStatus from '../../Design/TStatus.vue'
 import CreateRecord from './CreateRecord.vue'
@@ -14,7 +16,7 @@ import RiskDetail from './RiskDetail.vue'
 import Cases from './Cases.vue'
 import ActionDetail from './ActionDetail.vue'
 import Related from './Related.vue'
-import { date, descriptions, modules, normalizeSearch, recordState, severityRank, states, type Module, type Option, type Options, type Entry } from './models'
+import { date, descriptions, methods, modules, normalizeSearch, recordState, severityRank, states, type Module, type Option, type Options, type Entry, type Score } from './models'
 
 const props = defineProps<{
     resource: Module; options: Options; companies: Option[]; records: Entry[]; officer: boolean
@@ -69,7 +71,7 @@ const editable = computed(() => props.records.some(item => item.manage))
 const results = computed(() => props.records.filter(item =>
     (!entity.value || item.company === entity.value)
     && (!state.value || recordState(props.resource, item, props.today) === state.value)
-    && normalizeSearch(['#' + item.id, item.name, item.owner, item.company, item.asset, item.service].join(' ')).includes(normalizeSearch(search.value))
+    && normalizeSearch(['#' + item.id, item.name, item.owner, item.company, item.asset, item.process, item.method && methods[item.method], item.service].join(' ')).includes(normalizeSearch(search.value))
 ))
 const scenarioId = ref<number>()
 const scenario = computed(() => {
@@ -79,6 +81,10 @@ const scenario = computed(() => {
         ?? results.value.find(item => item.residual)
         ?? results.value[0]
 })
+function result(entry: Entry, score?: Score) {
+    if (!score) return '—'
+    return formatRisk(score.score) + ' / ' + (entry.method === 'asset' ? 80 : score.scale ** 2)
+}
 const styles = {
     tableContainer: { class: 'rounded-xl border border-line overflow-x-auto' },
     table: { class: 'w-full text-left', 'aria-label': config.value.title },
@@ -154,7 +160,9 @@ const styles = {
                         Abrir escenario <ArrowRight :size="16" aria-hidden="true" />
                     </Link>
                 </div>
-                <TRiskMatrix class="mt-4" :scale="scenario.residual?.scale ?? scenario.projected?.scale ?? scenario.inherent?.scale ?? 5"
+                <TGuidedRiskMatrix v-if="scenario.method && scenario.method !== 'simple'" class="mt-4" :method="scenario.method"
+                    :inherent="scenario.inherent" :residual="scenario.residual" :projected="scenario.projected" :pending="scenario.pending" />
+                <TRiskMatrix v-else class="mt-4" :scale="scenario.residual?.scale ?? scenario.projected?.scale ?? scenario.inherent?.scale ?? 5"
                     :inherent="scenario.inherent" :residual="scenario.residual" :projected="scenario.projected" :pending="scenario.pending" />
             </section>
             <div v-if="!records.length">
@@ -172,8 +180,8 @@ const styles = {
                 <Column field="name" :header="config.column" sortable>
                     <template #body="{data}">
                         <Link preserve-state class="inline-block py-0.5 font-semibold text-brand hover:underline" :href="detailUrl(data.id)">{{ data.name }}</Link>
-                        <p class="mt-0.5 text-xs text-muted">#{{ data.id }} · {{ data.company }}<span v-if="data.owner" class="@3xl:hidden"> · {{ data.owner }}</span></p>
-                        <p v-if="resource === 'risks'" class="mt-1 text-xs text-muted @3xl:hidden">Inherente {{ data.inherent?.score ?? '—' }} · Proyectado {{ data.projected?.score ?? '—' }}</p>
+                        <p class="mt-0.5 text-xs text-muted">#{{ data.id }} · {{ data.company }}<span v-if="data.method"> · {{ methods[data.method as keyof typeof methods] }}</span><span v-if="data.owner" class="@3xl:hidden"> · {{ data.owner }}</span></p>
+                        <p v-if="resource === 'risks'" class="mt-1 text-xs text-muted @3xl:hidden">Inherente {{ result(data, data.inherent) }} · Proyectado {{ result(data, data.projected) }}</p>
                         <p v-if="resource === 'actions'" class="mt-1 text-xs text-muted @3xl:hidden">Plazo · {{ date(data.due_on) }}</p>
                         <p v-if="resource === 'incidents'" class="mt-1 text-xs text-muted @3xl:hidden">{{ date(data.occurred_at) }} UTC</p>
                         <p v-if="filters.control" class="mt-1 text-xs">{{ data.decisions.length }} decisiones · {{ data.actions.length }} acciones</p>
@@ -183,17 +191,17 @@ const styles = {
                     field="owner" class="hidden @3xl:table-cell" sortable />
                 <template v-if="resource === 'risks'">
                     <Column header="Inherente" field="inherent.score" class="hidden @3xl:table-cell" sortable>
-                        <template #body="{data}">{{ data.inherent?.score ?? '—' }}</template>
+                        <template #body="{data}">{{ result(data, data.inherent) }}</template>
                     </Column>
                     <Column header="Residual actual" field="residual.score" sortable>
                         <template #body="{data}">
-                            <strong>{{ data.residual?.score ?? 'Sin evaluar' }}</strong>
+                            <strong>{{ data.residual ? result(data, data.residual) : 'Sin evaluar' }}</strong>
                             <p v-if="data.residual" class="mt-0.5 text-xs text-muted">{{ date(data.residual.assessed_on) }}</p>
                             <TStatus v-if="data.pending" tone="warning">Verificación pendiente</TStatus>
                         </template>
                     </Column>
                     <Column header="Proyectado" field="projected.score" class="hidden @3xl:table-cell" sortable>
-                        <template #body="{data}">{{ data.projected?.score ?? '—' }}</template>
+                        <template #body="{data}">{{ result(data, data.projected) }}</template>
                     </Column>
                 </template>
                 <template v-else-if="resource === 'actions'">

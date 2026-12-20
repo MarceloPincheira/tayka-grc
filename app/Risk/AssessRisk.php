@@ -16,6 +16,12 @@ final class AssessRisk
     {
         DB::transaction(function () use ($user, $id, $data) {
             $risk = $this->policy->manage($user, 'risks', $id);
+            $baseline = $this->baseline($id, $data);
+            $point = RiskScoring::calculate($risk->method, $data, $baseline
+                ? json_decode($baseline->factors, true, flags: JSON_THROW_ON_ERROR) : []);
+            if ($data->kind === 'residual' && $baseline && $point['score'] < $baseline->score && ! $data->controls) {
+                throw ValidationException::withMessages(['controls' => 'Selecciona controles verificados para justificar la reducción del riesgo.']);
+            }
             $support = [];
             foreach ($data->controls as $control) {
                 $this->policy->control($user, $control, $risk->company_id);
@@ -25,13 +31,18 @@ final class AssessRisk
                 }
                 $support[$control] = $versions;
             }
-            $score = $data->likelihood * $data->impact;
             $assessment = DB::table('risk_assessments')->insertGetId([
-                ...$data->except('controls')->toArray(),
+                ...$data->only('kind', 'assessed_on', 'justification', 'baseline_id')->toArray(),
                 'risk_id' => $id, 'user_id' => $user->id, 'created_at' => now(),
-                'score' => $score, 'support' => json_encode($support, JSON_THROW_ON_ERROR),
+                ...$point,
+                'factors' => $point['factors'] === null ? null : json_encode($point['factors'], JSON_THROW_ON_ERROR),
+                'support' => json_encode($support, JSON_THROW_ON_ERROR),
             ]);
-            Audit::record('riesgo.evaluado', 'risk_assessments', $assessment, ['risk_id' => $id, 'kind' => $data->kind, 'score' => $score]);
+            $changes = ['risk_id' => $id, 'kind' => $data->kind];
+            if ($data->kind !== 'simulacion') {
+                $changes['score'] = $point['score'];
+            }
+            Audit::record('riesgo.evaluado', 'risk_assessments', $assessment, $changes);
             if ($data->kind === 'simulacion') {
                 return;
             }
@@ -42,5 +53,20 @@ final class AssessRisk
                 Committee::informOfficers("evaluacion.$assessment", "Cambió la evaluación del riesgo #$id. Revise las condiciones de sus decisiones.", "/riesgos?id=$id");
             }
         });
+    }
+
+    private function baseline(int $risk, AssessmentData $data): ?object
+    {
+        if ($data->baseline_id === null) {
+            return null;
+        }
+        $latest = DB::table('risk_assessments')->where(['risk_id' => $risk, 'kind' => 'inherente'])
+            ->where('assessed_on', '<=', $data->assessed_on)
+            ->orderByDesc('assessed_on')->orderByDesc('id')->first(['id', 'factors', 'score']);
+        if ($latest?->id !== $data->baseline_id || ! $latest->factors) {
+            throw ValidationException::withMessages(['baseline_id' => 'Revisa el último inherente de la fecha seleccionada antes de guardar.']);
+        }
+
+        return $latest;
     }
 }

@@ -1,0 +1,64 @@
+import { axis, level } from '../../Design/riskMatrix'
+import { riskBand, type GuidedMethod } from '../../Design/guidedRisk'
+import { analyzeGaps } from '../Compliance/maturityGap'
+
+type Coordinate = {
+    method: 'simple' | GuidedMethod
+    score: number | null
+    scale: number | null
+    likelihood: number | null
+    impact: number | null
+}
+export type DashboardRisk = Coordinate & {
+    id: number; name: string; maximum: number | null; date: string | null; pending: boolean; critical: boolean | null
+}
+
+export function riskGroups<T extends Coordinate>(items: T[]) {
+    const groups = new Map<string, { method: T['method']; scale: number; cells: Map<string, T[]>; count: number }>()
+    for (const item of items) {
+        const { method, score, scale, likelihood, impact } = item
+        if (score === null || !scale || !likelihood || !impact) continue
+        const key = method + '-' + scale
+        if (!groups.has(key)) groups.set(key, { method, scale, cells: new Map(), count: 0 })
+        const group = groups.get(key)!
+        const point = likelihood + '-' + impact
+        if (!group.cells.has(point)) group.cells.set(point, [])
+        group.cells.get(point)!.push(item)
+        group.count++
+    }
+    return [...groups].map(([key, group]) => {
+        const locations = [...group.cells.keys()].map(id => id.split('-').map(Number))
+        return {
+            ...group, key,
+            rows: axis(group.scale, locations.map(([y]) => y)).reverse(),
+            columns: axis(group.scale, locations.map(([, x]) => x)),
+        }
+    }).sort((a,b) => b.count - a.count)
+}
+
+export function cellBand(method: Coordinate['method'], scale: number, likelihood: number, impact: number, risks: Coordinate[]) {
+    if (method === 'simple') return level({ scale, likelihood, impact })
+    if (risks.length) return riskBand(method, Math.max(...risks.map(r => r.score!)))
+}
+
+export type GapCell = {
+    company: string; service: string; applicable: boolean
+    current: number | null; projected: number | null; target: number | null
+}
+export type GapControl = { code: string; name: string; cells: GapCell[] }
+
+export function gapSummary(controls: GapControl[]) {
+    let applicable = 0
+    const points = controls.flatMap(control => control.cells.flatMap(cell => {
+        if (!cell.applicable) return []
+        applicable++
+        if (cell.current === null || cell.target === null) return []
+        return [{
+            label: [control.code, cell.company, cell.service].join(' · '),
+            theme: control.code, current: cell.current, projected: cell.projected, target: cell.target,
+            gap: cell.target - cell.current,
+        }]
+    }))
+    points.sort((a, b) => b.gap - a.gap)
+    return { points, applicable, total: analyzeGaps(points).total }
+}

@@ -1,0 +1,35 @@
+import { expect, test } from '@playwright/test'
+import { loginOfficer } from './auth'
+
+if (process.env.WORKSPACE_UX === '1') {
+    test('el resumen permite investigar una celda residual y abrir madurez con el filtro aplicado', async ({ page }, info) => {
+        await page.setViewportSize({ width: 1512, height: 980 })
+        test.setTimeout(65_000)
+        await loginOfficer(page)
+        const matrix = page.getByRole('region', { name: 'Matriz de riesgos' })
+        const gap = page.getByRole('region', { name: 'Análisis GAP' })
+        await expect(matrix).toBeVisible()
+        await expect(gap.getByRole('img', { name: /Radar de nivel actual/ })).toBeVisible()
+        await expect(gap).toContainText('6 de 8')
+        await expect(gap).toContainText('3,5')
+        await expect(matrix).toContainText('3 evaluados')
+        if (process.env.WORKSPACE_SNAPSHOTS) await page.screenshot({ path: info.outputPath('resumen.png'), animations: 'disabled' })
+        const attention = page.getByRole('region', { name: 'Requieren atención' })
+        await expect(attention.getByRole('link', { name: /NX-REC/ })).toBeVisible()
+        await attention.getByRole('button', { name: /Acciones y compromisos/ }).click()
+        await expect(page.getByRole('heading', { name: 'Compromisos externos' })).toBeVisible()
+        await page.getByRole('button', { name: 'Volver al resumen' }).click()
+        await matrix.getByRole('button', { name: /Probabilidad 3, impacto 4.*1 riesgo/ }).click()
+        await expect(matrix.getByRole('link', { name: /Reactivación de cuentas/ })).toBeVisible()
+        await page.getByRole('button', { name: /Filtros del panel/ }).click()
+        const company = page.getByRole('combobox', { name: 'Empresa', exact: true })
+        const value = await company.locator('option').filter({ hasText: 'Nexo Sur' }).getAttribute('value')
+        await company.selectOption(value!)
+        await page.getByRole('button', { name: /Aplicar/ }).click()
+        await expect(matrix).toContainText('1 evaluado')
+        await expect(matrix.getByRole('link', { name: /Reactivación de cuentas/ })).toHaveCount(0)
+        await gap.getByRole('link', { name: /Ver análisis/ }).click()
+        await expect(page).toHaveURL(url => url.searchParams.get('tab') === 'madurez' && url.searchParams.get('company_id') === value)
+        await expect(page.getByRole('heading', { name: 'Análisis GAP' })).toBeVisible()
+    })
+}
