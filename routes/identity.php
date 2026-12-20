@@ -1,5 +1,6 @@
 <?php
 
+use App\Identity\CatalogEntry;
 use App\Identity\Challenge;
 use App\Identity\EnsureAccess;
 use App\Identity\MfaController;
@@ -38,6 +39,7 @@ Route::middleware(['auth', EnsureAccess::class])->group(function () {
         Route::post('/cuentas/{user}/revisar', 'review');
         Route::post('/finalizar', 'finish');
         Route::post('/catalogos', 'catalog');
+        Route::patch('/catalogos/{type}/{id}', 'updateCatalog')->whereIn('type', CatalogEntry::TYPES)->whereNumber('id');
         Route::post('/asignaciones', 'assign');
         Route::post('/asignaciones/{assignment}/finalizar', 'finishAssignment')->whereNumber('assignment');
         Route::post('/raci', 'raci');

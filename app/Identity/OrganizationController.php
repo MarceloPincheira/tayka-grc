@@ -8,7 +8,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -141,16 +140,24 @@ final class OrganizationController
         return EnsureAccess::logout($request);
     }
 
-    public function catalog(Request $request): RedirectResponse
+    public function catalog(Request $request, SaveCatalogEntry $action): RedirectResponse
     {
         $this->officer($request);
-        $type = $request->validate(['type' => ['required', 'string', Rule::in(['areas', 'positions', 'functions'])]])['type'];
-        $fields = $request->validate(['name' => ['required', 'string', 'max:255', Rule::unique($type)]]);
+        $id = $action->execute(CatalogEntryData::validateAndCreate($request->only('type', 'name', 'description')));
+        Inertia::flash('created_catalog_entry_id', $id);
 
-        return $this->save(function () use ($type, $fields) {
-            $id = DB::table($type)->insertGetId($fields);
-            Audit::record('catalog.created', $type, $id, $fields);
-        }, 'Catálogo actualizado.');
+        return back()->with('success', 'Catálogo actualizado.');
+    }
+
+    public function updateCatalog(Request $request, string $type, int $id, SaveCatalogEntry $action): RedirectResponse
+    {
+        $this->officer($request);
+        $request->validate(['type' => 'missing', 'id' => 'missing']);
+        $action->execute(CatalogEntryData::validateAndCreate([
+            'type' => $type, 'id' => $id, ...$request->only('name', 'description', 'revision'),
+        ]));
+
+        return back()->with('success', 'Cambios guardados en el catálogo.');
     }
 
     public function assign(Request $request): RedirectResponse

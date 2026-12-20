@@ -119,6 +119,7 @@ test('si el catálogo de cargos está vacío, el oficial puede abrir Organizaci�
     await expect(form.getByRole('button', { name: 'Guardar registro' })).toBeDisabled()
     await form.getByRole('link', { name: 'Crear cargo en Organización' }).click()
     await expect(page).toHaveURL(url => url.pathname === '/organizacion' &&
-        url.searchParams.get('tab') === 'asignaciones' && url.searchParams.get('catalog') === 'positions')
-    await expect(page.getByRole('combobox', { name: 'Catálogo', exact: true })).toHaveValue('positions')
+        url.searchParams.get('tab') === 'catalogos' && url.searchParams.get('catalog') === 'positions')
+    await expect(page.getByRole('button', { name: 'Cargos', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: 'Nuevo cargo' })).toBeVisible()
 })

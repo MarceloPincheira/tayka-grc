@@ -13,6 +13,20 @@ export type Period = { id: number, starts_at: string, ends_at: string | null }
 export type Employment = Period & { person_id: number, company_id: number }
 export type Assignment = Employment & { area_id: number, position_id: number, function_id: number }
 export type Catalog = 'areas' | 'positions' | 'functions'
+export type CatalogEntry = Entry & { description: string | null, revision: number }
+export const catalogs = {
+    areas: { singular: 'Área', label: 'Áreas', create: 'Nueva área', edit: 'Editar área', key: 'area_id', example: 'Seguridad de la información', hint: 'Indica qué procesos abarca el área.' },
+    positions: { singular: 'Cargo', label: 'Cargos', create: 'Nuevo cargo', edit: 'Editar cargo', key: 'position_id', example: 'Oficial de seguridad', hint: 'Resume las responsabilidades del cargo.' },
+    functions: { singular: 'Función', label: 'Funciones', create: 'Nueva función', edit: 'Editar función', key: 'function_id', example: 'Revisar accesos', hint: 'Describe la actividad, su frecuencia y el resultado esperado.' },
+} as const
+export function catalogFromQuery(value: string | null): Catalog {
+    return value === 'positions' || value === 'functions' ? value : 'areas'
+}
+export function filterCatalog(entries: CatalogEntry[], query: string) {
+    const normalize = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+    const search = normalize(query.trim())
+    return search ? entries.filter(item => normalize(item.name + ' ' + (item.description ?? '')).includes(search)) : entries
+}
 export type Resource = Entry & { company_id?: number }
 export type Kind = 'suppliers' | 'assets' | 'clients'
 export type Activity = Period & {
@@ -44,7 +58,7 @@ export interface Directory {
     functional: boolean
     bootstrap: boolean
     assignments: Assignment[]
-    catalogs: Record<Catalog, Entry[]>
+    catalogs: Record<Catalog, CatalogEntry[]>
     resources: Record<Kind | 'services', Resource[]>
     raci: Activity[]
     duties: Shift[]
