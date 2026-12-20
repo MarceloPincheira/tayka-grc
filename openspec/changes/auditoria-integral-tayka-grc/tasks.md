@@ -1,0 +1,32 @@
+# Tasks
+
+## 1. Personas y organización
+
+- [ ] 1.1 Revisar 01–04, 10–12 y 14–15, ajustar identidad, inventario y permisos tipados, probar denegaciones en Pest y documentar criterios, operación y límites en personas.md.
+- [ ] 1.2 Verificar un recorrido de organización o inventario en Playwright con datos aislados y documentar el resultado.
+
+## 2. Cumplimiento
+
+- [ ] 2.1 Revisar 05–09, 13 y 19–24, corregir vigencias, programación e importación de benchmarks, probar rechazos y registrar evidencia y guía en cumplimiento.md.
+- [ ] 2.2 Probar un recorrido de cumplimiento en Playwright y documentar los límites de la validación local.
+
+## 3. Riesgos y decisiones
+
+- [ ] 3.1 Revisar 16–18, 25–27, comité y suplencias, corregir referencias y asignaciones, cubrir denegaciones en Pest y registrar resultados y guía en riesgo.md.
+- [ ] 3.2 Ejercitar en Playwright un recorrido de riesgos o diligencia y documentar el resultado.
+
+## 4. Panel y servicios compartidos
+
+- [ ] 4.1 Auditar 28, corregir consultas del panel y probar cifras, aislamiento y desglose con Pest. Documentar la lectura del panel.
+- [ ] 4.2 Verificar intercambio, búsqueda, bandeja y comunicaciones con permisos restringidos, ajustar visibilidad y documentar regresiones con pruebas Pest.
+- [ ] 4.3 Corregir el foco y la navegación adaptable e incorporar pruebas de teclado y ancho de pantalla en Playwright. Documentar recorridos y límites de accesibilidad.
+
+## 5. Operación y seguridad
+
+- [ ] 5.1 Incorporar y ejecutar una prueba aislada de carga y concurrencia. Documentar volumen, distribución de latencia, reintentos y reproducción.
+- [ ] 5.2 Contrastar controles con OWASP Top 10, MITRE ATT&CK y CIS Controls, ejecutar análisis locales y registrar hallazgos, correcciones y riesgos pendientes con evidencia.
+
+## 6. Integración local
+
+- [ ] 6.1 Consolidar un índice con las 28 funciones, guías y pendientes, y verificar referencias y cobertura contra el alcance original.
+- [ ] 6.2 Ejecutar bin/verify con recuperación y validar ambos cambios en modo estricto. Registrar resultados y separar dependencias externas de brechas locales.
