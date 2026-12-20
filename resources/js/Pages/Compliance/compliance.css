@@ -31,10 +31,10 @@
         .compliance .matrix-scroll { scroll-padding-top: 4rem; }
         .compliance .record-table th { @apply sticky top-0 z-10; }
         .compliance .record-table tbody tr:hover { @apply bg-soft; }
-        .compliance .coverage-table :is(td,th):first-child { @apply sticky left-0 border-r border-line; }
-        .compliance .coverage-table td:first-child { @apply bg-white; }
-        .compliance .coverage-table th:first-child { @apply z-20; }
-        .compliance .matrix-scroll:has(.coverage-table) { scroll-padding-left: 12rem; }
+        .compliance :is(.coverage-table,.fixed-reference) :is(td,th):first-child { @apply sticky left-0 border-r border-line; }
+        .compliance :is(.coverage-table,.fixed-reference) td:first-child { @apply bg-white; }
+        .compliance :is(.coverage-table,.fixed-reference) th:first-child { @apply z-20; }
+        .compliance .matrix-scroll:has(.coverage-table,.fixed-reference) { scroll-padding-left: 12rem; }
     }
     @media (width < 40rem) {
         .compliance .record-table thead { @apply sr-only; }

@@ -16,10 +16,17 @@ const selection=ref('annex')
 const emit=defineEmits<{scope:[]; decide:[id?:number]}>()
 const search=ref('')
 const benchmarkSearch=ref('')
-const visibleBenchmarks=computed(()=>props.data.benchmarks.filter(t=>matches([nameFor(props.data.assets,t.asset_id),t.technology,t.profile,t.source,resultNames[t.result]].join(' '),benchmarkSearch.value)))
+const assetName=(id:number)=>{
+    const asset=props.data.assets.find(a=>a.id===id)
+    return asset ? nameFor(props.data.companies,asset.company_id)+' · '+asset.name : '#'+id
+}
+const visibleBenchmarks=computed(()=>props.data.benchmarks.filter(t=>matches([assetName(t.asset_id),t.technology,t.profile,t.version,t.source,resultNames[t.result]].join(' '),benchmarkSearch.value)))
 const manualEditions=computed(()=>props.data.editions.filter(item=>!item.iso))
 const visibleEditions=computed(()=>manualEditions.value.filter(e=>matches([e.code,e.name,framework[e.framework],e.edition].join(' '),search.value)))
 const controls=computed(()=>[...new Map(props.data.editions.map(item=>[item.control_id,item])).values()])
+const cisControls=computed(()=>controls.value.filter(item=>item.framework==='cis'))
+const isoControls=computed(()=>controls.value.filter(item=>item.framework!=='cis'))
+const canLink=computed(()=>cisControls.value.length>0 && isoControls.value.length>0)
 const code=(id:number)=>controls.value.find(item=>item.control_id===id)?.code
 </script>
 <template>
@@ -31,12 +38,12 @@ const code=(id:number)=>controls.value.find(item=>item.control_id===id)?.code
             <TButton :disabled="!data.assets.length" @click="dialog='manual'"><template #icon><Plus/></template>Registrar prueba</TButton>
         </div>
         <p v-if="!data.assets.length" class="text-muted">Para registrar o importar pruebas necesitas al menos un activo disponible en Inventario.</p>
-        <TField v-if="data.benchmarks.length" v-model="benchmarkSearch" type="search" label="Buscar pruebas" placeholder="Activo, tecnología, perfil, fuente o resultado"/>
+        <TField v-if="data.benchmarks.length" v-model="benchmarkSearch" type="search" label="Buscar pruebas" placeholder="Empresa, activo, tecnología, perfil, versión, fuente o resultado"/>
         <div v-if="visibleBenchmarks.length" class="matrix-scroll" tabindex="0" role="region" aria-label="Pruebas registradas">
             <table class="record-table">
                 <thead><tr><th>Activo</th><th>Tecnología</th><th>Perfil y versión</th><th>Fecha</th><th>Fuente</th><th>Resultado</th></tr></thead>
                 <tbody><tr v-for="test in visibleBenchmarks" :key="test.id">
-                    <td>{{nameFor(data.assets,test.asset_id)}}</td><td data-label="Tecnología">{{test.technology}}</td><td data-label="Perfil y versión">{{test.profile}} · {{test.version}}</td>
+                    <td>{{assetName(test.asset_id)}}</td><td data-label="Tecnología">{{test.technology}}</td><td data-label="Perfil y versión">{{test.profile}} · {{test.version}}</td>
                     <td data-label="Fecha">{{test.tested_on}}</td><td data-label="Fuente">{{test.source}}</td><td data-label="Resultado">{{resultNames[test.result]}}</td>
                 </tr></tbody>
             </table>
@@ -48,11 +55,11 @@ const code=(id:number)=>controls.value.find(item=>item.control_id===id)?.code
         <section v-if="data.manage" class="ds-panel grid gap-5">
             <div class="flex flex-wrap items-center gap-3">
                 <h2 class="mr-auto">Ediciones manuales</h2>
-                <TButton variant="secondary" :disabled="controls.length<2" @click="dialog='equivalent'">Vincular controles</TButton>
+                <TButton variant="secondary" :disabled="!canLink" @click="dialog='equivalent'">Vincular controles</TButton>
                 <TButton @click="dialog='catalog'"><template #icon><Plus/></template>Añadir edición</TButton>
             </div>
             <p v-if="data.editions.length > manualEditions.length" class="ds-description">Las ediciones del <a href="/controles?catalog=iso">catálogo ISO</a> ya están disponibles al registrar la aplicabilidad.</p>
-            <p v-if="controls.length<2" class="text-muted">Necesitas dos controles distintos para vincularlos.</p>
+            <p v-if="!canLink" class="text-muted">Para registrar una correspondencia necesitas una salvaguarda CIS y un control o requisito ISO.</p>
             <TField v-if="manualEditions.length" v-model="search" type="search" label="Buscar ediciones" placeholder="Código, nombre, marco o edición"/>
             <div v-if="visibleEditions.length" class="matrix-scroll" tabindex="0" role="region" aria-label="Ediciones de controles">
                 <table class="record-table">
@@ -110,19 +117,24 @@ const code=(id:number)=>controls.value.find(item=>item.control_id===id)?.code
             <label v-if="selection==='annex'" class="col-span-full">Orientación ISO 27002<textarea name="guidance" maxlength="10000" rows="4"/></label>
         </PostForm>
         <PostForm v-else-if="dialog==='equivalent'" action="/controles/correspondencias" submit="Vincular" @saved="dialog=undefined">
-            <label v-for="field in ['control_id','equivalent_id']" :key="field">{{field==='control_id'?'Control':'Control equivalente'}}
-                <select :name="field" required><option value="" selected disabled>Selecciona un control</option><option v-for="opt in controls" :key="opt.control_id" :value="opt.control_id">{{opt.code}} · {{opt.name}}</option></select>
-            </label>
+            <label>Control o requisito ISO<select name="control_id" required>
+                <option value="" selected disabled>Selecciona una referencia ISO</option>
+                <option v-for="opt in isoControls" :key="opt.control_id" :value="opt.control_id">{{opt.code}} · {{opt.name}}</option>
+            </select></label>
+            <label>Salvaguarda CIS<select name="equivalent_id" required>
+                <option value="" selected disabled>Selecciona una salvaguarda</option>
+                <option v-for="opt in cisControls" :key="opt.control_id" :value="opt.control_id">{{opt.code}} · {{opt.name}}</option>
+            </select></label>
             <p class="col-span-full text-muted">El respaldo solo se puede reutilizar en la misma empresa y servicio si cubre el período exigido.</p>
         </PostForm>
-        <PostForm v-else-if="dialog==='manual'" action="/controles/benchmarks" submit="Registrar resultado" @saved="dialog=undefined">
-            <label class="col-span-full">Activo<select required name="asset_id"><option v-for="opt in data.assets" :key="opt.id" :value="opt.id">{{nameFor(data.companies,opt.company_id)}} · {{opt.name}} (#{{opt.id}})</option></select></label>
+        <PostForm v-else-if="dialog==='manual'" action="/controles/benchmarks" submit="Registrar resultado" @saved="benchmarkSearch='';dialog=undefined">
+            <label class="col-span-full">Activo<select required name="asset_id"><option value="" selected disabled>Selecciona un activo</option><option v-for="opt in data.assets" :key="opt.id" :value="opt.id">{{nameFor(data.companies,opt.company_id)}} · {{opt.name}} (#{{opt.id}})</option></select></label>
             <TextInput name="technology" label="Tecnología"/>
             <TextInput name="profile" label="Perfil"/>
             <TextInput name="version" label="Versión"/>
             <TextInput name="source" label="Fuente"/>
             <label>Fecha de prueba<input type="date" name="tested_on" required :max="data.today"></label>
-            <label>Resultado<select name="result" required><option v-for="(value,key) in resultNames" :key="key" :value="key">{{value}}</option></select></label>
+            <label>Resultado<select name="result" required><option value="" selected disabled>Selecciona un resultado</option><option v-for="(value,key) in resultNames" :key="key" :value="key">{{value}}</option></select></label>
         </PostForm>
         <PostForm v-else action="/controles/benchmarks/excel" submit="Importar pruebas" @saved="dialog=undefined">
             <label class="col-span-full">Libro de pruebas XLSX<input type="file" name="file" required accept=".xlsx"></label>

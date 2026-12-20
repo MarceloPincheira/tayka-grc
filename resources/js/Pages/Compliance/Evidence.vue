@@ -32,6 +32,7 @@ const onlyPending=ref(false)
 const readingSearch=ref('')
 const selected=ref(Number(query.get('request_id')))
 const item=computed(()=>props.items.find(i=>i.id===selected.value))
+const decision=computed(()=>props.decisions.find(d=>d.id===item.value?.decision_id))
 const selectedDecision=ref(props.decisions.find(d=>d.id===Number(query.get('decision_id')))?.id)
 const creating=ref(!item.value && !!selectedDecision.value)
 const missing=ref((query.has('request_id') || query.has('decision_id')) && !item.value && !creating.value)
@@ -48,6 +49,11 @@ function navigate(id:string) {
 function detail(id:number) {
     selected.value=id
     router.replace({url:'/evidencias?request_id='+id,preserveScroll:true,preserveState:true})
+}
+function requestCreated() {
+    search.value=''
+    status.value=''
+    navigate('solicitudes')
 }
 const batches=computed(()=>{
     const groups=new Map<string,EvidenceItem[]>()
@@ -116,8 +122,8 @@ const late=computed(()=>props.items.filter(i=>i.late).length)
                     </ul>
                 </article>
             </section>
-            <RequestDetail v-if="item" :item :today :positions :staffed @close="navigate('solicitudes')"/>
-            <RequestForm v-else-if="creating && decisions.length" :positions :staffed :decisions :initial="selectedDecision" @close="navigate('solicitudes')"/>
+            <RequestDetail v-if="item" :item :decision :today :positions :staffed @close="navigate('solicitudes')"/>
+            <RequestForm v-else-if="creating && decisions.length" :positions :staffed :decisions :initial="selectedDecision" @saved="requestCreated" @close="navigate('solicitudes')"/>
         </template>
         <section v-else-if="tab==='lecturas'" class="ds-panel grid gap-4">
             <h2>Documentos vigentes</h2>

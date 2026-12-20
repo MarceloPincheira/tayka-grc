@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed,ref} from 'vue'
+import {computed,nextTick,ref,watch} from 'vue'
 import {Head,Link,router,usePage} from '@inertiajs/vue3'
 import {Search,Plus,ChevronRight,BookOpen,Building2,SlidersHorizontal,Grid2X2,ListChecks,Scale,ChartNoAxesCombined,Library,ShieldCheck} from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
@@ -53,6 +53,25 @@ const columns=computed(()=>props.companies.filter(c=>cells.value.some(cell=>cell
 const registration=ref<{mode:'scope'|'decide';editionId?:number}>()
 const selected=ref<number>(0)
 const cell=computed(()=>cells.value.find(item=>item.id===selected.value))
+const currentLevel=ref<number|''>('')
+const targetLevel=ref<number|''>('')
+const measure=ref('')
+const rating=computed(()=>currentLevel.value!=='' || targetLevel.value!=='')
+const saved=ref(false)
+const assessmentNumber=ref(0)
+const result=ref<HTMLElement>()
+watch(selected,()=>{
+    measure.value=cell.value?.measure??''
+    currentLevel.value=targetLevel.value=''
+    saved.value=false
+})
+async function assessed() {
+    currentLevel.value=targetLevel.value=''
+    assessmentNumber.value++
+    saved.value=true
+    await nextTick()
+    result.value?.focus()
+}
 const reusable=computed(()=>{
     const target=cell.value
     if(!target) return []
@@ -191,7 +210,7 @@ function apply(clear=false) {
                 </div>
             </template>
             <div v-else class="matrix-scroll" role="region" aria-label="Decisiones de aplicabilidad" tabindex="0">
-                <table class="record-table">
+                <table class="record-table fixed-reference">
                     <thead><tr><th>Control</th><th>Alcance</th><th>Decisión y motivo</th><th>Implementación</th><th>Responsable</th><th>Evidencia</th><th>Revisión</th><th>Normativa</th></tr></thead>
                     <tbody><tr v-for="c in cells" :key="c.id">
                         <td class="sm:min-w-44"><button class="text-left font-semibold text-brand" aria-haspopup="dialog" @click="selected=c.id">{{c.code}} · {{c.name}}</button></td>
@@ -199,9 +218,9 @@ function apply(clear=false) {
                         <td data-label="Decisión y motivo" class="sm:min-w-48"><strong>{{c.applicable?'Aplica':'No aplica'}}</strong><p>{{c.justification}}</p></td>
                         <td data-label="Implementación">{{!c.applicable?'—':c.implemented?'Implementado':'En proceso'}}</td>
                         <td data-label="Responsable">{{c.owner||'Por asignar'}}</td>
-                        <td data-label="Evidencia"><a v-for="file in c.documents" :key="file.id" :href="'/evidencias/versiones/'+file.id">{{file.title}} · v{{file.number}}</a><span v-if="!c.documents.length">—</span></td>
+                        <td data-label="Evidencia" class="sm:min-w-44"><a v-for="file in c.documents" :key="file.id" :href="'/evidencias/versiones/'+file.id">{{file.title}} · v{{file.number}}</a><span v-if="!c.documents.length">—</span></td>
                         <td data-label="Revisión" class="whitespace-nowrap">{{c.review_on||'Sin fecha'}}</td>
-                        <td data-label="Normativa"><button v-for="legal in obligations.filter(i=>i.decision_id===c.id)" :key="legal.id" class="text-left text-brand" @click="openTab(2)">{{legal.regulation}} · {{legal.article}}</button><span v-if="!obligations.some(i=>i.decision_id===c.id)">—</span></td>
+                        <td data-label="Normativa" class="sm:min-w-36"><button v-for="legal in obligations.filter(i=>i.decision_id===c.id)" :key="legal.id" class="text-left text-brand" @click="openTab(2)">{{legal.regulation}} · {{legal.article}}</button><span v-if="!obligations.some(i=>i.decision_id===c.id)">—</span></td>
                     </tr></tbody>
                 </table>
             </div>
@@ -251,25 +270,30 @@ function apply(clear=false) {
                             </select></label>
                         </PostForm>
                     </details>
-                    <details v-if="cell.editable" name="control-task">
+                    <details v-if="cell.editable" :key="assessmentNumber" name="control-task" @toggle="($event.target as HTMLDetailsElement).open && (saved=false)">
                         <summary>Registrar evaluación y madurez</summary>
                         <p v-if="props.filters.date && props.filters.date!==today" class="mb-3 text-muted">La consulta usa otra fecha. La evaluación se registrará con fecha de hoy, {{today}}.</p>
-                        <PostForm :disabled="!positions.length" :action="'/controles/decisiones/'+cell.id+'/evaluaciones'" submit="Guardar evaluación">
+                        <PostForm :disabled="!positions.length" :action="'/controles/decisiones/'+cell.id+'/evaluaciones'" submit="Guardar evaluación" @saved="assessed">
                             <label>Implementación<select name="implemented"><option value="0">En proceso</option><option value="1" :selected="cell.implemented">Implementado</option></select></label>
                             <PositionField :positions :staffed :company-id="cell.company_id" :value="cell.owner_position_id"/>
-                            <label>Medida implementada<textarea name="measure" required maxlength="4000" :value="cell.measure"/></label>
+                            <label>Medida implementada<textarea v-model="measure" name="measure" required maxlength="4000"/></label>
                             <label>Justificación<textarea name="justification" required maxlength="4000"/></label>
                             <label class="col-span-full">Documento asociado<select name="document_version_id">
                                 <option value="">Sin documento</option><option v-for="p in policies" :key="p.id" :value="p.id">{{p.title}} · v{{p.number}}</option>
                             </select></label>
-                            <p class="col-span-full text-muted">Para evaluar madurez indica ambos niveles de 0 a 5 y elige una evidencia vigente.</p>
-                            <label>Nivel actual<input type="number" name="current_level" min="0" max="5"></label>
-                            <label>Nivel objetivo<input type="number" name="target_level" min="0" max="5"></label>
-                            <label class="col-span-full">Evidencia<select name="version_id"><option value="">Sin evidencia</option>
+                            <p v-if="!cell.documents.length" class="col-span-full rounded-lg bg-soft p-3 text-muted">Puedes guardar la implementación. Para evaluar la madurez necesitas una evidencia aprobada y vigente de este alcance.</p>
+                            <p v-else class="col-span-full text-muted">Para evaluar madurez indica ambos niveles de 0 a 5 y elige una evidencia vigente.</p>
+                            <label>Nivel actual<input v-model="currentLevel" type="number" name="current_level" min="0" max="5" :disabled="!cell.documents.length" :required="rating"></label>
+                            <label>Nivel objetivo<input v-model="targetLevel" type="number" name="target_level" min="0" max="5" :disabled="!cell.documents.length" :required="rating"></label>
+                            <label class="col-span-full">Evidencia{{rating?' (obligatoria)':''}}<select name="version_id" :disabled="!cell.documents.length" :required="rating"><option value="">{{rating?'Selecciona una evidencia':'Sin evidencia'}}</option>
                                 <option v-for="v in cell.documents" :key="v.id" :value="v.id">{{v.title}} · v{{v.number}}</option>
                             </select></label>
                         </PostForm>
                     </details>
+                    <p v-if="saved" ref="result" role="status" tabindex="-1" class="rounded-lg bg-success-soft p-3 text-success">
+                        Evaluación guardada el {{today}}.
+                        <template v-if="props.filters.date && props.filters.date<today">Consulta la fecha de hoy para verla en el historial.</template>
+                    </p>
                     <section v-if="cell.history.length">
                         <h3>Evaluaciones</h3>
                         <div v-for="a in cell.history" :key="a.id" class="mt-3 grid gap-1 border-t border-line pt-3">

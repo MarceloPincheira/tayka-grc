@@ -15,22 +15,36 @@ const creating=ref(false)
 const search=ref('')
 const filter=ref('')
 const confirmation=ref('1')
+const readingDays=ref<number|''>(10)
 const from=ref(props.data.today)
 const readerSearch=ref('')
 const kind=ref<keyof typeof documentKinds>('procedure')
 const prior=ref<DocumentVersion>()
 const selected=ref<number>()
+const decision=ref('')
 const version=computed(()=>props.data.versions.find(v=>v.id===selected.value))
+const latest=computed(()=>props.data.versions.find(v=>v.document_id===version.value?.document_id))
 const availableStates=computed(()=>[...new Set(props.data.versions.map(state))])
 const files=computed(()=>props.data.versions.filter(v=>(!filter.value || filter.value===state(v)) && matches([v.title,documentKinds[v.kind],nameFor(props.data.companies,v.company_id)].join(' '),search.value)))
 const readers=computed(()=>version.value?props.data.readers[version.value.document_id]??[]:[])
 function create(item?:DocumentVersion) {
+    selected.value=undefined
     prior.value=item
     from.value=props.data.today
     confirmation.value='1'
+    readingDays.value=item?.reading_days??10
     readerSearch.value=''
     kind.value=item?.kind??(props.data.officer?'policy':'procedure')
     creating.value=true
+}
+function view(id:number) {
+    decision.value=''
+    selected.value=id
+}
+function saved() {
+    creating.value=false
+    filter.value=''
+    if (!prior.value) search.value=''
 }
 function obsolete(v:DocumentVersion){
     return !!v.obsolete_at && v.obsolete_at.slice(0,10)<=props.data.today
@@ -67,19 +81,23 @@ function state(v:DocumentVersion){
                 <div class="mr-auto"><h3>{{v.title}} · v{{v.number}}</h3>
                     <p class="ds-description">{{documentKinds[v.kind]}} · <template v-if="data.companies.length">{{nameFor(data.companies,v.company_id)}} · </template>{{v.valid_from}} al {{v.valid_until}}</p>
                 </div>
-                <TStatus :tone="v.damaged_at?'danger':v.current?'success':v.status==='review'?'info':'neutral'">{{state(v)}}</TStatus>
-                <TButton variant="secondary" size="sm" aria-haspopup="dialog" :aria-label="'Ver versión '+v.number+' de '+v.title" @click="selected=v.id">Ver versión</TButton>
+                <TStatus :tone="v.damaged_at?'danger':v.current?'success':v.status==='review'?'info':v.status==='observed'?'warning':'neutral'">{{state(v)}}</TStatus>
+                <TButton variant="secondary" size="sm" aria-haspopup="dialog" :aria-label="'Ver versión '+v.number+' de '+v.title" @click="view(v.id)">Ver versión</TButton>
                 <TButton v-if="data.manage && (v.kind!=='policy' || data.officer)" variant="ghost" size="sm" @click="create(v)">Nueva versión</TButton>
             </li>
         </ul>
     </section>
     <WorkDialog v-if="creating" :title="prior?'Nueva versión de '+prior.title:'Crear documento'" @close="creating=false">
-        <PostForm action="/evidencias/documentos" submit="Guardar borrador" @saved="creating=false">
+        <PostForm action="/evidencias/documentos" submit="Guardar borrador" @saved="saved">
             <template v-if="prior">
                 <input type="hidden" name="title" :value="prior.title">
                 <input type="hidden" name="kind" :value="prior.kind">
                 <input type="hidden" name="company_id" :value="prior.company_id">
                 <input type="hidden" name="document_id" :value="prior.document_id">
+                <div v-if="prior.status==='observed'" class="col-span-full rounded-lg bg-warning-soft p-3">
+                    <h3>Cambios solicitados en la versión {{prior.number}}</h3>
+                    <p class="mt-1 whitespace-pre-line">{{prior.comment}}</p>
+                </div>
                 <p class="col-span-full text-muted">Se creará una versión independiente. Los lectores actuales conservarán su acceso.</p>
             </template>
             <template v-else>
@@ -97,7 +115,7 @@ function state(v:DocumentVersion){
                 <label>Exigencia de esta versión<select v-model="confirmation" name="confirmation"><option value="1">Requerir confirmación</option><option value="0">Solo avisar</option></select></label>
                 <p v-if="confirmation==='0'" class="text-muted">Todos los lectores recibirán el aviso de aprobación sin tener que confirmar la lectura.</p>
                 <template v-if="confirmation==='1'">
-                    <label>Plazo en días<input type="number" name="reading_days" required min="1" max="3650" :value="prior?.reading_days??10"></label>
+                    <label>Plazo en días<input v-model="readingDays" type="number" name="reading_days" required min="1" max="3650"></label>
                     <p class="col-span-full text-muted">Todos los lectores recibirán un aviso al aprobar la versión. Solo deben confirmar quienes cumplan estos filtros.</p>
                     <label>Empresa de los destinatarios<select name="target_company_id"><option value="">Todas</option><option v-for="c in data.companies" :key="c.id" :value="c.id" :selected="c.id===prior?.target_company_id">{{c.name}}</option></select></label>
                     <label>Área<select name="area_id"><option value="">Todas</option><option v-for="c in data.areas" :key="c.id" :value="c.id" :selected="c.id===prior?.area_id">{{c.name}}</option></select></label>
@@ -124,15 +142,22 @@ function state(v:DocumentVersion){
             </div>
             <p>Vigencia del {{version.valid_from}} al {{version.valid_until}}</p>
             <p v-if="version.obsolete_at" class="text-muted">Obsolescencia desde {{version.obsolete_at.slice(0,10)}}</p>
-            <p v-if="version.comment">{{version.comment}}</p>
+            <div v-if="version.status==='observed'" class="grid justify-items-start gap-3 rounded-lg bg-warning-soft p-4">
+                <h3>Cambios solicitados</h3>
+                <p class="whitespace-pre-line">{{version.comment}}</p>
+                <TButton v-if="latest && latest.number>version.number" variant="secondary" @click="view(latest.id)">Ver versión {{latest.number}}</TButton>
+                <TButton v-else-if="data.manage && (version.kind!=='policy' || data.officer)" @click="create(version)">Crear versión corregida</TButton>
+            </div>
+            <p v-else-if="version.comment" class="whitespace-pre-line">{{version.comment}}</p>
             <template v-if="!version.damaged_at">
                 <PostForm v-if="version.can_manage && version.status==='draft'" :action="'/evidencias/versiones/'+version.id+'/transicion'" submit="Enviar a revisión">
                     <input type="hidden" name="action" value="review">
                 </PostForm>
                 <PostForm v-else-if="version.can_approve && version.status==='review'" :action="'/evidencias/versiones/'+version.id+'/transicion'" submit="Registrar decisión">
-                    <p class="col-span-full text-muted">Al aprobar se enviará un aviso a todos los lectores. El documento estará disponible una vez publicado y vigente.</p>
-                    <label>Decisión<select name="action" required><option value="">Elige una opción</option><option value="approve">Aprobar</option><option value="observe">Solicitar cambios</option></select></label>
-                    <label>Comentario<textarea name="comment" maxlength="4000"/></label>
+                    <p v-if="decision==='observe'" class="col-span-full text-muted">Indica qué debe corregirse. La corrección se presentará en una nueva versión.</p>
+                    <p v-else class="col-span-full text-muted">Al aprobar se enviará un aviso a todos los lectores. El documento estará disponible una vez publicado y vigente.</p>
+                    <label>Decisión<select v-model="decision" name="action" required><option value="">Elige una opción</option><option value="approve">Aprobar</option><option value="observe">Solicitar cambios</option></select></label>
+                    <label>Comentario{{decision==='observe'?' (obligatorio)':''}}<textarea name="comment" maxlength="4000" :required="decision==='observe'"/></label>
                 </PostForm>
                 <PostForm v-else-if="version.can_manage && version.status==='approved'" :action="'/evidencias/versiones/'+version.id+'/transicion'" submit="Publicar versión">
                     <input type="hidden" name="action" value="publish">
