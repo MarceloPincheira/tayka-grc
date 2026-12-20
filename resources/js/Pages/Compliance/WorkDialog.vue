@@ -6,6 +6,7 @@ const dialog=ref<HTMLDialogElement>()
 const id=useId()
 const props=defineProps<{title:string; wide?:boolean; dirty?:boolean}>()
 function close(){
+    if (dialog.value?.querySelector('form[inert], button[aria-busy="true"]')) return
     if(!props.dirty || window.confirm('Hay cambios sin guardar. ¿Quieres descartarlos y cerrar?')) dialog.value?.close()
 }
 defineEmits<{close:[]}>()

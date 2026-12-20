@@ -63,3 +63,22 @@ El sistema SHALL poder levantar la aplicación y sus servicios de datos, caché,
 #### Scenario: Inicio del entorno
 - **WHEN** se inicia una instalación configurada
 - **THEN** los servicios contenerizados colaboran para servir la aplicación y procesar los trabajos programados y en cola.
+
+### Requirement: Cierre de diálogos al pulsar el fondo
+El sistema SHALL permitir cerrar el modal superior con un clic sobre el fondo exterior, conservando la cancelación mediante teclado y botón.
+
+#### Scenario: Cancelar sin ejecutar la acción
+- **WHEN** se pulsa y se suelta sobre el fondo del mismo diálogo
+- **THEN** se aplica la misma cancelación que con Escape. Se respetan los avisos de cambios pendientes y las operaciones en curso, y al cerrar se recupera el foco sin confirmar acciones ni activar la página inferior.
+
+#### Scenario: Interacción interior
+- **WHEN** el clic está dentro del modal o el arrastre comienza o acaba dentro
+- **THEN** la interacción no solicita el cierre por el fondo.
+
+### Requirement: Navegación de escritorio compacta
+El sistema SHALL permitir contraer y expandir el menú de escritorio sin cambiar de módulo, conservando la preferencia en el navegador.
+
+#### Scenario: Recuperar espacio
+- **WHEN** se contrae la barra
+- **THEN** aumenta el espacio de trabajo y permanecen disponibles los enlaces autorizados con nombre accesible, indicador de selección, perfil y salida.
+- **AND** la preferencia persiste al navegar y recargar. En ventanas estrechas se usa el menú completo sin cambiar la elección del escritorio.

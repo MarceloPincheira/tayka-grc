@@ -4,6 +4,7 @@ import { createInertiaApp } from '@inertiajs/vue3'
 import PrimeVue from 'primevue/config'
 import Aura from '@primeuix/themes/aura'
 import Layout from './Layout.vue'
+import { enableDialogBackdrop } from './dialogBackdrop'
 
 const pages = import.meta.glob<{ default: DefineComponent & { layout?: unknown } }>('./Pages/**/*.vue')
 const standalone = ['DesignSystem', 'Identity/Login', 'Identity/Challenge', 'Identity/Mfa']
@@ -18,6 +19,7 @@ createInertiaApp({
         return page.default
     },
     setup({ el, App, props, plugin }) {
+        enableDialogBackdrop()
         createApp({ render: () => h(App, props) }).use(plugin).use(PrimeVue, {
             theme: {
                 preset: Aura,
