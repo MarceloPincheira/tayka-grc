@@ -2,12 +2,13 @@
 import { computed, nextTick, ref, shallowRef } from 'vue'
 import { Link, usePage } from '@inertiajs/vue3'
 import { Building2, FileCheck2, Plus } from 'lucide-vue-next'
+import TField from '../../Design/TField.vue'
 import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import PostForm from './PostForm.vue'
 import TextInput from './TextInput.vue'
 import WorkDialog from './WorkDialog.vue'
-import type { Company, GroupDeclaration } from './types'
+import { matches, type Company, type GroupDeclaration } from './types'
 
 const props = defineProps<{ companies: Company[], declarations: GroupDeclaration[] }>()
 const page = usePage<{ today: string, auth: { nav: string[] } }>()
@@ -22,12 +23,14 @@ const editor = shallowRef<{ previous?: GroupDeclaration }>()
 const issuing = shallowRef<GroupDeclaration>()
 const selected = ref<number[]>([])
 const statement = ref('')
+const search = ref('')
 const issuedOn = ref('')
 const url = '/controles/declaraciones'
 
 function edit() {
     // La versión de partida se conserva si otra persona publica cambios mientras se edita.
     editor.value = { previous: latest.value }
+    search.value = ''
     statement.value = latest.value?.statement ?? ''
     selected.value = (latest.value?.companies ?? props.companies).map(company => company.id)
 }
@@ -156,8 +159,10 @@ async function saved() {
                             {{ selected.length ? 'Quitar selección' : 'Seleccionar todas' }}
                         </TButton>
                     </div>
+                    <TField v-if="companies.length>5" v-model="search" type="search" label="Buscar sociedad por nombre o país" @keydown.enter.prevent/>
+                    <p v-if="search && !companies.some(c=>matches(c.name+' '+c.country,search))" role="status" class="text-muted">Sin coincidencias. La selección se conserva.</p>
                     <div class="max-h-56 overflow-y-auto rounded-lg border border-line p-3">
-                        <label v-for="company in companies" :key="company.id">
+                        <label v-for="company in companies" v-show="matches(company.name+' '+company.country,search)" :key="company.id">
                             <input v-model="selected" type="checkbox" name="company_ids[]" :value="company.id">
                             {{ company.name }} · {{ company.country }}
                         </label>

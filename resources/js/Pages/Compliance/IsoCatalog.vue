@@ -48,7 +48,7 @@ function closeReference() {
         <div>
             <h2>Catálogo ISO</h2>
             <p v-if="versions.length" class="mt-1 font-semibold text-brand">{{ versions.join(' · ') }}</p>
-            <p class="ds-description mt-1">Los capítulos 4 a 10 siguen la estructura del Anexo SL. El Anexo A reúne las familias 5 a 8 con orientación de NCh-ISO/IEC 27002:2022.</p>
+            <p v-if="entries.length" class="ds-description">Abre una referencia para consultar su texto y registrar la aplicabilidad. Los controles del Anexo A incluyen la guía ISO 27002.</p>
         </div>
         <p v-if="!entries.length" class="empty">El catálogo ISO aún no está instalado. Solicita la carga de las ediciones al administrador.</p>
         <template v-else>
@@ -101,9 +101,11 @@ function closeReference() {
         </template>
     </section>
     <WorkDialog v-if="selected" :title="selected.code+' · '+selected.name" @close="closeReference">
+        <form method="dialog" class="mb-4">
+            <TButton type="submit" @click="applyEdition=true">Registrar aplicabilidad</TButton>
+        </form>
         <IsoReference :edition-id="selected.id"/>
         <form method="dialog" class="mt-5 flex flex-wrap items-center gap-3 border-t border-line pt-4">
-            <TButton type="submit" @click="applyEdition=true">Registrar aplicabilidad</TButton>
             <TButton type="submit" variant="secondary">Cerrar ficha</TButton>
         </form>
     </WorkDialog>

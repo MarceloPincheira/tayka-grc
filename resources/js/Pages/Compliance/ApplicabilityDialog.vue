@@ -30,6 +30,7 @@ const scopeId = ref<number|''>(options.value.length === 1 ? options.value[0].id 
 const scope = computed(() => props.data.scopes.find(s => s.id === scopeId.value))
 const declaration = computed(() => props.data.declarations.find(item => item.id === scope.value?.declaration_id))
 const created = ref(false)
+const from = ref(props.data.today)
 function scopeName(item:Controls['scopes'][number]) {
     const version = props.data.declarations.find(d => d.id === item.declaration_id)
     return version ? version.group_name + ' · Versión ' + version.version : nameFor(props.data.companies,item.company_id)
@@ -67,12 +68,13 @@ function scopeCreated() {
                     <Link v-if="!latest" href="/controles?tab=grupo">Definir primero el alcance del grupo</Link>
                 </p>
             </div>
-            <TextInput name="service" label="Servicio"/>
-            <label>Desde<input type="date" required name="period_from" :value="data.today"></label>
-            <label>Hasta<input type="date" required name="period_until"></label>
+            <TextInput name="service" label="Servicio" class="col-span-full"/>
+            <label>Desde<input v-model="from" type="date" required name="period_from"></label>
+            <label>Hasta<input type="date" required name="period_until" :min="from"></label>
             <label>Procesos<textarea name="processes" required maxlength="4000"/></label>
             <label>Partes interesadas<textarea name="stakeholders" required maxlength="4000"/></label>
             <label class="col-span-full">Necesidades<textarea name="needs" required maxlength="4000"/></label>
+            <p class="col-span-full text-muted">Si usas CIS Controls, indica tanto la edición como el grupo de implementación.</p>
             <TextInput name="cis_edition" optional label="Edición de CIS Controls"/>
             <label>Grupo de implementación<select name="cis_group"><option value="">Sin CIS</option><option v-for="i in 3" :key="i" :value="i">IG{{i}}</option></select></label>
         </PostForm>

@@ -1,21 +1,34 @@
 <script setup lang="ts">
+import {computed,ref} from 'vue'
+import TField from '../../Design/TField.vue'
 import PositionField from '../../Design/PositionField.vue'
 import TStatus from '../../Design/TStatus.vue'
 import PostForm from './PostForm.vue'
-import {pauseReasons,type Evidence} from './types'
+import {matches,pauseReasons,type Evidence} from './types'
 
 const props=defineProps<Pick<Evidence,'schedules'|'positions'|'staffed'|'decisions'>>()
 const decisionLabel=(id:number)=>props.decisions.find(d=>d.id===Number(id))?.label??'Alcance no disponible'
+const search=ref('')
+const paused=ref(false)
+const visible=computed(()=>props.schedules.filter(s=>(!paused.value || s.paused_reason) &&
+    matches([s.title,s.owner,s.creator,...s.decision_ids.map(decisionLabel)].join(' '),search.value)))
 </script>
 
 <template>
     <section class="ds-panel grid gap-5">
         <div>
             <h2>Solicitudes periódicas</h2>
-            <p class="ds-description" role="status">{{schedules.length}} programaciones · {{schedules.filter(s=>s.paused_reason).length}} en pausa</p>
+            <p class="ds-description" role="status">{{visible.length===1?'1 programación':visible.length+' programaciones'}} · {{visible.filter(s=>s.paused_reason).length}} en pausa</p>
         </div>
         <p v-if="!schedules.length" class="empty">Sin próximos períodos. Para repetir una solicitud, indica el intervalo en días al crearla.</p>
-        <details v-for="s in schedules" :key="s.id" class="border-t border-line pt-4">
+        <div v-else class="flex flex-wrap items-end gap-4">
+            <div class="w-full sm:max-w-md sm:flex-1">
+                <TField v-model="search" type="search" label="Buscar programación" placeholder="Título, responsable o control"/>
+            </div>
+            <label><input v-model="paused" type="checkbox">Solo en pausa</label>
+        </div>
+        <p v-if="schedules.length && !visible.length" class="empty">Sin coincidencias. Cambia la búsqueda o desmarca «Solo en pausa».</p>
+        <details v-for="s in visible" :key="s.id" name="schedule-task" class="border-t border-line pt-4">
             <summary>
                 #{{s.id}} · {{s.title}} · Próximo período {{s.next_start}}
                 <TStatus :tone="s.paused_reason?'warning':'info'">{{s.paused_reason?'En pausa':'Activa'}}</TStatus>

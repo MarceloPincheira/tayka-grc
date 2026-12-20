@@ -130,5 +130,6 @@ test('sin empresas, Crear alcance ofrece ir al registro de empresas', async ({ p
     await expect(dialog.getByRole('button', { name: 'Guardar alcance' })).toHaveCount(0)
     await dialog.getByRole('link').click()
     await expect(page).toHaveURL('/organizacion?tab=empresas')
+    await page.getByRole('button', { name: 'Registrar empresa', exact: true }).click()
     await expect(page.getByLabel('Razón social')).toBeVisible()
 })

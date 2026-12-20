@@ -10,6 +10,13 @@ import PositionField from '../../Design/PositionField.vue'
 const props=defineProps<{item:EvidenceItem} & Pick<Evidence,'today'|'positions'|'staffed'>>()
 defineEmits<{close:[]}>()
 const current=computed(()=>props.item.versions[0])
+const verdict=ref('')
+const pendingExtension=computed(()=>props.item.events.some(event=>event.kind==='extension' && event.approved===null))
+const nextDate=computed(()=>{
+    const date=new Date(props.item.due_on+'T00:00:00Z')
+    date.setUTCDate(date.getUTCDate()+1)
+    return date.toISOString().slice(0,10)
+})
 const follow=ref(props.item.can_submit?'promise':'follow')
 const request=computed(()=>'/evidencias/solicitudes/'+props.item.id)
 </script>
@@ -22,13 +29,13 @@ const request=computed(()=>'/evidencias/solicitudes/'+props.item.id)
                 <p class="ds-description">Plazo original {{item.original_due_on}} · Plazo vigente {{item.due_on}}</p>
                 <TStatus class="mt-2" :tone="item.late?'danger':item.status==='approved'?'success':'info'">{{stateNames[item.status]}}{{item.late?' · Atrasada':''}}</TStatus>
             </div>
-            <section v-if="item.can_assign" class="grid gap-3 rounded-lg border border-line p-4">
-                <h3>Asignar cargo responsable</h3>
+            <details v-if="item.can_assign" name="request-task" class="rounded-lg border border-line p-4">
+                <summary>Asignar cargo responsable</summary>
                 <p class="ds-description">Los titulares del cargo en {{item.company}} recibirán acceso a esta solicitud y sus archivos. La asignación personal anterior termina aquí. Las próximas solicitudes de la serie conservan su configuración.</p>
-                <PostForm :action="request+'/cargo'" submit="Asignar cargo" :disabled="!positions.length">
+                <PostForm class="mt-3" :action="request+'/cargo'" submit="Asignar cargo" :disabled="!positions.length">
                     <PositionField :positions :staffed :company-id="item.company_id" task/>
                 </PostForm>
-            </section>
+            </details>
             <section v-if="item.versions.length">
                 <h3>Versiones presentadas</h3>
                 <div v-for="v in item.versions" :key="v.id" class="mt-3 border-t border-line pt-3">
@@ -40,23 +47,39 @@ const request=computed(()=>'/evidencias/solicitudes/'+props.item.id)
                     <p v-if="v.comment" class="mt-2 whitespace-pre-line">{{v.comment}}</p>
                 </div>
             </section>
-            <PostForm v-if="item.can_submit && ['open','observed'].includes(item.status)" :action="request+'/presentar'" :submit="item.status==='open'?'Presentar evidencia':'Presentar corrección'">
-                <UploadField/>
-                <label>Válida hasta<input type="date" name="valid_until" :min="today" required></label>
-            </PostForm>
-            <PostForm v-if="item.status==='review' && item.can_review && current && !current.damaged_at" :action="'/evidencias/versiones/'+current.id+'/revisar'" submit="Registrar revisión">
-                <label>Decisión sobre la versión {{current.number}}<select name="approved" required><option value="">Elegir decisión</option><option value="1">Aprobar</option><option value="0">Observar</option></select></label>
-                <label class="col-span-full">Comentario de revisión<textarea name="comment" maxlength="4000" placeholder="Si observas la evidencia, indica qué debe corregir el responsable."/></label>
-            </PostForm>
+            <details v-if="item.can_submit && ['open','observed'].includes(item.status)" open name="request-task" class="border-t border-line pt-4">
+                <summary>{{item.status==='open'?'Adjuntar evidencia':'Adjuntar corrección'}}</summary>
+                <PostForm :action="request+'/presentar'" :submit="item.status==='open'?'Presentar evidencia':'Presentar corrección'">
+                    <UploadField/>
+                    <label>Válida hasta<input type="date" name="valid_until" :min="today" required></label>
+                </PostForm>
+            </details>
+            <details v-if="item.status==='review' && item.can_review && current && !current.damaged_at" open name="request-task" class="border-t border-line pt-4">
+                <summary>Revisar evidencia</summary>
+                <PostForm :action="'/evidencias/versiones/'+current.id+'/revisar'" submit="Registrar revisión">
+                    <p v-if="current.valid_until<today" class="col-span-full text-danger">Esta evidencia venció. Solicita una corrección.</p>
+                    <label>Decisión sobre la versión {{current.number}}
+                        <select v-model="verdict" name="approved" required>
+                            <option value="">Elegir decisión</option>
+                            <option value="1" :disabled="current.valid_until<today">Aprobar</option>
+                            <option value="0">Observar</option>
+                        </select>
+                    </label>
+                    <label class="col-span-full">Comentario de revisión{{verdict==='0'?' (obligatorio)':''}}
+                        <textarea name="comment" maxlength="4000" :required="verdict==='0'" placeholder="Si observas la evidencia, indica qué debe corregir el responsable."/>
+                    </label>
+                </PostForm>
+            </details>
             <p v-else-if="item.status==='review' && item.can_submit" class="text-muted">Pendiente de revisión por otra persona autorizada.</p>
-            <details v-if="item.status!=='approved' && (item.can_submit || item.can_follow)" class="border-t border-line pt-4">
-                <summary>Registrar seguimiento o solicitar una prórroga</summary>
-                <PostForm :action="request+'/seguimiento'" submit="Guardar seguimiento">
+            <details v-if="item.status!=='approved' && (item.can_submit || item.can_follow)" name="request-task" class="border-t border-line pt-4">
+                <summary>{{item.can_submit?'Registrar seguimiento o solicitar una prórroga':'Registrar seguimiento'}}</summary>
+                <p v-if="pendingExtension && item.can_submit" class="mb-3 text-muted">Ya hay una solicitud de prórroga sin resolver.</p>
+                <PostForm :action="request+'/seguimiento'" submit="Guardar seguimiento" @saved="follow=item.can_submit?'promise':'follow'">
                     <label>Gestión<select v-model="follow" name="kind">
-                        <template v-if="item.can_submit"><option value="promise">Compromiso de entrega</option><option value="extension">Solicitud de prórroga</option></template>
+                        <template v-if="item.can_submit"><option value="promise">Compromiso de entrega</option><option value="extension" :disabled="pendingExtension">Solicitud de prórroga</option></template>
                         <template v-if="item.can_follow"><option value="follow">Gestión del oficial</option><option value="escalate">Escalamiento manual</option></template>
                     </select></label>
-                    <label v-if="['promise','extension'].includes(follow)">Fecha propuesta<input type="date" name="date" required :min="item.due_on"></label>
+                    <label v-if="['promise','extension'].includes(follow)">Fecha propuesta<input type="date" name="date" required :min="nextDate"></label>
                     <label class="col-span-full">Motivo o detalle<textarea name="note" required maxlength="4000"/></label>
                     <p class="col-span-full text-muted">Solo una prórroga aprobada modifica el plazo. La decisión de escalar se registra sin notificar automáticamente a la jefatura.</p>
                 </PostForm>
@@ -67,10 +90,13 @@ const request=computed(()=>'/evidencias/solicitudes/'+props.item.id)
                     <strong>{{eventNames[event.kind]}} · {{event.created_at.slice(0,10)}}</strong>
                     <p>{{event.note}} {{event.date?' · '+event.date:''}}</p>
                     <p v-if="event.kind==='extension'" class="text-muted">{{event.approved===null?'Sin resolución':event.approved?'Aprobada':'Rechazada'}} {{event.comment}}</p>
-                    <PostForm v-if="event.can_decide && item.status!=='approved'" :action="'/evidencias/prorrogas/'+event.id" submit="Resolver prórroga">
-                        <label>Decisión<select name="approved" required><option value="">Elegir decisión</option><option value="1">Aprobar</option><option value="0">Rechazar</option></select></label>
-                        <label>Motivo<textarea name="comment" required maxlength="4000"/></label>
-                    </PostForm>
+                    <details v-if="event.can_decide && item.status!=='approved'" name="request-task">
+                        <summary>Revisar solicitud de prórroga</summary>
+                        <PostForm :action="'/evidencias/prorrogas/'+event.id" submit="Resolver prórroga">
+                            <label>Decisión<select name="approved" required><option value="">Elegir decisión</option><option value="1">Aprobar</option><option value="0">Rechazar</option></select></label>
+                            <label>Motivo<textarea name="comment" required maxlength="4000"/></label>
+                        </PostForm>
+                    </details>
                 </div>
             </section>
         </article>

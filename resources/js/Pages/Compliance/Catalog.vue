@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import {computed,ref} from 'vue'
 import {Plus} from 'lucide-vue-next'
-import {framework,nameFor,resultNames,type Controls} from './types'
+import {framework,matches,nameFor,resultNames,type Controls} from './types'
+import TField from '../../Design/TField.vue'
 import TButton from '../../Design/TButton.vue'
 import TProgress from '../../Design/TProgress.vue'
 import WorkDialog from './WorkDialog.vue'
@@ -13,7 +14,11 @@ const dialogs={catalog:'Añadir edición',equivalent:'Vincular controles',manual
 const dialog=ref<keyof typeof dialogs>()
 const selection=ref('annex')
 const emit=defineEmits<{scope:[]; decide:[id?:number]}>()
+const search=ref('')
+const benchmarkSearch=ref('')
+const visibleBenchmarks=computed(()=>props.data.benchmarks.filter(t=>matches([nameFor(props.data.assets,t.asset_id),t.technology,t.profile,t.source,resultNames[t.result]].join(' '),benchmarkSearch.value)))
 const manualEditions=computed(()=>props.data.editions.filter(item=>!item.iso))
+const visibleEditions=computed(()=>manualEditions.value.filter(e=>matches([e.code,e.name,framework[e.framework],e.edition].join(' '),search.value)))
 const controls=computed(()=>[...new Map(props.data.editions.map(item=>[item.control_id,item])).values()])
 const code=(id:number)=>controls.value.find(item=>item.control_id===id)?.code
 </script>
@@ -22,37 +27,43 @@ const code=(id:number)=>controls.value.find(item=>item.control_id===id)?.code
     <section v-else-if="benchmarks" class="ds-panel grid gap-5">
         <div class="flex flex-wrap items-center gap-3">
             <h2 class="mr-auto">CIS Benchmarks</h2>
-            <TButton variant="secondary" @click="dialog='upload'">Importar Excel</TButton>
-            <TButton @click="dialog='manual'"><template #icon><Plus/></template>Registrar prueba</TButton>
+            <TButton variant="secondary" :disabled="!data.assets.length" @click="dialog='upload'">Importar Excel</TButton>
+            <TButton :disabled="!data.assets.length" @click="dialog='manual'"><template #icon><Plus/></template>Registrar prueba</TButton>
         </div>
-        <div v-if="data.benchmarks.length" class="overflow-auto">
-            <table>
+        <p v-if="!data.assets.length" class="text-muted">Para registrar o importar pruebas necesitas al menos un activo disponible en Inventario.</p>
+        <TField v-if="data.benchmarks.length" v-model="benchmarkSearch" type="search" label="Buscar pruebas" placeholder="Activo, tecnología, perfil, fuente o resultado"/>
+        <div v-if="visibleBenchmarks.length" class="matrix-scroll" tabindex="0" role="region" aria-label="Pruebas registradas">
+            <table class="record-table">
                 <thead><tr><th>Activo</th><th>Tecnología</th><th>Perfil y versión</th><th>Fecha</th><th>Fuente</th><th>Resultado</th></tr></thead>
-                <tbody><tr v-for="test in data.benchmarks" :key="test.id">
-                    <td>{{nameFor(data.assets,test.asset_id)}}</td><td>{{test.technology}}</td><td>{{test.profile}} · {{test.version}}</td>
-                    <td>{{test.tested_on}}</td><td>{{test.source}}</td><td>{{resultNames[test.result]}}</td>
+                <tbody><tr v-for="test in visibleBenchmarks" :key="test.id">
+                    <td>{{nameFor(data.assets,test.asset_id)}}</td><td data-label="Tecnología">{{test.technology}}</td><td data-label="Perfil y versión">{{test.profile}} · {{test.version}}</td>
+                    <td data-label="Fecha">{{test.tested_on}}</td><td data-label="Fuente">{{test.source}}</td><td data-label="Resultado">{{resultNames[test.result]}}</td>
                 </tr></tbody>
             </table>
         </div>
-        <p v-else class="empty">Aún no hay pruebas. Selecciona un activo del inventario al registrar la primera.</p>
+        <p v-else-if="benchmarkSearch" class="empty" role="status">Sin coincidencias. Cambia la búsqueda.</p>
+        <p v-else-if="data.assets.length" class="empty">Aún no hay pruebas. Selecciona un activo del inventario al registrar la primera.</p>
     </section>
     <template v-else>
         <section v-if="data.manage" class="ds-panel grid gap-5">
             <div class="flex flex-wrap items-center gap-3">
                 <h2 class="mr-auto">Ediciones manuales</h2>
-                <TButton variant="secondary" @click="dialog='equivalent'">Vincular controles</TButton>
+                <TButton variant="secondary" :disabled="controls.length<2" @click="dialog='equivalent'">Vincular controles</TButton>
                 <TButton @click="dialog='catalog'"><template #icon><Plus/></template>Añadir edición</TButton>
             </div>
             <p v-if="data.editions.length > manualEditions.length" class="ds-description">Las ediciones del <a href="/controles?catalog=iso">catálogo ISO</a> ya están disponibles al registrar la aplicabilidad.</p>
-            <div v-if="manualEditions.length" class="overflow-auto">
-                <table>
+            <p v-if="controls.length<2" class="text-muted">Necesitas dos controles distintos para vincularlos.</p>
+            <TField v-if="manualEditions.length" v-model="search" type="search" label="Buscar ediciones" placeholder="Código, nombre, marco o edición"/>
+            <div v-if="visibleEditions.length" class="matrix-scroll" tabindex="0" role="region" aria-label="Ediciones de controles">
+                <table class="record-table">
                     <thead><tr><th>Control</th><th>Marco</th><th>Edición</th><th>Orientación ISO 27002</th></tr></thead>
-                    <tbody><tr v-for="edition in manualEditions" :key="edition.id">
-                        <td><strong>{{edition.code}}</strong> · {{edition.name}}</td><td>{{framework[edition.framework]}}</td>
-                        <td>{{edition.edition}}</td><td class="whitespace-pre-line">{{edition.guidance||'—'}}</td>
+                    <tbody><tr v-for="edition in visibleEditions" :key="edition.id">
+                        <td><strong>{{edition.code}}</strong> · {{edition.name}}</td><td data-label="Marco">{{framework[edition.framework]}}</td>
+                        <td data-label="Edición">{{edition.edition}}</td><td data-label="Orientación ISO 27002" class="whitespace-pre-line">{{edition.guidance||'—'}}</td>
                     </tr></tbody>
                 </table>
             </div>
+            <p v-else-if="search" class="empty" role="status">Sin coincidencias. Cambia la búsqueda.</p>
             <p v-else class="empty">Puedes añadir otra edición de un requisito, un control del Anexo A o una salvaguarda CIS.</p>
             <div v-if="data.links.length" class="flex flex-wrap gap-3">
                 <h3>Correspondencias</h3>
@@ -69,7 +80,7 @@ const code=(id:number)=>controls.value.find(item=>item.control_id===id)?.code
             </div>
             <p v-if="data.manage" class="text-muted">La declaración identifica las sociedades del alcance propuesto. Consulta el certificado vigente en Alcance del grupo. Aquí puedes registrar un servicio para el conjunto declarado o para una sociedad concreta.</p>
             <p v-if="!data.scopes.length" class="empty">Sin alcances registrados para tus empresas.</p>
-            <details v-for="scope in data.scopes" :key="scope.id" class="border-t border-line pt-4">
+            <details v-for="scope in data.scopes" name="scope-info" :key="scope.id" class="border-t border-line pt-4">
                 <summary>{{nameFor(data.companies,scope.company_id)}} · {{scope.service}} · {{scope.period_from}} al {{scope.period_until}}</summary>
                 <p v-if="scope.declaration_id" class="text-sm text-muted">Alcance del grupo · Versión {{data.declarations.find(d=>d.id===scope.declaration_id)?.version}}</p>
                 <dl class="grid gap-4 sm:grid-cols-3">
@@ -100,7 +111,7 @@ const code=(id:number)=>controls.value.find(item=>item.control_id===id)?.code
         </PostForm>
         <PostForm v-else-if="dialog==='equivalent'" action="/controles/correspondencias" submit="Vincular" @saved="dialog=undefined">
             <label v-for="field in ['control_id','equivalent_id']" :key="field">{{field==='control_id'?'Control':'Control equivalente'}}
-                <select :name="field" required><option v-for="opt in controls" :key="opt.control_id" :value="opt.control_id">{{opt.code}} · {{opt.name}}</option></select>
+                <select :name="field" required><option value="" selected disabled>Selecciona un control</option><option v-for="opt in controls" :key="opt.control_id" :value="opt.control_id">{{opt.code}} · {{opt.name}}</option></select>
             </label>
             <p class="col-span-full text-muted">El respaldo solo se puede reutilizar en la misma empresa y servicio si cubre el período exigido.</p>
         </PostForm>

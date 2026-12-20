@@ -4,6 +4,7 @@ import {computed,ref} from 'vue'
 import {Plus} from 'lucide-vue-next'
 import {legalStatus,type Cell,type Legal} from './types'
 import type {Name} from './types'
+import TStatus from '../../Design/TStatus.vue'
 import TButton from '../../Design/TButton.vue'
 import WorkDialog from './WorkDialog.vue'
 import PostForm from './PostForm.vue'
@@ -28,21 +29,25 @@ function open(item?:Legal){
 }
 </script>
 <template>
-    <section class="ds-panel grid gap-5">
+    <section class="grid gap-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2>Matriz legal y regulatoria</h2>
+            <div>
+                <h2>Matriz legal y regulatoria</h2>
+                <p class="ds-description" role="status">{{obligations.length===1?'1 obligación':obligations.length+' obligaciones'}}</p>
+            </div>
             <TButton v-if="manage && cells.length" @click="open()"><template #icon><Plus/></template>Agregar obligación</TButton>
         </div>
-        <div v-if="obligations.length" class="overflow-auto">
-            <table>
+        <div v-if="obligations.length" class="matrix-scroll" tabindex="0" role="region" aria-label="Obligaciones por control">
+            <table class="record-table">
                 <thead><tr><th>Norma y artículo</th><th>País, empresa, alcance y control</th><th>Obligación y responsable</th><th>Vigencia</th><th>Estado</th><th>Evidencia</th><th v-if="manage">Acción</th></tr></thead>
                 <tbody><tr v-for="item in obligations" :key="item.id">
                     <td><strong>{{item.regulation}}</strong><br>{{item.article}}</td>
-                    <td><button class="text-left font-semibold text-brand" @click="$emit('open',item.decision_id)">{{label(item.decision_id)}}</button></td>
-                    <td class="min-w-56">{{item.duty}}<p class="mt-1 text-muted">{{item.owner}}</p></td>
-                    <td class="whitespace-nowrap">{{item.valid_from}}<br>{{item.valid_until}}</td><td>{{legalStatus[item.status]}}</td>
-                    <td><a v-if="item.version_id" :href="'/evidencias/versiones/'+item.version_id">#{{item.version_id}}</a><span v-else>—</span></td>
-                    <td v-if="manage"><TButton size="sm" variant="ghost" @click="open(item)">Editar</TButton></td>
+                    <td data-label="País, empresa, alcance y control" class="sm:min-w-40"><button aria-haspopup="dialog" class="text-left font-semibold text-brand" @click="$emit('open',item.decision_id)">{{label(item.decision_id)}}</button></td>
+                    <td data-label="Obligación y responsable" class="sm:min-w-56">{{item.duty}}<p class="mt-1 text-muted">{{item.owner}}</p></td>
+                    <td data-label="Vigencia">{{item.valid_from}} al {{item.valid_until}}</td>
+                    <td data-label="Estado"><TStatus :tone="item.status==='compliant'?'success':item.status==='non_compliant'?'danger':'warning'">{{legalStatus[item.status]}}</TStatus></td>
+                    <td data-label="Evidencia"><a v-if="item.version_id" :href="'/evidencias/versiones/'+item.version_id">Evidencia #{{item.version_id}}</a><span v-else>—</span></td>
+                    <td v-if="manage"><TButton size="sm" variant="secondary" :aria-label="'Editar obligación de '+item.regulation+' · '+item.article" @click="open(item)">Editar</TButton></td>
                 </tr></tbody>
             </table>
         </div>
