@@ -85,3 +85,8 @@ El sistema SHALL presentar una ficha por documento con identificador estable, ti
 #### Scenario: Modificar texto junto a un diagrama
 - **WHEN** se cambia un párrafo en el editor visual de un documento que contiene código Mermaid
 - **THEN** el bloque conserva la etiqueta de lenguaje y el código como texto inerte al guardar y volver a abrir.
+
+#### Scenario: Guardado visible y datos estables en escritorio
+- **WHEN** se edita un documento desde una pantalla de 1280 × 720 o de 1440 × 900 y se buscan destinatarios
+- **THEN** el botón de guardado permanece visible en el diálogo y se conservan las fechas, el plazo y los destinatarios seleccionados.
+- **AND** se distingue el guardado del borrador de la publicación, y la barra de acciones no tapa campos enfocados.

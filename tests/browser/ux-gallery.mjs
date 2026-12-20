@@ -32,6 +32,8 @@ const steps = [
         ['cuenta-inactiva', 'Comprobar la baja global de la cuenta'],
     ]],
     ['Documentos y evidencias', [
+        ['editor-markdown', 'Editar una política con la barra de formato'],
+        ['lectura-markdown', 'Consultar la publicación vigente en la biblioteca'],
         ['politica-observada', 'Consultar la observación de la primera versión'],
         ['politica-retirada', 'Retirar la versión corregida tras confirmar la lectura'],
         ['correccion-de-evidencia', 'Revisar la corrección sin heredar la decisión anterior'],

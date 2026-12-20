@@ -76,6 +76,7 @@ test('registra el alcance, consulta la cobertura, solicita evidencia y publica u
     await page.getByRole('button',{name:'Crear documento'}).click()
     await field('title').fill(policy)
     await field('company_id').selectOption({label:company})
+    await dialog.getByRole('button',{name:'Adjuntar archivo'}).click()
     await field('file').setInputFiles({name:'politica.txt',mimeType:'text/plain',buffer:Buffer.from('Normas de acceso')})
     await field('valid_until').fill('2099-06-30')
     await save('Guardar borrador')

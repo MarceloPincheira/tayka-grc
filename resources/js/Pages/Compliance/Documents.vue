@@ -1,40 +1,64 @@
 <script setup lang="ts">
-import {computed,ref} from 'vue'
-import {Plus,Download,Search} from 'lucide-vue-next'
-import {matches,nameFor,documentKinds,stateNames,type Evidence,type DocumentVersion} from './types'
+import { computed, ref } from 'vue'
+import { Plus, Download, Search, History, ArrowUpRight } from 'lucide-vue-next'
+import { matches, nameFor, documentKinds, stateNames, type Evidence, type DocumentVersion } from './types'
 import TField from '../../Design/TField.vue'
 import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import WorkDialog from './WorkDialog.vue'
-import UploadField from './UploadField.vue'
 import PostForm from './PostForm.vue'
-import TextInput from './TextInput.vue'
+import DocumentForm from './DocumentForm.vue'
+import DocumentReader from './DocumentReader.vue'
 
-const props=defineProps<{data:Evidence}>()
-const creating=ref(false)
-const search=ref('')
-const filter=ref('')
-const confirmation=ref('1')
-const readingDays=ref<number|''>(10)
-const from=ref(props.data.today)
-const readerSearch=ref('')
-const kind=ref<keyof typeof documentKinds>('procedure')
-const prior=ref<DocumentVersion>()
-const selected=ref<number>()
-const decision=ref('')
-const version=computed(()=>props.data.versions.find(v=>v.id===selected.value))
-const latest=computed(()=>props.data.versions.find(v=>v.document_id===version.value?.document_id))
-const availableStates=computed(()=>[...new Set(props.data.versions.map(state))])
-const files=computed(()=>props.data.versions.filter(v=>(!filter.value || filter.value===state(v)) && matches([v.title,documentKinds[v.kind],nameFor(props.data.companies,v.company_id)].join(' '),search.value)))
-const readers=computed(()=>version.value?props.data.readers[version.value.document_id]??[]:[])
+const props = defineProps<{ data: Evidence }>()
+const creating = ref(false)
+const search = ref('')
+const filter = ref('')
+const kind = ref('')
+const prior = ref<DocumentVersion>()
+const selected = ref<number>()
+const decision = ref('')
+const version = computed(() => props.data.versions.find(v => v.id===selected.value))
+const records = computed(() => {
+    const grouped = new Map<number, DocumentVersion[]>()
+    for (const v of props.data.versions) {
+        const versions = grouped.get(v.document_id)
+        if (versions) versions.push(v)
+        else grouped.set(v.document_id, [v])
+    }
+    return Array.from(grouped.values(), versions => {
+        versions.sort((a,b) => b.number-a.number)
+        const last = versions[0]
+        const current = versions.find(v => v.current)
+        const uses = versions.flatMap(v => props.data.documentUses[v.id] ?? [])
+        const company = nameFor(props.data.companies, last.company_id)
+        const terms = [last.title, documentKinds[last.kind], 'DOC-'+last.document_id, company, ...uses.map(u=>u.code)].join(' ')
+        return { last, current, versions, uses, terms, company }
+    })
+})
+const series = computed(() => records.value.find(row => row.last.document_id===version.value?.document_id))
+const latest = computed(() => series.value?.last)
+const readers = computed(() => version.value ? props.data.readers[version.value.document_id]??[] : [])
+const files = computed(() => records.value.filter(row => {
+    if ((kind.value && row.last.kind!==kind.value) || !matches(row.terms,search.value)) return false
+    switch (filter.value) {
+        case 'current': return !!row.current
+        case 'missing': return !row.current
+        case 'organization': return row.current?.organization_wide
+        case 'uses': return row.uses.length>0
+        case '': return true
+        default: return state(row.last)===filter.value
+    }
+}))
+const availableStates = computed(() => [...new Set(records.value.map(row=>state(row.last)))].filter(s=>s!=='Vigente'))
+function clear() {
+    search.value=''
+    kind.value=''
+    filter.value=''
+}
 function create(item?:DocumentVersion) {
     selected.value=undefined
     prior.value=item
-    from.value=props.data.today
-    confirmation.value='1'
-    readingDays.value=item?.reading_days??10
-    readerSearch.value=''
-    kind.value=item?.kind??(props.data.officer?'policy':'procedure')
     creating.value=true
 }
 function view(id:number) {
@@ -44,6 +68,7 @@ function view(id:number) {
 function saved() {
     creating.value=false
     filter.value=''
+    kind.value=''
     if (!prior.value) search.value=''
 }
 function obsolete(v:DocumentVersion){
@@ -51,105 +76,123 @@ function obsolete(v:DocumentVersion){
 }
 function state(v:DocumentVersion){
     if(v.damaged_at)return 'Archivo dañado'
+    if(v.superseded)return 'Sustituida'
     if(v.current)return 'Vigente'
     if(obsolete(v))return 'Obsoleta'
     if(v.status==='published' && v.valid_until<props.data.today)return 'Vencida'
+    if(v.status==='published' && v.valid_from>props.data.today)return 'Programada'
     return stateNames[v.status]
 }
 </script>
 <template>
     <section class="ds-panel grid gap-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <div><h2>Versiones documentales</h2><p role="status" class="ds-description">{{files.length===1?'1 versión disponible':files.length+' versiones disponibles'}}</p></div>
+            <div>
+                <h2>Control documental</h2>
+                <p role="status" class="ds-description">{{files.length===1?'1 documento':files.length+' documentos'}} · {{files.filter(r=>r.current).length}} con versión vigente</p>
+            </div>
             <TButton v-if="data.manage" @click="create()"><template #icon><Plus/></template>Crear documento</TButton>
         </div>
-        <div v-if="data.versions.length" class="flex flex-wrap items-end gap-3">
-            <div class="w-full sm:max-w-md sm:flex-1">
-                <TField v-model="search" type="search" label="Buscar documento" placeholder="Nombre, tipo o empresa"><template #icon><Search/></template></TField>
+        <div v-if="records.length" class="flex flex-wrap items-end gap-3">
+            <div class="min-w-0 grow basis-56">
+                <TField v-model="search" type="search" label="Buscar documento" placeholder="Título, ID, empresa o código de control"><template #icon><Search/></template></TField>
             </div>
-            <label class="min-w-44">Estado
-                <select v-model="filter">
+            <label class="grow sm:grow-0">Tipo
+                <select v-model="kind">
                     <option value="">Todos</option>
-                    <option v-for="option in availableStates" :key="option">{{option}}</option>
+                    <option v-for="(name,id) in documentKinds" :key="id" :value="id">{{name}}</option>
                 </select>
             </label>
-            <TButton v-if="search || filter" variant="ghost" @click="search='';filter=''">Limpiar filtros</TButton>
+            <label class="grow sm:grow-0">Estado o uso
+                <select v-model="filter">
+                    <option value="">Todos</option>
+                    <option value="current">Con versión vigente</option>
+                    <option value="missing">Sin versión vigente</option>
+                    <option value="organization">Toda la organización</option>
+                    <option value="uses">Con evaluaciones vinculadas</option>
+                    <optgroup label="Estado de la última versión">
+                        <option v-for="option in availableStates" :key="option">{{option}}</option>
+                    </optgroup>
+                </select>
+            </label>
+            <TButton v-if="search || filter || kind" variant="ghost" @click="clear">Limpiar filtros</TButton>
         </div>
-        <p v-if="!files.length" class="empty">{{data.versions.length?'Sin coincidencias. Cambia la búsqueda o limpia los filtros.':'No hay versiones disponibles para tu función.'}}</p>
-        <ul v-else class="divide-y divide-line">
-            <li v-for="v in files" :key="v.id" class="flex flex-wrap items-center gap-3 py-4">
-                <div class="mr-auto"><h3>{{v.title}} · v{{v.number}}</h3>
-                    <p class="ds-description">{{documentKinds[v.kind]}} · <template v-if="data.companies.length">{{nameFor(data.companies,v.company_id)}} · </template>{{v.valid_from}} al {{v.valid_until}}</p>
-                </div>
-                <TStatus :tone="v.damaged_at?'danger':v.current?'success':v.status==='review'?'info':v.status==='observed'?'warning':'neutral'">{{state(v)}}</TStatus>
-                <TButton variant="secondary" size="sm" aria-haspopup="dialog" :aria-label="'Ver versión '+v.number+' de '+v.title" @click="view(v.id)">Ver versión</TButton>
-                <TButton v-if="data.manage && (v.kind!=='policy' || data.officer)" variant="ghost" size="sm" @click="create(v)">Nueva versión</TButton>
-            </li>
-        </ul>
+        <p v-if="!files.length" class="empty">{{records.length?'Sin coincidencias. Cambia la búsqueda o limpia los filtros.':'No hay documentos para tu cuenta. Aquí podrás consultar sus versiones y su vigencia.'}}</p>
+        <div v-else>
+            <div class="hidden grid-cols-[minmax(0,1.6fr)_1fr_1fr_8rem] gap-3 rounded-lg bg-soft px-3 py-3 text-xs font-semibold text-muted lg:grid">
+                <span>Documento</span><span>Vigente</span><span>Última versión</span><span class="text-right">Edición</span>
+            </div>
+            <ul class="divide-y divide-line">
+                <li v-for="{last,current,versions,company,uses} in files" :key="last.document_id"
+                    class="grid min-w-0 items-center gap-3 py-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.6fr)_1fr_1fr_8rem] lg:px-3">
+                    <div class="min-w-0">
+                        <h3>{{last.title}}</h3>
+                        <p class="ds-description text-xs">DOC-{{last.document_id}} · {{documentKinds[last.kind]}}<template v-if="data.companies.length"> · {{company}}</template></p>
+                        <button v-if="versions.length>1 || uses.length" class="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline" @click="view(last.id)">
+                            <History :size="14" aria-hidden="true"/>Historial ({{versions.length}})<template v-if="uses.length"> · Ver controles</template>
+                        </button>
+                    </div>
+                    <div class="grid justify-items-start gap-1">
+                        <template v-if="current">
+                            <button v-if="current.id!==last.id" class="font-semibold text-brand hover:underline" :aria-label="'Ver versión '+current.number+' de '+current.title" @click="view(current.id)">Vigente · v{{current.number}}</button>
+                            <TStatus v-else tone="success">Vigente · v{{current.number}}</TStatus>
+                            <span class="ds-label">Hasta {{current.valid_until}}</span>
+                            <span v-if="current.organization_wide" class="ds-label">Toda la organización</span>
+                        </template>
+                        <span v-else class="text-sm text-muted">Sin versión vigente</span>
+                    </div>
+                    <div class="grid justify-items-start gap-1">
+                        <button class="inline-flex items-center gap-1 font-semibold text-brand hover:underline" aria-haspopup="dialog"
+                            :aria-label="'Ver versión '+last.number+' de '+last.title" @click="view(last.id)">
+                            Ver versión {{last.number}} <ArrowUpRight :size="15" aria-hidden="true"/>
+                        </button>
+                        <TStatus v-if="!last.current" :tone="last.damaged_at?'danger':last.status==='review'?'info':last.status==='observed'?'warning':'neutral'">{{state(last)}}</TStatus>
+                        <span v-else class="ds-label">Publicada</span>
+                    </div>
+                    <TButton v-if="data.manage && last.can_manage && (last.kind==='procedure' || data.officer)" variant="secondary" size="sm" @click="create(last)">Nueva versión</TButton>
+                    <span v-else class="text-right text-xs text-muted">Solo consulta</span>
+                </li>
+            </ul>
+        </div>
     </section>
-    <WorkDialog v-if="creating" :title="prior?'Nueva versión de '+prior.title:'Crear documento'" @close="creating=false">
-        <PostForm action="/evidencias/documentos" submit="Guardar borrador" @saved="saved">
-            <template v-if="prior">
-                <input type="hidden" name="title" :value="prior.title">
-                <input type="hidden" name="kind" :value="prior.kind">
-                <input type="hidden" name="company_id" :value="prior.company_id">
-                <input type="hidden" name="document_id" :value="prior.document_id">
-                <div v-if="prior.status==='observed'" class="col-span-full rounded-lg bg-warning-soft p-3">
-                    <h3>Cambios solicitados en la versión {{prior.number}}</h3>
-                    <p class="mt-1 whitespace-pre-line">{{prior.comment}}</p>
-                </div>
-                <p class="col-span-full text-muted">Se creará una versión independiente. Los lectores actuales conservarán su acceso.</p>
-            </template>
-            <template v-else>
-                <TextInput name="title" label="Título" class="col-span-full"/>
-                <label>Empresa<select required name="company_id"><option v-for="c in data.companies" :key="c.id" :value="c.id">{{c.name}}</option></select></label>
-                <label>Tipo de documento<select v-model="kind" name="kind">
-                    <option v-if="data.officer" value="policy">Política</option><option value="procedure">Procedimiento</option>
-                </select></label>
-            </template>
-            <UploadField/>
-            <label>Vigente desde<input v-model="from" type="date" name="valid_from" required></label>
-            <label>Vigente hasta<input type="date" name="valid_until" :min="from>data.today?from:data.today" required></label>
-            <template v-if="kind==='policy'">
-                <h3 class="col-span-full">Confirmación de lectura</h3>
-                <label>Exigencia de esta versión<select v-model="confirmation" name="confirmation"><option value="1">Requerir confirmación</option><option value="0">Solo avisar</option></select></label>
-                <p v-if="confirmation==='0'" class="text-muted">Todos los lectores recibirán el aviso de aprobación sin tener que confirmar la lectura.</p>
-                <template v-if="confirmation==='1'">
-                    <label>Plazo en días<input v-model="readingDays" type="number" name="reading_days" required min="1" max="3650"></label>
-                    <p class="col-span-full text-muted">Todos los lectores recibirán un aviso al aprobar la versión. Solo deben confirmar quienes cumplan estos filtros.</p>
-                    <label>Empresa de los destinatarios<select name="target_company_id"><option value="">Todas</option><option v-for="c in data.companies" :key="c.id" :value="c.id" :selected="c.id===prior?.target_company_id">{{c.name}}</option></select></label>
-                    <label>Área<select name="area_id"><option value="">Todas</option><option v-for="c in data.areas" :key="c.id" :value="c.id" :selected="c.id===prior?.area_id">{{c.name}}</option></select></label>
-                    <label>Cargo<select name="position_id"><option value="">Todos</option><option v-for="c in data.positions" :key="c.id" :value="c.id" :selected="c.id===prior?.position_id">{{c.name}}</option></select></label>
-                </template>
-                <input v-else type="hidden" name="reading_days" :value="prior?.reading_days??10">
-            </template>
-            <details v-if="!prior && data.users.length" class="col-span-full">
-                <summary>Conceder acceso de lectura individual</summary>
-                <TField v-if="data.users.length>5" v-model="readerSearch" type="search" label="Buscar lectores" @keydown.enter.prevent/>
-                <fieldset class="mt-2 max-h-48 overflow-y-auto rounded-lg border border-line p-3">
-                    <legend class="sr-only">Personas con acceso al documento</legend>
-                    <p v-if="readerSearch && !data.users.some(u=>matches(u.name,readerSearch))" class="text-muted" role="status">Sin coincidencias. La selección se conserva.</p>
-                    <label v-for="u in data.users" v-show="matches(u.name,readerSearch)" :key="u.id"><input type="checkbox" name="reader_ids[]" :value="u.id">{{u.name}}</label>
-                </fieldset>
-            </details>
-        </PostForm>
-    </WorkDialog>
-    <WorkDialog v-if="version" :title="version.title+' · v'+version.number" @close="selected=undefined">
-        <article class="grid gap-5">
+    <DocumentForm v-if="creating" :data :prior @close="creating=false" @saved="saved"/>
+    <WorkDialog v-if="version" :key="version.id" :title="version.title+' · v'+version.number" @close="selected=undefined">
+        <article class="grid min-w-0 gap-5">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <strong>{{state(version)}} · {{documentKinds[version.kind]}}</strong>
-                <a v-if="!version.damaged_at" :href="'/evidencias/versiones/'+version.id"><Download :size="16" aria-hidden="true"/>Descargar versión</a>
+                <span class="ds-label">DOC-{{version.document_id}} · {{version.valid_from}} al {{version.valid_until}}</span>
+                <a v-if="!version.damaged_at && version.mime!=='text/markdown'" :href="'/evidencias/versiones/'+version.id"><Download :size="16" aria-hidden="true"/>Descargar versión</a>
             </div>
-            <p>Vigencia del {{version.valid_from}} al {{version.valid_until}}</p>
-            <p v-if="version.obsolete_at" class="text-muted">Obsolescencia desde {{version.obsolete_at.slice(0,10)}}</p>
+            <div class="grid gap-2 rounded-xl bg-soft p-4">
+                <p><strong>Acceso al publicar</strong> · {{version.organization_wide?'Toda la organización':'Cuentas autorizadas'}}</p>
+                <p v-if="version.source_note" class="whitespace-pre-line text-muted">{{version.source_note}}</p>
+                <div v-if="series && series.versions.length>1" class="flex flex-wrap items-center gap-2">
+                    <span class="text-sm font-semibold">Historial</span>
+                    <template v-for="other in series.versions" :key="other.id">
+                        <span v-if="version.id===other.id" class="text-sm font-bold">v{{other.number}} · {{state(other)}}</span>
+                        <TButton v-else variant="secondary" size="sm" :aria-label="'Ver versión '+other.number+' de '+other.title" @click="view(other.id)">v{{other.number}} · {{state(other)}}</TButton>
+                    </template>
+                </div>
+            </div>
+            <div v-if="series?.uses.length" class="grid gap-1">
+                <h3>Evaluaciones vinculadas por versión</h3>
+                <template v-for="v in series.versions" :key="v.id">
+                    <a v-for="link in data.documentUses[v.id]" :key="link.scope_id+'-'+link.control_id"
+                        :href="'/controles?control_id='+link.control_id+'&scope_id='+link.scope_id+'&date='+(link.assessed_on<link.period_from?link.period_from:link.assessed_on)">
+                        v{{v.number}} · {{link.code}} {{link.name}} · {{link.company}} · {{link.service}} <ArrowUpRight :size="14" aria-hidden="true"/>
+                    </a>
+                </template>
+            </div>
+            <DocumentReader v-if="version.mime==='text/markdown' && !version.damaged_at" :id="version.id"/>
             <div v-if="version.status==='observed'" class="grid justify-items-start gap-3 rounded-lg bg-warning-soft p-4">
                 <h3>Cambios solicitados</h3>
                 <p class="whitespace-pre-line">{{version.comment}}</p>
                 <TButton v-if="latest && latest.number>version.number" variant="secondary" @click="view(latest.id)">Ver versión {{latest.number}}</TButton>
-                <TButton v-else-if="data.manage && (version.kind!=='policy' || data.officer)" @click="create(version)">Crear versión corregida</TButton>
+                <TButton v-else-if="data.manage && (version.kind==='procedure' || data.officer)" @click="create(version)">Crear versión corregida</TButton>
             </div>
             <p v-else-if="version.comment" class="whitespace-pre-line">{{version.comment}}</p>
-            <template v-if="!version.damaged_at">
+            <p v-if="version.superseded" class="rounded-lg bg-soft p-4 text-muted">Esta edición se conserva en el historial. Solo la última versión se puede tramitar.</p>
+            <template v-else-if="!version.damaged_at">
                 <PostForm v-if="version.can_manage && version.status==='draft'" :action="'/evidencias/versiones/'+version.id+'/transicion'" submit="Enviar a revisión">
                     <input type="hidden" name="action" value="review">
                 </PostForm>
@@ -173,6 +216,7 @@ function state(v:DocumentVersion){
             <template v-if="version.can_manage">
                 <details name="version-task">
                     <summary>Accesos individuales al documento</summary>
+                    <p v-if="version.organization_wide" class="mb-3 text-muted">Revocar un permiso individual no elimina el acceso que concede la difusión a toda la organización.</p>
                     <ul class="mb-4 divide-y divide-line">
                         <li v-for="reader in readers" :key="reader.user_id" class="flex items-center justify-between gap-3 py-2">
                             {{nameFor(data.users,reader.user_id)}} · {{reader.granted_at.slice(0,10)}}
@@ -190,7 +234,7 @@ function state(v:DocumentVersion){
                     </PostForm>
                     <p v-else class="text-muted">No hay más personas disponibles para conceder acceso.</p>
                 </details>
-                <template v-if="version.kind==='policy' && version.published_at">
+                <template v-if="version.kind!=='procedure' && version.published_at">
                     <details name="version-task" v-if="data.pending[version.id]?.length">
                         <summary>Lecturas pendientes · {{data.pending[version.id].length}}</summary>
                         <p v-for="recipient in data.pending[version.id]" :key="recipient.id" class="flex flex-wrap items-center justify-between gap-3 py-2">
