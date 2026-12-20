@@ -82,3 +82,11 @@ El sistema SHALL permitir contraer y expandir el menú de escritorio sin cambiar
 - **WHEN** se contrae la barra
 - **THEN** aumenta el espacio de trabajo y permanecen disponibles los enlaces autorizados con nombre accesible, indicador de selección, perfil y salida.
 - **AND** la preferencia persiste al navegar y recargar. En ventanas estrechas se usa el menú completo sin cambiar la elección del escritorio.
+
+### Requirement: Validación de la revisión en integración continua
+El sistema SHALL validar el commit exacto del evento con el historial completo, conservando el formato de objetos Git del repositorio y las comprobaciones de la instalación local.
+
+#### Scenario: Verificar la entrega en un runner Linux
+- **WHEN** GitHub Actions recibe una revisión del repositorio SHA-256
+- **THEN** la descarga permite comprobar el historial y reproducir el archivo del commit. El usuario que ejecuta la prueba de recuperación puede archivar y restaurar los objetos privados sin ampliar sus permisos de lectura.
+- **AND** si falla la descarga antes de preparar Compose, la limpieza omite los servicios sin ocultar el error original.

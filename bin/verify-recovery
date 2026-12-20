@@ -13,13 +13,15 @@ cleanup() {
 }
 trap cleanup EXIT
 mkdir "$tmp/source" "$tmp/restored"
+# En Linux el usuario que ejecuta tar necesita ser dueño de los archivos privados del montaje.
+owner="$(id -u):$(id -g)"
 # El proyecto y la red se crean para esta ejecución. Nunca se usa la base de desarrollo.
 stack up --wait -d test-postgres cache queue
 db() {
     stack exec -T test-postgres "$@"
 }
 source_app() {
-    stack run --rm -T --no-deps -v "$tmp/source:/app/storage/app/private" test-web "$@"
+    stack run --rm -T --no-deps --user "$owner" -v "$tmp/source:/app/storage/app/private" test-web "$@"
 }
 source_app php artisan migrate --force
 source_app php tests/RecoveryFixture.php prepare
@@ -35,7 +37,7 @@ db createdb -U tayka tayka_test_restore
 db pg_restore --exit-on-error --no-owner -U tayka -d tayka_test_restore < "$tmp/db.dump"
 tar -xf "$tmp/objects.tar" -C "$tmp/restored"
 restore_app() {
-    stack run --rm -T --no-deps -e DB_DATABASE=tayka_test_restore -v "$tmp/restored:/app/storage/app/private" test-web "$@"
+    stack run --rm -T --no-deps --user "$owner" -e DB_DATABASE=tayka_test_restore -v "$tmp/restored:/app/storage/app/private" test-web "$@"
 }
 restore_app php tests/RecoveryFixture.php restore
 restore_app php artisan tayka:avisos
