@@ -25,6 +25,16 @@ Ampliación de los escenarios de la matriz del primer cambio. La revisión de [T
 
 Se usa la selección de [CIS Controls v8.1](https://www.cisecurity.org/controls/v8-1) para [seguridad del software de aplicación](https://www.cisecurity.org/controls/application-software-security). Para 16.1 y 16.14 se registran requisitos, escenarios, revisión y regresiones. Para 16.2 y 16.4 se conservan los resultados de dependencias e imágenes. Para 16.8 y 16.12 se usan redes y bases de prueba separadas y Larastan antes de cada commit. La propuesta asigna revisión de código a desarrollo, parcheo a operación y aceptación residual al propietario con el oficial. Estos roles de seguimiento necesitan confirmación operativa.
 
+## Catálogos y ejemplos locales
+
+| Referencias de la matriz | Evidencia y límite |
+| --- | --- |
+| OWASP A01 y A07, ATT&CK T1098, CIS 6 | [Organización](../../tests/Feature/Identity/OrganizationCatalogTest.php) comprueba altas y cambios solo por el oficial. [Carga local](../../tests/Feature/ReviewSeederTest.php) comprueba que se mantienen la cuenta y los roles existentes. Los permisos temporales del OSI de práctica se limitan al identificador y la sociedad de cada cuestionario sintético. |
+| OWASP A04 y A08, ATT&CK T1565, CIS 16 | [Descargas](../../tests/Feature/ReviewDownloadsTest.php) prueba denegación, archivos cifrados en el disco privado y sustitución de referencias en el ZIP. [Excel](../../tests/Feature/Exchange/ExchangeTest.php) rechaza la vista previa si cambia la identidad del cargo. |
+| OWASP A09 y A10, CIS 8 y 16 | La bitácora registra la revisión anterior y la nueva del catálogo. La carga se serializa en PostgreSQL y deja un evento de sistema al confirmar. Las pruebas fuerzan un fallo de escritura al final del proceso y verifican la reversión y conservación de archivos previos. |
+
+La carga se limita al desarrollo local y las pruebas. Un cierre abrupto del proceso podría dejar objetos privados huérfanos antes de confirmar la transacción. En ese caso hay que reconciliar el almacenamiento con las versiones y paquetes registrados antes de retirar archivos. Los controles de infraestructura y retención del despliegue siguen pendientes.
+
 ## Imágenes y dependencias
 
 Se ejecutó `sh bin/scan-images` antes y después de actualizar. Trivy usó la base del 20 de diciembre, 07:12 UTC, filtrada a severidades alta y crítica. La tabla cuenta CVE distintos en cada imagen linux/arm64. El [CSV](imagenes.csv) conserva cada combinación de paquete y alerta después de la revisión. Un CVE puede aparecer en varios paquetes o imágenes.

@@ -43,6 +43,16 @@ docker compose exec web php artisan tayka:bootstrap tu-correo@tu-organizacion.cl
 
 Consulta la [guía de riesgos, comité y terceros](docs/riesgos-y-diligencia.md) y la [guía de intercambio Excel](docs/intercambio.md). El [sistema de diseño](docs/sistema-diseno.md) se puede consultar en la [guía interactiva](http://localhost:8080/diseno). La ruta está habilitada en desarrollo local y pruebas, y queda fuera de producción. Para ver cambios de Vue o CSS, repite `docker compose run --rm node npm run build` y recarga la página.
 
+### Recorrer el sistema con datos ficticios
+
+En [Organización → Catálogos](http://localhost:8080/organizacion?tab=catalogos&catalog=functions) el oficial puede buscar y editar áreas, cargos y funciones con su descripción. En Asignaciones también puede crear una función al asignar un titular.
+
+Tras el primer acceso, la carga opcional de [ejemplos de revisión](docs/datos-revision.md) requiere un único oficial activo y almacenamiento privado local. Agrega registros al entorno actual, incluidos los indicadores y, si el historial está vacío, la primera declaración de alcance ficticia del grupo.
+
+```sh
+docker compose exec web php artisan db:seed --class=ReviewSeeder --no-interaction
+```
+
 ## Auditoría integral
 
 La [segunda propuesta de OpenSpec](openspec/changes/auditoria-integral-tayka-grc/proposal.md) complementa la construcción inicial. Consulta el [índice de las 28 funciones](docs/auditoria/README.md), los [recorridos por perfil](docs/auditoria/experiencia.md), los [controles y hallazgos de seguridad](docs/auditoria/seguridad.md) y el [ensayo de concurrencia](docs/auditoria/carga.md). Para repetir este último ejecuta `sh bin/verify-load` con las imágenes ya construidas.
