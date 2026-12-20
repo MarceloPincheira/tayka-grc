@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+.githooks/pre-commit
+docker compose exec -T web vendor/bin/pint --test
+docker compose exec -T web vendor/bin/pest --colors=never
+docker compose run --rm -T node npm run check
+docker compose run --rm -T node npm test
+docker compose run --rm -T node npm run build
+docker compose run --rm -T browser npm run e2e -- --workers=3

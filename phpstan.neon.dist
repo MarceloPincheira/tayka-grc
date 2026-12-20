@@ -3,6 +3,8 @@ includes:
 
 parameters:
     level: 5
+    stubFiles:
+        - tests/Support/Pest.stub
     paths:
         - app
         - routes
