@@ -78,6 +78,7 @@ const files = computed(() => [...new Set(props.page.answers.flatMap(a => a.versi
             </div>
             <p>Perfil #{{ p.profile_id }} · Autorizado por {{ p.authorized }} · {{ date(p.created_at) }} UTC</p>
             <p>Responsable de envío · {{ p.sender }} · Versiones {{ p.versions.join(', ') || 'sin adjuntos' }}</p>
+            <p v-if="p.repeatable" class="text-muted">Para repetir esta entrega, selecciona el paquete #{{ p.id }} en <a href="#crear-cuestionario" class="font-semibold text-brand underline">Preparar nueva versión</a>.</p>
             <p v-if="p.stale.length" class="font-medium text-danger">Revisa los respaldos {{ p.stale.join(', ') }} antes de preparar otra entrega.</p>
             <p v-else-if="!p.available" class="font-medium text-warning">Descarga no disponible. Pide al oficial que revise los permisos y la vigencia de los respaldos.</p>
             <template v-else>

@@ -29,6 +29,7 @@ final class Coverage
             ->join('documents as doc', 'doc.id', 'v.document_id')
             ->join('evidence_requests as r', 'r.id', 'doc.request_id')
             ->where('v.status', 'approved')->whereNotNull('v.confirmed_at')->whereNull('v.damaged_at')
+            ->where('r.period_from', '<=', $date)
             ->where('v.valid_from', '<=', $date)->where('v.valid_until', '>=', $date)
             ->whereDate('v.reviewed_at', '<=', $date)
             ->where(fn ($q) => $q->whereNull('v.obsolete_at')->orWhereDate('v.obsolete_at', '>', $date));

@@ -341,3 +341,63 @@ it('revalida la integridad al confirmar y rechaza una fecha anterior a la descar
     $this->assertDatabaseHas('audit_events', ['event' => 'entrega.confirmacion.damaged', 'object_id' => (string) $package->id]);
     expect(DB::table('diligence_packages')->sole()->sent_at)->toBeNull();
 });
+
+it('prepara un borrador desde una entrega confirmada con sus exclusiones, ocultaciones y respaldo histórico', function () {
+    $sender = User::factory()->create();
+    $other = User::factory()->create();
+    foreach ([$sender, $other] as $account) {
+        foreach (['diligence' => 'manage', 'document' => 'view'] as $resource => $permission) {
+            DB::table('privilege_requests')->insert(['user_id' => $account->id, 'requested_by' => $this->officer->id,
+                'company_id' => $this->company, 'resource' => $resource, 'action' => $permission, 'status' => 'granted',
+                'reason' => 'Preparar entregas', 'starts_at' => now()]);
+        }
+    }
+    $version = sharedPolicy($this->company, $this->officer, 'Respaldo vigente');
+    $copy = (array) DB::table('document_versions')->where('id', $version)->firstOrFail();
+    unset($copy['id']);
+    $omittedDoc = DB::table('documents')->insertGetId(['company_id' => $this->company, 'title' => 'No compartir', 'kind' => 'policy']);
+    $omitted = DB::table('document_versions')->insertGetId(['document_id' => $omittedDoc, 'object_key' => 'compliance/interno'] + $copy);
+    $control = DB::table('controls')->insertGetId(['code' => 'C04', 'name' => 'Control interno']);
+    $base = questionnaireFixture($this->company);
+    $this->post('/terceros', ['questions' => "A01 | ¿Hay autenticación?\nA02 | Solo interno"] + $base)->assertValid();
+    $id = Questionnaire::sole()->id;
+    foreach (Answer::all() as $answer) {
+        $this->post("/terceros/preguntas/$answer->id/responder", ['answer' => 'Equipo interno', 'metric' => 'Cobertura', 'value' => '80 %',
+            'controls' => [$control], 'versions' => [$version, $omitted]])->assertValid();
+    }
+    $this->post("/terceros/$id/revisar")->assertValid();
+    $this->post("/terceros/$id/perfiles", ['name' => 'Reducido', 'fields' => ['answer', 'files'],
+        'exclude_codes' => ['A02'], 'exclude_versions' => [$omitted], 'redactions' => 'interno'])->assertValid();
+    $this->post("/terceros/$id/paquetes", ['sender_id' => $sender->id, 'profile_id' => DB::table('diligence_profiles')->sole()->id])->assertValid();
+    $package = DB::table('diligence_packages')->sole();
+    $repeat = ['package_id' => $package->id, 'previous_id' => $id, 'questions' => null] + $base;
+    $url = '/terceros/paquetes/'.$package->id;
+    $this->actingAs($sender)->get($url)->assertOk();
+    $this->post('/terceros', $repeat)->assertForbidden();
+    $this->post("$url/confirmar", ['sent_at' => now()->toDateTimeString(), 'confirmed' => true])->assertValid();
+    $this->actingAs($other)->post('/terceros', $repeat)->assertForbidden();
+    $this->actingAs($sender)->post('/terceros', ['scope' => 'Nóminas'] + $repeat)->assertForbidden();
+    $this->post('/terceros', ['recipient' => 'Socio'] + $repeat)->assertForbidden();
+    $this->post('/terceros', ['questions' => 'B | Otra pregunta'] + $repeat)->assertInvalid('questions');
+    $this->post('/terceros', ['previous_id' => null] + $repeat)->assertInvalid('previous_id');
+    DB::table('privilege_requests')->where(['user_id' => $sender->id, 'resource' => 'document'])->update(['status' => 'revoked']);
+    $this->post('/terceros', $repeat)->assertForbidden();
+    $this->assertDatabaseCount('diligence_questionnaires', 1);
+    $current = DB::table('document_versions')->insertGetId(['number' => 2, 'object_key' => 'compliance/v2'] + $copy);
+    $this->actingAs($this->officer)->get("/terceros?id=$id")->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('packages.0.available', false)->where('packages.0.repeatable', true));
+    $this->post('/terceros', $repeat)->assertValid()->assertRedirect();
+    $next = Questionnaire::latest('id')->firstOrFail();
+    expect($next->reviewed_at)->toBeNull();
+    $this->get("/terceros?id=$next->id")->assertInertia(fn (AssertableInertia $p) => $p->has('answers', 1)
+        ->where('answers.0.code', 'A01')->where('answers.0.answer', 'Equipo [oculto]')->where('answers.0.answered_at', null)
+        ->where('answers.0.metric', null)->has('answers.0.controls', 0)->has('answers.0.versions', 1)
+        ->where('answers.0.stale.0', $version)->where('answers.0.replacements.0.to', $current)->has('packages', 0));
+    $this->post("/terceros/$next->id/revisar")->assertInvalid('answer');
+    $this->post('/terceros', ['previous_id' => $next->id] + $repeat)->assertForbidden();
+    Storage::disk('private')->put($package->object_key, Crypt::encryptString(base64_encode('Copia dañada')));
+    $this->post('/terceros', $repeat)->assertInvalid('package_id');
+    $this->assertDatabaseCount('diligence_packages', 1);
+    $this->assertDatabaseCount('diligence_questionnaires', 2);
+    expect(Answer::where('questionnaire_id', $id)->firstOrFail()->answer)->toBe('Equipo interno');
+});

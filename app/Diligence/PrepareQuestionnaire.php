@@ -10,6 +10,8 @@ use Illuminate\Validation\ValidationException;
 
 final class PrepareQuestionnaire
 {
+    public function __construct(private PackageArchive $archive) {}
+
     public function create(User $user, QuestionnaireData $data): Questionnaire
     {
         abort_unless($user->allows('manage', 'diligence', null, $data->company_id) && DB::table('companies')->where('id', $data->company_id)->exists(), 403);
@@ -20,7 +22,12 @@ final class PrepareQuestionnaire
                 $parent = Questionnaire::lockForUpdate()->findOrFail($data->previous_id);
                 abort_unless($parent->accessible($user) && $parent->company_id === $data->company_id
                     && $parent->direction === $data->direction && $parent->recipient === $data->recipient, 403);
-                $previous = Answer::where('questionnaire_id', $parent->id)->orderBy('id')->get()->keyBy('code');
+                if ($data->package_id) {
+                    abort_unless($parent->scope === $data->scope, 403);
+                    $previous = $this->archive->draftAnswers($user, $parent, $data->package_id);
+                } else {
+                    $previous = Answer::where('questionnaire_id', $parent->id)->orderBy('id')->get()->keyBy('code');
+                }
             }
             $questions = $data->questions ? $this->parse($data->questions) : $previous->pluck('question', 'code')->all();
             if (! $questions || count($questions) > 500) {
@@ -29,7 +36,7 @@ final class PrepareQuestionnaire
             $versions = array_keys(DocumentPolicy::permitted($user, $previous->pluck('versions')->flatten()));
             $controls = $previous->pluck('controls')->flatten()->unique()
                 ->filter(fn ($control) => $user->allows('view', 'control', $control, $data->company_id))->all();
-            $item = Questionnaire::create($data->except('questions')->toArray() + ['author_id' => $user->id]);
+            $item = Questionnaire::create($data->except('questions', 'package_id')->toArray() + ['author_id' => $user->id]);
             foreach ($questions as $code => $question) {
                 $old = $previous->get($code);
                 $same = $old && $question === $old->question;
@@ -42,7 +49,9 @@ final class PrepareQuestionnaire
                     'controls' => $same ? array_values(array_intersect($old->controls, $controls)) : [],
                 ]);
             }
-            Audit::record('cuestionario.creado', 'diligence_questionnaires', $item->id, ['previous_id' => $data->previous_id, 'count' => count($questions)]);
+            Audit::record('cuestionario.creado', 'diligence_questionnaires', $item->id, [
+                'previous_id' => $data->previous_id, 'package_id' => $data->package_id, 'count' => count($questions),
+            ]);
 
             return $item;
         });
