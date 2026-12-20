@@ -33,6 +33,10 @@ final class TransitionDocument
             if ($v->status !== $expected) {
                 throw ValidationException::withMessages(['action' => 'El estado de esta versión ya cambió. Actualiza la vista.']);
             }
+            // La confirmación de nuevas versiones también bloquea la ficha del documento.
+            if (DocumentPolicy::superseded($v)) {
+                throw ValidationException::withMessages(['action' => 'Una versión posterior sustituyó esta edición. Actualiza el historial antes de continuar.']);
+            }
             $update = ['status' => $next];
             if ($decision) {
                 $update += ['reviewed_at' => now(), 'reviewer_id' => $user->id, 'comment' => $data['comment'] ?? null];

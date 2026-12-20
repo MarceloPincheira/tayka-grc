@@ -81,6 +81,7 @@ final class EvidenceController
             'rules' => $officer ? DB::table('evidence_rules')->get() : [],
             'roles' => $officer ? DB::table('roles')->whereNotIn('name', ['arranque', 'tecnico'])->pluck('name') : [],
             ...$documents,
+            'documentUses' => DocumentUses::forVersions($user, $documents['versions']->pluck('id')),
         ]);
     }
 
