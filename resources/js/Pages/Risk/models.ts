@@ -1,9 +1,12 @@
+import type { GuidedMethod, RiskFactors } from '../../Design/guidedRisk'
+
+export const methods = { simple: 'Matriz simple', asset: 'Por activo', process: 'Por proceso' }
 export interface Option { id: number; name: string; company_id?: number }
 export const modules = {
     risks: {
         title: 'Matriz de riesgos', url: '/riesgos', singular: 'riesgo', column: 'Escenario', filter: 'Riesgo residual',
         task: 'Evaluar', anchor: 'evaluacion',
-        empty: 'Vincula el escenario a un activo del inventario y asigna un cargo propietario.',
+        empty: 'Vincula el escenario a un activo o proceso del inventario y asigna un cargo propietario.',
         hint: 'Compara la exposición inherente, la última evaluación y tus simulaciones.',
     },
     actions: {
@@ -49,11 +52,12 @@ export const followUpState = (status: string, kind: string) => {
 }
 export type Module = keyof typeof modules
 export interface Options {
-    users?: Option[]; assets?: Option[]; controls?: Option[]; services?: Option[]; versions?: Option[]
+    users?: Option[]; assets?: Option[]; processes?: Option[]; controls?: Option[]; services?: Option[]; versions?: Option[]
     positions?: Option[]; staffed?: Record<number, number[]>
     origins?: Record<string, Option[]>
 }
 export interface Score {
+    factors?: RiskFactors | null; baseline_id?: number | null
     id: number; score: number; likelihood: number; impact: number; scale: number; assessed_on: string
     support: Record<number, number[]>
 }
@@ -77,7 +81,7 @@ export interface Finding extends Option {
 }
 export interface Entry extends Snapshot, Finding {
     company_id: number; company: string; manage: boolean; actionable: boolean
-    asset?: string; threat: string; vulnerability: string; projected?: Score; controls: Option[]; decisions: Decision[]
+    method?: 'simple' | GuidedMethod; process?: string | null; asset?: string | null; threat: string; vulnerability: string; projected?: Score; controls: Option[]; decisions: Decision[]
     history: (Score & { kind: string; justification: string; author: string })[]
     due_on: string; progress: number; origins: Source[]; commitments: {id: number; recipient: string; due_on: string}[]
     service?: string; severity: string; occurred_at: string; measures: string; risks: Option[]

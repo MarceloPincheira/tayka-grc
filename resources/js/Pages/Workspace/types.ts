@@ -11,7 +11,14 @@ export const searchText = (text: string) => text.trim().normalize('NFD').replace
 
 /** Solo preservamos los filtros aplicados. La presentación no decide los permisos. */
 export function controlLink(id: number, filters: Record<string, string | number | null>) {
-    const query = new URLSearchParams({ control_id: String(id) })
+    return controlsLink(new URLSearchParams({ control_id: String(id) }), filters)
+}
+
+export function maturityLink(filters: Record<string, string | number | null>) {
+    return controlsLink(new URLSearchParams({ tab: 'madurez' }), filters)
+}
+
+function controlsLink(query: URLSearchParams, filters: Record<string, string | number | null>) {
     for (const [from, to] of Object.entries({ country: 'country', company: 'company_id', scope: 'scope_id', until: 'date' })) {
         const value = filters[from]
         if (value) query.set(to, String(value))

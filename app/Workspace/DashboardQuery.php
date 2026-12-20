@@ -37,7 +37,12 @@ final class DashboardQuery
                 }
                 $history = collect($c['history'])->filter(fn ($a) => ! $from || substr((string) $a['created_at'], 0, 10) >= $from)
                     ->map(fn ($a) => ['date' => substr($a['created_at'], 0, 10), 'level' => $a['current_level'], 'implemented' => $a['implemented']])->values();
-                $cells[] = ['company' => $c['company'], 'service' => $c['service'], 'implemented' => $c['implemented'], 'applicable' => $c['applicable'], 'verified' => $c['verified'], 'history' => $history];
+                $cells[] = [
+                    'company' => $c['company'], 'service' => $c['service'], 'implemented' => $c['implemented'],
+                    'applicable' => $c['applicable'], 'verified' => $c['verified'], 'history' => $history,
+                    'current' => $c['current_level'], 'projected' => $c['history'][0]['projected_level'] ?? null,
+                    'target' => $c['target_level'],
+                ];
             }
             if ($cells) {
                 $controls[] = array_merge(array_diff_key($control, ['cells' => true]), ['cells' => $cells]);
@@ -51,9 +56,9 @@ final class DashboardQuery
             ->where(fn ($query) => $query->whereNull('created_at')->orWhereDate('created_at', '<=', $until));
         $last = DB::table('risk_assessments')->whereColumn('risk_id', 'risks.id')->where('kind', 'residual')
             ->where('assessed_on', '<=', $until)->orderByDesc('assessed_on')->orderByDesc('id')
-            ->limit(1)->select('score', 'scale', 'support', 'assessed_on');
+            ->limit(1)->select('score', 'scale', 'likelihood', 'impact', 'support', 'assessed_on');
         $riskRows = $riskQuery->leftJoinLateral($last, 'assessment')->orderBy('risks.id')
-            ->get(['risks.id', 'risks.company_id', 'risks.name', 'assessment.*']);
+            ->get(['risks.id', 'risks.company_id', 'risks.name', 'risks.method', 'assessment.*']);
         foreach ($riskRows as $risk) {
             $pending = false;
             foreach (array_keys(json_decode($risk->support ?? '[]', true)) as $controlId) {
@@ -62,12 +67,18 @@ final class DashboardQuery
                     break;
                 }
             }
+            $maximum = match ($risk->method) {
+                'asset' => 80,
+                'process' => 25,
+                default => $risk->scale === null ? null : $risk->scale ** 2,
+            };
             $risks[] = ['id' => $risk->id, 'name' => $risk->name, 'score' => $risk->score, 'scale' => $risk->scale,
+                'method' => $risk->method, 'maximum' => $maximum, 'likelihood' => $risk->likelihood, 'impact' => $risk->impact,
                 'date' => $risk->assessed_on, 'pending' => $pending,
-                'critical' => $risk->score !== null && isset($filters['critical']) ? $risk->score * 100 >= (int) $filters['critical'] * ($risk->scale ** 2) : null,
+                'critical' => $risk->score !== null && isset($filters['critical']) ? $risk->score * 100 >= (int) $filters['critical'] * $maximum : null,
             ];
         }
-        $risks = collect($risks)->sortByDesc(fn ($r) => $r['scale'] ? $r['score'] / ($r['scale'] ** 2) : -1)->values();
+        $risks = collect($risks)->sortByDesc(fn ($r) => $r['score'] !== null && $r['maximum'] ? $r['score'] / $r['maximum'] : -1)->values();
 
         $records = [];
         foreach (['incidents', 'findings', 'actions'] as $table) {
@@ -116,6 +127,8 @@ final class DashboardQuery
         }
         Audit::record('dashboard.read', 'dashboard', 'executive', $filters);
 
-        return compact('controls', 'risks', 'records', 'commitments', 'indicators', 'editable', 'scopes');
+        $today = today()->toDateString();
+
+        return compact('today', 'controls', 'risks', 'records', 'commitments', 'indicators', 'editable', 'scopes');
     }
 }

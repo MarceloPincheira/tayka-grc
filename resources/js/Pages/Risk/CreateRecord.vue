@@ -7,7 +7,7 @@ import TaskForm from './TaskForm.vue'
 import PositionField from '../../Design/PositionField.vue'
 import Choices from './Choices.vue'
 import SourceFields from './SourceFields.vue'
-import { modules, scoped, type Module, type Option, type Options } from './models'
+import { modules, methods, scoped, type Module, type Option, type Options } from './models'
 
 const props = defineProps<{ resource: Module; companies: Option[]; options: Options; officer: boolean; query: URLSearchParams; entity: string; today: string }>()
 defineEmits<{ close: [saved: boolean] }>()
@@ -16,7 +16,10 @@ const company = ref(props.companies.find(c => c.id === (origin?.company_id ?? Nu
     ?? props.companies.find(c => c.name === props.entity)?.id ?? props.companies[0]?.id)
 const starts = ref('')
 const ends = ref('')
-const needsInventory = computed(() => props.resource === 'risks' && !scoped(props.options.assets, company.value).length
+const method = ref<keyof typeof methods>('simple')
+const byProcess = computed(() => method.value === 'process')
+const inventory = computed(() => scoped(byProcess.value ? props.options.processes : props.options.assets, company.value))
+const needsInventory = computed(() => props.resource === 'risks' && !inventory.value.length
     || props.resource === 'incidents' && !scoped(props.options.services, company.value).length)
 const busy = ref(false)
 const name = ref('')
@@ -37,16 +40,29 @@ const labels = { risks: 'Escenario', actions: 'Acción de tratamiento', incident
                     <option v-for="c in companies" :key="c.id" :value="c.id">{{ c.name }}</option>
                 </select>
             </label>
+            <div v-if="resource === 'risks'" class="grid min-w-0 items-center gap-3 rounded-xl bg-soft p-4 sm:col-span-2 sm:grid-cols-2">
+                <label class="grid min-w-0 gap-1.5 font-medium">Método de evaluación
+                    <select v-model="method" name="method" class="ds-input min-w-0">
+                        <option v-for="(title, key) in methods" :key="key" :value="key">{{ title }}</option>
+                    </select>
+                </label>
+                <p class="text-sm leading-5 text-muted" aria-live="polite">
+                    <template v-if="method === 'asset'">Valora la confidencialidad, integridad y disponibilidad. Cruza amenaza y vulnerabilidad en una matriz de 4 × 4.</template>
+                    <template v-else-if="byProcess">Estima la probabilidad con cuatro preguntas y ajusta el riesgo según la eficacia de los controles. Matriz de 5 × 5.</template>
+                    <template v-else>Asigna probabilidad e impacto en la escala que elijas.</template>
+                    El método se conserva durante toda la vida del escenario.
+                </p>
+            </div>
             <p v-if="needsInventory" role="status" class="rounded-lg bg-warning-soft p-3 text-warning sm:col-span-2">
-                {{ resource === 'risks' ? 'Necesitas un activo' : 'Necesitas un servicio' }} del inventario. Regístralo en esta empresa o elige otra con registros disponibles.
+                {{ byProcess ? 'Necesitas un proceso' : resource === 'risks' ? 'Necesitas un activo' : 'Necesitas un servicio' }} del inventario. Regístralo en esta empresa o elige otra con registros disponibles.
             </p>
             <PositionField v-if="resource === 'risks' || resource === 'actions'" :positions="options.positions ?? []" :staffed="options.staffed ?? {}"
                 :company-id="company" :label="resource === 'risks' ? 'Propietario (cargo)' : 'Responsable (cargo)'" />
             <template v-if="resource === 'risks'">
-                <label class="grid min-w-0 content-start gap-1.5 font-medium">Activo
-                    <select class="ds-input min-w-0" name="asset_id" required :key="company">
-                        <option value="">{{ scoped(options.assets, company).length ? 'Selecciona un activo' : 'Sin activos visibles en el inventario' }}</option>
-                        <option v-for="o in scoped(options.assets, company)" :value="o.id" :key="o.id">{{ o.name }}</option>
+                <label class="grid min-w-0 content-start gap-1.5 font-medium">{{ byProcess ? 'Proceso' : 'Activo' }}
+                    <select class="ds-input min-w-0" :name="byProcess ? 'process_id' : 'asset_id'" required :key="method + company">
+                        <option value="">{{ byProcess ? 'Selecciona un proceso' : 'Selecciona un activo' }}</option>
+                        <option v-for="o in inventory" :value="o.id" :key="o.id">{{ o.name }}</option>
                     </select>
                 </label>
                 <label class="grid min-w-0 content-start gap-1.5 font-medium">Amenaza<textarea name="threat" class="ds-input h-auto py-2" maxlength="5000" rows="3" required /></label>

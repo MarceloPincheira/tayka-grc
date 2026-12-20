@@ -5,6 +5,7 @@ use App\Models\User;
 use App\Risk\RiskQuery;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
+use Tests\Support\RiskEvidence;
 
 beforeEach(function () {
     $this->officer = User::factory()->create()->assignRole('oficial');
@@ -100,7 +101,7 @@ it('exige autorización, conserva la autoría y evita sobrescribir el cargo desd
 });
 
 it('mantiene la evaluación y las versiones históricas al vencer el respaldo y aísla las proyecciones', function () {
-    [$control, $version] = riskEvidence($this->company, $this->officer);
+    [$control, $version] = RiskEvidence::create($this->company, $this->officer);
     $this->post('/riesgos', $this->risk + ['controls' => [$control]])->assertRedirect()->assertValid();
     $id = DB::table('risks')->sole()->id;
     $day = today()->toDateString();
@@ -123,7 +124,7 @@ it('mantiene la evaluación y las versiones históricas al vencer el respaldo y 
 });
 
 it('conserva una acción desde una no conformidad con efectos separados y fecha externa', function () {
-    [$control,$version] = riskEvidence($this->company, $this->officer);
+    [$control,$version] = RiskEvidence::create($this->company, $this->officer);
     $this->post('/auditorias', $this->audit)->assertRedirect()->assertValid();
     $audit = DB::table('audits')->sole()->id;
     $this->post("/auditorias/$audit/hallazgos", ['name' => 'Acceso excesivo', 'kind' => 'no_conformidad', 'versions' => [$version]])->assertRedirect()->assertValid();
@@ -183,7 +184,7 @@ function legacyIncident(int $company): array
 
 it('registra medidas, evidencias, riesgos y acciones sin consultar ni asignar una guardia coincidente', function () {
     $incident = legacyIncident($this->company);
-    [, $version] = riskEvidence($this->company, $this->officer);
+    [, $version] = RiskEvidence::create($this->company, $this->officer);
     $this->post('/riesgos', $this->risk)->assertRedirect()->assertValid();
     $risk = DB::table('risks')->sole()->id;
     DB::enableQueryLog();
@@ -240,26 +241,6 @@ it('somete las excepciones al comité y nunca renueva al vencer', function (stri
     $this->assertDatabaseMissing('risk_decisions', ['status' => 'vigente']);
 })->with([['si', 'vigente'], ['no', 'rechazada']]);
 
-/** Datos de integración que también consumen la matriz de cobertura y las solicitudes. */
-function riskEvidence(int $company, User $officer): array
-{
-    $period = ['period_from' => today(), 'period_until' => today()->addMonth()];
-    $control = DB::table('controls')->insertGetId(['code' => 'TEST', 'name' => 'Verificar accesos']);
-    $edition = DB::table('control_editions')->insertGetId(['control_id' => $control, 'framework' => 'iso', 'edition' => '2022']);
-    $scope = DB::table('control_scopes')->insertGetId($period + ['company_id' => $company, 'service' => 'Pagos', 'processes' => 'Nómina', 'stakeholders' => 'RRHH', 'needs' => 'Confidencialidad']);
-    $decision = DB::table('control_decisions')->insertGetId(['scope_id' => $scope, 'control_id' => $control, 'edition_id' => $edition, 'applicable' => true, 'justification' => 'Nómina', 'author_id' => $officer->id, 'created_at' => now()]);
-    $position = DB::table('positions')->where('name', 'OSI')->sole()->id;
-    $base = $period + ['owner_position_id' => $position, 'title' => 'Registro de accesos', 'due_on' => today()];
-    $schedule = DB::table('evidence_schedules')->insertGetId($base + ['decision_ids' => json_encode([$decision]), 'interval_days' => 30]);
-    $request = DB::table('evidence_requests')->insertGetId($base + ['schedule_id' => $schedule, 'decision_id' => $decision, 'company_id' => $company, 'original_due_on' => today()]);
-    $doc = DB::table('documents')->insertGetId(['company_id' => $company, 'title' => 'Registro', 'kind' => 'evidence', 'request_id' => $request]);
-    $version = DB::table('document_versions')->insertGetId(['company_id' => $company, 'document_id' => $doc, 'number' => 1, 'title' => 'Registro', 'author_id' => $officer->id, 'object_key' => 'prueba', 'mime' => 'text/plain', 'bytes' => 1, 'sha256' => hash('sha256', 'x'), 'created_at' => now(), 'confirmed_at' => now(), 'reviewed_at' => now(), 'valid_from' => today(), 'valid_until' => today()->addDay(), 'status' => 'approved']);
-    DB::table('control_support')->insert(['decision_id' => $decision, 'version_id' => $version, 'created_at' => now()]);
-    DB::table('control_assessments')->insert(['decision_id' => $decision, 'version_id' => $version, 'author_id' => $officer->id, 'owner_position_id' => $position, 'implemented' => true, 'measure' => 'Revisión', 'justification' => 'Registro', 'created_at' => now()]);
-
-    return [$control, $version];
-}
-
 it('aplica la regla del comité y vincula una acción al acuerdo y al riesgo con el residual histórico', function () {
     $member = User::factory()->create()->assignRole('comite');
     $this->post('/riesgos', $this->risk)->assertRedirect()->assertValid();
@@ -304,7 +285,7 @@ it('avisa una sola vez por vencimiento y por cambio de condiciones sin exponer p
 it('revoca un lector individual y rechaza cuentas internas y evidencias de otra empresa', function () {
     $reader = User::factory()->create();
     $another = DB::table('companies')->insertGetId(['name' => 'Otra', 'country' => 'MX']);
-    [, $version] = riskEvidence($another, $this->officer);
+    [, $version] = RiskEvidence::create($another, $this->officer);
     $this->post('/auditorias', $this->audit + ['reader_id' => $this->officer->id])->assertInvalid('reader_id');
     $this->post('/auditorias', $this->audit + ['versions' => [$version]])->assertInvalid('versions');
     $this->assertDatabaseCount('audits', 0);
@@ -316,7 +297,7 @@ it('revoca un lector individual y rechaza cuentas internas y evidencias de otra 
 
 it('limita la certificación al expediente y hallazgos, incluso con la sesión abierta', function () {
     $reader = User::factory()->create();
-    [, $version] = riskEvidence($this->company, $this->officer);
+    [, $version] = RiskEvidence::create($this->company, $this->officer);
     $this->post('/auditorias', [
         'reader_id' => $reader->id, 'versions' => [$version],
         'starts_on' => today()->addDay()->toDateString(), 'ends_on' => today()->addDays(2)->toDateString(),
@@ -349,7 +330,7 @@ it('limita la certificación al expediente y hallazgos, incluso con la sesión a
 });
 
 it('revalida compromisos, controles y versiones en la ficha, el historial y los acuerdos', function () {
-    [$control, $version] = riskEvidence($this->company, $this->officer);
+    [$control, $version] = RiskEvidence::create($this->company, $this->officer);
     $member = User::factory()->create()->assignRole('comite');
     $this->post('/riesgos', $this->risk + ['controls' => [$control]])->assertValid();
     $risk = DB::table('risks')->sole()->id;
@@ -394,7 +375,7 @@ it('revalida compromisos, controles y versiones en la ficha, el historial y los 
 });
 
 it('solo exige respaldo vigente a los controles del último residual y avisa al perderlo', function () {
-    [$control] = riskEvidence($this->company, $this->officer);
+    [$control] = RiskEvidence::create($this->company, $this->officer);
     $this->post('/riesgos', $this->risk)->assertValid();
     $risk = DB::table('risks')->sole()->id;
     $score = ['likelihood' => 3, 'impact' => 5, 'scale' => 5, 'assessed_on' => today()->toDateString(), 'justification' => 'Revisión'];
@@ -441,7 +422,7 @@ it('excluye de certificación a quien tiene una programación activa de evidenci
 });
 
 it('excluye de certificación al titular vigente de evidencias solo en su empresa y durante su asignación', function () {
-    riskEvidence($this->company, $this->officer);
+    RiskEvidence::create($this->company, $this->officer);
     $other = DB::table('companies')->insertGetId(['name' => 'Filial', 'country' => 'PE']);
     $titular = riskHolder($this->company, $this->position, 'Titular vigente');
     $another = riskHolder($other, $this->position, 'Titular de la filial');
@@ -456,7 +437,7 @@ it('excluye de certificación al titular vigente de evidencias solo en su empres
 });
 
 it('sigue el acuerdo y las tareas desde el control sin ampliar su alcance por empresa', function () {
-    [$control] = riskEvidence($this->company, $this->officer);
+    [$control] = RiskEvidence::create($this->company, $this->officer);
     $member = User::factory()->create()->assignRole('comite');
     $this->post('/comite/asuntos', ['origin_type' => 'control', 'origin_id' => $control, 'title' => 'Revisar accesos'])->assertValid();
     $topic = DB::table('committee_topics')->sole()->id;

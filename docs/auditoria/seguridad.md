@@ -30,10 +30,23 @@ Se usa la selección de [CIS Controls v8.1](https://www.cisecurity.org/controls/
 | Referencias de la matriz | Evidencia local |
 | --- | --- |
 | OWASP A01 y A07, MITRE ATT&CK T1078, CIS 5 y 6 | [Cuenta](../../tests/Feature/Identity/ProfileTest.php) comprueba identidad de sesión, límites de intentos, revocación de las demás sesiones y continuidad del segundo factor. [Perfil y avisos](../../tests/browser/personal.spec.ts) vuelve a iniciar sesión en móvil y escritorio con una cuenta aislada. |
+| OWASP A01, A07 y A09, MITRE ATT&CK T1078 y T1098, CIS 6 y 8 | [Cambio de autenticador](../../tests/Feature/Identity/ProfileMfaTest.php) comprueba reautenticación, caducidad, límite independiente de cinco intentos por minuto en cada paso, aislamiento por sesión y cuenta, rotación con revocación, aviso y reversión si falla la bitácora. [Recorrido](../../tests/browser/ciclo-2fa.spec.ts) con una cuenta aislada, sin capturas, vídeo ni trazas. Incluye cancelación sin red, almacenamiento del navegador y acceso posterior. |
 | OWASP A01 y A08, MITRE ATT&CK T1565, CIS 3 y 16 | [Foto](../../tests/Feature/Identity/ProfilePhotoTest.php) verifica límites, recodificación, caché privada y aislamiento entre usuarios. La bitácora registra la operación sin la imagen. |
 | OWASP A01 y A09, MITRE ATT&CK T1078, CIS 6 y 8 | [Avisos](../../tests/Feature/NoticeVisibilityTest.php) verifica el filtro previo al límite de tres, las bajas de permisos y la lectura idempotente. El servidor resuelve los destinos internos. |
 
 Las pruebas cubren el entorno local. Quedan pendientes la política de retención de imágenes en respaldos y la verificación de los límites de peticiones en el despliegue final.
+
+El reemplazo sigue la [guía de OWASP para cambios de factor](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html#changing-mfa-factors). El aviso se entrega en la bandeja personal. Queda pendiente definir un canal independiente para notificar cambios de seguridad y verificar la política de caché en el proxy de producción.
+
+## Evaluaciones y panel ejecutivo
+
+| Referencias | Evidencia y alcance local |
+| --- | --- |
+| OWASP A01 y A06, MITRE ATT&CK T1078, CIS 6 y 16 | [Origen y permisos](../../tests/Feature/Risk/RiskOriginTest.php) cubre el inventario de la empresa, los alcances, la fecha de corte y el aislamiento de resultados del panel. |
+| OWASP A08 y A09, MITRE ATT&CK T1565, CIS 8 y 16 | [Evaluaciones](../../tests/Feature/Risk/GuidedAssessmentTest.php) valida factores y referencias, recalcula los puntajes y comprueba los respaldos. Se excluye el puntaje de los nuevos eventos de simulación. Los eventos anteriores conservan su contenido. |
+| OWASP A01 y A08, MITRE ATT&CK T1565, CIS 16 | [Resumen](../../tests/browser/ux-dashboard.spec.ts) y [métodos](../../tests/browser/ux-risk-methods.spec.ts) ejercitan contadores, filtro de empresa, persistencia y separación de borradores sobre datos ficticios. |
+
+La revisión cubre los flujos locales y sus denegaciones. Quedan pendientes la prueba de carga con el volumen de cada instalación y la validación del apetito de riesgo por el órgano responsable.
 
 ## Revisión de la interfaz de escritorio
 

@@ -145,7 +145,7 @@ El buscador admite coincidencias aproximadas y respeta los permisos. La bitácor
 
 ### 16. Matriz de riesgos
 
-Se registran escenario, activo, amenaza, vulnerabilidad, propietario, entidad y controles. Cada evaluación conserva la fecha, la escala aplicada y la justificación del resultado.
+Se registran escenario, activo o proceso, amenaza, vulnerabilidad, cargo propietario, entidad y controles. Cada escenario conserva su [método de evaluación](docs/riesgos-y-diligencia.md#elegir-el-método). Se admite la matriz simple y los métodos guiados por activo o por proceso. Cada evaluación conserva la fecha, los factores, la escala aplicada y la justificación del resultado.
 
 | Medida | Qué representa | Ejemplo |
 | --- | --- | ---: |
@@ -268,6 +268,8 @@ Una misma acción puede atender hallazgos de auditoría, incidentes, acuerdos de
 ### 28. Panel ejecutivo
 
 El panel es configurable. La dirección podrá filtrar por **empresa, país, alcance y período**. Cada indicador abrirá los registros que explican el resultado, dentro de los permisos de quien consulta.
+
+La [vista general del SGSI](docs/riesgos-y-diligencia.md#revisar-el-estado-del-sgsi) reúne la matriz de riesgos con contadores por celda, las brechas de madurez y los pendientes de seguimiento. Conserva los filtros del panel al explorar un contador y permite abrir la ficha correspondiente.
 
 | Pregunta de dirección | Información que mostrará el panel |
 | --- | --- |

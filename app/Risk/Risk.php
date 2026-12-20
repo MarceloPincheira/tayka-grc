@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** @property int|null $owner_position_id */
-#[Fillable(['name', 'company_id', 'asset_id', 'owner_position_id', 'threat', 'vulnerability'])]
+#[Fillable(['name', 'company_id', 'method', 'asset_id', 'process_id', 'owner_position_id', 'threat', 'vulnerability'])]
 #[Hidden(['owner_id'])]
 final class Risk extends Model
 {
