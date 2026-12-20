@@ -15,6 +15,7 @@ export type Assessment = {
 export type Cell = Assessment & Scope & Edition & {
     scope_id:number; country:string; company:string; applicable:boolean; verified:boolean; editable:boolean
     requestable:boolean; review_on:string; documents:(Attachment & Period)[]
+    topics:{id:number; title:string; resolved_at:string; status:string; actions:{id:number; name:string; progress:number; due_on:string}[]}[]
     history:(Assessment & {id:number; version_id:number|null; document_version_id:number|null; created_at:string; edition:string})[]
 }
 export type Row = Name & {
@@ -26,7 +27,8 @@ export type Legal = { id:number; decision_id:number; regulation:string; article:
     owner:string; status:keyof typeof legalStatus; version_id:number|null; valid_from:string; valid_until:string }
 export type Controls = {
     company_id?:number; manage:boolean; today:string; companies:Company[]; scopes:Scope[]; matrix:Row[]; users:Name[]
-    editions:Edition[]; obligations:Legal[]; policies:Attachment[]; evidence:(Attachment & Period & {company_id:number})[]
+    editions:Edition[]; obligations:Legal[]; policies:Attachment[]
+    evidence:(Attachment & Period & {company_id:number; control_id:number; service:string; valid_until:string})[]
     links:{id:number; control_id:number; equivalent_id:number}[]; assets:(Name & {company_id:number})[]
     benchmarks:{id:number; asset_id:number; profile:string; technology:string; version:string; tested_on:string; source:string; result:keyof typeof resultNames}[]
     maturity:{radar:{label:string; current:number; target:number; gap:number; reason:string; version_id:number|null}[]; average:number|null; unrated:number; unrated_controls:string[]}
@@ -39,6 +41,16 @@ export const stateNames = {
 }
 export const eventNames = {promise:'Compromiso',extension:'Prórroga',follow:'Gestión',escalate:'Escalamiento'}
 export const documentKinds = {policy:'Política',procedure:'Procedimiento'}
+export const pauseReasons = {
+    legacy:'Falta identificar a la persona que autorizó la serie.',
+    permission:'La persona que programó la serie ya no tiene los permisos necesarios.',
+    owner:'La cuenta responsable ya no está habilitada para recibir solicitudes.',
+    manual:'El oficial pausó esta serie.',
+}
+export type EvidenceSchedule = {
+    id:number; title:string; owner_id:number; owner:string; creator:string|null; next_start:string
+    interval_days:number; paused_reason:keyof typeof pauseReasons|null; decision_ids:number[]
+}
 export type DocumentVersion = Attachment & {
     document_id:number; kind:keyof typeof documentKinds; status:keyof typeof stateNames; current:boolean; can_manage:boolean; can_approve:boolean
     valid_from:string; valid_until:string; company_id:number; created_at:string; published_at:string|null; obsolete_at:string|null; damaged_at:string|null
@@ -50,6 +62,7 @@ export type EvidenceItem = Period & {
     events:{id:number; note:string; kind:keyof typeof eventNames; can_decide:boolean; date:string|null; created_at:string; approved:boolean|null; comment:string|null}[]
 }
 export type Evidence = {
+    schedules:EvidenceSchedule[]
     manage:boolean; officer:boolean; companies:Name[]; users:Name[]; people:Name[]; areas:Name[]; positions:Name[]; roles:string[]
     rules:{company_id:number; extension_role:string; segregation:boolean}[]; scopes:Scope[]; today:string
     items:EvidenceItem[]; decisions:{id:number; label:string}[]; versions:DocumentVersion[]

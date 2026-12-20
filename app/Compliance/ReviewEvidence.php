@@ -19,6 +19,7 @@ final class ReviewEvidence
         DB::transaction(function () use ($data, $id, $user) {
             $version = DocumentPolicy::versions()->where('v.id', $id)->whereNotNull('doc.request_id')->lockForUpdate()->firstOrFail();
             $task = DB::table('evidence_requests')->where('id', $version->request_id)->lockForUpdate()->firstOrFail();
+            $user->refresh();
             abort_unless($user->allows('approve', 'evidence', $task->id, $task->company_id)
                 && EvidencePolicy::segregated($user, $task->company_id, $version->author_id), 403);
             abort_unless($task->status === 'review' && $version->status === 'review' && $version->confirmed_at && ! $version->damaged_at, 409);

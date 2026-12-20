@@ -24,6 +24,18 @@ const obligations=computed(()=>props.obligations.filter(item=>cells.value.some(c
 const columns=computed(()=>props.companies.filter(c=>cells.value.some(cell=>cell.company_id===c.id)))
 const selected=ref<number>(0)
 const cell=computed(()=>cells.value.find(item=>item.id===selected.value))
+const reusable=computed(()=>{
+    const target=cell.value
+    if(!target) return []
+    const controls=new Set([target.control_id])
+    for(const link of props.links){
+        if(link.control_id===target.control_id)controls.add(link.equivalent_id)
+        if(link.equivalent_id===target.control_id)controls.add(link.control_id)
+    }
+    const until=target.period_from>props.today?target.period_from:props.today
+    return props.evidence.filter(v=>controls.has(v.control_id) && v.company_id===target.company_id && v.service===target.service
+        && v.period_from<=target.period_from && v.period_until>=until && v.valid_until>=until && !target.documents.some(file=>file.id===v.id))
+})
 const filters=ref({...props.filters})
 const loading=ref(false)
 const failed=ref(false)
@@ -126,7 +138,10 @@ function apply(clear=false) {
                 </table>
             </div>
         </section>
-        <LegalMatrix v-else-if="tab===2" :cells :obligations :users :manage @open="selected=$event"/>
+        <template v-else-if="tab===2">
+            <TField v-model="search" label="Buscar por código o nombre" placeholder="Buscar control"><template #icon><Search/></template></TField>
+            <LegalMatrix :cells :obligations :users :manage @open="selected=$event"/>
+        </template>
         <Maturity v-else-if="tab===3" :maturity/>
         <Catalog v-else :data="props" :benchmarks="tab===5"/>
         <WorkDialog v-if="cell" :key="cell.id" :title="cell.code+' · '+cell.name" @close="selected=0">
@@ -148,16 +163,19 @@ function apply(clear=false) {
                         <a v-for="file in cell.documents" :key="file.id" :href="'/evidencias/versiones/'+file.id">{{file.title}} · v{{file.number}} · {{file.period_from}} al {{file.period_until}}</a>
                         <Link v-if="cell.requestable" :href="'/evidencias?decision_id='+cell.id">Solicitar evidencia</Link>
                     </div>
-                    <details v-if="manage">
+                    <p v-if="cell.period_until<today" class="text-muted">El alcance terminó. Las evaluaciones y sus vínculos quedan disponibles para consulta.</p>
+                    <details v-else-if="manage">
                         <summary>Reutilizar respaldo de un control equivalente</summary>
-                        <PostForm :action="'/controles/decisiones/'+cell.id+'/reutilizar'" submit="Vincular evidencia">
+                        <p v-if="!reusable.length" class="text-muted">No hay otro respaldo vigente de un control vinculado que cubra esta empresa, servicio y período.</p>
+                        <PostForm v-else :action="'/controles/decisiones/'+cell.id+'/reutilizar'" submit="Vincular evidencia">
                             <label class="col-span-full">Evidencia vigente<select required name="version_id">
-                                <option v-for="v in evidence.filter(v=>v.company_id===cell?.company_id)" :key="v.id" :value="v.id">{{v.title}} · v{{v.number}} · {{v.period_from}} al {{v.period_until}}</option>
+                                <option v-for="v in reusable" :key="v.id" :value="v.id">{{v.title}} · v{{v.number}} · {{v.period_from}} al {{v.period_until}}</option>
                             </select></label>
                         </PostForm>
                     </details>
                     <details v-if="cell.editable">
                         <summary>Registrar evaluación y madurez</summary>
+                        <p v-if="props.filters.date && props.filters.date!==today" class="mb-3 text-muted">La consulta usa otra fecha. La evaluación se registrará con fecha de hoy, {{today}}.</p>
                         <PostForm :action="'/controles/decisiones/'+cell.id+'/evaluaciones'" submit="Guardar evaluación">
                             <label>Implementación<select name="implemented"><option value="0">En proceso</option><option value="1" :selected="cell.implemented">Implementado</option></select></label>
                             <label>Responsable<select name="owner_id" required><option v-for="u in users" :key="u.id" :value="u.id" :selected="cell.owner_id===u.id">{{u.name}}</option></select></label>
@@ -186,6 +204,16 @@ function apply(clear=false) {
                         </div>
                     </section>
                 </template>
+                <section v-if="cell.topics.length" class="grid gap-3">
+                    <h3>Decisiones del comité</h3>
+                    <article v-for="topic in cell.topics" :key="topic.id" class="grid gap-2 border-t border-line pt-3">
+                        <p>{{topic.title}} · {{topic.resolved_at.slice(0,10)}} · {{topic.status}}</p>
+                        <Link v-if="can_committee" :href="'/comite#asunto-'+topic.id">Ver acuerdo</Link>
+                        <Link v-for="task in topic.actions" :key="task.id" :href="'/acciones?id='+task.id">
+                            {{task.name}} · {{task.progress}} % · Plazo {{task.due_on}}
+                        </Link>
+                    </article>
+                </section>
                 <div class="flex flex-wrap gap-4">
                     <Link v-if="can_risk" :href="'/riesgos?control='+cell.control_id">Ver impacto en riesgos</Link>
                     <Link v-if="can_committee" :href="'/comite?origin_type=control&origin_id='+cell.control_id">Elevar al comité</Link>

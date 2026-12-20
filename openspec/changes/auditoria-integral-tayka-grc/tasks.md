@@ -7,8 +7,8 @@
 
 ## 2. Cumplimiento
 
-- [ ] 2.1 Revisar 05–09, 13 y 19–24, corregir vigencias, programación e importación de benchmarks, probar rechazos y registrar evidencia y guía en cumplimiento.md.
-- [ ] 2.2 Probar un recorrido de cumplimiento en Playwright y documentar los límites de la validación local.
+- [x] 2.1 Revisar 05–09, 13 y 19–24, corregir vigencias, programación e importación de benchmarks, probar rechazos y registrar evidencia y guía en cumplimiento.md.
+- [x] 2.2 Probar un recorrido de cumplimiento en Playwright y documentar los límites de la validación local.
 
 ## 3. Riesgos y decisiones
 

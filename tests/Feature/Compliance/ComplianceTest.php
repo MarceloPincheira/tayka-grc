@@ -1,5 +1,6 @@
 <?php
 
+use App\Compliance\BenchmarkData;
 use App\Compliance\Coverage;
 use App\Compliance\VersionVault;
 use App\Models\User;
@@ -570,4 +571,209 @@ it('revalida los lectores si la autorización de certificación cambia durante u
     $this->assertDatabaseCount('document_readers', 0);
     $this->assertDatabaseCount('audit_readers', 1);
     expect(DB::table('document_versions')->sole()->confirmed_at)->toBeNull();
+});
+
+it('pausa la recurrencia completa al vencer un permiso y permite al oficial reanudar sin repetir períodos', function () {
+    $scheduler = User::factory()->create();
+    $other = DB::table('companies')->insertGetId(['name' => 'México', 'country' => 'MX']);
+    $edition = catalogEntry();
+    $ids = [];
+    foreach ([$this->company, $other] as $company) {
+        $ids[] = controlDecision(controlScope($company), $edition);
+        foreach (['control' => 'view', 'evidence' => 'create'] as $resource => $action) {
+            DB::table('privilege_requests')->insert([
+                'user_id' => $scheduler->id, 'requested_by' => $this->officer->id, 'resource' => $resource, 'action' => $action,
+                'company_id' => $company, 'status' => 'granted', 'starts_at' => now(), 'reason' => 'Programar solicitudes',
+                'ends_at' => $company === $other && $resource === 'control' ? now()->addDay() : null,
+            ]);
+        }
+    }
+    $this->actingAs($scheduler)->post('/evidencias/solicitudes', [
+        'owner_id' => $this->owner->id, 'requested_by' => $this->officer->id, 'decision_ids' => $ids,
+        'title' => 'Informe semanal', 'period_from' => '2026-06-01', 'period_until' => '2026-06-01',
+        'due_on' => '2026-06-02', 'interval_days' => 7,
+    ])->assertRedirect()->assertValid();
+    $schedule = DB::table('evidence_schedules')->sole();
+    expect($schedule->requested_by)->toBe($scheduler->id);
+    $this->travelTo('2026-06-08 08:00');
+    foreach ([1, 2] as $attempt) {
+        $this->artisan('cumplimiento:procesar')->assertSuccessful();
+    }
+    $this->assertDatabaseCount('evidence_requests', 2);
+    $this->assertDatabaseHas('evidence_schedules', ['id' => $schedule->id, 'paused_reason' => 'permission', 'next_start' => '2026-06-08']);
+    expect(DB::table('audit_events')->where('event', 'evidence.schedule.denied')->count())->toBe(1)
+        ->and(DB::table('notice_outbox')->where('key', 'like', 'evidence.paused.%')->pluck('user_id')->all())->toBe([$this->officer->id]);
+    $path = "/evidencias/programaciones/$schedule->id";
+    $payload = ['action' => 'resume', 'owner_id' => $this->owner->id];
+    $this->get('/evidencias')->assertInertia(fn (Page $page) => $page->has('schedules', 0));
+    $this->post($path, $payload)->assertForbidden();
+    $this->actingAs($this->officer)->get('/evidencias')->assertInertia(fn (Page $page) => $page
+        ->where('schedules.0.paused_reason', 'permission')->has('schedules.0.decision_ids', 2));
+    $this->post($path, $payload)->assertRedirect()->assertValid();
+    $this->post($path, $payload)->assertInvalid('action');
+    foreach ([1, 2] as $attempt) {
+        $this->artisan('cumplimiento:procesar')->assertSuccessful();
+    }
+    $this->assertDatabaseCount('evidence_requests', 4);
+    $this->assertDatabaseHas('evidence_schedules', ['id' => $schedule->id, 'requested_by' => $this->officer->id, 'next_start' => '2026-06-15']);
+    $this->post($path, ['action' => 'pause'])->assertValid();
+    $this->travelTo('2026-06-15 08:00');
+    $this->artisan('cumplimiento:procesar')->assertSuccessful();
+    $this->assertDatabaseCount('evidence_requests', 4);
+});
+
+it('preserva asignaciones al sustituir a una cuenta deshabilitada y rechaza recurrencias sin actor', function () {
+    $decision = controlDecision(controlScope($this->company), catalogEntry());
+    $first = requestSupport($this->owner->id, [$decision], 7);
+    $id = DB::table('evidence_schedules')->sole()->id;
+    $this->owner->update(['active' => false]);
+    $this->travelTo('2026-06-08 10:00');
+    $this->artisan('cumplimiento:procesar')->assertSuccessful();
+    $this->assertDatabaseHas('evidence_schedules', ['id' => $id, 'paused_reason' => 'owner']);
+    $path = "/evidencias/programaciones/$id";
+    $this->post($path, ['action' => 'resume', 'owner_id' => $this->owner->id])->assertInvalid('owner_id');
+    $new = User::factory()->create();
+    $this->post($path, ['action' => 'resume', 'owner_id' => $new->id])->assertValid();
+    $this->artisan('cumplimiento:procesar')->assertSuccessful();
+    $this->assertDatabaseHas('evidence_requests', ['id' => $first, 'owner_id' => $this->owner->id]);
+    $this->assertDatabaseHas('evidence_requests', ['period_from' => '2026-06-08', 'owner_id' => $new->id]);
+    DB::table('evidence_schedules')->where('id', $id)->update(['requested_by' => null]);
+    $this->travelTo('2026-06-15 10:00');
+    $this->artisan('cumplimiento:procesar')->assertSuccessful();
+    $this->assertDatabaseCount('evidence_requests', 2);
+    $this->assertDatabaseHas('evidence_schedules', ['id' => $id, 'paused_reason' => 'permission']);
+});
+
+it('restringe el detalle del decisor de prórroga a solicitudes con una prórroga abierta', function () {
+    $scope = controlScope($this->company);
+    $task = requestSupport($this->owner->id, [controlDecision($scope, catalogEntry())]);
+    requestSupport($this->owner->id, [controlDecision($scope, catalogEntry('A.2'))]);
+    $this->post('/evidencias/reglas', [
+        'company_id' => $this->company, 'segregation' => true, 'extension_role' => 'comite',
+    ])->assertValid();
+    $this->post("/evidencias/solicitudes/$task/seguimiento", ['kind' => 'follow', 'note' => 'Detalle reservado al equipo'])->assertValid();
+    $member = User::factory()->create()->assignRole('comite');
+    $this->actingAs($member)->get('/evidencias')->assertInertia(fn (Page $page) => $page->has('items', 0));
+    $this->actingAs($this->owner)->post("/evidencias/solicitudes/$task/seguimiento", [
+        'kind' => 'extension', 'date' => '2026-06-04', 'note' => 'Revisión adicional',
+    ])->assertValid();
+    $this->actingAs($member)->get('/evidencias')->assertDontSee('Detalle reservado')->assertInertia(fn (Page $page) => $page
+        ->has('items', 1)->has('items.0.events', 1)->where('items.0.events.0.kind', 'extension'));
+    $id = DB::table('evidence_events')->where('kind', 'extension')->sole()->id;
+    $this->post("/evidencias/prorrogas/$id", ['approved' => false, 'comment' => 'Sin cambio de plazo'])->assertValid();
+    $this->get('/evidencias')->assertInertia(fn (Page $page) => $page->has('items', 0));
+});
+
+it('aplica el lector XLSX común sin fórmulas ni filas parciales y mantiene idempotencia en Benchmarks', function () {
+    $asset = DB::table('assets')->insertGetId(['company_id' => $this->company, 'name' => 'Servicio local']);
+    $row = [$asset, 'Linux', 'L1', '2', '2026-05-01', 'Manual', 'pass'];
+    $file = function (array $rows) {
+        $book = new Spreadsheet;
+        $book->getActiveSheet()->fromArray([array_keys(BenchmarkData::rules()), ...$rows]);
+        $file = UploadedFile::fake()->create('pruebas.xlsx');
+        (new Xlsx($book))->setPreCalculateFormulas(false)->save($file->getPathname());
+        $book->disconnectWorksheets();
+
+        return $file;
+    };
+    $path = '/controles/benchmarks/excel';
+    foreach ([[5 => '=1+1'], [6 => 'resultado desconocido']] as $invalid) {
+        $this->post($path, ['file' => $file([$row, array_replace($row, $invalid)])])->assertInvalid('file');
+        $this->assertDatabaseCount('benchmarks', 0);
+        $this->assertDatabaseMissing('audit_events', ['event' => 'benchmark.record']);
+    }
+    $good = $file([array_replace($row, [4 => 46023])]);
+    $this->post($path, ['file' => $good])->assertValid();
+    $this->post($path, ['file' => $good])->assertValid();
+    $this->assertDatabaseCount('benchmarks', 1);
+    $this->get('/controles')->assertInertia(fn (Page $page) => $page
+        ->has('benchmarks', 1)->where('benchmarks.0.tested_on', '2026-01-01')->missing('benchmarks.0.import_key'));
+});
+
+it('conserva el respaldo legal oculto o vencido sin trasladarlo al cambiar de alcance', function () {
+    $scope = controlScope($this->company);
+    $decision = controlDecision($scope, catalogEntry());
+    $other = controlDecision($scope, catalogEntry('A.2'));
+    $task = requestSupport($this->owner->id, [$decision]);
+    $this->actingAs($this->owner);
+    $version = sendSupport($task);
+    $this->actingAs($this->officer);
+    reviewSupport($version);
+    $input = ['decision_id' => $decision, 'regulation' => 'Norma de prueba', 'article' => 'Art. 8', 'duty' => 'Conservar el registro',
+        'owner_id' => $this->owner->id, 'valid_from' => '2026-06-01', 'valid_until' => '2026-09-01', 'status' => 'pending'];
+    $this->post('/controles/obligaciones', $input + ['version_id' => $version])->assertValid();
+    $id = DB::table('legal_obligations')->sole()->id;
+    $path = "/controles/obligaciones/$id";
+    $manager = User::factory()->create();
+    DB::table('privilege_requests')->insert([
+        'user_id' => $manager->id, 'requested_by' => $this->officer->id, 'resource' => 'control', 'action' => 'manage',
+        'status' => 'granted', 'starts_at' => now(), 'reason' => 'Mantener obligaciones del grupo',
+    ]);
+    $this->actingAs($manager)->get('/controles')->assertInertia(fn (Page $page) => $page->where('obligations.0.version_id', null));
+    $this->post($path, ['status' => 'partial', 'version_id' => null] + $input)->assertValid();
+    $this->assertDatabaseHas('legal_obligations', ['id' => $id, 'version_id' => $version, 'status' => 'partial']);
+    $this->post($path, ['decision_id' => $other] + $input)->assertInvalid('version_id');
+    $this->travelTo('2026-06-03 09:00');
+    $this->actingAs($this->officer)->post($path, $input)->assertValid();
+    $this->assertDatabaseHas('legal_obligations', ['id' => $id, 'version_id' => $version]);
+    $this->post($path, ['version_id' => $version] + $input)->assertInvalid('version_id');
+    $this->post($path, ['clear_version' => '1', 'decision_id' => $other] + $input)->assertValid();
+    $this->assertDatabaseHas('legal_obligations', ['id' => $id, 'decision_id' => $other, 'version_id' => null]);
+});
+
+it('rechaza una reutilización que termina antes del comienzo de un alcance futuro', function () {
+    $edition = catalogEntry();
+    $decision = controlDecision(controlScope($this->company), $edition);
+    $future = controlDecision(controlScope($this->company, 'API', '2026-06-02'), $edition);
+    $task = requestSupport($this->owner->id, [$decision]);
+    $this->actingAs($this->owner);
+    $version = sendSupport($task);
+    $this->actingAs($this->officer);
+    reviewSupport($version);
+    $this->post("/controles/decisiones/$future/reutilizar", ['version_id' => $version])->assertInvalid('version_id');
+    $this->assertDatabaseMissing('control_support', ['decision_id' => $future]);
+});
+
+it('conserva la política vigente si se retira la que aún no entró en vigor', function () {
+    $first = publishPolicy($this->company, [$this->owner->id]);
+    $document = DB::table('documents')->sole()->id;
+    $future = publishPolicy($this->company, [$this->owner->id], $document);
+    $this->post("/evidencias/versiones/$future/transicion", ['action' => 'obsolete'])->assertValid();
+    $this->assertDatabaseHas('document_versions', ['id' => $first, 'status' => 'published', 'obsolete_at' => null]);
+    $this->assertDatabaseHas('audit_events', ['object_id' => (string) $first, 'event' => 'document.rescheduled']);
+    $this->travelTo('2026-07-02 08:00');
+    $this->actingAs($this->owner)->get('/evidencias')->assertInertia(fn (Page $page) => $page
+        ->has('readings', 1)->where('readings.0.id', $first));
+    $this->get("/evidencias/versiones/$first")->assertDownload();
+    $this->get("/evidencias/versiones/$future")->assertForbidden();
+});
+
+it('vuelve a consultar la autorización individual antes de entregar los bytes', function () {
+    $version = publishPolicy($this->company, [$this->owner->id]);
+    $reader = $this->owner->id;
+    $changed = false;
+    DB::listen(function (QueryExecuted $query) use (&$changed, $reader) {
+        if (! $changed && str_starts_with($query->sql, 'select "granted_at" from "document_readers"')) {
+            $changed = true;
+            DB::table('document_readers')->where('user_id', $reader)->update(['revoked_at' => now()]);
+        }
+    });
+    $this->actingAs($this->owner)->get("/evidencias/versiones/$version")->assertForbidden()->assertDontSee('Política de acceso');
+    expect($changed)->toBeTrue();
+    $this->assertDatabaseHas('audit_events', ['event' => 'version.download.denied', 'object_id' => (string) $version]);
+    $this->assertDatabaseMissing('audit_events', ['event' => 'version.download', 'object_id' => (string) $version]);
+});
+
+it('impide escribir fuera del alcance terminado y mantiene consultable la evaluación original', function () {
+    $decision = controlDecision(controlScope($this->company), catalogEntry());
+    measureControl($decision, $this->owner->id);
+    $this->travelTo('2026-10-01 09:00');
+    $this->get('/controles?date=2026-09-30')->assertInertia(fn (Page $page) => $page
+        ->where('matrix.0.cells.0.editable', false)->where('matrix.0.cells.0.history.0.measure', 'Redundancia'));
+    $path = "/controles/decisiones/$decision";
+    $this->post("$path/evaluaciones", ['owner_id' => $this->owner->id, 'implemented' => true,
+        'measure' => 'Otro período', 'justification' => 'Prueba de vigencia'])->assertInvalid('measure');
+    $this->post("$path/reutilizar", ['version_id' => 1])->assertInvalid('version_id');
+    $this->assertDatabaseCount('control_assessments', 1);
+    $this->assertDatabaseCount('control_support', 0);
 });

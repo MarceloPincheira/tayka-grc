@@ -13,6 +13,7 @@ defineEmits<{open:[id:number]}>()
 const dialog=ref(false)
 const editing=ref<Legal>()
 const selected=ref<number>()
+const evidence=ref<number|'keep'|'clear'|''>('clear')
 const cell=computed(()=>props.cells.find(c=>c.id===Number(selected.value)))
 const label=(id:number)=>{
     const c=props.cells.find(c=>c.id===id)
@@ -21,6 +22,7 @@ const label=(id:number)=>{
 function open(item?:Legal){
     editing.value=item
     selected.value=item?.decision_id??props.cells[0]?.id
+    evidence.value=item?'keep':'clear'
     dialog.value=true
 }
 </script>
@@ -47,7 +49,7 @@ function open(item?:Legal){
     </section>
     <WorkDialog v-if="dialog" :title="editing?'Editar obligación':'Agregar obligación'" @close="dialog=false">
         <PostForm :action="'/controles/obligaciones'+(editing?'/'+editing.id:'')" submit="Guardar obligación" @saved="dialog=false">
-            <label class="col-span-full">País, empresa, alcance y control<select v-model="selected" name="decision_id" required>
+            <label class="col-span-full">País, empresa, alcance y control<select v-model="selected" name="decision_id" required @change="evidence=editing?'':'clear'">
                 <option v-for="c in cells" :key="c.id" :value="c.id">{{label(c.id)}}</option>
             </select></label>
             <TextInput label="Norma" name="regulation" :value="editing?.regulation"/>
@@ -57,9 +59,13 @@ function open(item?:Legal){
             <label>Estado<select name="status" required><option v-for="(name,key) in legalStatus" :key="key" :value="key" :selected="key===editing?.status">{{name}}</option></select></label>
             <label>Vigente desde<input type="date" name="valid_from" required :value="editing?.valid_from??cell?.period_from"></label>
             <label>Vigente hasta<input type="date" name="valid_until" required :value="editing?.valid_until??cell?.period_until"></label>
-            <label class="col-span-full">Evidencia<select name="version_id"><option value="">Sin evidencia</option>
-                <option v-for="v in cell?.documents" :key="v.id" :value="v.id" :selected="v.id===editing?.version_id">{{v.title}} · v{{v.number}}</option>
+            <label class="col-span-full">Evidencia<select v-model="evidence" :name="typeof evidence==='number'?'version_id':undefined" required>
+                <option value="" disabled>Elige el respaldo de este alcance</option>
+                <option v-if="editing && selected===editing.decision_id" value="keep">{{editing.version_id?'Conservar evidencia #'+editing.version_id:'Conservar el vínculo actual si existe'}}</option>
+                <option value="clear">{{editing?'Dejar sin evidencia':'Sin evidencia'}}</option>
+                <option v-for="v in cell?.documents" :key="v.id" :value="v.id">{{v.title}} · v{{v.number}}</option>
             </select></label>
+            <input v-if="editing && evidence==='clear'" type="hidden" name="clear_version" value="1">
         </PostForm>
     </WorkDialog>
 </template>

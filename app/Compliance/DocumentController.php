@@ -4,7 +4,6 @@ namespace App\Compliance;
 
 use App\Models\User;
 use App\Support\Audit;
-use App\Support\Inbox;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -44,7 +43,8 @@ final class DocumentController
             $fields['confirmation'] = false;
         }
         VersionVault::store($user, $data['file'], $doc, $fields, function (object $version) use ($user, $data) {
-            abort_unless(DocumentPolicy::manage($user, $version), 403);
+            abort_unless(DocumentPolicy::manage($user->refresh(), $version)
+                && ($data['kind'] !== 'policy' || $user->hasRole('oficial')), 403);
             Participants::require($data['reader_ids'] ?? [], 'reader_ids');
             foreach ($data['reader_ids'] ?? [] as $reader) {
                 $this->setReader($version->document_id, (int) $reader, true);
@@ -82,57 +82,9 @@ final class DocumentController
         return back();
     }
 
-    public function transition(Request $request, int $id): RedirectResponse
+    public function transition(Request $request, int $id, TransitionDocument $transition): RedirectResponse
     {
-        $data = $request->validate(['action' => 'required|in:review,approve,observe,publish,obsolete',
-            'comment' => 'required_if:action,observe|nullable|string|max:4000']);
-        if (in_array($data['action'], ['approve', 'publish'])) {
-            $candidate = DocumentPolicy::versions()->where('v.id', $id)->whereNull('doc.request_id')->firstOrFail();
-            abort_unless($data['action'] === 'approve' ? DocumentPolicy::approve($request->user(), $candidate)
-                : DocumentPolicy::manage($request->user(), $candidate), 403);
-            VersionVault::verifyForDecision($candidate);
-        }
-        DB::transaction(function () use ($request, $id, $data) {
-            $user = $request->user();
-            $v = DocumentPolicy::versions()->where('v.id', $id)->whereNull('doc.request_id')->lockForUpdate()->firstOrFail();
-            $action = $data['action'];
-            $decision = in_array($action, ['approve', 'observe']);
-            abort_unless($decision ? DocumentPolicy::approve($user, $v) : DocumentPolicy::manage($user, $v), 403);
-            abort_unless($v->confirmed_at && ! $v->damaged_at, 409);
-            [$expected,$next] = match ($action) {
-                'review' => ['draft', 'review'],'approve' => ['review', 'approved'],'observe' => ['review', 'observed'],
-                'publish' => ['approved', 'published'],'obsolete' => ['published', 'obsolete'],default => abort(422),
-            };
-            if ($v->status !== $expected) {
-                throw ValidationException::withMessages(['action' => 'El estado de esta versión ya cambió. Actualiza la vista.']);
-            }
-            $update = ['status' => $next];
-            if ($decision) {
-                $update += ['reviewed_at' => now(), 'reviewer_id' => $user->id, 'comment' => $data['comment'] ?? null];
-            }
-            if ($action === 'publish') {
-                $published = DB::table('document_versions')->where('document_id', $v->document_id)->whereNotNull('published_at');
-                if ($v->valid_until < today()->toDateString() || (clone $published)->where('number', '>', $v->number)->exists()) {
-                    throw ValidationException::withMessages(['action' => 'Esta versión venció o ya se publicó una versión posterior.']);
-                }
-                $start = max(today()->toDateString(), $v->valid_from);
-                $published->where(fn ($q) => $q->whereNull('obsolete_at')->orWhere('obsolete_at', '>', $start))->update(['obsolete_at' => $start]);
-                $update['published_at'] = now();
-            }
-            if ($action === 'obsolete') {
-                abort_if($v->obsolete_at && $v->obsolete_at <= now()->toDateTimeString(), 409);
-                $update['obsolete_at'] = now();
-            }
-            DB::table('document_versions')->where('id', $id)->update($update);
-            Audit::record('document.'.$action, 'document_version', $id, ['status' => $next]);
-            if ($action === 'approve') {
-                foreach (Participants::eligible()->with('roles')->lazyById() as $reader) {
-                    if (DocumentPolicy::granted($reader, $v)) {
-                        Inbox::send($reader->id, "$v->kind.approved.$id", "Aprobación de $v->title · versión $v->number", '/evidencias?view=lecturas');
-                    }
-                }
-            }
-        });
+        $transition->execute($request->user(), $id, DocumentTransitionData::validateAndCreate($request->all()));
 
         return back();
     }
@@ -188,6 +140,12 @@ final class DocumentController
         } catch (Throwable $e) {
             report($e);
             abort(409, 'No se pudo verificar la integridad de la versión.');
+        }
+        // La concesión o la vigencia pueden haber cambiado mientras se consultaba el almacén privado.
+        $latest = DocumentPolicy::versions()->where('v.id', $id)->firstOrFail();
+        if (! DocumentPolicy::download($request->user()->refresh(), $latest)) {
+            Audit::record('version.download.denied', 'document_version', $id);
+            abort(403);
         }
         Audit::record('version.download', 'document_version', $id);
         $extension = MimeTypes::getDefault()->getExtensions($v->mime)[0] ?? 'bin';

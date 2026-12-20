@@ -27,7 +27,8 @@ final class EvidencePolicy
 
     public static function view(User $user, object $item): bool
     {
-        return self::file($user, $item) || self::extend($user, $item);
+        return self::file($user, $item) || ($item->status !== 'approved' && self::extend($user, $item)
+            && DB::table('evidence_events')->where('request_id', $item->id)->where('kind', 'extension')->whereNull('approved')->exists());
     }
 
     public static function segregated(User $user, int $company, int $author): bool
@@ -37,7 +38,7 @@ final class EvidencePolicy
 
     public static function extend(User $user, object $item): bool
     {
-        $role = DB::table('control_decisions as d')->join('control_scopes as s', 'd.scope_id', 's.id')->where('d.id', $item->decision_id)->value('s.extension_role')
+        $role = $item->extension_role ?? DB::table('control_decisions as d')->join('control_scopes as s', 'd.scope_id', 's.id')->where('d.id', $item->decision_id)->value('s.extension_role')
             ?? DB::table('evidence_rules')->where('company_id', $item->company_id)->value('extension_role') ?? 'oficial';
         if ($role !== 'oficial') {
             return $user->enabled() && $user->hasRole($role);

@@ -86,7 +86,7 @@ test('registra el alcance, consulta la cobertura, solicita evidencia y publica u
     await rules.getByRole('button',{name:'Guardar reglas de empresa'}).click()
     await expect(rules.getByText('Cambios guardados')).toBeVisible()
     await page.getByRole('button',{name:'Solicitudes',exact:true}).click()
-    await page.getByRole('button',{name:'Ver solicitud '+code+' de '+company}).click()
+    await page.getByRole('button',{name:'Ver detalle de solicitud '+code+' de '+company}).click()
     await field('file').setInputFiles({name:'informe.txt',mimeType:'text/plain',buffer:Buffer.from('Informe de operación')})
     await field('valid_until').fill('2099-06-30')
     await dialog.getByRole('button',{name:'Presentar evidencia'}).click()

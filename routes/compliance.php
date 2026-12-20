@@ -24,6 +24,7 @@ Route::prefix('evidencias')->group(function () {
     Route::get('/', [EvidenceController::class, 'index']);
     Route::post('reglas', [EvidenceController::class, 'rules']);
     Route::post('solicitudes', [EvidenceController::class, 'schedule']);
+    Route::post('programaciones/{id}', [EvidenceController::class, 'reviewSchedule'])->whereNumber('id');
     Route::post('solicitudes/{id}/seguimiento', [EvidenceController::class, 'follow'])->whereNumber('id');
     Route::post('prorrogas/{id}', [EvidenceController::class, 'extend'])->whereNumber('id');
     Route::post('solicitudes/{id}/presentar', [EvidenceController::class, 'submit'])->whereNumber('id');
