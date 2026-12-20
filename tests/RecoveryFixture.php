@@ -35,7 +35,8 @@ if ($step === 'prepare' && $database === 'tayka_test_browser') {
     $doc = ['company_id' => $company, 'kind' => 'policy', 'title' => 'Política de respaldo'];
     foreach ([1, 2] as $number) {
         $file = UploadedFile::fake()->createWithContent('prueba.txt', 'Versión '.$number);
-        VersionVault::store($actor, $file, $doc, ['valid_from' => today(), 'valid_until' => today()->addYear()], fn () => 'draft');
+        VersionVault::store($actor, $file, $doc, ['valid_from' => today(), 'valid_until' => today()->addYear()], fn () => 'draft', $base ?? null);
+        $base = DB::table('document_versions')->max('id');
         $doc['id'] = DB::table('documents')->sole()->id;
     }
     DB::transaction(fn () => Inbox::send($actor->id, 'test:recovery', 'Revisar respaldo'));

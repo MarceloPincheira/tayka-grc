@@ -151,11 +151,17 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
     await expect(page.getByRole('button', { name: /Filtros del panel/ })).toContainText(company)
     await expect(page.getByRole('heading', { name: 'Panel ejecutivo' })).toBeVisible()
     const paths = await page.locator('aside nav a').evaluateAll(links => links.map(link => link.getAttribute('href')!))
-    expect(paths).toHaveLength(16)
+    expect(paths).toHaveLength(17)
+    expect(new Set(paths).size).toBe(paths.length)
+    expect(paths).toEqual(expect.arrayContaining(['/evidencias', '/evidencias?view=lecturas']))
     for (const path of paths) {
         const response = await page.goto(path)
         expect(response?.status(), path).toBe(200)
         await expect(page.locator('main h1').first(), path).toBeVisible()
+        if (path === '/evidencias?view=lecturas') {
+            await expect(page.locator('aside nav a[aria-current="page"]')).toHaveText('Biblioteca')
+            await expect(page.getByRole('heading', { name: 'Documentos vigentes' })).toBeVisible()
+        }
         await reviewPage(page, Boolean(process.env.WORKSPACE_A11Y))
         if (process.env.WORKSPACE_SNAPSHOTS) {
             await page.screenshot({ path: info.outputPath((path.slice(1) || 'panel') + '.png') })

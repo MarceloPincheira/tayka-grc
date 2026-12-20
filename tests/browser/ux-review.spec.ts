@@ -11,7 +11,8 @@ if (process.env.WORKSPACE_UX === '1') {
         page.on('pageerror', error => errors.push(page.url() + ' ' + error.message))
         await loginOfficer(page)
         const paths = await page.locator('aside nav a').evaluateAll(links => links.map(link => link.getAttribute('href')!))
-        expect(new Set(paths).size).toBe(16)
+        expect(new Set(paths).size).toBe(17)
+        expect(paths).toContain('/evidencias?view=lecturas')
         for (const path of [...paths, '/perfil', '/buscar?q=Ejemplo']) {
             await test.step(path, async () => {
                 if (info.project.name === 'escritorio') await page.setViewportSize({ width: 1280, height: 720 })
@@ -27,7 +28,7 @@ if (process.env.WORKSPACE_UX === '1') {
                 }
                 if (path === '/inventario') await expect(page.locator('main')).toContainText('[Ejemplo]')
                 await reviewPage(page)
-                const slug = path.slice(1).split('?')[0] || 'panel'
+                const slug = path === '/evidencias?view=lecturas' ? 'biblioteca' : path.slice(1).split('?')[0] || 'panel'
                 await page.screenshot({ path: info.outputPath(slug + '.png'), animations: 'disabled' })
                 if (info.project.name === 'escritorio') {
                     await expect(page.locator('aside nav a').last()).toBeInViewport({ ratio: 1 })

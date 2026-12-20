@@ -5,7 +5,7 @@ const flows = process.argv.includes('--flujos')
 const root = 'storage/framework/testing/' + (flows ? 'ux-flows' : 'ux-review')
 const views = {
     panel: 'Resumen', bandeja: 'Bandeja', inventario: 'Inventario', controles: 'Controles',
-    evidencias: 'Evidencias', riesgos: 'Riesgos', acciones: 'Acciones', incidentes: 'Incidentes',
+    evidencias: 'Evidencias', biblioteca: 'Biblioteca', riesgos: 'Riesgos', acciones: 'Acciones', incidentes: 'Incidentes',
     auditorias: 'Auditorías', comite: 'Comité', terceros: 'Terceros', comunicaciones: 'Comunicaciones',
     intercambio: 'Excel', organizacion: 'Organización', accesos: 'Accesos', bitacora: 'Bitácora',
     perfil: 'Mi perfil', buscar: 'Búsqueda',

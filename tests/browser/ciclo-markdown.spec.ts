@@ -287,3 +287,18 @@ test('mantiene el guardado disponible al editar y seleccionar lectores en escrit
     await visual.focus()
     await expect(submit).toBeInViewport({ratio:1})
 })
+
+test('distingue Biblioteca de Evidencias y conserva los extremos del menú a 1280 × 720', async ({page}) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    const navigation = page.getByRole('navigation', { name: 'Secciones', exact: true })
+    const active = navigation.locator('a[aria-current="page"]')
+    await expect(active).toHaveText('Biblioteca')
+    await page.getByRole('button', { name: 'Solicitudes', exact: true }).click()
+    await expect(active).toHaveText('Evidencias')
+    await navigation.getByRole('link', { name: 'Biblioteca' }).click()
+    await expect(page.getByRole('heading', { name: 'Documentos vigentes' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Mis lecturas' })).toHaveAttribute('aria-current', 'page')
+    await expect(active).toHaveText('Biblioteca')
+    await expect(navigation.getByRole('link').first()).toBeInViewport({ ratio: 1 })
+    await expect(navigation.getByRole('link').last()).toBeInViewport({ ratio: 1 })
+})

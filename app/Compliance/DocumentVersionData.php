@@ -37,7 +37,7 @@ final class DocumentVersionData extends Data
             'title' => ['required', 'string', 'max:255', 'regex:/^[^\x00]+$/u'], 'kind' => 'required|in:policy,procedure,annex',
             'file' => $markdown ? 'nullable|prohibited|file' : VersionVault::FILE,
             'markdown' => 'required_without:file|nullable|string',
-            'base_version_id' => $markdown && isset($context->payload['document_id']) ? 'required|integer|min:1' : 'nullable|prohibited|integer',
+            'base_version_id' => isset($context->payload['document_id']) ? 'required|integer|min:1' : 'nullable|prohibited|integer',
             'source_note' => ['nullable', 'string', 'max:500', 'regex:/^[^\x00]+$/u'],
             'valid_from' => 'required|date_format:Y-m-d', 'valid_until' => 'required|date_format:Y-m-d|after_or_equal:valid_from|after_or_equal:today',
             'reader_ids' => 'sometimes|array|max:1000', 'reader_ids.*' => 'integer|distinct|exists:users,id,active,true',
