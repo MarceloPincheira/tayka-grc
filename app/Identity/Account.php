@@ -71,9 +71,7 @@ final class Account
         }
         $current->update(['ends_at' => now()]);
         DB::table('employments')->insert(['person_id' => $personId, 'company_id' => $companyId, 'starts_at' => now()]);
-        if ($oldCompany) {
-            self::closeAssignments($personId, $oldCompany);
-        }
+        // Cambiar la sociedad contratante no pone término a un cargo del grupo.
         self::reviewAfterChange($personId);
         Audit::record('person.transferred', 'person', $personId, ['company_id' => $companyId, 'previous_company_id' => $oldCompany]);
     }
@@ -87,13 +85,11 @@ final class Account
         }
     }
 
-    private static function closeAssignments(int $personId, ?int $companyId = null): void
+    private static function closeAssignments(int $personId): void
     {
         DB::table('assignments')->where('person_id', $personId)
-            ->when($companyId, fn ($q) => $q->where('company_id', $companyId))
             ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))->where('starts_at', '<=', now())->update(['ends_at' => now()]);
         DB::table('assignments')->where('person_id', $personId)
-            ->when($companyId, fn ($q) => $q->where('company_id', $companyId))
             ->where('starts_at', '>', now())->update(['ends_at' => DB::raw('starts_at')]);
     }
 }
