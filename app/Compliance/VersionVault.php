@@ -33,13 +33,11 @@ final class VersionVault
             throw ValidationException::withMessages(['file' => 'El archivo no puede estar vacío.']);
         }
         $key = 'compliance/'.Str::uuid();
-        $id = DB::transaction(function () use ($user, $document, $version, $content, $key, $mime, $markdown, $baseVersionId) {
+        $id = DB::transaction(function () use ($user, $document, $version, $content, $key, $mime, $baseVersionId) {
             if (isset($document['id'])) {
                 $doc = Document::query()->lockForUpdate()->findOrFail($document['id']);
                 abort_unless($doc->request_id === null && $doc->company_id === $document['company_id'] && $doc->kind === $document['kind'], 403);
-                if ($markdown) {
-                    $doc->requireLatestVersion($baseVersionId);
-                }
+                $doc->requireLatestVersion($baseVersionId);
             } elseif (isset($document['request_id'])) {
                 DB::table('evidence_requests')->where('id', $document['request_id'])->lockForUpdate()->firstOrFail();
                 $doc = Document::query()->where('request_id', $document['request_id'])->lockForUpdate()->first();
@@ -68,12 +66,10 @@ final class VersionVault
             report($e);
             throw ValidationException::withMessages([($markdown ? 'markdown' : 'file') => 'No se pudo verificar la carga. La versión sigue pendiente de conciliación.']);
         }
-        DB::transaction(function () use ($pending, $id, $confirm, $markdown, $baseVersionId, $document) {
+        DB::transaction(function () use ($pending, $id, $confirm, $baseVersionId, $document) {
             if (! isset($document['request_id'])) {
                 $doc = Document::query()->lockForUpdate()->findOrFail($pending->document_id);
-                if ($markdown || ! isset($document['id'])) {
-                    $doc->requireLatestVersion($baseVersionId);
-                }
+                $doc->requireLatestVersion($baseVersionId);
             }
             $status = $confirm($pending);
             DB::table('document_versions')->where('id', $id)->update(['status' => $status, 'confirmed_at' => now()]);

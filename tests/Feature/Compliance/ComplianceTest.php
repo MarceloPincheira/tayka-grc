@@ -503,6 +503,7 @@ function publishPolicy(int $company, array $readers, ?int $document = null, bool
 {
     test()->post('/evidencias/documentos', [
         'company_id' => $company, 'document_id' => $document, 'title' => 'Acceso', 'kind' => 'policy',
+        'base_version_id' => $document ? DB::table('document_versions')->where('document_id', $document)->max('id') : null,
         'valid_from' => $document ? '2026-07-01' : '2026-06-01', 'valid_until' => '2026-12-31',
         'file' => UploadedFile::fake()->createWithContent('politica.txt', 'Política de acceso'),
         'reader_ids' => $readers, 'target_company_id' => $company, 'reading_days' => 10, 'confirmation' => $required,
@@ -753,6 +754,7 @@ it('activa las lecturas por empresa, área y cargo y mantiene una confirmación 
         $this->travelTo("$day 11:00");
         $this->actingAs($this->officer)->post('/evidencias/documentos', [
             'company_id' => $this->company, 'document_id' => $document, 'title' => 'Aprobación de pagos', 'kind' => 'policy',
+            'base_version_id' => $version ?? null,
             'valid_from' => $day, 'valid_until' => '2026-12-31', 'area_id' => $area, 'position_id' => $position,
             'target_company_id' => $this->company, 'reading_days' => 5, 'reader_ids' => [$reader->id],
             'file' => UploadedFile::fake()->createWithContent('politica.txt', 'Verificar identidad'),

@@ -43,7 +43,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', guard))
                 <input type="hidden" name="kind" :value="prior.kind">
                 <input type="hidden" name="company_id" :value="prior.company_id">
                 <input type="hidden" name="document_id" :value="prior.document_id">
-                <input v-if="editing" type="hidden" name="base_version_id" :value="prior.id">
+                <input type="hidden" name="base_version_id" :value="prior.id">
                 <div v-if="prior.status==='observed'" class="col-span-full rounded-lg bg-warning-soft p-3">
                     <h3>Cambios solicitados en la versión {{prior.number}}</h3>
                     <p class="mt-1 whitespace-pre-line">{{prior.comment}}</p>

@@ -121,7 +121,24 @@ it('exige la última versión confirmada del mismo documento y permite continuar
         ->and(VersionVault::verifiedBytes($history->last()))->toBe($this->base['markdown']);
 });
 
-it('vuelve a comprobar la base si otra edición se confirma durante la carga', function () {
+it('acepta un adjunto solo si parte de la última versión confirmada', function () {
+    $url = '/evidencias/documentos';
+    $this->post($url, $this->base)->assertValid();
+    $first = DB::table('document_versions')->sole();
+    $upload = fn () => [
+        'document_id' => $first->document_id, 'markdown' => null,
+        'file' => UploadedFile::fake()->createWithContent('original.txt', 'Versión revisada'),
+    ] + $this->base;
+    $this->post($url, $upload())->assertInvalid('base_version_id');
+    $base = ['base_version_id' => $first->id];
+    $this->post($url, $base + $upload())->assertValid();
+    $this->post($url, $base + $upload())->assertInvalid('base_version_id');
+    $latest = DB::table('document_versions')->where('number', 2)->sole();
+    expect(VersionVault::verifiedBytes($latest))->toBe('Versión revisada');
+    $this->assertDatabaseCount('document_versions', 2);
+});
+
+it('vuelve a comprobar la base si otra edición se confirma durante la carga', function (bool $attach) {
     $this->post('/evidencias/documentos', $this->base)->assertValid();
     $first = DB::table('document_versions')->sole();
     $edit = ['document_id' => $first->document_id, 'base_version_id' => $first->id] + $this->base;
@@ -132,14 +149,17 @@ it('vuelve a comprobar la base si otra edición se confirma durante la carga', f
             app(ManageDocument::class)->create($this->officer, DocumentVersionData::validateAndCreate(['markdown' => 'Otra edición'] + $edit));
         }
     });
-    $this->post('/evidencias/documentos', ['markdown' => 'Edición tardía', 'reader_ids' => [$this->reader->id]] + $edit)
+    $changes = $attach
+        ? ['markdown' => null, 'file' => UploadedFile::fake()->createWithContent('original.txt', 'Archivo tardío')]
+        : ['markdown' => 'Edición tardía'];
+    $this->post('/evidencias/documentos', $changes + ['reader_ids' => [$this->reader->id]] + $edit)
         ->assertInvalid('base_version_id');
     $confirmed = DB::table('document_versions')->whereNotNull('confirmed_at')->orderBy('number')->get();
     expect($confirmed)->toHaveCount(2)->and(VersionVault::verifiedBytes($confirmed->last()))->toBe('Otra edición');
     $pending = DB::table('document_versions')->whereNull('confirmed_at')->sole();
     $this->get("/evidencias/versiones/$pending->id")->assertForbidden();
     $this->assertDatabaseCount('document_readers', 0);
-});
+})->with(['editor visual' => [false], 'adjunto' => [true]]);
 
 it('limita al aprobador de procedimientos a la versión en revisión y detecta daños antes de aprobar', function () {
     $this->post('/evidencias/documentos', $this->base)->assertValid();

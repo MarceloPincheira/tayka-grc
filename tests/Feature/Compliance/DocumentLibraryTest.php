@@ -295,7 +295,7 @@ it('informa al aprobador de una revisión sustituida sin revelar el borrador pos
     $v1 = libraryVersion(['kind' => 'procedure'], ['review']);
     libraryGrant('document', 'approve', $v1->document_id, $this->company);
     $v2 = libraryVersion([
-        'kind' => 'procedure', 'document_id' => $v1->document_id, 'markdown' => null,
+        'kind' => 'procedure', 'document_id' => $v1->document_id, 'base_version_id' => $v1->id, 'markdown' => null,
         'file' => UploadedFile::fake()->createWithContent('revision.txt', 'Contenido reservado'),
         'source_note' => 'Nota del borrador privado',
     ], []);

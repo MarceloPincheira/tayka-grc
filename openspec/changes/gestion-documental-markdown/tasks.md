@@ -16,3 +16,5 @@
 - [ ] 3.2 Verificar creación y pegado de tablas, edición de celdas y recuperación al abrir otra versión.
 - [ ] 3.3 Probar exportación de tablas nativas y límites sin truncamiento. Comprobar que el código de diagramas permanezca inerte.
 - [ ] 3.4 Impedir transiciones de una edición de trabajo sustituida y comprobar que una publicación ya vigente sigue disponible.
+- [ ] 3.5 Mantener el control de concurrencia al cambiar del editor al adjunto y probar los conflictos antes y durante la carga.
+- [ ] 3.6 Comprobar el acceso directo, el destino activo y la visibilidad del menú en escritorio con la biblioteca.

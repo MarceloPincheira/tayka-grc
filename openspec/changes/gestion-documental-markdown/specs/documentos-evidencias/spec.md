@@ -90,3 +90,13 @@ El sistema SHALL presentar una ficha por documento con identificador estable, ti
 - **WHEN** se edita un documento desde una pantalla de 1280 × 720 o de 1440 × 900 y se buscan destinatarios
 - **THEN** el botón de guardado permanece visible en el diálogo y se conservan las fechas, el plazo y los destinatarios seleccionados.
 - **AND** se distingue el guardado del borrador de la publicación, y la barra de acciones no tapa campos enfocados.
+
+#### Scenario: Carga de un original desde una ficha que cambió
+- **WHEN** se elige adjuntar un archivo al crear la siguiente versión de un documento
+- **THEN** se conserva la misma versión de partida que en el editor visual y se comprueba al iniciar y al confirmar la carga.
+- **AND** si falta la referencia o se confirmó otra versión, la carga no sustituye el último borrador ni modifica los lectores. El gestor recibe un aviso para revisar la versión actual.
+
+#### Scenario: Acceso directo a la biblioteca desde el menú
+- **WHEN** una persona autorizada abre Biblioteca desde el menú
+- **THEN** llega a Mis lecturas y la navegación identifica Biblioteca como sección activa. Al volver a Solicitudes se identifica Evidencias.
+- **AND** el menú del oficial conserva los destinos anteriores, con la primera y la última opción visibles a 1280 × 720. La revisión visual distingue las capturas de Biblioteca y Evidencias.
