@@ -14,8 +14,12 @@ const signature = (v: Minute, id: number) => v.signatures.find(s => s.user_id ==
     <section class="ds-panel grid gap-3">
         <h3 class="ds-title">{{ meeting.name }} · {{ date(meeting.starts_at) }} UTC</h3>
         <a v-for="topic in items" :key="topic.id" :href="'#asunto-' + topic.id" class="text-brand">{{ topic.title }} · {{ descriptions[topic.status] }}</a>
-        <details v-for="(v, i) in minutes" :key="v.id" :open="!i" class="border-t border-line pt-3">
-            <summary class="font-semibold">Acta v{{ v.version }} · {{ v.official_at ? 'Oficializada' : i ? 'Histórica' : 'En revisión' }}</summary>
+        <details v-for="(v, i) in minutes" :key="v.id" :name="'actas-' + meeting.id" class="border-t border-line pt-3">
+            <summary class="font-semibold text-brand">Acta v{{ v.version }} · {{ v.official_at ? 'Oficializada' : i ? 'Histórica' : 'En revisión' }}
+                <span v-if="!i && !v.official_at && v.signers.includes(committee.actor) && committee.member && !signature(v,committee.actor)?.signed_at">
+                    · {{ signature(v,committee.actor) ? 'Pendiente de tu firma' : 'Pendiente de tu revisión' }}
+                </span>
+            </summary>
             <div class="mt-4 grid gap-4">
                 <p><strong>Asistencia</strong> · {{ v.attendees.map(id => title(committee.users,id)).join(', ') }}</p>
                 <p class="whitespace-pre-wrap">{{ v.deliberations }}</p>
@@ -35,17 +39,20 @@ const signature = (v: Minute, id: number) => v.signatures.find(s => s.user_id ==
                 <TaskForm v-if="committee.officer && !i && !v.official_at && v.signers.every(id => signature(v,id)?.signed_at)"
                     compact :action="'/comite/actas/' + v.id + '/oficializar'" submit="Oficializar y bloquear el acta" />
                 <p v-for="a in v.amendments" :key="a.id" class="whitespace-pre-wrap">Enmienda de {{ title(committee.users,a.user_id) }} · {{ date(a.created_at) }} · {{ a.correction }}</p>
-                <TaskForm v-if="committee.officer && v.official_at" :action="'/comite/actas/' + v.id + '/enmiendas'" submit="Registrar enmienda">
-                    <label class="grid gap-1.5 font-medium sm:col-span-2">Corrección del acta oficial
-                        <textarea name="correction" required class="ds-input h-auto py-2" rows="3" maxlength="5000" />
-                    </label>
-                </TaskForm>
+                <details v-if="committee.officer && v.official_at" name="editar-comite">
+                    <summary class="font-semibold text-brand">Añadir enmienda</summary>
+                    <TaskForm class="mt-3" :action="'/comite/actas/' + v.id + '/enmiendas'" submit="Registrar enmienda">
+                        <label class="grid gap-1.5 font-medium sm:col-span-2">Corrección del acta oficial
+                            <textarea name="correction" required class="ds-input h-auto py-2" rows="3" maxlength="5000" />
+                        </label>
+                    </TaskForm>
+                </details>
             </div>
         </details>
         <template v-if="committee.officer && !current?.official_at">
             <p v-if="meeting.starts_at > committee.currentTime" class="text-muted">El acta se habilita al iniciar la sesión.</p>
             <p v-else-if="items.some(t => !t.resolved_at)" class="text-muted">Resuelve o posterga los asuntos pendientes antes de redactar el acta.</p>
-            <details v-else>
+            <details v-else name="editar-comite">
                 <summary class="font-semibold text-brand">{{ current ? 'Preparar otra versión' : 'Redactar acta' }}</summary>
                 <p class="ds-description">Se incorporan los acuerdos, los votos y las resoluciones urgentes pendientes. Cada nueva versión requiere sus propias firmas.</p>
                 <TaskForm :key="current?.id" class="mt-4" :action="'/comite/sesiones/' + meeting.id + '/actas'" submit="Guardar versión para revisión">

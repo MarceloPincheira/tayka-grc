@@ -26,3 +26,11 @@ export interface Committee {
     origins: Record<string, Option[]> & { action?: LinkedAction[] }
     delegations: { id: number; delegate_id: number; starts_at: string; ends_at: string; permissions: string[]; approved_at?: string; revoked_at?: string }[]
 }
+
+export function committeeSection(hash: string, topics: Pick<Topic, 'id' | 'resolved_at'>[]) {
+    if (hash === '#informes' || hash === '#suplencias') return 'suplencias'
+    if (hash === '#sesiones') return 'sesiones'
+    if (hash === '#decisiones') return 'decisiones'
+    const topic = topics.find(item => hash === '#asunto-' + item.id)
+    return topic?.resolved_at ? 'decisiones' : 'agenda'
+}

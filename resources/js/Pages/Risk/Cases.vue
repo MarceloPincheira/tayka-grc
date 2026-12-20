@@ -32,7 +32,7 @@ defineProps<{ entry: Entry; options: Options; officer: boolean; audit: boolean; 
             <h2 class="ds-title">Período · {{ date(entry.starts_on) }} – {{ date(entry.ends_on) }}</h2>
             <p v-if="entry.certification" class="text-muted">Acceso individual de certificación. Puedes consultar este expediente y sus hallazgos durante el período indicado.</p>
             <Files v-else :versions="entry.versions" />
-            <details v-if="officer">
+            <details name="editar-registro" v-if="officer && entry.manage">
                 <summary class="font-semibold text-brand">Acceso individual de certificación</summary>
                 <p class="ds-description">Solo lectura del expediente y sus hallazgos durante el período de la auditoría.</p>
                 <div v-for="reader in entry.readers" :key="reader.id" class="my-3 flex flex-wrap items-center justify-between gap-3">
@@ -41,7 +41,9 @@ defineProps<{ entry: Entry; options: Options; officer: boolean; audit: boolean; 
                         <input type="hidden" name="reader_id" :value="reader.id" /><input type="hidden" name="revoke" value="1" />
                     </TaskForm>
                 </div>
-                <TaskForm v-if="today <= entry.ends_on" class="mt-3" :action="'/auditorias/' + entry.id + '/lectores'" submit="Autorizar lectura">
+                <p v-if="today > entry.ends_on" class="mt-3 text-muted">El período ha terminado.</p>
+                <p v-else-if="!options.users?.length" class="mt-3 text-muted">No hay cuentas activas disponibles sin permisos internos.</p>
+                <TaskForm v-else class="mt-3" :action="'/auditorias/' + entry.id + '/lectores'" submit="Autorizar lectura">
                     <input type="hidden" name="revoke" value="0" />
                     <label class="grid gap-1.5 font-medium">Auditor externo
                         <select class="ds-input min-w-0" name="reader_id" required>
@@ -50,9 +52,8 @@ defineProps<{ entry: Entry; options: Options; officer: boolean; audit: boolean; 
                         </select>
                     </label>
                 </TaskForm>
-                <p v-else class="mt-3 text-muted">El período ha terminado.</p>
             </details>
-            <details v-if="entry.manage">
+            <details id="nuevo-hallazgo" class="scroll-mt-4 target:rounded-lg target:bg-soft target:p-4" name="editar-registro" v-if="entry.manage">
                 <summary class="font-semibold text-brand">Registrar hallazgo o no conformidad</summary>
                 <TaskForm class="mt-4" :action="'/auditorias/' + entry.id + '/hallazgos'" submit="Registrar hallazgo">
                     <label class="grid gap-1.5 font-medium">Descripción<input name="name" class="ds-input" required maxlength="255" /></label>
@@ -66,7 +67,8 @@ defineProps<{ entry: Entry; options: Options; officer: boolean; audit: boolean; 
             </details>
         </section>
         <h2 class="ds-title">Hallazgos y no conformidades · {{ entry.findings.length }}</h2>
-        <article v-for="f in entry.findings" :key="f.id" :id="'hallazgo-' + f.id" class="ds-panel grid gap-4">
+        <p v-if="!entry.findings.length" class="text-muted">Aún no se han registrado hallazgos ni no conformidades en esta auditoría.</p>
+        <article v-for="f in entry.findings" :key="f.id" :id="'hallazgo-' + f.id" class="ds-panel grid scroll-mt-4 gap-4 target:ring-2 target:ring-brand">
             <div class="flex flex-wrap items-center gap-3">
                 <h3 class="font-bold">{{ f.kind === 'no_conformidad' ? 'No conformidad' : 'Hallazgo' }} #{{ f.id }} · {{ f.name }}</h3>
                 <TStatus :tone="f.status === 'cerrado' ? 'success' : 'warning'">{{ descriptions[f.status] }}</TStatus>

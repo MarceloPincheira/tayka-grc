@@ -17,6 +17,8 @@ defineProps<{ entry: Entry; options: Options; today: string }>()
             <h2 class="ds-title">Plazo interno · {{ date(entry.due_on) }}</h2>
             <TProgress :value="entry.progress" label="Avance de la acción" class="w-52" />
         </div>
+        <TStatus v-if="entry.progress === 100" class="justify-self-start" tone="success">Completada</TStatus>
+        <TStatus v-else-if="entry.due_on < today" class="justify-self-start" tone="danger">Plazo interno vencido</TStatus>
         <Files :versions="entry.versions" />
         <div v-if="entry.commitments.length" class="grid gap-2">
             <h3 class="font-bold">Compromisos con terceros</h3>
@@ -26,7 +28,7 @@ defineProps<{ entry: Entry; options: Options; today: string }>()
                 <TStatus v-else-if="c.due_on < entry.due_on" tone="warning">Anterior al plazo interno</TStatus>
             </div>
         </div>
-        <details v-if="entry.manage">
+        <details id="avance" class="scroll-mt-4 target:rounded-lg target:bg-soft target:p-4" name="editar-registro" v-if="entry.manage">
             <summary class="font-semibold text-brand">Actualizar avance, responsable o plazo</summary>
             <TaskForm class="mt-4" :action="'/acciones/' + entry.id + '/avance'" submit="Guardar avance" :disabled="!options.positions?.length">
                 <input type="hidden" name="previous_owner_position_id" :value="entry.owner_position_id ?? ''" />
@@ -39,17 +41,17 @@ defineProps<{ entry: Entry; options: Options; today: string }>()
                     <input type="number" name="progress" class="ds-input" required min="0" max="100" :value="entry.progress" />
                 </label>
                 <p class="self-center text-muted">El cierre al 100 % requiere evidencia vigente. Reprogramar la acción conserva las fechas acordadas con terceros.</p>
-                <Choices name="versions" label="Añadir evidencias de avance o cierre" :options="scoped(options.versions, entry.company_id)" />
+                <Choices name="versions" label="Añadir evidencias de avance o cierre" :options="scoped(options.versions, entry.company_id).filter(item => !entry.versions.includes(item.id))" />
             </TaskForm>
         </details>
     </section>
     <section class="ds-panel grid gap-4">
         <h2 class="ds-title">Orígenes y efectos</h2>
-        <p v-if="!entry.origins.length" class="text-muted">Sin orígenes visibles.</p>
+        <p v-if="!entry.origins.length" class="text-muted">Esta acción no tiene orígenes visibles.</p>
         <div v-for="s in entry.origins" :key="s.origin_type + s.origin_id" class="grid gap-1 border-b border-line pb-3">
             <Link :href="sourceLink(s)" class="font-semibold text-brand hover:underline">{{ origins[s.origin_type] }} #{{ s.origin_id }} · {{ s.name }}</Link>
             <p v-if="s.origin_type === 'risk'">{{ s.effect || 'Sin efecto evaluado' }}</p>
-            <details v-if="entry.manage && s.origin_type === 'risk'">
+            <details name="editar-registro" v-if="entry.manage && s.origin_type === 'risk'">
                 <summary class="font-medium text-brand">Evaluar efecto en este riesgo</summary>
                 <TaskForm class="mt-3" :action="'/acciones/' + entry.id + '/vinculos'" submit="Registrar efecto">
                     <input type="hidden" name="origin_type" value="risk" /><input type="hidden" name="origin_id" :value="s.origin_id" />
@@ -59,7 +61,7 @@ defineProps<{ entry: Entry; options: Options; today: string }>()
                 </TaskForm>
             </details>
         </div>
-        <details v-if="entry.manage">
+        <details name="editar-registro" v-if="entry.manage">
             <summary class="font-semibold text-brand">Añadir vínculo</summary>
             <TaskForm class="mt-4" :action="'/acciones/' + entry.id + '/vinculos'" submit="Vincular registro">
                 <SourceFields :company="entry.company_id" :choices="options.origins" required />

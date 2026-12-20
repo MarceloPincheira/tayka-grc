@@ -7,9 +7,10 @@ defineProps<{ entry: Finding; kind: string; officer: boolean; company: number; a
 </script>
 
 <template>
-    <section class="ds-panel grid gap-4">
+    <section class="grid gap-4" :class="kind === 'finding' ? 'border-t border-line pt-3' : 'ds-panel'">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 class="ds-title">{{ kind === 'action' ? 'Decisiones del comité' : 'Tratamiento y seguimiento' }}</h2>
+            <h4 v-if="kind === 'finding'" class="font-bold">Tratamiento y seguimiento</h4>
+            <h2 v-else class="ds-title">{{ kind === 'action' ? 'Decisiones del comité' : 'Tratamiento y seguimiento' }}</h2>
             <div class="flex flex-wrap gap-4 font-semibold text-brand">
                 <Link v-if="actionable && kind !== 'action'" :href="'/acciones?company_id=' + company + '&origin_type=' + kind + '&origin_id=' + entry.id">Crear acción</Link>
                 <Link v-if="officer && kind !== 'incident'" :href="'/comite?origin_type=' + kind + '&origin_id=' + entry.id">Elevar al comité</Link>
@@ -38,6 +39,8 @@ defineProps<{ entry: Finding; kind: string; officer: boolean; company: number; a
                 Acción del acuerdo · {{ task.name }} · {{ task.owner }} · {{ task.progress }} % · {{ date(task.due_on) }}
             </Link>
         </article>
-        <p v-if="!entry.actions?.length && !entry.topics?.length" class="text-muted">Sin vínculos visibles.</p>
+        <p v-if="!entry.actions?.length && !entry.topics?.length" class="text-muted">
+            {{ kind === 'action' ? 'Sin decisiones del comité visibles.' : 'Sin acciones ni acuerdos visibles.' }}
+        </p>
     </section>
 </template>

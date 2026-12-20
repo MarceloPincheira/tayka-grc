@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, useId } from 'vue'
 import { Link } from '@inertiajs/vue3'
 import { Check, Circle, Diamond } from 'lucide-vue-next'
 import TStatus from '../../Design/TStatus.vue'
@@ -17,20 +17,38 @@ const impact = ref(model?.impact ?? 1)
 const likelihood = ref(model?.likelihood ?? 1)
 const kind = ref('simulacion')
 const exception = ref('aceptacion')
+const review = ref('')
+const matrixId = useId()
 const axis = computed(() => Number.isInteger(scale.value) && scale.value >= 2 && scale.value <= 10
     ? Array.from({ length: scale.value }, (_, i) => i + 1) : [])
 const selected = computed(() => Object.keys((kind.value === 'simulacion' ? props.entry.projected?.support : null)
     ?? props.entry.residual?.support ?? Object.fromEntries(props.entry.controls.map(c => [c.id, []]))).map(Number))
+const inRange = computed(() => axis.value.includes(likelihood.value) && axis.value.includes(impact.value))
+function move(event: KeyboardEvent, probability: number, consequence: number) {
+    switch (event.key) {
+        case 'ArrowUp': probability++; break
+        case 'ArrowDown': probability--; break
+        case 'ArrowLeft': consequence--; break
+        case 'ArrowRight': consequence++; break
+        default: return
+    }
+    event.preventDefault()
+    if (!axis.value.includes(probability) || !axis.value.includes(consequence)) return
+    likelihood.value = probability
+    impact.value = consequence
+    document.getElementById(matrixId + '-' + probability + '-' + consequence)?.focus()
+}
 </script>
 
 <template>
     <section class="ds-panel grid gap-4">
+        <h2 class="ds-title">Escenario del riesgo</h2>
         <dl class="grid gap-3 md:grid-cols-3">
             <div><dt class="ds-label">Activo</dt><dd>{{ entry.asset ?? 'Acceso restringido' }}</dd></div>
             <div><dt class="ds-label">Amenaza</dt><dd>{{ entry.threat }}</dd></div>
             <div><dt class="ds-label">Vulnerabilidad</dt><dd>{{ entry.vulnerability }}</dd></div>
         </dl>
-        <details v-if="entry.manage">
+        <details name="editar-registro" v-if="entry.manage">
             <summary class="font-semibold text-brand">{{ entry.owner_position_id ? 'Cambiar cargo propietario' : 'Asignar cargo propietario' }}</summary>
             <TaskForm class="mt-4" :action="'/riesgos/' + entry.id + '/propietario'" submit="Guardar propietario"
                 :disabled="!options.positions?.length">
@@ -42,6 +60,9 @@ const selected = computed(() => Object.keys((kind.value === 'simulacion' ? props
         <div v-if="entry.controls.length" class="flex flex-wrap gap-3">
             <Link v-for="o in entry.controls" :key="o.id" :href="'/riesgos?control=' + o.id" class="text-brand hover:underline">Impacto de {{ o.name }}</Link>
         </div>
+    </section>
+    <section class="ds-panel grid gap-4">
+        <h2 class="ds-title">Evaluaciones y simulación</h2>
         <dl class="grid gap-3 md:grid-cols-3">
             <div v-for="(label, key) in scores" :key="key" class="grid content-start gap-2 rounded-xl border border-line p-4"
                 :class="key === 'projected' ? 'bg-teal-50/60' : 'bg-soft'">
@@ -59,10 +80,10 @@ const selected = computed(() => Object.keys((kind.value === 'simulacion' ? props
                 <dd v-else class="text-muted">{{ key === 'projected' ? 'Sin borrador' : 'Sin evaluar' }}</dd>
             </div>
         </dl>
-        <details v-if="entry.manage">
+        <details id="evaluacion" class="scroll-mt-4 target:rounded-lg target:bg-soft target:p-4" name="editar-registro" v-if="entry.manage">
             <summary class="font-semibold text-brand">Evaluar riesgo o simular cambios</summary>
             <TaskForm class="mt-4" :action="'/riesgos/' + entry.id + '/evaluaciones'" :submit="kind === 'simulacion' ? 'Guardar borrador privado' : 'Registrar evaluación'">
-                <label class="grid gap-1.5 font-medium">Medida
+                <label class="grid gap-1.5 font-medium">Tipo de evaluación
                     <select v-model="kind" name="kind" class="ds-input">
                         <option value="simulacion">Simulación privada</option><option value="inherente">Inherente</option><option value="residual">Residual actual</option>
                     </select>
@@ -83,12 +104,16 @@ const selected = computed(() => Object.keys((kind.value === 'simulacion' ? props
                 </div>
                 <div v-if="kind === 'simulacion' && axis.length" class="overflow-auto sm:col-span-2">
                     <table class="mx-auto w-full max-w-xl border-separate border-spacing-1 text-center tabular-nums">
-                        <caption class="mb-2 font-semibold">Proyección · Probabilidad por fila e impacto por columna</caption>
+                        <caption class="mb-2 font-semibold">Proyección · Probabilidad por fila e impacto por columna
+                            <span class="mt-1 block text-xs font-normal text-muted">Elige una celda o usa las flechas del teclado para cambiar la proyección.</span>
+                        </caption>
                         <tbody>
                             <tr v-for="p in [...axis].reverse()" :key="p">
                                 <th scope="row" class="text-muted">{{ p }}</th>
                                 <td v-for="i in axis" :key="i">
-                                    <button type="button" class="relative h-11 w-full min-w-10 rounded-lg font-semibold hover:ring-1 hover:ring-brand"
+                                    <button type="button" class="relative h-11 w-full min-w-10 rounded-lg font-semibold hover:ring-1 hover:ring-brand focus-visible:outline-offset-1"
+                                        :id="matrixId + '-' + p + '-' + i" @keydown="move($event, p, i)"
+                                        :tabindex="(inRange ? p === likelihood && i === impact : p === 1 && i === 1) ? 0 : -1"
                                         :class="p === likelihood && i === impact ? 'bg-brand text-white' : 'bg-soft text-ink'"
                                         :aria-label="'Probabilidad ' + p + ', impacto ' + i + ', proyectado ' + (p*i)"
                                         :aria-pressed="p === likelihood && i === impact" @click="likelihood = p; impact = i">
@@ -102,7 +127,8 @@ const selected = computed(() => Object.keys((kind.value === 'simulacion' ? props
                         </tbody>
                     </table>
                 </div>
-                <p class="sm:col-span-2" role="status"><strong>{{ descriptions[kind] }} · {{ likelihood * impact }}</strong>
+                <p v-else-if="kind === 'simulacion' && scale > 10" class="text-muted sm:col-span-2">En escalas mayores de 10, introduce la probabilidad y el impacto en los campos numéricos.</p>
+                <p class="rounded-lg bg-soft p-3 sm:col-span-2" role="status"><strong>{{ descriptions[kind] }} · {{ likelihood * impact }} / {{ scale ** 2 }}</strong>
                     <span class="ml-2 text-muted">{{ kind === 'simulacion' ? 'El borrador conserva la evaluación vigente y queda fuera del plan y del comité.'
                         : kind === 'inherente' ? 'Estima la exposición antes de considerar los controles.' : 'Selecciona solo controles verificados en la fecha indicada.' }}</span>
                 </p>
@@ -112,7 +138,7 @@ const selected = computed(() => Object.keys((kind.value === 'simulacion' ? props
                 </label>
             </TaskForm>
         </details>
-        <details>
+        <details v-if="entry.history.length">
             <summary class="font-semibold text-brand">Historial de evaluaciones · {{ entry.history.length }}</summary>
             <article v-for="h in entry.history" :key="h.id" class="mt-4 grid gap-2 border-t border-line pt-3">
                 <p><strong>{{ descriptions[h.kind] }} · {{ h.score }} / {{ h.scale ** 2 }}</strong> ({{ h.likelihood }} × {{ h.impact }}) · {{ date(h.assessed_on) }} · {{ h.author }}</p>
@@ -136,7 +162,7 @@ const selected = computed(() => Object.keys((kind.value === 'simulacion' ? props
             <p v-if="d.compensation">Controles compensatorios · {{ d.compensation }}</p>
             <p class="text-xs text-muted">Revisión {{ date(d.review_on) }} · Vencimiento {{ date(d.expires_on) }}</p>
         </article>
-        <details v-if="entry.manage">
+        <details name="editar-registro" v-if="entry.manage">
             <summary class="font-semibold text-brand">Aceptar riesgo o solicitar una excepción</summary>
             <TaskForm class="mt-4" :action="'/riesgos/' + entry.id + '/decisiones'" :submit="exception === 'excepcion' ? 'Solicitar al comité' : 'Registrar aceptación'">
                 <label class="grid content-start gap-1.5 font-medium">Decisión
@@ -144,11 +170,12 @@ const selected = computed(() => Object.keys((kind.value === 'simulacion' ? props
                         <option value="aceptacion">Aceptación</option><option value="excepcion">Excepción</option>
                     </select>
                 </label>
+                <p class="self-center text-muted">{{ exception === 'excepcion' ? 'El comité revisará la solicitud. Indica los controles compensatorios y la fecha de revisión.' : 'La aceptación tendrá vigencia al guardarse. Si defines un vencimiento, no se renovará automáticamente.' }}</p>
                 <label class="grid gap-1.5 font-medium">Condiciones<textarea name="conditions" class="ds-input h-auto py-2" rows="3" maxlength="5000" required /></label>
                 <label class="grid gap-1.5 font-medium">Límites<textarea name="limits" class="ds-input h-auto py-2" rows="3" maxlength="5000" required /></label>
                 <label class="grid gap-1.5 font-medium">Controles compensatorios<textarea name="compensation" class="ds-input h-auto py-2" rows="3" maxlength="5000" :required="exception === 'excepcion'" /></label>
-                <label class="grid gap-1.5 font-medium">Revisión<input name="review_on" type="date" class="ds-input min-w-0" :min="today" :required="exception === 'excepcion'" /></label>
-                <label class="grid gap-1.5 font-medium">Vencimiento opcional<input name="expires_on" type="date" class="ds-input min-w-0" :min="today" /></label>
+                <label class="grid gap-1.5 font-medium">Revisión<input v-model="review" name="review_on" type="date" class="ds-input min-w-0" :min="today" :required="exception === 'excepcion'" /></label>
+                <label class="grid gap-1.5 font-medium">Vencimiento opcional<input name="expires_on" type="date" class="ds-input min-w-0" :min="review || today" /></label>
             </TaskForm>
         </details>
     </section>

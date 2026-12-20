@@ -4,14 +4,14 @@ import { Form, router } from '@inertiajs/vue3'
 import TButton from '../../Design/TButton.vue'
 
 defineProps<{ action: string; submit: string; compact?: boolean; danger?: boolean; disabled?: boolean }>()
-defineEmits<{ saved: [] }>()
+defineEmits<{ saved: []; busy: [processing: boolean] }>()
 const failure = ref('')
 </script>
 
 <template>
     <Form :action="action" method="post" :options="{ preserveScroll: true }" disable-while-processing
-          :class="compact ? 'flex flex-wrap items-center gap-2' : 'grid min-w-0 gap-x-5 gap-y-4 sm:grid-cols-2'"
-          @start="failure = ''" @success="$emit('saved')"
+          :class="compact ? 'flex flex-wrap items-center gap-2' : 'grid min-w-0 grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2 [&_label]:min-w-0 [&_.ds-input]:min-w-0'"
+          @start="failure = ''; $emit('busy', true)" @finish="$emit('busy', false)" @success="$emit('saved')"
           @http-exception="() => { failure = 'No se pudo guardar. Comprueba tus permisos y el estado actual del registro.'; return false }"
           @network-error="() => { failure = 'No se pudo conectar. Comprueba si se guardó el cambio antes de repetirlo.'; return false }"
           v-slot="{ processing, errors, recentlySuccessful }">
