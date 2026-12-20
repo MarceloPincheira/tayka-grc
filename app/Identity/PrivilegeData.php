@@ -17,6 +17,7 @@ final class PrivilegeData extends Data
         public ?string $starts_at = null,
         public ?string $ends_at = null,
         public ?string $slack_url = null,
+        public ?string $inventory_type = null,
     ) {}
 
     public static function rules(): array
@@ -27,10 +28,11 @@ final class PrivilegeData extends Data
             'action' => ['required', Rule::in(['grant', 'remove', ...AccessPolicy::ACTIONS])],
             'reason' => 'required|string|min:5|max:1000',
             'resource_id' => 'nullable|integer|min:1',
+            'inventory_type' => ['nullable', 'string', Rule::in(AccessPolicy::INVENTORY_TYPES)],
             'company_id' => 'nullable|integer|exists:companies,id',
             'starts_at' => 'nullable|date',
             'ends_at' => 'nullable|date|after:now',
-            'slack_url' => ['nullable', 'url:https', 'max:1024', 'regex:~^https://[a-z0-9-]+\.slack\.com/archives/[\w/-]+$~i'],
+            'slack_url' => ['nullable', 'url:https', 'max:1024', 'regex:~^https://[a-z0-9][a-z0-9-]*\.slack\.com/archives/[a-zA-Z0-9]+/p[0-9]+(?:\?[^#\s]*)?$~D'],
         ];
     }
 }

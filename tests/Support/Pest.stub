@@ -19,6 +19,13 @@ namespace Pest\PendingCalls;
  * @property \App\Models\User $member
  * @property \App\Models\User $candidate
  * @property \App\Models\User $second
+ * @property \App\Models\User $tech
+ * @property \App\Models\User $holder
+ * @property \App\Models\User $reader
+ * @property int $person
+ * @property int $other
+ * @property array<string,mixed> $request
+ * @property array<string,mixed> $base
  * @property int $company
  * @property array<string,mixed> $action
  * @property array<string,mixed> $audit

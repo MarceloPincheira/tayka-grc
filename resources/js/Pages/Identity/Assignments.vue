@@ -16,10 +16,13 @@ const form = useForm({
     starts_at: '', ends_at: '',
 })
 const scope = ref<number | null>(null)
+const closing = ref<number>()
+const finish = useForm({})
 const visible = computed(() => props.data.assignments.filter(item => !scope.value || item.company_id === scope.value))
 const previous = computed(() => props.data.assignments.find(item => item.id === form.replaces_id))
 const panel = ref<HTMLFormElement>()
 function replace(item: Assignment) {
+    closing.value = undefined
     form.reset()
     form.company_id = item.company_id
     form.area_id = item.area_id
@@ -76,7 +79,17 @@ function replace(item: Assignment) {
                     <div class="flex flex-wrap items-center gap-2">
                         <TStatus :tone="period(item) === 'Vigente' ? 'success' : 'neutral'">{{ period(item) }}</TStatus>
                         <TButton v-if="period(item) === 'Vigente' && item.company_id" size="sm" variant="secondary" @click="replace(item)">Cambiar titular</TButton>
+                        <TButton v-if="['Vigente','Programada'].includes(period(item)) && closing !== item.id" size="sm" variant="secondary"
+                            @click="closing=item.id; form.reset()">{{ period(item) === 'Programada' ? 'Cancelar asignación' : 'Finalizar asignación' }}</TButton>
                     </div>
+                    <form v-if="closing === item.id" class="grid w-full gap-3 rounded-lg bg-soft p-4"
+                        @submit.prevent="finish.post('/organizacion/asignaciones/' + item.id + '/finalizar', { preserveScroll: true, onSuccess: () => { closing = undefined } })">
+                        <p>Se cerrará esta asignación y se solicitará revisar los permisos de la cuenta. Se mantienen las otras asignaciones.</p>
+                        <div class="flex flex-wrap gap-3">
+                            <TButton variant="secondary" @click="closing=undefined">Cancelar</TButton>
+                            <TButton type="submit" variant="danger" :loading="finish.processing">Confirmar cierre</TButton>
+                        </div>
+                    </form>
                 </li>
             </ul>
         </section>

@@ -99,13 +99,15 @@ function createPerson() {
     <Activities v-else-if="tab === 'Matriz RACI'" :data="data" />
     <Duties v-else-if="tab === 'Guardias'" :data="data" />
     <section v-else class="ds-panel">
-        <h2 class="ds-title">Tareas de cuentas inactivas</h2>
+        <h2 class="ds-title">Responsabilidades por reasignar</h2>
         <p class="ds-description mb-4">Usa el identificador de cada registro para revisar la responsabilidad en su módulo de origen.</p>
         <TStatus v-if="!pending.length" tone="success">Sin tareas pendientes de reasignación</TStatus>
-        <ul class="divide-y divide-line">
+        <ul class="divide-y divide-line wrap-anywhere">
             <li v-for="item in pending" :key="item.kind + item.id" class="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div><p class="ds-label">{{ item.kind }} #{{ item.id }}</p><strong>{{ item.name }}</strong></div>
-                <p class="text-muted">{{ nameOf(users, item.owner_id) }} <span v-if="item.due_on">· {{ item.due_on }}</span></p>
+                <p class="text-muted">{{ item.owner_id ? nameOf(users, item.owner_id) : 'Ficha sin cuenta' }} <span v-if="item.due_on">· {{ item.due_on }}</span></p>
+                <TButton v-if="item.kind.startsWith('RACI')" size="sm" variant="secondary" @click="tab='Matriz RACI'">Ir a la matriz</TButton>
+                <TButton v-if="item.kind.startsWith('Guardia')" size="sm" variant="secondary" @click="tab='Guardias'">Ir a guardias</TButton>
             </li>
         </ul>
     </section>

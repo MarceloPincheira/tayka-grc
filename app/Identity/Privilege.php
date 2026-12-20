@@ -37,6 +37,18 @@ final class Privilege
                 || ($role && ($data->company_id || $data->resource_id || $data->ends_at || $data->starts_at || $data->slack_url))) {
                 throw ValidationException::withMessages(['resource' => 'Los roles organizacionales requieren alta o baja sin alcance temporal ni filtro.']);
             }
+            if (! $role && ! in_array($data->action, AccessPolicy::actionsFor($data->resource), true)) {
+                throw ValidationException::withMessages(['action' => 'Elige una acción disponible para este recurso.']);
+            }
+            if ($data->company_id && $data->resource === 'audit_events') {
+                throw ValidationException::withMessages(['company_id' => 'La bitácora se consulta para todo el grupo.']);
+            }
+            if ($data->resource_id && (in_array($data->resource, AccessPolicy::COMPANY_ONLY, true) || $data->action === 'create')) {
+                throw ValidationException::withMessages(['resource_id' => 'Esta operación no admite un registro individual.']);
+            }
+            if (! self::validInventoryScope($data)) {
+                throw ValidationException::withMessages(['inventory_type' => 'Para consultar un registro de inventario indica su empresa, tipo e identificador.']);
+            }
             if ($data->ends_at && CarbonImmutable::parse($data->ends_at)->lte($starts)) {
                 throw ValidationException::withMessages(['ends_at' => 'La vigencia debe terminar después de su inicio.']);
             }
@@ -50,7 +62,7 @@ final class Privilege
             ]);
             if ($committee) {
                 $details = "{$user->name} (#{$user->id}) · {$data->action} {$data->resource} · {$data->reason}";
-                $details .= ' · Empresa '.($data->company_id ?? 'todas').' · Registro '.($data->resource_id ?? 'todos');
+                $details .= ' · Empresa '.($data->company_id ?? 'todas').' · Registro '.($data->inventory_type ? $data->inventory_type.' ' : '').($data->resource_id ?? 'todos');
                 $details .= ' · Desde '.$starts->toDateTimeString().' hasta '.($data->ends_at ?? 'sin vencimiento');
                 $topic = Committee::requestPrivilege($id, $details);
                 DB::table('privilege_requests')->where('id', $id)->update(['committee_id' => $topic]);
@@ -113,12 +125,23 @@ final class Privilege
             ->where('user_id', $user->id)->whereNull('revoked_at')->where('ends_on', '>=', today())->exists();
     }
 
+    private static function validInventoryScope(object $item): bool
+    {
+        if ($item->resource !== 'inventory' || ! $item->resource_id) {
+            return $item->inventory_type === null;
+        }
+
+        return $item->action === 'view' && $item->company_id && in_array($item->inventory_type, AccessPolicy::INVENTORY_TYPES, true)
+            && DB::table($item->inventory_type)->where(['id' => $item->resource_id, 'company_id' => $item->company_id])->exists();
+    }
+
     private static function apply(object $item, User $user, string $status, ?int $by = null, ?string $reason = null): void
     {
         if ($item->ends_at && CarbonImmutable::parse($item->ends_at)->isPast() && in_array($status, ['verification', 'granted'], true)) {
             $status = 'expired';
         }
-        if ($status === 'granted' && $item->action !== 'remove' && self::externalAuditor($user)) {
+        if (in_array($status, ['verification', 'granted'], true) && $item->action !== 'remove'
+            && (self::externalAuditor($user) || ! self::validInventoryScope($item))) {
             $status = 'revoked';
         }
         if ($status === 'granted' && $item->action === 'grant') {
@@ -136,6 +159,7 @@ final class Privilege
         ]);
         Audit::record("privilege.$status", 'privilege_request', $item->id, [
             'user_id' => $user->id, 'action' => $item->action, 'resource' => $item->resource,
+            'inventory_type' => $item->inventory_type, 'resource_id' => $item->resource_id, 'company_id' => $item->company_id,
             'reason' => $reason, 'committee_id' => $item->committee_id,
         ]);
         Inbox::send($user->id, "privilege.$item->id.$status", "Se actualizó tu solicitud de acceso #$item->id.", '/accesos');
