@@ -86,6 +86,7 @@ test('repite una entrega confirmada con sus ocultaciones y exclusiones sin gener
     await confirm.click()
     await expect(deliveries.getByText(/Descarga el ZIP con tu cuenta/)).toBeVisible()
     await expect(button('Registrar envío')).toHaveCount(0)
+    if (process.env.WORKSPACE_SNAPSHOTS) await page.screenshot({ path: test.info().outputPath('antes-descarga.png') })
     await confirm.click()
     const downloaded = page.waitForEvent('download')
     await deliveries.getByRole('link', { name: 'Descargar ZIP' }).click()
@@ -107,6 +108,7 @@ test('repite una entrega confirmada con sus ocultaciones y exclusiones sin gener
     await page.reload()
     await expect(deliveries.getByText(/^Envío confirmado/)).toBeVisible()
     await expect(confirm).toHaveCount(0)
+    if (process.env.WORKSPACE_SNAPSHOTS) await page.screenshot({ path: test.info().outputPath('entrega-confirmada.png') })
 
     const source = page.getByRole('combobox', { name: /Origen del borrador/ })
     await button('Preparar nueva versión').click()

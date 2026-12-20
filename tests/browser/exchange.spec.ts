@@ -127,6 +127,7 @@ test('guarda una plantilla, descarga la matriz y valida el Excel generado', asyn
     await expect(panel.getByText('Reversión registrada', { exact: true })).toBeVisible()
     await page.reload()
     await expect(panel.getByText(/Revertida · #/)).toBeVisible()
+    if (process.env.WORKSPACE_SNAPSHOTS) await page.screenshot({ path: test.info().outputPath('carga-revertida.png') })
     await expect(undo).toHaveCount(0)
     await panel.getByRole('link', { name: 'Volver al historial' }).click()
     await expect(panel.getByRole('link', { name: /Carga #/ }).first()).toContainText('Revertida')

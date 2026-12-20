@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Support\Audit;
 use App\Workspace\CommunicationController;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Page;
@@ -51,10 +52,10 @@ it('respeta el aislamiento de notas privadas y conserva el chat desactivado', fu
 });
 
 it('distingue objetos con el mismo número en el historial y exige permiso de bitácora', function () {
-    \App\Support\Audit::record('indicator.created', 'indicators', 42);
-    \App\Support\Audit::record('indicator.measured', 'indicators', 42);
-    \App\Support\Audit::record('contract.ended', 'contracts', 42);
-    \App\Support\Audit::record('indicator.created', 'indicators', 43);
+    Audit::record('indicator.created', 'indicators', 42);
+    Audit::record('indicator.measured', 'indicators', 42);
+    Audit::record('contract.ended', 'contracts', 42);
+    Audit::record('indicator.created', 'indicators', 43);
     $path = '/bitacora?type=indicators&object=42';
     $this->get($path)->assertInertia(fn (Page $page) => $page
         ->has('rows.data', 2)->where('rows.data.0.event', 'indicator.measured')

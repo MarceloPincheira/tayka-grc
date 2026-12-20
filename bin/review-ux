@@ -1,20 +1,30 @@
 #!/bin/sh
 set -eu
 cd "$(git rev-parse --show-toplevel)"
+case "${1:-}" in
+    '') examples=1 ;;
+    --flujos) examples=0 ;;
+    *) echo 'Uso: sh bin/review-ux [--flujos]' >&2; exit 2 ;;
+esac
 mkdir -p storage/framework/testing
 scratch=$(mktemp -d "$PWD/storage/framework/testing/ux.XXXXXXXX")
 project=$(basename "$scratch" | tr '[:upper:].' '[:lower:]-')
-cat > "$scratch/compose.yaml" <<'YAML'
+cat > "$scratch/compose.yaml" <<YAML
 services:
+  node:
+    volumes:
+      - ux-build:/app/public/build
   test-web:
     environment:
-      WORKSPACE_UX: "1"
+      WORKSPACE_UX: "$examples"
     volumes:
+      - ux-build:/app/public/build
       - ux-access:/app/storage/framework/testing/browser-identities
   browser:
     volumes:
       - ux-access:/app/storage/framework/testing/browser-identities
 volumes:
+  ux-build:
   ux-access:
 YAML
 ux_compose() {
@@ -27,9 +37,17 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 1' INT TERM
-docker compose run --rm -T node npm run build
+ux_compose run --rm -T node npm run build
 ux_compose up -d --wait test-web || { ux_compose logs test-web; exit 1; }
+if [ "$examples" = 0 ]; then
+    ux_compose run --rm -T -e WORKSPACE_SNAPSHOTS=1 browser npm run e2e -- \
+        ciclo- audit-delivery.spec exchange.spec personal.spec --project=escritorio \
+        --output=storage/framework/testing/ux-flows --workers=1 --reporter=list
+    ux_compose run --rm -T node node tests/browser/ux-gallery.mjs --flujos
+    echo "Recorridos en storage/framework/testing/ux-flows/index.html"
+    exit 0
+fi
 ux_compose run --rm -T -e WORKSPACE_UX=1 browser npm run e2e -- ux-review.spec \
     --output=storage/framework/testing/ux-review --workers=1 --reporter=list
-docker compose run --rm -T node node tests/browser/ux-gallery.mjs
+ux_compose run --rm -T node node tests/browser/ux-gallery.mjs
 echo "Galería local en storage/framework/testing/ux-review/index.html"

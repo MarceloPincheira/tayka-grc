@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useForm } from '@inertiajs/vue3'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
@@ -13,6 +13,10 @@ const outside = computed(() => record.period && (
     (props.from && record.period < props.from) || (props.until && record.period > props.until)
 ))
 const saved = ref('')
+const notice = ref<HTMLElement>()
+watch([duplicate, outside, saved, () => record.errors.period], () => {
+    if (notice.value?.textContent?.trim()) notice.value.scrollIntoView({ block: 'nearest' })
+}, { flush: 'post' })
 function measure() {
     if (duplicate.value || record.processing) return
     const result = calendarDate(record.period) + ' · ' + record.value + ' ' + props.unit
@@ -37,7 +41,7 @@ function measure() {
             <TField :label="'Valor (' + unit + ')'" v-model="record.value" inputmode="decimal" required :error="record.errors.value"/>
             <TButton type="submit" :loading="record.processing" :disabled="duplicate">Registrar medición</TButton>
         </div>
-        <div :id="'medicion-' + id" role="status" class="text-sm">
+        <div ref="notice" :id="'medicion-' + id" role="status" class="scroll-mb-6 text-sm">
             <p v-if="duplicate" class="mt-3 text-danger">Ya hay una medición para esa fecha. Elige otro día.</p>
             <p v-else-if="record.errors.period" class="mt-3 text-danger">{{ record.errors.period }}</p>
             <p v-else-if="outside" class="mt-3 text-amber-900">La fecha queda fuera del período del panel. La medición se guardará en el historial.</p>

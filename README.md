@@ -79,6 +79,8 @@ Consulta el alcance y los pendientes de OWASP Top 10, MITRE ATT&CK y CIS Control
 
 Ejecuta `sh bin/review-ux` para regenerar las capturas y comprobar accesibilidad y ancho de las vistas con ejemplos en una instalación de prueba desechable. Consulta [cómo revisar los resultados](docs/auditoria/experiencia.md#repetir-la-revisión).
 
+Para recorrer altas, decisiones y cierres con datos aislados, ejecuta `sh bin/review-ux --flujos`. La [guía por módulo](docs/auditoria/flujos-escritorio.md) describe las pruebas de escritorio y cómo abrir la galería de pasos.
+
 Tras el arranque, `sh bin/verify` usa el mismo hook Larastan que Git y ejecuta Pint, Pest, TypeScript, Vitest, Vite, Playwright y la prueba de recuperación aislada. Preparar los cambios con Git antes de probar el hook. En GitHub Actions, [.github/workflows/calidad.yml](.github/workflows/calidad.yml) añade el análisis del historial con Gitleaks y la revisión de dependencias. Dependabot revisa Composer, npm, Docker y GitHub Actions cada semana. Se puede verificar localmente con estos comandos.
 
 ```sh
