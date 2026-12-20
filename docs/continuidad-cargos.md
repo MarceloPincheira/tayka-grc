@@ -4,10 +4,23 @@ El registro conserva el cargo y la empresa del recurso. Si cambia el titular del
 
 ## Asignar o sustituir a un titular
 
-1. En **Organización → Asignaciones** registra los catálogos de área, cargo y función que falten. Un mismo cargo puede utilizarse en varias empresas.
+1. En **Organización → Catálogos** registra las áreas, cargos y funciones que falten. Un mismo cargo puede utilizarse en varias empresas.
 2. En **Asignar titular** elige empresa, área, cargo, función, persona y vigencia. Para un relevo selecciona la sustitución desde el historial y confirma la fecha de inicio en UTC. El inicio cuenta y el instante de término queda fuera de la asignación.
 3. Revisa **Organización → Reasignación**. El oficial puede ver los cargos en uso sin titular vigente, agrupados por empresa. Para la RACI de clientes y proveedores se comprueba el ámbito corporativo. La misma vista identifica responsabilidades anteriores que requieren revisión.
 4. Revisa los permisos de ambas cuentas. La asignación mantiene las responsabilidades institucionales y las concesiones de acceso se controlan por separado. Si el cargo tiene varios titulares, comprueba que todos deban recibir los pendientes.
+
+## Leer y modificar la matriz RACI
+
+En [Organización → Matriz RACI](http://localhost:8080/organizacion?tab=raci), cada fila identifica la actividad y su elemento de inventario. Los activos muestran también la empresa. Las columnas corresponden a los cargos que participan en las filas visibles. Una celda puede reunir varias letras.
+
+| Actividad | OSI | CTO | CFO | CEO |
+| --- | :---: | :---: | :---: | :---: |
+| Verificar los permisos de aprobación | A | R | C | I |
+| Evaluar los accesos de soporte | R | C | A | I |
+
+**R** ejecuta la actividad, **A** responde por el resultado, **C** recibe la consulta e **I** recibe la información. El guion indica que ese cargo no interviene. «Cargo pendiente» indica que falta confirmar un cargo para un rol de la actividad.
+
+Usa **Nueva actividad** para crear una fila. El lápiz permite cambiar el reparto de una actividad vigente. **Incluir historial** muestra los periodos en UTC y las versiones anteriores de solo lectura. Los nombres de registros personales antiguos se conservan en el historial sin inferir cargos. En pantallas estrechas desplaza la tabla con el dedo o usa las flechas del teclado cuando tenga el foco.
 
 ## Qué se asigna
 
@@ -36,5 +49,7 @@ Esta revisión local complementa la [matriz de seguridad](auditoria/seguridad.md
 | Acceso residual o de otra filial. OWASP A01, MITRE ATT&CK T1078 y CIS 6 | [Continuidad](../tests/Feature/Identity/ContinuityTest.php), [inventario](../tests/Feature/InventoryAccessTest.php), [cumplimiento](../tests/Feature/Compliance) y [avisos](../tests/Feature/NoticeVisibilityTest.php) comprueban vigencia, aislamiento y acceso tras el relevo. Revisar las concesiones personales independientes. |
 | Cambio indebido de titular. MITRE ATT&CK T1098, OWASP A01 y A09, CIS 6 y 8 | Las pruebas de identidad y de cumplimiento verifican denegaciones y bitácora. Revisar asignaciones múltiples y pendientes corporativos antes de la puesta en servicio. |
 | Sustitución de identificadores. OWASP A08 y CIS 16 | [Intercambio](../tests/Feature/Exchange/ExchangeTest.php) y [RACI](../tests/Feature/Identity/OrganizationTest.php) comprueban contratos y validaciones. Revisar plantillas externas antes de reutilizarlas. |
+
+La [lógica de la matriz](../tests/frontend/raci.test.ts) y el [recorrido en navegador](../tests/browser/workspace.spec.ts) comprueban roles combinados, búsqueda e historial. Para OWASP A01 y A08, MITRE ATT&CK T1565 y CIS 6 y 16, la [prueba de continuidad](../tests/Feature/Identity/ContinuityTest.php) verifica el rechazo de un actor sin permiso, de cargos inexistentes y de identificadores de persona en lugar de cargos. La vista usa los datos autorizados de Organización y mantiene la escritura y la bitácora existentes.
 
 Quedan fuera de estas pruebas locales el directorio corporativo, la entrega externa de alertas y la revisión organizativa de los titulares reales.
