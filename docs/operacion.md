@@ -73,9 +73,11 @@ Ejecutar `sh bin/verify-recovery` después de construir las tres imágenes. El [
 
 ## Imágenes
 
-Ejecutar `sh bin/scan-images` tras construir las imágenes y descargar Node y Playwright. El escáner obtiene su base de vulnerabilidades, guarda cada imagen por separado y analiza los archivos sin red ni acceso al socket de Docker. Los informes en `.codex/trivy/scan.*` no se versionan. Revisar cada hallazgo antes de promover una versión. Ver la [matriz de seguridad](../openspec/changes/desarrollo-completo-tayka-grc/seguridad-validacion.md).
+La [segunda revisión de seguridad](auditoria/seguridad.md) contiene las imágenes actualizadas y su [inventario de hallazgos](auditoria/imagenes.csv). La tabla histórica de abajo describe la primera revisión.
 
-### Registro del 20 de diciembre de 2026
+Ejecutar `sh bin/scan-images` tras construir web, postgres, queue y node y descargar Playwright. El escáner obtiene su base de vulnerabilidades, guarda cada imagen por separado y analiza los archivos sin red ni acceso al socket de Docker. Los informes en `.codex/trivy/scan.*` no se versionan. Revisar cada hallazgo antes de promover una versión. Ver la [matriz de seguridad](../openspec/changes/desarrollo-completo-tayka-grc/seguridad-validacion.md).
+
+### Primer registro del 20 de diciembre de 2026
 
 Trivy 0.69.3, base actualizada a las 07:12 UTC. El [inventario](imagenes.csv) conserva el identificador de imagen, paquete y versión por alerta. El recuento considera identificadores CVE distintos por imagen. Un mismo CVE puede aparecer en más de una fila o servicio.
 

@@ -1,0 +1,56 @@
+# Seguridad de la instalación local
+
+Revisión del 20 de diciembre de 2026. Se usaron pruebas defensivas sobre el repositorio, bases de datos aisladas, imágenes de Docker locales y configuraciones de prueba. Esta revisión amplía el [modelo de amenazas, pruebas y salvaguardas del primer cambio](../../openspec/changes/desarrollo-completo-tayka-grc/seguridad-validacion.md). No se hicieron pruebas en infraestructura de terceros ni se aceptaron riesgos en nombre del propietario.
+
+## Matriz de control
+
+La clasificación sigue [OWASP Top 10 de 2025](https://owasp.org/Top10/2025/). Cada fila enlaza evidencia ejecutable y conserva el límite de la revisión.
+
+| Categoría | Verificación local y tratamiento | Pendiente |
+| --- | --- | --- |
+| A01 Acceso | [Inventario](../../tests/Feature/InventoryAccessTest.php) distingue tipo, empresa y registro. [Bandeja](../../tests/Feature/NoticeVisibilityTest.php) retira preguntas al vencer el área. [Descargas](../../tests/Feature/Exchange/ExchangeTest.php) comprueban derechos al servir. | Recertificar permisos antiguos sin tipo antes de concederlos de nuevo. |
+| A02 Configuración | [Seguridad](../../tests/Feature/Compliance/SecurityTest.php) comprueba almacenamiento, depuración y cookies en configuración simulada. El servidor local se publica en loopback. | Verificar red, proxy, TLS, secretos e IAM del destino. |
+| A03 Suministro | Composer y npm sin avisos en los proyectos bloqueados. Gitleaks sin detecciones no exceptuadas en el historial examinado. Trivy y mitigaciones abajo. | Repetir sobre el artefacto de entrega, resolver los avisos de herramientas y ejecutar el flujo en CI. |
+| A04 Protección de información | [Pruebas de documentos](../../tests/Feature/Compliance/ComplianceTest.php) cubren lectura autorizada y versiones dañadas. [Paquetes](../../tests/Feature/Diligence/QuestionnaireTest.php) comprueban integridad y ocultación. | Custodia y rotación de claves en el destino. |
+| A05 Inyección | [Excel](../../tests/Feature/Exchange/ExchangeTest.php) protege las salidas y rechaza fórmulas. La carga directa de Benchmarks ya comparte el lector. [Entradas](../../tests/Feature/Compliance/SecurityTest.php) incluyen texto con marcado. | Repetir con formatos aprobados por el propietario. |
+| A06 Diseño | [Decisiones](../../tests/Feature/Risk/CommitteeTest.php) revalidan elegibilidad. [Recurrencias](../../tests/Feature/Compliance/ComplianceTest.php) se pausan si se pierde autorización. | Definir voto del candidato integrante del comité. |
+| A07 Identidad | [Autenticación](../../tests/Feature/Identity/AuthenticationTest.php), [recuperación](../../tests/Feature/Identity/BootstrapRecoveryTest.php) y [sesión en navegador](../../tests/browser/login.spec.ts) ejercitan segundo factor, revocación y códigos. | Ensayar custodia de recuperación con el equipo designado. |
+| A08 Integridad | [Comprobación del TAR](../../bin/test-source) rechaza la alteración. [Cuestionarios](../../tests/Feature/Diligence/QuestionnaireTest.php) verifican el paquete al repetir una entrega. | Verificar la procedencia del artefacto desplegado y las copias remotas. |
+| A09 Registro | [Alertas](../../tests/Feature/SecurityAlertsTest.php) y [operación](../../tests/Feature/OperationsTest.php) verifican trazas, umbrales y omisión de campos sensibles. | Acordar retención, respuesta y responsables de guardia. |
+| A10 Excepciones | [Operación](../../tests/Feature/OperationsTest.php) cubre reversión ante fallos de bitácora. [Concurrencia](carga.md) comprueba idempotencia. [Recuperación](../../bin/verify-recovery) contrasta respaldos y trabajos. | Ensayo de recuperación de la entrega en su destino y tiempos aprobados. |
+
+## MITRE ATT&CK y CIS Controls
+
+Ampliación de los escenarios de la matriz del primer cambio. La revisión de [T1098, manipulación de cuentas](https://attack.mitre.org/techniques/T1098/) incluye el cambio de elegibilidad durante una suplencia y la caducidad de una asignación. La [prueba de privilegios](../../tests/Feature/Identity/PrivilegeTest.php) comprueba denegación y la [prueba de alertas](../../tests/Feature/SecurityAlertsTest.php) comprueba señales de cambios de acceso. Para [T1565, manipulación de datos](https://attack.mitre.org/techniques/T1565/) se comprueban copias de referencias, paquetes y conservación de evidencia tras cambios de permisos. Falta correlacionar las señales con el monitoreo y las identidades externas que se elijan.
+
+Se usa la selección de [CIS Controls v8.1](https://www.cisecurity.org/controls/v8-1) para [seguridad del software de aplicación](https://www.cisecurity.org/controls/application-software-security). Para 16.1 y 16.14 se registran requisitos, escenarios, revisión y regresiones. Para 16.2 y 16.4 se conservan los resultados de dependencias e imágenes. Para 16.8 y 16.12 se usan redes y bases de prueba separadas y Larastan antes de cada commit. La propuesta asigna revisión de código a desarrollo, parcheo a operación y aceptación residual al propietario con el oficial. Estos roles de seguimiento necesitan confirmación operativa.
+
+## Imágenes y dependencias
+
+Se ejecutó `sh bin/scan-images` antes y después de actualizar. Trivy usó la base del 20 de diciembre, 07:12 UTC, filtrada a severidades alta y crítica. La tabla cuenta CVE distintos en cada imagen linux/arm64. El [CSV](imagenes.csv) conserva cada combinación de paquete y alerta después de la revisión. Un CVE puede aparecer en varios paquetes o imágenes.
+
+| Imagen e identificador local abreviado | Altas antes | Altas después | Críticas después |
+| --- | ---: | ---: | ---: |
+| PHP web, Horizon y planificador · 9880e94423ec | 2 | 0 | 0 |
+| PostgreSQL · 18c1bcc7cac5 | 1 | 0 | 0 |
+| Redis de cola y caché · e6587645e81c | 0 | 0 | 0 |
+| Node de compilación · d84bf05491ad | 37 | 22 | 0 |
+| Playwright · 6e51ecafc37c | 23 | 23 | 0 |
+
+Se reconstruyeron web y PostgreSQL sin caché, con BusyBox 1.38.0-r13 y SQLite 3.54.1-r1 en web. Se comprobó el arranque, la cuenta de oficial, migraciones y Horizon. Node 24 se construye en Alpine 3.25 con actualización de paquetes. Se repitieron la instalación bloqueada y las pruebas. Al actualizar un entorno con la imagen anterior hay que reinstalar los binarios de las herramientas en el nuevo contenedor.
+
+**Riesgo abierto.** Las dos imágenes de herramientas incluyen tar 7.5.22 dentro de npm. Trivy señala correcciones en 7.5.24, 8.0.0 y 8.0.2 según el aviso. Playwright incluye además una alerta de GStreamer en dos paquetes sin versión corregida indicada por el escáner. No se modificaron manualmente las dependencias internas de npm ni se excluyeron resultados del informe. Mantener ambas herramientas fuera del servicio web, limitar su uso a fuentes controladas y reconstruir con versiones compatibles corregidas. Repetir el escaneo antes de promover una entrega. El resultado de npm audit sobre el proyecto no cubre el npm instalado en la imagen.
+
+## Reproducción y límites
+
+Usar los [comandos de calidad](../../README.md#comprobaciones-locales). Para reconstruir y medir sin usar una instalación de producción
+
+```sh
+docker compose build --pull --no-cache web postgres queue node
+docker compose pull browser
+docker compose run --rm -T node npm ci
+sh bin/scan-images
+sh bin/verify-load
+```
+
+Las imágenes se identifican por su huella local. Las etiquetas de base y los catálogos pueden cambiar. Gitleaks utiliza las seis excepciones por huella del [archivo del proyecto](../../.gitleaksignore), sin añadir excepciones en esta auditoría. Se comprobó el historial local. No se publicaron resultados fuera del equipo. Un resultado local favorable no garantiza ausencia de vulnerabilidades ni acredita una certificación.
