@@ -1,9 +1,15 @@
 import { expect, test } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
 import { randomUUID } from 'node:crypto'
 import { loginOfficer } from './auth'
 
 test('consulta las referencias ISO bajo demanda y conserva la evaluación al consultar la guía', async ({ page }) => {
     test.setTimeout(90_000)
+    async function checkAccessibility(view:string) {
+        if (!process.env.WORKSPACE_A11Y) return
+        const audit = await new AxeBuilder({ page }).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()
+        expect.soft(audit.violations.map(({ id, nodes }) => [id, nodes.map(node => node.target)]), view).toEqual([])
+    }
     const main = page.locator('main')
     const dialog = page.getByRole('dialog')
     const button = (name:string) => main.getByRole('button', { name, exact:true })
@@ -26,6 +32,7 @@ test('consulta las referencias ISO bajo demanda y conserva la evaluación al con
     await expect(main.getByRole('heading', { name:'Catálogo ISO' })).toBeVisible()
     await expect(main.getByText('123 referencias · Página 1 de 11')).toBeVisible()
     await expect(button('Anterior')).toBeDisabled()
+    await checkAccessibility('Listado ISO')
     await button('Siguiente').press('Enter')
     await expect(main.getByText('123 referencias · Página 2 de 11')).toBeFocused()
     await main.getByRole('button', { name:/Requisitos del SGSI/ }).press('Enter')
@@ -42,6 +49,7 @@ test('consulta las referencias ISO bajo demanda y conserva la evaluación al con
     await expect(dialog).toContainText('Determinar el contexto del ejercicio.')
     await expect(dialog).toContainText('Página 8 del PDF')
     await expect(dialog.getByRole('heading', { name:'Propósito' })).toHaveCount(0)
+    await checkAccessibility('Requisito del SGSI')
     await page.keyboard.press('Escape')
     await expect(requirement).toBeFocused()
     await button('Limpiar filtros').press('Enter')
@@ -62,6 +70,7 @@ test('consulta las referencias ISO bajo demanda y conserva la evaluación al con
     await expect(dialog).toContainText('Páginas 21–24 del PDF')
     await expect(dialog.getByRole('listitem')).toHaveCount(2)
     await expect(dialog).toContainText('Nota de prueba.')
+    await checkAccessibility('Control y guía')
     expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
     await page.keyboard.press('Escape')
     await expect(control).toBeFocused()
