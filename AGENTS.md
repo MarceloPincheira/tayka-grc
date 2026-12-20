@@ -16,6 +16,8 @@
 
 ## Construcción
 
+- Primero definir el comportamiento y los criterios de aceptación en OpenSpec. Después aplicar TDD, escribir las pruebas y comprobar que fallan por el comportamiento pendiente antes de implementarlo. Implementar lo necesario, volver a ejecutar las pruebas y refactorizar con ellas en verde. Si cambia el alcance, actualizar primero la especificación. Distinguir las pruebas de regresión posteriores de los ciclos TDD comprobados.
+
 - Trabajar por capacidad en el monolito Laravel. El Controller identifica al actor, valida un DTO de Spatie Laravel Data cuando hay una entrada estructurada y devuelve una respuesta de Inertia. Seleccionar los campos públicos de salida. Nunca aceptar del cliente la identidad del actor.
 - Consultar la Policy de acción, recurso, empresa, alcance y vigencia en el servidor y repetirla al ejecutar trabajos o descargar archivos. Las vistas y los filtros no conceden privilegios.
 - Las Actions coordinan transacciones de negocio y bitácora. Reutilizar reglas en servicios. Publicar avisos idempotentes después de confirmar la operación.
