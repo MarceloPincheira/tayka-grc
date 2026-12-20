@@ -25,11 +25,20 @@ final class EvidenceController
         $items = DB::table('evidence_requests as r')->join('control_decisions as d', 'd.id', 'r.decision_id')
             ->join('control_scopes as s', 's.id', 'd.scope_id')->join('controls as c', 'c.id', 'd.control_id')
             ->join('companies as k', 'k.id', 'r.company_id')->join('users as o', 'o.id', 'r.owner_id')
-            ->orderByDesc('r.id')->get(['r.*', 'c.code', 'k.name as company', 's.service', 'o.name as owner'])
+            ->leftJoin('evidence_rules as rule', 'rule.company_id', 'r.company_id')
+            ->orderByDesc('r.id')->get([
+                'r.id', 'r.schedule_id', 'r.decision_id', 'r.company_id', 'r.owner_id', 'r.title', 'r.period_from', 'r.period_until',
+                'r.original_due_on', 'r.due_on', 'r.status', 'c.code', 'k.name as company', 's.service', 'o.name as owner',
+                DB::raw("coalesce(s.extension_role, rule.extension_role, 'oficial') as extension_role"),
+            ])
             ->filter(fn ($row) => EvidencePolicy::view($user, $row))->values();
         $ids = $items->pluck('id');
-        $events = DB::table('evidence_events')->whereIn('request_id', $ids)->orderByDesc('id')->get()->groupBy('request_id');
         $fileAccess = $items->filter(fn ($item) => EvidencePolicy::file($user, $item))->pluck('id');
+        $events = DB::table('evidence_events')->whereIn('request_id', $ids)
+            ->where(fn ($q) => $q->whereIn('request_id', $fileAccess)
+                ->orWhere(fn ($pending) => $pending->where('kind', 'extension')->whereNull('approved')))
+            ->orderByDesc('id')->get(['id', 'request_id', 'kind', 'note', 'date', 'author_id', 'created_at', 'approved', 'comment', 'reviewed_at'])
+            ->groupBy('request_id');
         $versions = DocumentPolicy::versions()->whereIn('doc.request_id', $fileAccess)->whereNotNull('v.confirmed_at')->orderByDesc('v.id')
             ->get()->map(fn ($v) => DocumentPolicy::summary($v))->groupBy('request_id');
         foreach ($items as $item) {
@@ -37,6 +46,7 @@ final class EvidenceController
             $item->versions = $versions->get($item->id, collect());
             $item->can_submit = EvidencePolicy::submit($user, $item);
             $item->can_extend = EvidencePolicy::extend($user, $item);
+            unset($item->extension_role);
             $item->can_review = $user->allows('approve', 'evidence', $item->id, $item->company_id)
                 && $item->versions->isNotEmpty() && EvidencePolicy::segregated($user, $item->company_id, $item->versions->first()['author_id']);
             $item->can_follow = $user->allows('manage', 'evidence', $item->id, $item->company_id);
@@ -52,6 +62,11 @@ final class EvidenceController
 
         return Inertia::render('Compliance/Evidence', [
             'today' => today()->toDateString(), 'manage' => $manage, 'officer' => $officer,
+            'schedules' => $officer ? EvidenceSchedule::query()->join('users as owner', 'owner.id', 'evidence_schedules.owner_id')
+                ->leftJoin('users as creator', 'creator.id', 'evidence_schedules.requested_by')
+                ->whereNotNull('next_start')->where('interval_days', '>', 0)->orderBy('next_start')->orderBy('evidence_schedules.id')
+                ->get(['evidence_schedules.id', 'title', 'owner_id', 'owner.name as owner', 'creator.name as creator',
+                    'decision_ids', 'interval_days', 'next_start', 'paused_reason']) : [],
             'scopes' => $officer ? DB::table('control_scopes')->get(['id', 'company_id', 'service', 'period_from', 'period_until', 'extension_role']) : [], 'items' => $items, 'decisions' => $decisions,
             'companies' => $manage || $officer ? DB::table('companies')->get(['id', 'name']) : [],
             'users' => $manage || $hasManagedDocument || $decisions->isNotEmpty() ? Participants::eligible()->orderBy('name')->get(['id', 'name'])->map(fn ($u) => $u->only('id', 'name')) : [],
@@ -85,19 +100,15 @@ final class EvidenceController
 
     public function schedule(Request $request): RedirectResponse
     {
-        $data = $request->validate(['owner_id' => 'required|integer|exists:users,id,active,true', 'title' => 'required|string|max:255',
-            'decision_ids' => 'required|array|min:1|max:100', 'decision_ids.*' => 'integer|distinct',
-            'period_from' => 'required|date_format:Y-m-d', 'period_until' => 'required|date_format:Y-m-d|after_or_equal:period_from',
-            'due_on' => 'required|date_format:Y-m-d|after_or_equal:period_until', 'interval_days' => 'required|integer|min:0|max:3650']);
-        $decisions = Coverage::decisions()->whereIn('d.id', $data['decision_ids'])->get();
-        abort_unless($decisions->count() === count($data['decision_ids']) && $decisions->every(
-            fn ($cell) => EvidencePolicy::request($request->user(), $cell)), 403);
-        $data['decision_ids'] = json_encode($data['decision_ids'], JSON_THROW_ON_ERROR);
-        DB::transaction(function () use ($data) {
-            Participants::require($data['owner_id']);
-            $id = DB::table('evidence_schedules')->insertGetId($data + ['next_start' => $data['period_from']]);
-            ProcessEvidence::generate($id, true);
-        });
+        ProcessEvidence::schedule($request->user(), ScheduleData::validateAndCreate($request->all()));
+
+        return back();
+    }
+
+    public function reviewSchedule(Request $request, int $id): RedirectResponse
+    {
+        abort_unless($request->user()->hasRole('oficial'), 403);
+        ProcessEvidence::review($request->user(), $id, ScheduleReviewData::validateAndCreate($request->all()));
 
         return back();
     }
@@ -120,7 +131,7 @@ final class EvidenceController
             if ($data['kind'] === 'extension') {
                 foreach (User::where('active', true)->get() as $reviewer) {
                     if (EvidencePolicy::extend($reviewer, $task) && EvidencePolicy::segregated($reviewer, $task->company_id, $user->id)) {
-                        Inbox::send($reviewer->id, "extension.request.$event", "Prórroga solicitada · evidencia #$id", '/evidencias');
+                        Inbox::send($reviewer->id, "extension.request.$event", "Prórroga solicitada · evidencia #$id", "/evidencias?request_id=$id");
                     }
                 }
             }
@@ -144,7 +155,7 @@ final class EvidenceController
             }
             Audit::record('evidence.extension.decide', 'evidence_event', $id, ['approved' => $data['approved'], 'date' => $event->date]);
             $result = $data['approved'] ? 'aprobada' : 'rechazada';
-            Inbox::send($task->owner_id, "extension.review.$id", "Prórroga $result · solicitud #$task->id", '/evidencias');
+            Inbox::send($task->owner_id, "extension.review.$id", "Prórroga $result · solicitud #$task->id", "/evidencias?request_id=$task->id");
         });
 
         return back();
@@ -160,7 +171,7 @@ final class EvidenceController
         VersionVault::store($user, $file['file'], ['request_id' => $id, 'title' => $task->title, 'kind' => 'evidence', 'company_id' => $task->company_id],
             ['valid_from' => today()->toDateString(), 'valid_until' => $file['valid_until']], function () use ($id, $user) {
                 $task = DB::table('evidence_requests')->where('id', $id)->lockForUpdate()->firstOrFail();
-                abort_unless(EvidencePolicy::submit($user, $task), 403);
+                abort_unless(EvidencePolicy::submit($user->refresh(), $task), 403);
                 abort_unless(in_array($task->status, ['open', 'observed']), 409);
                 DB::table('evidence_requests')->where('id', $id)->update(['status' => 'review']);
 

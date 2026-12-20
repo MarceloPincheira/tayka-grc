@@ -6,23 +6,90 @@ use App\Models\User;
 use App\Support\Audit;
 use App\Support\Inbox;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 final class ProcessEvidence
 {
+    public static function schedule(User $actor, ScheduleData $data): void
+    {
+        DB::transaction(function () use ($actor, $data) {
+            $schedule = EvidenceSchedule::create([
+                ...$data->toArray(), 'decision_ids' => array_map('intval', $data->decision_ids),
+                'next_start' => $data->period_from, 'requested_by' => $actor->id,
+            ]);
+            self::generate($schedule->id, true);
+        });
+    }
+
+    public static function review(User $actor, int $id, ScheduleReviewData $data): void
+    {
+        DB::transaction(function () use ($actor, $id, $data) {
+            $schedule = EvidenceSchedule::lockForUpdate()->findOrFail($id);
+            $officer = User::lockForUpdate()->findOrFail($actor->id);
+            abort_unless($officer->enabled() && $officer->hasRole('oficial'), 403);
+            if (! $schedule->next_start || ($schedule->paused_reason !== null) !== ($data->action === 'resume')) {
+                throw ValidationException::withMessages(['action' => 'La programación cambió. Actualiza la vista.']);
+            }
+            $previous = $schedule->only('requested_by', 'owner_id', 'paused_reason');
+            if ($data->action === 'resume') {
+                $schedule->fill(['owner_id' => $data->owner_id, 'requested_by' => $officer->id, 'paused_reason' => null]);
+                self::authorizedDecisions($schedule, true);
+            } else {
+                $schedule->paused_reason = 'manual';
+            }
+            $schedule->save();
+            Audit::record('evidence.schedule.'.$data->action, 'evidence_schedule', $id, [
+                'before' => $previous, 'after' => $schedule->only('requested_by', 'owner_id', 'paused_reason'),
+            ]);
+        });
+    }
+
+    /** Se autoriza el grupo completo antes de crear la primera solicitud del intervalo. */
+    private static function authorizedDecisions(EvidenceSchedule $schedule, bool $interactive): Collection
+    {
+        $ids = [$schedule->requested_by, $schedule->owner_id];
+        User::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get(['id']);
+        $participants = Participants::eligible()->whereIn('id', $ids)->get()->keyBy('id');
+        $actor = $participants->get($schedule->requested_by);
+        $decisions = Coverage::decisions()->whereIn('d.id', $schedule->decision_ids)->get();
+        $authorized = $actor && $decisions->isNotEmpty() && $decisions->count() === count($schedule->decision_ids)
+            && $decisions->every(fn ($cell) => EvidencePolicy::request($actor, $cell));
+        if ($authorized && $participants->has($schedule->owner_id)) {
+            return $decisions;
+        }
+        if ($interactive) {
+            abort_unless($authorized, 403);
+            throw ValidationException::withMessages(['owner_id' => 'Selecciona una cuenta interna habilitada.']);
+        }
+        $schedule->update(['paused_reason' => $authorized ? 'owner' : 'permission']);
+        Audit::record('evidence.schedule.denied', 'evidence_schedule', $schedule->id,
+            $schedule->only('requested_by', 'owner_id', 'paused_reason', 'next_start'));
+        foreach (Participants::eligible()->role('oficial')->get() as $officer) {
+            Inbox::send($officer->id, "evidence.paused.$schedule->id.$schedule->next_start.$schedule->paused_reason",
+                "Revisa la programación de evidencias #$schedule->id. Se pausó antes del período del $schedule->next_start.",
+                '/evidencias?view=programaciones');
+        }
+
+        return collect();
+    }
+
     public static function generate(int $id, bool $initial = false): void
     {
         DB::transaction(function () use ($id, $initial) {
-            $schedule = DB::table('evidence_schedules')->lockForUpdate()->where('id', $id)->firstOrFail();
-            if (! $schedule->next_start || (! $initial && $schedule->next_start > today()->toDateString())) {
+            $schedule = EvidenceSchedule::lockForUpdate()->findOrFail($id);
+            if ($schedule->paused_reason || ! $schedule->next_start || (! $initial && $schedule->next_start > today()->toDateString())) {
+                return;
+            }
+            $decisions = self::authorizedDecisions($schedule, $initial);
+            if ($decisions->isEmpty()) {
                 return;
             }
             $period = CarbonImmutable::parse($schedule->next_start);
             $offset = (int) CarbonImmutable::parse($schedule->period_from)->diffInDays($period);
             $until = CarbonImmutable::parse($schedule->period_until)->addDays($offset)->toDateString();
             $due = CarbonImmutable::parse($schedule->due_on)->addDays($offset)->toDateString();
-            $decisions = Coverage::decisions()->whereIn('d.id', json_decode($schedule->decision_ids, true))->get();
             $created = 0;
             foreach ($decisions as $cell) {
                 if (! $cell->applicable || $schedule->next_start < $cell->period_from || $until > $cell->period_until) {
@@ -38,20 +105,24 @@ final class ProcessEvidence
                     'original_due_on' => $due, 'due_on' => $due,
                 ]);
                 $created++;
-                Audit::record('evidence.request', 'evidence_request', $request, ['schedule_id' => $id, 'decision_id' => $cell->id]);
+                Audit::record('evidence.request', 'evidence_request', $request, [
+                    'schedule_id' => $id, 'decision_id' => $cell->id, 'requested_by' => $schedule->requested_by,
+                ]);
             }
-            $next = $created && $schedule->interval_days ? $period->addDays($schedule->interval_days)->toDateString() : null;
-            DB::table('evidence_schedules')->where('id', $id)->update(['next_start' => $next]);
-            if ($created && User::find($schedule->owner_id)?->enabled()) {
+            $nextUntil = CarbonImmutable::parse($until)->addDays($schedule->interval_days)->toDateString();
+            $next = $created && $schedule->interval_days && $nextUntil <= $decisions->max('period_until')
+                ? $period->addDays($schedule->interval_days)->toDateString() : null;
+            if ($created) {
                 Inbox::send($schedule->owner_id, "evidence.batch.$id.$schedule->next_start", "$schedule->title · $created evidencias para el $due", '/evidencias');
             }
+            $schedule->update(['next_start' => $next]);
         });
     }
 
     public static function run(): void
     {
         $today = today()->toDateString();
-        foreach (DB::table('evidence_schedules')->where('next_start', '<=', $today)->pluck('id') as $id) {
+        foreach (EvidenceSchedule::whereNull('paused_reason')->where('next_start', '<=', $today)->pluck('id') as $id) {
             self::generate($id);
         }
         $officers = User::role('oficial')->where('active', true)->get()->filter(fn (User $user) => $user->enabled());

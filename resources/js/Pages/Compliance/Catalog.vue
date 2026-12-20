@@ -134,7 +134,7 @@ const code=(id:number)=>controls.value.find(item=>item.control_id===id)?.code
             <div class="col-span-full grid gap-2 text-muted">
                 <p>Una sola hoja con hasta 1.000 filas y 2 MB. Copia estos encabezados en la primera fila en el mismo orden.</p>
                 <code class="overflow-auto rounded-lg bg-soft p-3">asset_id&#9;technology&#9;profile&#9;version&#9;tested_on&#9;source&#9;result</code>
-                <p>Indica la fecha como texto AAAA-MM-DD. Usa pass, fail, exception o untested como resultado. Si hay errores se rechaza el libro completo.</p>
+                <p>Indica una fecha de Excel o texto AAAA-MM-DD. Usa pass, fail, exception o untested como resultado. Pega solo valores. Una fórmula o una fila inválida impide importar el libro completo.</p>
             </div>
         </PostForm>
     </WorkDialog>

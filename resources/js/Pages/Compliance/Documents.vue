@@ -112,7 +112,7 @@ function state(v:DocumentVersion){
                 <details v-else-if="version.can_manage && version.status==='published' && !obsolete(version)">
                     <summary>Retirar versión</summary>
                     <PostForm danger :action="'/evidencias/versiones/'+version.id+'/transicion'" submit="Marcar como obsoleta">
-                        <p class="col-span-full">Los lectores dejarán de tener acceso a esta versión de inmediato. Se conservará el historial.</p>
+                        <p class="col-span-full">{{version.valid_from>data.today?'Se cancelará la entrada en vigor. La versión vigente conservará su plazo hasta el siguiente reemplazo.':'Los lectores dejarán de tener acceso a esta versión de inmediato.'}} Se conservará el historial.</p>
                         <input type="hidden" name="action" value="obsolete">
                     </PostForm>
                 </details>

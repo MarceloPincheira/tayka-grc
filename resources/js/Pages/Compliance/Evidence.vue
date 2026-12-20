@@ -8,6 +8,7 @@ import TStatus from '../../Design/TStatus.vue'
 import TProgress from '../../Design/TProgress.vue'
 import RequestDetail from './RequestDetail.vue'
 import Documents from './Documents.vue'
+import Schedules from './Schedules.vue'
 import WorkDialog from './WorkDialog.vue'
 import PostForm from './PostForm.vue'
 import TextInput from './TextInput.vue'
@@ -19,9 +20,10 @@ const query=new URL(usePage().url,'https://tayka.local').searchParams
 const tabs=computed(()=>[
     ['solicitudes','Solicitudes'],['lecturas','Mis lecturas'],
     ...(props.manage||props.versions.length?[['documentos','Documentos']]:[]),
-    ...(props.officer?[['reglas','Reglas de revisión']]:[]),
+    ...(props.officer?[['programaciones','Programaciones'],['reglas','Reglas de revisión']]:[]),
 ])
-const tab=ref(tabs.value.find(([id])=>id===query.get('view'))?.[0]??(!props.items.length && props.readings.length && !props.manage?'lecturas':'solicitudes'))
+const tab=ref(query.has('decision_id')||query.has('request_id')?'solicitudes':
+    tabs.value.find(([id])=>id===query.get('view'))?.[0]??(!props.items.length && props.readings.length && !props.manage?'lecturas':'solicitudes'))
 const search=ref('')
 const status=ref('')
 const selectedDecision=Number(query.get('decision_id'))
@@ -67,7 +69,7 @@ const pending=computed(()=>props.readings.filter(item=>item.due_on&&!item.read_o
                     <li v-for="row in batch" :key="row.id" class="flex flex-wrap items-center gap-3 py-3">
                         <div class="min-w-40 grow"><strong>{{row.code}} · {{row.company}}</strong><p class="text-muted">{{row.service}} · Plazo {{row.due_on}}</p></div>
                         <TStatus :tone="row.late?'danger':row.status==='approved'?'success':row.status==='review'?'info':'warning'">{{stateNames[row.status]}}{{row.late?' · Atrasada':''}}</TStatus>
-                        <TButton variant="secondary" size="sm" :aria-label="'Ver solicitud '+row.code+' de '+row.company" @click="selected=row.id">Ver detalle</TButton>
+                        <TButton variant="secondary" size="sm" :aria-label="'Ver detalle de solicitud '+row.code+' de '+row.company+' · '+row.service+' · '+row.period_from" @click="selected=row.id">Ver detalle</TButton>
                     </li>
                 </ul>
             </article>
@@ -103,6 +105,7 @@ const pending=computed(()=>props.readings.filter(item=>item.due_on&&!item.read_o
             </article>
         </section>
         <Documents v-else-if="tab==='documentos'" :data="props"/>
+        <Schedules v-else-if="tab==='programaciones' && officer" :schedules :users :decisions/>
         <section v-else-if="tab==='reglas' && officer" class="ds-panel grid gap-5">
             <h2>Segregación y prórrogas</h2>
             <p class="text-muted">Por defecto otra persona decide sobre las evidencias y prórrogas, también durante una suplencia.</p>
