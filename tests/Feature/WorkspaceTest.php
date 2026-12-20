@@ -163,6 +163,20 @@ it('muestra el vencimiento externo aunque haya cambiado el plazo interno y limit
     $this->actingAs($reader)->get('/')->assertInertia(fn (Page $p) => $p->has('records.actions', 1)->has('commitments', 0));
 });
 
+it('distingue resultados homónimos por empresa sin revelar las demás sociedades al lector', function () {
+    $other = DB::table('companies')->insertGetId(['name' => 'Filial de pruebas', 'country' => 'PE']);
+    foreach ([$other, $this->company] as $id) {
+        DB::table('assets')->insert(['company_id' => $id, 'name' => 'Directorio interno', 'owner_position_id' => $this->position]);
+    }
+    $this->get('/buscar?q=Directorio')->assertInertia(fn (Page $p) => $p
+        ->has('results', 2)->where('results.0.company', 'Filial de pruebas')->where('results.1.company', 'Chile'));
+
+    $reader = User::factory()->create();
+    grantWorkspace($reader, $this->company, 'inventory');
+    $this->actingAs($reader)->get('/buscar?q=Directorio')->assertInertia(fn (Page $p) => $p
+        ->has('results', 1)->where('results.0.company', 'Chile'))->assertDontSee('Filial de pruebas');
+});
+
 it('separa tipos de inventario con números iguales y prioriza coincidencias entre módulos', function () {
     $company = $this->company;
     $reader = User::factory()->create();

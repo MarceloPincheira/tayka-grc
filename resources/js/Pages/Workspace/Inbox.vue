@@ -1,29 +1,42 @@
 <script setup lang="ts">
-import { Link, router } from '@inertiajs/vue3'
-import { Bell, CheckCheck, ArrowUpRight } from 'lucide-vue-next'
+import { Link, router, usePage } from '@inertiajs/vue3'
+import { Inbox as InboxIcon, CheckCheck, ArrowUpRight } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import PageTitle from './PageTitle.vue'
 import Pager from './Pager.vue'
 import { dateTime, type Notice, type Pagination } from './types'
+const page = usePage()
 defineProps<{ messages: Pagination<Notice>; unread: boolean }>()
 </script>
 <template>
-    <PageTitle title="Bandeja" description="Solicitudes, decisiones y recordatorios de tus actividades.">
-        <Link class="rounded-lg border border-line bg-white px-4 py-2 font-semibold text-brand" :href="unread?'/bandeja':'/bandeja?unread=1'">{{ unread?'Ver todos':'Solo sin leer' }}</Link>
-    </PageTitle>
+    <PageTitle title="Bandeja" description="Abre un aviso para marcarlo como leído y consultar su origen."/>
     <section class="ds-panel">
-        <p v-if="!messages.data.length" class="py-8 text-center text-muted">No tienes avisos {{ unread?'sin leer':'' }}.</p>
+        <nav aria-label="Filtrar avisos" class="flex gap-5 border-b border-line">
+            <Link href="/bandeja" :aria-current="!unread?'page':undefined"
+                class="border-b-2 border-transparent px-1 pb-3 font-semibold text-muted hover:text-ink aria-[current=page]:border-brand aria-[current=page]:text-brand">Todos</Link>
+            <Link href="/bandeja?unread=1" :aria-current="unread?'page':undefined"
+                class="flex items-center gap-2 border-b-2 border-transparent px-1 pb-3 font-semibold text-muted hover:text-ink aria-[current=page]:border-brand aria-[current=page]:text-brand">
+                Sin leer <span class="rounded-full bg-teal-50 px-2 text-xs leading-5 text-brand">{{ (page.props.auth as {unread:number}).unread }}</span>
+            </Link>
+        </nav>
+        <div v-if="!messages.data.length" class="grid justify-items-center gap-2 py-8 text-center">
+            <InboxIcon class="text-muted" aria-hidden="true"/>
+            <h2 class="ds-title">{{ unread?'No tienes avisos sin leer':'No hay avisos en esta página' }}</h2>
+            <Link v-if="unread" href="/bandeja" class="font-semibold text-brand">Ver todos los avisos</Link>
+        </div>
         <ul class="divide-y divide-line">
-            <li v-for="m in messages.data" :key="m.id" class="flex flex-wrap items-center gap-4 py-4">
-                <Bell :size="18" :class="m.read_at?'text-muted':'text-brand'" aria-hidden="true"/>
-                <div class="min-w-40 flex-1 wrap-anywhere" :class="m.read_at?'text-muted':'font-semibold'">
+            <li v-for="m in messages.data" :key="m.id" class="flex flex-wrap items-center gap-3 px-2 py-3 hover:bg-soft">
+                <span class="size-2 shrink-0 rounded-full" :class="!m.read_at && 'bg-brand'" aria-hidden="true"/>
+                <div class="min-w-40 flex-1 wrap-anywhere md:grid md:grid-cols-[minmax(0,1fr)_11rem] md:items-center md:gap-5" :class="m.read_at?'text-muted':'font-semibold'">
                     <Link as="button" method="post" :href="'/bandeja/'+m.id+'/abrir'" :preserve-state="false"
                         class="w-full text-left hover:text-brand hover:underline">
                         {{ m.message }} <ArrowUpRight v-if="m.url" :size="14" class="inline" aria-hidden="true" />
                     </Link>
-                    <p class="mt-1 text-xs font-normal text-muted">{{ dateTime(m.created_at) }} · {{ m.read_at ? 'Leído' : 'Sin leer' }}</p>
+                    <p class="mt-1 text-xs font-normal text-muted md:mt-0">{{ dateTime(m.created_at) }}
+                        <span class="block" :class="!m.read_at && 'font-semibold text-brand'">{{ m.read_at ? 'Leído' : 'Sin leer' }}</span>
+                    </p>
                 </div>
-                <TButton v-if="!m.read_at" variant="secondary" size="sm" @click="router.post('/bandeja/'+m.id, {}, {preserveScroll:true})"><template #icon><CheckCheck/></template>Marcar leído</TButton>
+                <div class="ml-5 empty:max-md:hidden md:ml-0 md:w-36 md:text-right"><TButton v-if="!m.read_at" variant="secondary" size="sm" @click="router.post('/bandeja/'+m.id, {}, {preserveScroll:true})"><template #icon><CheckCheck/></template>Marcar leído</TButton></div>
             </li>
         </ul>
         <Pager :page="messages"/>

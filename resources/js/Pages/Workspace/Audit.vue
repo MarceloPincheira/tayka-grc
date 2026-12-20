@@ -1,34 +1,66 @@
 <script setup lang="ts">
 import { useForm, Link } from '@inertiajs/vue3'
+import { ChevronRight, Filter } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
 import TStatus from '../../Design/TStatus.vue'
 import PageTitle from './PageTitle.vue'
 import Pager from './Pager.vue'
 import { dateTime, type Pagination } from './types'
-type Entry = { id: number; actor: string; user_id: number; event:string; object_type:string; object_id:string; result:string; created_at:string; changes:string }
-const props=defineProps<{ rows:Pagination<Entry>; filters:Record<string,string> }>()
-const form=useForm({event:props.filters.event??'',actor:props.filters.actor??'',object:props.filters.object??''})
+
+type Entry = { id: number; actor: string; user_id: number; event: string; object_type: string; object_id: string; result: string; created_at: string; changes: string }
+const props = defineProps<{ rows: Pagination<Entry>; filters: Record<string,string> }>()
+const form = useForm({event: props.filters.event ?? '', actor: props.filters.actor ?? '', object: props.filters.object ?? ''})
+const columns = 'md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_7rem]'
+
+function filterBy(field: 'event' | 'actor' | 'object', value: string | number) {
+    form[field] = String(value)
+    form.get('/bitacora')
+}
+function detail(changes: string) {
+    try {
+        const parsed = JSON.parse(changes)
+        return parsed && Object.keys(parsed).length ? JSON.stringify(parsed, null, 2) : 'Sin datos adicionales.'
+    } catch {
+        return changes
+    }
+}
 </script>
 <template>
-    <PageTitle title="Bitácora" description="Historial de operaciones y consultas sensibles." />
+    <PageTitle title="Bitácora" description="Abre una operación para consultar sus datos o buscar eventos relacionados." />
     <section class="ds-panel">
-        <form @submit.prevent="form.get('/bitacora')" class="mb-6 grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            <TField label="Evento" v-model="form.event" />
-            <TField label="ID de usuario" v-model="form.actor" inputmode="numeric" />
-            <TField label="ID del objeto" v-model="form.object"/>
-            <TButton type="submit">Filtrar</TButton><Link href="/bitacora" class="py-3 text-center font-semibold text-brand">Limpiar filtros</Link>
+        <form @submit.prevent="form.get('/bitacora')" class="mb-5 grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[1.5fr_1fr_1fr_auto]">
+            <TField label="Evento" v-model="form.event" placeholder="Ej. inventory.view" maxlength="80" type="search" />
+            <TField label="ID de usuario" v-model="form.actor" inputmode="numeric" pattern="[0-9]+" />
+            <TField label="ID del objeto" v-model="form.object" maxlength="100"/>
+            <div class="flex flex-wrap items-center gap-3">
+                <TButton type="submit" :loading="form.processing"><template #icon><Filter/></template>Filtrar</TButton>
+                <Link href="/bitacora" class="px-2 py-3 font-semibold text-brand">Limpiar filtros</Link>
+            </div>
         </form>
-        <p v-if="!rows.data.length" class="py-6 text-muted">Sin registros para los filtros elegidos.</p>
-        <details v-for="row in rows.data" :key="row.id" class="border-t border-line">
-            <summary class="grid items-center gap-2 py-4 hover:bg-soft sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1.2fr_1fr_auto]">
-                <time class="text-xs text-muted">{{ dateTime(row.created_at) }}</time>
-                <span class="truncate">{{ row.actor ?? 'Sistema' }} {{ row.user_id ? '· '+row.user_id:'' }}</span>
-                <strong class="wrap-anywhere">{{ row.event }}</strong>
-                <span class="wrap-anywhere text-muted">{{ row.object_type }} · {{ row.object_id }}</span>
+        <p v-if="!rows.data.length" class="py-6 text-center text-muted">Sin registros para los filtros elegidos.</p>
+        <div v-else aria-hidden="true" :class="columns" class="ds-label hidden gap-3 rounded-t-lg bg-soft px-3 py-3 md:grid">
+            <span>Fecha y hora</span><span>Autor</span><span>Evento</span><span>Objeto</span><span>Resultado</span>
+        </div>
+        <details v-for="row in rows.data" :key="row.id" class="group border-t border-line">
+            <summary :class="columns" class="grid items-center gap-3 px-3 py-3 wrap-anywhere hover:bg-soft group-open:bg-soft sm:grid-cols-2">
+                <time class="flex items-center gap-1.5 text-xs text-muted">
+                    <ChevronRight aria-hidden="true" :size="16" class="shrink-0 text-brand group-open:rotate-90"/>{{ dateTime(row.created_at) }}
+                </time>
+                <span>{{ row.actor ?? 'Sistema' }} <span v-if="row.user_id" class="text-xs text-muted">#{{ row.user_id }}</span></span>
+                <strong>{{ row.event }}</strong>
+                <span class="text-muted">{{ row.object_type }} · {{ row.object_id }}</span>
                 <TStatus class="justify-self-start" :tone="row.result==='ok'?'success':'warning'">{{ row.result==='ok'?'Registrado':'Revisar' }}</TStatus>
             </summary>
-            <pre class="mb-3 overflow-auto rounded-lg bg-soft p-4 text-xs whitespace-pre-wrap wrap-anywhere">{{ JSON.stringify(JSON.parse(row.changes),null,2) }}</pre>
+            <div class="mb-3 rounded-b-lg bg-soft px-4 pb-4">
+                <div class="mb-2 flex flex-wrap items-center gap-2">
+                    <h2 class="mr-auto font-semibold">Detalle de la operación #{{ row.id }}</h2>
+                    <TButton v-if="row.user_id" size="sm" variant="ghost" @click="filterBy('actor',row.user_id)">Filtrar por autor</TButton>
+                    <TButton size="sm" variant="ghost" @click="filterBy('event',row.event)">Filtrar por evento</TButton>
+                    <TButton size="sm" variant="ghost" @click="filterBy('object',row.object_id)">Filtrar por ID del objeto</TButton>
+                </div>
+                <pre class="overflow-auto rounded-lg border border-line bg-white p-3 text-xs whitespace-pre-wrap wrap-anywhere">{{ detail(row.changes) }}</pre>
+            </div>
         </details>
         <Pager :page="rows"/>
     </section>

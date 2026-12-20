@@ -1,11 +1,26 @@
 <script setup lang="ts">
-import {ref,computed,onBeforeUnmount,nextTick} from 'vue'
+import {ref,computed,onBeforeUnmount,nextTick,watch} from 'vue'
 import {Link,usePage,router} from '@inertiajs/vue3'
 import {PanelLeft,LayoutDashboard,Network,FileCheck2,ChartNoAxesCombined,ClipboardCheck,ShieldAlert,Landmark,Archive,UsersRound,ContactRound,MessageSquareText,Search,Bell,LogOut,BookOpenCheck,FileSpreadsheet,KeyRound,ScrollText,Settings,X} from 'lucide-vue-next'
 import NotificationBell from './Pages/Workspace/NotificationBell.vue'
 const page=usePage()
 const auth=computed(()=>page.props.auth as {roles:string[],name:string,photo:string|null,unread:number,nav:string[]}|null)
-const query=ref('')
+const currentPath = computed(() => page.url.split(/[?#]/)[0])
+const query = ref('')
+watch(() => page.url, url => {
+    query.value = currentPath.value === '/buscar' ? new URL(url, window.location.origin).searchParams.get('q') ?? '' : ''
+}, { immediate: true })
+function revealCurrent() {
+    const nav = drawer.value?.querySelector('nav')
+    const selected = nav?.querySelector('[aria-current="page"]')
+    if (!nav || !selected) return
+    const box = nav.getBoundingClientRect()
+    const item = selected.getBoundingClientRect()
+    if (item.top < box.top || item.bottom > box.bottom) {
+        nav.scrollTop += item.top - box.top - (box.height - item.height) / 2
+    }
+}
+
 const desktop = window.matchMedia('(min-width: 64rem)')
 const wide = ref(desktop.matches)
 const open = ref(false)
@@ -18,6 +33,7 @@ function showMenu() {
         drawer.value.showModal()
         open.value = true
         closeButton.value?.focus()
+        revealCurrent()
     }
 }
 function closeMenu() {
@@ -34,6 +50,9 @@ function enterPage() {
     closeMenu()
     void nextTick(() => content.value?.focus({preventScroll: true}))
 }
+watch([currentPath, wide, drawer], () => {
+    if (wide.value) revealCurrent()
+}, { flush: 'post' })
 desktop.addEventListener('change', resizeMenu)
 onBeforeUnmount(() => desktop.removeEventListener('change', resizeMenu))
 const links=[
@@ -51,14 +70,14 @@ const menu=computed(()=>links.filter(([,path])=>auth.value?.nav.includes(path)))
 <aside class="flex h-full flex-col text-[#c1d5db] [&_:focus-visible]:outline-mint">
 <div class="flex items-center justify-between pr-2">
 <button v-if="!wide" ref="closeButton" type="button" class="order-last grid size-10 shrink-0 place-items-center rounded-lg hover:bg-white/10" aria-label="Cerrar menú" @click="closeMenu"><X :size="20"/></button>
-<Link href="/" @success="enterPage" class="flex items-center gap-2 text-white font-display tracking-tight font-bold text-[21px] py-6 pl-5"><img src="/tayka.svg" class="size-8" alt=""> Tayka <span class="font-light text-teal-100">GRC</span></Link>
+<Link href="/" @success="enterPage" class="flex items-center gap-2 text-white font-display tracking-tight font-bold text-[21px] py-4 pl-5 [@media(min-width:64rem)_and_(max-height:819px)]:py-2.5"><img src="/tayka.svg" class="size-8" alt=""> Tayka <span class="font-light text-teal-100">GRC</span></Link>
 </div>
-<nav aria-label="Secciones" class="overflow-y-auto grow px-3 pb-6"><template v-for="[label,path,icon] in menu" :key="path">
-<div v-if="['/inventario','/organizacion'].includes(path)" class="px-3 text-[10px] font-semibold tracking-widest uppercase text-teal-100/80 mt-5 mb-2">{{path==='/inventario'?'Gestión':'Administración'}}</div>
-<Link :href="path" @success="enterPage" :aria-current="page.url.split('?')[0]===path ? 'page' : undefined" class="flex gap-3 items-center px-3 py-2.5 rounded-lg my-0.5 hover:bg-white/10 font-medium" :class="{'bg-teal-700/70 text-white':page.url.split('?')[0]===path}"><component :is="icon" :size="17"/> {{label}}<span class="ml-auto text-xs text-teal-100" v-if="path==='/bandeja' && auth.unread">{{auth.unread}}</span></Link>
+<nav aria-label="Secciones" class="overflow-y-auto overscroll-contain grow px-3 pb-1"><template v-for="[label,path,icon] in menu" :key="path">
+<div v-if="['/inventario','/organizacion'].includes(path)" class="px-3 text-[10px] font-semibold tracking-widest uppercase text-teal-100/80 mt-3 mb-1 [@media(min-width:64rem)_and_(max-height:819px)]:mt-1">{{path==='/inventario'?'Gestión':'Administración'}}</div>
+<Link :href="path" @success="enterPage" :aria-current="currentPath===path ? 'page' : undefined" class="flex gap-3 items-center px-3 py-2.5 lg:py-2 [@media(min-width:64rem)_and_(max-height:819px)]:py-1.5 rounded-lg my-0.5 hover:bg-white/10 font-medium" :class="{'bg-teal-700/70 text-white':currentPath===path}"><component :is="icon" :size="17"/> {{label}}<span class="ml-auto text-xs text-teal-100" v-if="path==='/bandeja' && auth.unread">{{auth.unread}}</span></Link>
 </template></nav>
-<div class="flex items-center gap-1 border-t border-white/10 p-3">
-    <Link href="/perfil" title="Mi perfil" :aria-current="page.url === '/perfil' ? 'page' : undefined"
+<div class="flex items-center gap-1 border-t border-white/10 p-3 [@media(min-width:64rem)_and_(max-height:819px)]:py-1">
+    <Link href="/perfil" title="Mi perfil" :aria-current="currentPath === '/perfil' ? 'page' : undefined"
         class="flex min-w-0 grow items-center gap-2.5 rounded-lg p-2 hover:bg-white/10 aria-[current=page]:bg-teal-700/70" @success="enterPage">
         <span class="sr-only">Mi perfil</span>
         <img v-if="auth.photo" :src="auth.photo" alt="" class="size-9 shrink-0 rounded-full object-cover">
@@ -74,7 +93,12 @@ const menu=computed(()=>links.filter(([,path])=>auth.value?.nav.includes(path)))
 </aside>
 </component>
 <header class="h-17 bg-white border-b border-slate-200 flex items-center px-5 lg:px-9 gap-4"><button v-if="!wide" @click="showMenu" aria-label="Abrir menú" aria-controls="menu-principal" :aria-expanded="open" aria-haspopup="dialog" class="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-soft"><PanelLeft :size="19"/></button>
-<form role="search" class="flex min-w-0 items-center flex-1 gap-2" @submit.prevent="query.trim().length>=2 && router.get('/buscar',{q:query})"><Search class="text-slate-400" :size="18"/><input v-model="query" type="search" aria-label="Buscar en Tayka" placeholder="Buscar en Tayka…" minlength="2" maxlength="100" required class="min-w-0 w-full px-1 max-w-md"/></form>
+<form role="search" class="mr-auto flex min-w-0 max-w-lg flex-1 items-center gap-1 rounded-lg border border-transparent bg-soft px-1 focus-within:border-brand focus-within:bg-white focus-within:ring-2 focus-within:ring-brand/20"
+    @submit.prevent="query.trim().length>=2 && router.get('/buscar',{q:query.trim()})">
+    <input v-model="query" type="search" aria-label="Buscar en Tayka" placeholder="Buscar en Tayka…" minlength="2" maxlength="100" required
+        class="h-10 min-w-0 flex-1 px-2 text-base placeholder:text-muted focus:outline-none sm:text-sm"/>
+    <button type="submit" class="grid size-9 shrink-0 place-items-center rounded-md text-brand hover:bg-teal-50" aria-label="Buscar" title="Buscar"><Search :size="18" aria-hidden="true"/></button>
+</form>
 <NotificationBell :unread="auth.unread" /></header>
 <main id="contenido" ref="content" tabindex="-1" class="min-w-0 focus:outline-none [&_h1]:wrap-anywhere [&_h2]:wrap-anywhere [&_p]:wrap-anywhere p-4 md:p-8 max-w-[1640px] mx-auto">
 <div role="alert" v-if="Object.keys(page.props.errors??{}).length" class="mb-5 rounded-lg bg-red-50 text-red-800 p-4">{{Object.values(page.props.errors).join(' · ')}}</div>

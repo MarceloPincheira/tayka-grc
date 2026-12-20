@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { Link, usePage, useForm } from '@inertiajs/vue3'
-import { ArrowUpRight, Inbox, ClipboardCheck, ShieldAlert, ListChecks, CircleAlert, Filter, Network } from 'lucide-vue-next'
+import { ArrowUpRight, Inbox, ClipboardCheck, ShieldAlert, ListChecks, CircleAlert, Filter, Network, Target, ChevronRight, ChevronDown } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TProgress from '../../Design/TProgress.vue'
@@ -40,13 +40,14 @@ const summaries=computed(()=>[
     {key:'controls',name:'Controles',value:props.controls?.length,icon:ClipboardCheck,note:(props.controls?.filter(i=>!i.verified && i.coverage!==null).length??0)+' por verificar'},
     {key:'risks',name:'Riesgos',value:props.risks?.length,icon:ShieldAlert,note:props.filter.critical?(props.risks?.filter(r=>r.critical).length??0)+' críticos':'Por exposición residual'},
     {key:'incidents',name:'Incidentes',value:props.records?.incidents.length,icon:CircleAlert,note:(props.records?.findings.length??0)+' hallazgos'},
-    {key:'actions',name:'Acciones',value:props.records?.actions.length,icon:ListChecks,note:(props.commitments?.filter(c=>c.overdue).length??0)+' compromisos vencidos'}
+    {key:'actions',name:'Acciones',value:props.records?.actions.length,icon:ListChecks,note:(props.commitments?.filter(c=>c.overdue).length??0)+' compromisos vencidos'},
+    {key:'indicators',name:'Indicadores',value:props.indicators?.length,icon:Target,note:'KPI, KRI y OKR'}
 ])
 const labels:Record<string,string>={incidents:'Incidentes',findings:'Hallazgos',actions:'Acciones'}
 const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias',actions:'/acciones'}
 </script>
 <template>
-    <PageTitle :title="records?'Panel ejecutivo':'Resumen'" :description="records?'Consulta el avance y los registros que respaldan cada indicador.':'Te damos la bienvenida, '+auth.name+'.'">
+    <PageTitle :title="records?'Panel ejecutivo':'Resumen'" :description="records?'Elige una tarjeta para consultar su detalle.':'Te damos la bienvenida, '+auth.name+'.'">
         <Link href="/bandeja" class="flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 font-semibold text-white"><Inbox :size="17"/>Ver bandeja</Link>
     </PageTitle>
     <section v-if="!records" class="grid gap-5">
@@ -64,28 +65,29 @@ const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias'
         </div>
     </section>
     <div v-else class="grid min-w-0 gap-5">
-        <button type="button" class="ds-panel flex items-center gap-3 text-left font-semibold text-brand md:hidden"
+        <button type="button" class="flex w-full items-center gap-3 rounded-xl border border-line bg-white px-4 py-3 text-left font-semibold text-brand hover:border-brand"
             aria-controls="filtros-panel" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">
             <Filter :size="17" class="shrink-0"/>
             <span>{{ filtersOpen ? 'Ocultar filtros' : 'Filtros del panel' }}
-                <span class="block text-xs font-normal text-muted wrap-anywhere">{{ filterSummary || 'Todas las empresas y alcances' }}</span>
+                <span class="block text-xs font-normal text-muted wrap-anywhere sm:ml-3 sm:inline sm:text-sm">{{ filterSummary || 'Todas las empresas y alcances' }}</span>
             </span>
+            <ChevronDown :size="17" class="ml-auto shrink-0" :class="{'rotate-180':filtersOpen}" aria-hidden="true"/>
         </button>
-        <form id="filtros-panel" @submit.prevent="form.get('/', {onSuccess: () => filtersOpen = false})"
-            class="ds-panel grid-cols-1 items-end gap-3 md:grid md:grid-cols-3 2xl:grid-cols-4" :class="filtersOpen || form.hasErrors ? 'grid' : 'hidden'">
+        <form id="filtros-panel" @submit.prevent="form.get('/', {preserveState:true, onSuccess: () => filtersOpen = false, onError: () => filtersOpen = true})"
+            class="ds-panel grid-cols-1 items-end gap-3 md:grid-cols-3 2xl:grid-cols-4" :class="filtersOpen ? 'grid' : 'hidden'">
             <label class="ds-label grid min-w-0 gap-2">País<select class="ds-input" v-model="form.country" @change="form.company='';form.scope=''"><option value="">Todos</option><option v-for="c in new Set(companies.map(c=>c.country))" :key="c">{{ c }}</option></select></label>
             <label class="ds-label grid min-w-0 grow gap-2">Empresa<select class="ds-input min-w-0" v-model="form.company" @change="form.scope=''"><option value="">Grupo</option><option v-for="c in allowedCompanies" :key="c.id" :value="c.id">{{ c.name }}</option></select></label>
             <label class="ds-label grid min-w-0 grow gap-2">Alcance<select class="ds-input min-w-0" v-model="form.scope"><option value="">Todos</option><option v-for="[id,scope] in scopeOptions" :key="id" :value="id">{{ scope.name }}</option></select></label>
             <label class="ds-label grid min-w-0 gap-2">Desde<input type="date" v-model="form.from" class="ds-input"/></label>
-            <label class="ds-label grid min-w-0 gap-2">Hasta<input type="date" v-model="form.until" class="ds-input"/></label>
+            <label class="ds-label grid min-w-0 gap-2">Hasta<input type="date" :min="form.from" v-model="form.until" class="ds-input"/></label>
             <label class="ds-label grid min-w-0 gap-2">Umbral crítico residual (%)<input type="number" v-model="form.critical" min="1" max="100" placeholder="Sin definir" class="ds-input"/></label>
             <div class="flex gap-3 items-center md:col-span-3 2xl:col-span-2 2xl:justify-end"><TButton type="submit" :loading="form.processing"><template #icon><Filter/></template>Aplicar</TButton><Link href="/" class="px-2 py-2.5 font-medium text-brand">Limpiar</Link></div>
         </form>
-        <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
-            <button v-for="card in summaries" :key="card.key" class="ds-panel min-w-0 text-left hover:border-brand aria-pressed:border-brand aria-pressed:ring-1 aria-pressed:ring-brand"
+        <div class="grid grid-cols-2 gap-3 md:grid-cols-5">
+            <button v-for="card in summaries" :key="card.key" class="min-w-0 rounded-panel border border-line bg-white p-4 text-left hover:border-brand aria-pressed:border-brand aria-pressed:ring-1 aria-pressed:ring-brand max-md:last:col-span-2 max-md:last:grid max-md:last:grid-cols-[1fr_auto] max-md:last:items-center max-md:last:gap-x-4"
                 :aria-pressed="active===card.key" @click="active=card.key">
                 <span class="flex items-center justify-between gap-1 text-[13px] font-medium text-muted">{{ card.name }} <component :is="card.icon" :size="18" class="text-brand"/></span>
-                <span class="my-2 block font-display text-3xl font-extrabold tabular-nums">{{ card.value }}</span>
+                <span class="my-1.5 block font-display text-3xl font-extrabold tabular-nums" :class="{'max-md:row-span-2 max-md:my-0':card.key==='indicators'}">{{ card.value }}</span>
                 <span class="text-xs text-muted">{{ card.note }}</span>
             </button>
         </div>
@@ -93,9 +95,9 @@ const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias'
             <h2 class="ds-title">Cobertura del grupo</h2>
             <p class="ds-description mb-4">Los filtros delimitan el detalle. El porcentaje considera todas las filiales aplicables.</p>
             <p v-if="!controls?.length" class="text-muted">No hay controles en el alcance seleccionado.</p>
-            <details v-for="control in controls" :key="control.id" class="border-t border-line">
-                <summary class="grid items-center gap-4 py-4 md:grid-cols-[2fr_1fr_140px]">
-                    <span class="font-semibold">{{ control.code }} · {{ control.name }}</span>
+            <details v-for="control in controls" :key="control.id" class="group border-t border-line">
+                <summary class="grid items-center gap-3 py-4 hover:bg-soft md:grid-cols-[2fr_1fr_140px]">
+                    <span class="flex items-center gap-2 font-semibold wrap-anywhere"><ChevronRight :size="16" class="shrink-0 text-brand group-open:rotate-90" aria-hidden="true"/>{{ control.code }} · {{ control.name }}</span>
                     <TProgress v-if="control.coverage!==null" :value="control.coverage" :label="'Implementación de '+control.name"/>
                     <span v-else class="text-muted">Sin alcance aplicable</span>
                     <TStatus class="justify-self-start" :tone="control.coverage===null?'neutral':control.verified?'success':'warning'">{{ control.coverage===null?'No aplica':control.verified?'Verificado':'Pendiente' }}</TStatus>
@@ -121,6 +123,7 @@ const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias'
                 <strong>{{ r.score===null?'Sin evaluar':r.score+' / '+r.scale**2 }}</strong>
             </Link>
         </section>
+        <Indicators v-else-if="active==='indicators'" :companies="companies" :editable="editable??[]" :indicators="indicators??[]"/>
         <template v-else>
             <section v-for="key in active==='incidents'?['incidents','findings']:['actions']" :key="key" class="ds-panel">
                 <h2 class="ds-title">{{ labels[key] }}</h2>
@@ -139,6 +142,5 @@ const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias'
                 </Link>
             </section>
         </template>
-        <Indicators :companies="companies" :editable="editable??[]" :indicators="indicators??[]"/>
     </div>
 </template>

@@ -49,10 +49,15 @@ final class SearchController
                     'control' => '/controles?control_id='.$id.'&company_id='.$item->company_id,
                     default => '/'.$page.'?id='.$id,
                 };
-                $results[] = ['label' => $label, 'name' => $item->title, 'url' => $url, 'rank' => $item->rank];
+                $results[] = ['label' => $label, 'name' => $item->title, 'url' => $url, 'company_id' => $item->company_id, 'rank' => $item->rank];
             }
         }
         $results = collect($results)->sortByDesc('rank')->take(100)->values();
+        $companies = DB::table('companies')->whereIn('id', $results->pluck('company_id')->unique())->pluck('name', 'id');
+        $results = $results->map(fn ($row) => [
+            'label' => $row['label'], 'name' => $row['name'], 'url' => $row['url'],
+            'company' => $companies->get($row['company_id']), 'rank' => $row['rank'],
+        ]);
         Audit::record('search.read', 'search', 'query', ['length' => mb_strlen($q), 'matches' => $results->count()]);
 
         return Inertia::render('Workspace/Search', compact('q', 'results'));

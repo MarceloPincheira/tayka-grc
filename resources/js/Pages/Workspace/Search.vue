@@ -1,15 +1,50 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import { Link } from '@inertiajs/vue3'
-import { ArrowUpRight } from 'lucide-vue-next'
+import { ArrowUpRight, SearchX } from 'lucide-vue-next'
+import TButton from '../../Design/TButton.vue'
 import PageTitle from './PageTitle.vue'
-defineProps<{ q:string; results:{url:string;name:string;label:string}[] }>()
+
+const props = defineProps<{ q: string; results: {url: string; name: string; label: string; company: string | null}[] }>()
+const type = ref('')
+const company = ref('')
+const types = computed(() => [...new Set(props.results.map(r => r.label))].sort())
+const companies = computed(() => [...new Set(props.results.flatMap(r => r.company ? [r.company] : []))].sort())
+const rows = computed(() => props.results.filter(row =>
+    (!type.value || row.label === type.value) && (!company.value || row.company === company.value)
+))
 </script>
+
 <template>
-<PageTitle title="Búsqueda" :description="'Resultados para «'+q+'»'" />
-<div class="ds-panel divide-y divide-line">
-    <p v-if="!results.length" class="py-6 text-muted">Sin coincidencias. Prueba con otro nombre.</p>
-    <Link class="flex items-center gap-4 py-4 hover:text-brand" v-for="(row,i) in results" :key="i" :href="row.url">
-        <span class="w-24 shrink-0 text-xs text-muted">{{ row.label }}</span><strong class="min-w-0 wrap-anywhere">{{ row.name }}</strong><ArrowUpRight class="ml-auto shrink-0" :size="18"/>
-    </Link>
-</div>
+    <PageTitle title="Búsqueda" :description="'Resultados para «' + q + '»'" />
+    <section class="ds-panel">
+        <div v-if="!results.length" class="grid justify-items-center gap-2 py-8 text-center">
+            <SearchX aria-hidden="true" class="text-muted" />
+            <h2 class="ds-title">Sin coincidencias</h2>
+            <p class="text-muted">Prueba con una parte del nombre en el buscador de arriba.</p>
+        </div>
+        <template v-else>
+            <div class="mb-4 flex flex-wrap items-center gap-3">
+                <div class="mr-auto" role="status">
+                    <h2 class="ds-title">{{ rows.length }} {{ rows.length === 1 ? 'resultado' : 'resultados' }}</h2>
+                    <p v-if="results.length === 100" class="text-xs text-muted">Se muestran las primeras 100 coincidencias. Afina la búsqueda para ver otras.</p>
+                </div>
+                <label v-if="types.length > 1" class="grid w-full min-w-0 gap-1 text-xs font-medium sm:w-44">Tipo de registro
+                    <select v-model="type" class="ds-input min-w-0 font-normal"><option value="">Todos</option><option v-for="name in types" :key="name">{{ name }}</option></select>
+                </label>
+                <label v-if="companies.length > 1" class="grid w-full min-w-0 gap-1 text-xs font-medium sm:w-56">Empresa
+                    <select v-model="company" class="ds-input min-w-0 font-normal"><option value="">Todas</option><option v-for="name in companies" :key="name">{{ name }}</option></select>
+                </label>
+                <TButton v-if="company || type" size="sm" variant="ghost" @click="company = type = ''">Limpiar filtros</TButton>
+            </div>
+            <p v-if="!rows.length" class="py-4 text-muted">Ningún resultado coincide con ambos filtros.</p>
+            <Link v-for="(row,i) in rows" :key="i" :href="row.url"
+                class="group grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 border-t border-line px-2 py-3 wrap-anywhere hover:bg-soft sm:grid-cols-[7rem_minmax(0,1fr)_minmax(8rem,28%)_auto]">
+                <span class="text-xs font-medium text-muted">{{ row.label }}</span>
+                <strong class="text-brand group-hover:underline">{{ row.name }}</strong>
+                <span class="text-muted">{{ row.company }}</span>
+                <ArrowUpRight class="max-sm:col-start-2 max-sm:row-span-3 max-sm:row-start-1 text-brand" :size="17" aria-hidden="true"/>
+            </Link>
+        </template>
+    </section>
 </template>
