@@ -11,7 +11,8 @@ import { modules, scoped, type Module, type Option, type Options } from './model
 
 const props = defineProps<{ resource: Module; companies: Option[]; options: Options; officer: boolean; query: URLSearchParams; entity: string; today: string }>()
 defineEmits<{ close: [saved: boolean] }>()
-const company = ref(props.companies.find(c => c.id === Number(props.query.get('company_id')))?.id
+const origin = props.options.origins?.[props.query.get('origin_type') ?? '']?.find(item => item.id === Number(props.query.get('origin_id')))
+const company = ref(props.companies.find(c => c.id === (origin?.company_id ?? Number(props.query.get('company_id'))))?.id
     ?? props.companies.find(c => c.name === props.entity)?.id ?? props.companies[0]?.id)
 const starts = ref('')
 const ends = ref('')

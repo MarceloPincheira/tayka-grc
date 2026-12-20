@@ -4,12 +4,13 @@ import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
 /** Un archivo por código de recuperación. El cambio de nombre lo reserva entre procesos. */
-function takeCredential(profile: 'officer' | 'reader'): { email: string, password: string, recovery: string } {
+function takeCredential(profile: 'officer' | 'reader' | 'member' | 'reviewer'): { email: string, password: string, recovery: string } {
     const root = join(process.cwd(), 'storage/framework/testing/browser-identities')
-    // Si un solo worker ejecuta toda la suite puede agotar sus ocho códigos.
+    // Los oficiales 14 y 15 se reservan para la revisión independiente y el titular de pruebas.
+    const pool = 14
     const worker = test.info().parallelIndex
-    for (let attempt = 0; attempt < (profile === 'reader' ? 8 : 16 * 8); attempt++) {
-        const slot = profile === 'reader' ? 'reader' : (worker + Math.floor(attempt / 8)) % 16
+    for (let attempt = 0; attempt < (profile === 'officer' ? pool * 8 : 8); attempt++) {
+        const slot = profile === 'officer' ? (worker + Math.floor(attempt / 8)) % pool : profile === 'reviewer' ? 14 : profile
         const index = attempt % 8
         const reserved = join(root, randomUUID())
         try {
@@ -25,12 +26,10 @@ function takeCredential(profile: 'officer' | 'reader'): { email: string, passwor
     throw new Error('No hay códigos disponibles para este worker. Reinicia test-web para generar nuevas cuentas de prueba.')
 }
 
-export const loginOfficer = (page: Page) => login(page, 'officer')
-export const loginReader = (page: Page) => login(page, 'reader')
-
-async function login(page: Page, profile: 'officer' | 'reader') {
-    await loginWithRecovery(page, takeCredential(profile))
-}
+export const loginOfficer = (page: Page) => loginWithRecovery(page, takeCredential('officer'))
+export const loginReviewer = (page: Page) => loginWithRecovery(page, takeCredential('reviewer'))
+export const loginReader = (page: Page) => loginWithRecovery(page, takeCredential('reader'))
+export const loginMember = (page: Page) => loginWithRecovery(page, takeCredential('member'))
 
 export async function loginWithRecovery(page: Page, credential: { email: string, password: string, recovery: string }) {
     await page.goto('/login')

@@ -88,6 +88,17 @@ foreach ($reader->recoveryCodes() as $index => $recovery) {
     File::put("$directory/reader-$index.json", json_encode(compact('email', 'password', 'recovery'), JSON_THROW_ON_ERROR));
 }
 
+// El oficial prepara el asunto y el acta. Otra cuenta vota, revisa y firma.
+$email = 'votante@tayka.invalid';
+$password = Str::random(32);
+$account = User::factory()->make(['name' => 'Votante de pruebas', 'email' => $email, 'password' => $password]);
+$member = User::where('email', $email)->first() ?? new User;
+$member->forceFill($account->getAttributes())->save();
+$member->syncRoles(['comite']);
+foreach ($member->recoveryCodes() as $index => $recovery) {
+    File::put("$directory/member-$index.json", json_encode(compact('email', 'password', 'recovery'), JSON_THROW_ON_ERROR));
+}
+
 DB::table('areas')->insertOrIgnore(['name' => 'Área de pruebas']);
 DB::table('functions')->insertOrIgnore(['name' => 'Función de pruebas']);
 $holder = User::where('email', 'oficial-15@tayka.invalid')->firstOrFail();

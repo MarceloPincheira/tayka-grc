@@ -39,7 +39,7 @@ const signature = (v: Minute, id: number) => v.signatures.find(s => s.user_id ==
                 <TaskForm v-if="committee.officer && !i && !v.official_at && v.signers.every(id => signature(v,id)?.signed_at)"
                     compact :action="'/comite/actas/' + v.id + '/oficializar'" submit="Oficializar y bloquear el acta" />
                 <p v-for="a in v.amendments" :key="a.id" class="whitespace-pre-wrap">Enmienda de {{ title(committee.users,a.user_id) }} · {{ date(a.created_at) }} · {{ a.correction }}</p>
-                <details v-if="committee.officer && v.official_at" name="editar-comite">
+                <details v-if="committee.officer && v.official_at" :key="v.amendments.length" name="editar-comite">
                     <summary class="font-semibold text-brand">Añadir enmienda</summary>
                     <TaskForm class="mt-3" :action="'/comite/actas/' + v.id + '/enmiendas'" submit="Registrar enmienda">
                         <label class="grid gap-1.5 font-medium sm:col-span-2">Corrección del acta oficial
@@ -52,10 +52,10 @@ const signature = (v: Minute, id: number) => v.signatures.find(s => s.user_id ==
         <template v-if="committee.officer && !current?.official_at">
             <p v-if="meeting.starts_at > committee.currentTime" class="text-muted">El acta se habilita al iniciar la sesión.</p>
             <p v-else-if="items.some(t => !t.resolved_at)" class="text-muted">Resuelve o posterga los asuntos pendientes antes de redactar el acta.</p>
-            <details v-else name="editar-comite">
+            <details v-else :key="current?.id" name="editar-comite">
                 <summary class="font-semibold text-brand">{{ current ? 'Preparar otra versión' : 'Redactar acta' }}</summary>
                 <p class="ds-description">Se incorporan los acuerdos, los votos y las resoluciones urgentes pendientes. Cada nueva versión requiere sus propias firmas.</p>
-                <TaskForm :key="current?.id" class="mt-4" :action="'/comite/sesiones/' + meeting.id + '/actas'" submit="Guardar versión para revisión">
+                <TaskForm class="mt-4" :action="'/comite/sesiones/' + meeting.id + '/actas'" submit="Guardar versión para revisión">
                     <Choices name="attendees" label="Asistentes" :options="committee.users" :selected="current?.attendees" />
                     <label class="grid gap-1.5 font-medium sm:col-span-2">Deliberaciones
                         <textarea class="ds-input h-auto py-2" rows="5" name="deliberations" required maxlength="10000" :value="current?.deliberations" />

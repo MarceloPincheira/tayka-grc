@@ -249,7 +249,24 @@ final class RiskQuery
                         ->filter(fn ($item) => $this->policy->origin($user, $kind, $item->id, $item->company_id) !== null)->values();
                 }
                 if ($resource === 'actions' && $user->hasRole('oficial')) {
-                    $options['origins']['topic'] = Topic::where('status', 'aprobado')->get(['id', 'title as name']);
+                    // Al vincular el acuerdo, Treatment también vincula su riesgo o hallazgo.
+                    // Solo se ofrecen las empresas de los orígenes ya autorizados.
+                    $companiesByOrigin = collect($options['origins'])->map(fn ($list) => $list->pluck('company_id', 'id'));
+                    $options['origins']['topic'] = DB::table('committee_topics as t')
+                        ->leftJoin('risk_decisions as d', 'd.topic_id', 't.id')
+                        ->where('t.status', 'aprobado')
+                        ->get(['t.id', 't.title as name', 't.origin_type', 't.origin_id', 'd.risk_id'])
+                        ->map(function ($topic) use ($companiesByOrigin) {
+                            $option = ['id' => $topic->id, 'name' => $topic->name];
+                            $exception = $topic->origin_type === 'exception';
+                            $type = $exception ? 'risk' : $topic->origin_type;
+                            if (! $companiesByOrigin->has($type)) {
+                                return $option;
+                            }
+                            $company = $companiesByOrigin[$type]->get($exception ? $topic->risk_id : $topic->origin_id);
+
+                            return $company ? $option + ['company_id' => $company] : null;
+                        })->filter()->values();
                 }
             }
         }

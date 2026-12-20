@@ -42,6 +42,11 @@ export const descriptions: Record<string, string> = {
     evidence_request: 'Solicitud de evidencia', evidence_event: 'Seguimiento de evidencia', document_version: 'Versión',
     evidence_requests: 'Solicitudes de evidencia', document_versions: 'Versiones',
 }
+export const followUpState = (status: string, kind: string) => {
+    if (kind === 'no_conformidad' && status === 'abierto') return 'Abierta'
+    if (kind === 'no_conformidad' && status === 'cerrado') return 'Cerrada'
+    return descriptions[status]
+}
 export type Module = keyof typeof modules
 export interface Options {
     users?: Option[]; assets?: Option[]; controls?: Option[]; services?: Option[]; versions?: Option[]

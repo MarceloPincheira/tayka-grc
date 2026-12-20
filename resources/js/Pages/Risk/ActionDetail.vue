@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, nextTick, ref } from 'vue'
 import { Link } from '@inertiajs/vue3'
 import TProgress from '../../Design/TProgress.vue'
 import TStatus from '../../Design/TStatus.vue'
@@ -8,7 +9,20 @@ import SourceFields from './SourceFields.vue'
 import Choices from './Choices.vue'
 import Files from './Files.vue'
 import { date, origins, scoped, sourceLink, type Entry, type Options } from './models'
-defineProps<{ entry: Entry; options: Options; today: string }>()
+const props = defineProps<{ entry: Entry; options: Options; today: string }>()
+const progress = ref(props.entry.progress)
+const selected = ref<number[]>([])
+const evidence = computed(() => scoped(props.options.versions, props.entry.company_id).map(item =>
+    props.entry.versions.includes(item.id) ? { ...item, name: item.name + ' · Ya vinculada' } : item))
+const missingEvidence = computed(() => progress.value === 100 && !evidence.value.some(v => selected.value.includes(v.id)))
+const progressForm = ref<HTMLDetailsElement>()
+async function saved() {
+    selected.value = []
+    if (props.entry.progress !== 100 || !progressForm.value) return
+    progressForm.value.open = false
+    await nextTick()
+    document.getElementById('accion-completada')?.focus()
+}
 </script>
 
 <template>
@@ -17,7 +31,7 @@ defineProps<{ entry: Entry; options: Options; today: string }>()
             <h2 class="ds-title">Plazo interno · {{ date(entry.due_on) }}</h2>
             <TProgress :value="entry.progress" label="Avance de la acción" class="w-52" />
         </div>
-        <TStatus v-if="entry.progress === 100" class="justify-self-start" tone="success">Completada</TStatus>
+        <TStatus id="accion-completada" tabindex="-1" v-if="entry.progress === 100" class="justify-self-start" tone="success">Completada</TStatus>
         <TStatus v-else-if="entry.due_on < today" class="justify-self-start" tone="danger">Plazo interno vencido</TStatus>
         <Files :versions="entry.versions" />
         <div v-if="entry.commitments.length" class="grid gap-2">
@@ -28,9 +42,10 @@ defineProps<{ entry: Entry; options: Options; today: string }>()
                 <TStatus v-else-if="c.due_on < entry.due_on" tone="warning">Anterior al plazo interno</TStatus>
             </div>
         </div>
-        <details id="avance" class="scroll-mt-4 target:rounded-lg target:bg-soft target:p-4" name="editar-registro" v-if="entry.manage">
+        <details ref="progressForm" id="avance" class="scroll-mt-4 target:rounded-lg target:bg-soft target:p-4" name="editar-registro" v-if="entry.manage">
             <summary class="font-semibold text-brand">Actualizar avance, responsable o plazo</summary>
-            <TaskForm class="mt-4" :action="'/acciones/' + entry.id + '/avance'" submit="Guardar avance" :disabled="!options.positions?.length">
+            <TaskForm class="mt-4" :action="'/acciones/' + entry.id + '/avance'" submit="Guardar avance"
+                :disabled="!options.positions?.length || missingEvidence" @saved="saved">
                 <input type="hidden" name="previous_owner_position_id" :value="entry.owner_position_id ?? ''" />
                 <PositionField label="Responsable (cargo)" :positions="options.positions ?? []" :staffed="options.staffed ?? {}"
                     :company-id="entry.company_id" :value="entry.owner_position_id" />
@@ -38,10 +53,15 @@ defineProps<{ entry: Entry; options: Options; today: string }>()
                     <input type="date" name="due_on" class="ds-input min-w-0" required :value="entry.due_on" />
                 </label>
                 <label class="grid gap-1.5 font-medium">Avance (%)
-                    <input type="number" name="progress" class="ds-input" required min="0" max="100" :value="entry.progress" />
+                    <input type="number" name="progress" class="ds-input" required min="0" max="100" v-model.number="progress" />
                 </label>
-                <p class="self-center text-muted">El cierre al 100 % requiere evidencia vigente. Reprogramar la acción conserva las fechas acordadas con terceros.</p>
-                <Choices name="versions" label="Añadir evidencias de avance o cierre" :options="scoped(options.versions, entry.company_id).filter(item => !entry.versions.includes(item.id))" />
+                <p class="self-center text-muted">Reprogramar la acción conserva las fechas acordadas con terceros. Las evidencias anteriores se mantienen vinculadas.</p>
+                <Choices v-model="selected" name="versions" label="Evidencias de avance o cierre" :options="evidence"
+                    empty="No hay evidencias vigentes disponibles para esta empresa." />
+                <p v-if="missingEvidence" role="status" class="rounded-lg bg-warning-soft p-3 text-warning sm:col-span-2">
+                    {{ evidence.length ? 'Para cerrar al 100 %, selecciona al menos una evidencia vigente. Puedes reutilizar una ya vinculada.'
+                        : 'Para cerrar al 100 %, necesitas una evidencia aprobada y vigente de esta empresa. Puedes guardar un avance inferior mientras se revisa.' }}
+                </p>
             </TaskForm>
         </details>
     </section>

@@ -1,16 +1,24 @@
 <script setup lang="ts">
-import { descriptions, scoped, type Entry, type Finding, type Options } from './models'
+import { nextTick, ref } from 'vue'
+import { followUpState, scoped, type Entry, type Finding, type Options } from './models'
 import TaskForm from './TaskForm.vue'
 import Choices from './Choices.vue'
-defineProps<{ item: Finding; options: Options; incident?: Entry; company: number }>()
+const props = defineProps<{ item: Finding; options: Options; incident?: Entry; company: number }>()
+const form = ref<HTMLDetailsElement>()
+async function saved() {
+    if (!form.value) return
+    form.value.open = false
+    await nextTick()
+    document.getElementById(props.incident ? 'estado-incidente' : 'hallazgo-' + props.item.id)?.focus()
+}
 </script>
 <template>
-    <details :id="incident ? 'seguimiento' : undefined" name="editar-registro" class="scroll-mt-4 target:rounded-lg target:bg-soft target:p-4">
+    <details ref="form" :id="incident ? 'seguimiento' : undefined" name="editar-registro" class="scroll-mt-4 target:rounded-lg target:bg-soft target:p-4">
         <summary class="font-semibold text-brand">Registrar seguimiento</summary>
-        <TaskForm class="mt-4" :action="(incident ? '/incidentes/' : '/hallazgos/') + item.id + '/seguimiento'" submit="Guardar seguimiento">
+        <TaskForm class="mt-4" :action="(incident ? '/incidentes/' : '/hallazgos/') + item.id + '/seguimiento'" submit="Guardar seguimiento" @saved="saved">
             <label class="grid content-start gap-1.5 font-medium">Estado
                 <select class="ds-input" name="status" :value="item.status" required>
-                    <option v-for="state in ['abierto', 'en_proceso', 'cerrado']" :key="state" :value="state">{{ descriptions[state] }}</option>
+                    <option v-for="state in ['abierto', 'en_proceso', 'cerrado']" :key="state" :value="state">{{ followUpState(state, item.kind) }}</option>
                 </select>
             </label>
             <template v-if="incident">
