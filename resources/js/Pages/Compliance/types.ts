@@ -23,7 +23,7 @@ export type Assessment = {
 }
 export type Cell = Assessment & Scope & Omit<Edition, 'section'> & {
     scope_id:number; edition_id:number; country:string; company:string; applicable:boolean; verified:boolean; editable:boolean
-    requestable:boolean; review_on:string; documents:(Attachment & Period)[]
+    requestable:boolean; review_on:string; documents:(Attachment & Period & {available_today:boolean})[]
     topics:{id:number; title:string; resolved_at:string; status:string; actions:{id:number; name:string; progress:number; due_on:string}[]}[]
     history:(Assessment & {id:number; version_id:number|null; document_version_id:number|null; created_at:string; edition:string})[]
 }
@@ -46,7 +46,7 @@ export type Controls = {
     evidence:(Attachment & Period & {company_id:number; control_id:number; service:string; valid_until:string})[]
     links:{id:number; control_id:number; equivalent_id:number}[]; assets:(Name & {company_id:number})[]
     benchmarks:{id:number; asset_id:number; profile:string; technology:string; version:string; tested_on:string; source:string; result:keyof typeof resultNames}[]
-    maturity:{radar:{label:string; current:number; target:number; gap:number; reason:string; version_id:number|null}[]; average:number|null; unrated:number; unrated_controls:string[]}
+    maturity:{radar:{decision_id:number; label:string; current:number; target:number; gap:number; reason:string; version_id:number|null}[]; average:number|null; unrated:number; unrated_controls:string[]}
     cis:{label:string; selected:string[]; excluded:string[]; progress:number|null}[]
     filters:{company_id?:number; control_id?:number; date?:string; country?:string; scope_id?:number}
     can_risk:boolean; can_committee:boolean

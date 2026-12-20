@@ -718,6 +718,29 @@ it('impide aprobar un objeto alterado y admite una versión de corrección', fun
     expect(array_keys(Coverage::available($this->company, '2026-06-01')))->toBe([$new]);
 });
 
+it('conserva la madurez al corte sin proponer una evidencia vencida para la evaluación de hoy', function () {
+    $decision = controlDecision(controlScope($this->company), catalogEntry());
+    $task = requestSupport($this->position, [$decision]);
+    $this->actingAs($this->owner);
+    $version = sendSupport($task);
+    $this->actingAs($this->officer);
+    reviewSupport($version);
+    measureControl($decision, $this->position, $version);
+    $this->get('/controles')->assertInertia(fn (Page $page) => $page
+        ->where('maturity.radar.0.decision_id', $decision)
+        ->where('matrix.0.cells.0.documents.0.available_today', true));
+    $this->travelTo('2026-06-03 10:00');
+    measureControl($decision, $this->position);
+    $this->get('/controles?date=2026-06-01')->assertInertia(fn (Page $page) => $page
+        ->where('maturity.radar.0.current', 0)->where('maturity.radar.0.target', 4)
+        ->where('matrix.0.cells.0.history.0.version_id', $version)
+        ->where('matrix.0.cells.0.documents.0.id', $version)
+        ->where('matrix.0.cells.0.documents.0.available_today', false));
+    $this->get('/controles')->assertInertia(fn (Page $page) => $page
+        ->has('maturity.radar', 0)->where('matrix.0.cells.0.current_level', null)
+        ->where('matrix.0.cells.0.history.1.current_level', 0));
+});
+
 it('oculta referencias históricas sin permiso de evidencia y las conserva para la auditoría', function () {
     $decision = controlDecision(controlScope($this->company), catalogEntry());
     $task = requestSupport($this->position, [$decision]);

@@ -135,9 +135,10 @@ final class Coverage
 
     public static function matrix(User $user, ?int $companyId = null, ?string $date = null, array $filters = []): array
     {
-        $cells = self::cells($date ?? today()->toDateString(), isset($filters['control_id']) ? (int) $filters['control_id'] : null);
+        $date ??= today()->toDateString();
+        $cells = self::cells($date, isset($filters['control_id']) ? (int) $filters['control_id'] : null);
 
-        return self::project($user, $cells->groupBy('control_id'), $companyId, $filters);
+        return self::project($user, $cells->groupBy('control_id'), $companyId, $filters, $date);
     }
 
     /** La verificación interna se usa para calcular el estado del riesgo. Solo la matriz filtrada se puede proyectar al usuario. */
@@ -151,10 +152,10 @@ final class Coverage
             }
         }
 
-        return [self::project($user, $groups, null, []), $verified];
+        return [self::project($user, $groups, null, [], $date), $verified];
     }
 
-    private static function project(User $user, Collection $groups, ?int $companyId, array $filters): array
+    private static function project(User $user, Collection $groups, ?int $companyId, array $filters, string $date): array
     {
         $rows = [];
         foreach ($groups as $id => $group) {
@@ -190,10 +191,18 @@ final class Coverage
 
         // Las referencias históricas se conservan en PostgreSQL. En la respuesta solo se
         // entregan identificadores de archivo que el usuario todavía pueda consultar.
-        $links = collect($rows)->pluck('cells')->flatten(1)->pluck('history')->flatten(1);
+        $cells = collect($rows)->pluck('cells')->flatten(1);
+        $links = $cells->pluck('history')->flatten(1);
+        // Las evaluaciones se registran hoy incluso al consultar un corte anterior.
+        $today = today()->toDateString();
+        $validToday = $date === $today ? null : self::valid($today)
+            ->whereIn('v.id', $cells->pluck('versions')->flatten()->unique())->pluck('v.id')->flip();
         $visibleVersions = DocumentPolicy::permitted($user, $links->pluck('version_id')->merge($links->pluck('document_version_id')));
         foreach ($rows as $index => $row) {
             foreach ($row['cells'] as $i => $cell) {
+                foreach ($cell['documents'] as $j => $file) {
+                    $rows[$index]['cells'][$i]['documents'][$j]['available_today'] = $validToday === null || $validToday->has($file['id']);
+                }
                 foreach ($cell['history'] as $j => $assessment) {
                     foreach (['version_id', 'document_version_id'] as $key) {
                         if (! isset($visibleVersions[$assessment[$key]])) {
@@ -213,6 +222,7 @@ final class Coverage
         $applicable = $cells->where('applicable', true);
         $rated = $applicable->whereNotNull('current_level');
         $radar = $rated->map(fn ($cell) => [
+            'decision_id' => $cell['id'],
             'label' => $cell['code'].' · '.$cell['company'].' · '.$cell['service'],
             'current' => $cell['current_level'], 'target' => $cell['target_level'],
             'gap' => $cell['target_level'] - $cell['current_level'],

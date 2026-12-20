@@ -4,6 +4,47 @@ import { reviewPage } from './reviewPage'
 
 // bin/review-ux prepara su propia base y un oficial con contenido de ejemplo.
 if (process.env.WORKSPACE_UX === '1') {
+    test('recupera la madurez del alcance al abrir el control y su formulario', async ({ page }, info) => {
+        test.skip(info.project.name !== 'escritorio')
+        await loginOfficer(page)
+        await page.goto('/controles?tab=aplicabilidad')
+        const dialog = page.getByRole('dialog')
+        const summary = dialog.getByRole('region', { name: 'Madurez del control' })
+        const evidence = dialog.locator('details[open] select[name=version_id]')
+        const document = dialog.locator('select[name=document_version_id]')
+        const openForm = () => dialog.getByText('Registrar evaluación y madurez').click()
+        const row = (company: string) => page.getByRole('row').filter({ hasText: 'NX-ACC' }).filter({ hasText: company })
+        await row('Nexo Norte').getByRole('button', { name: /NX-ACC/ }).click()
+        await expect(summary).toBeInViewport({ ratio: 1 })
+        await expect(summary).toContainText('Cada permiso elevado cuenta con una justificación vigente.')
+        await expect(summary.locator('dd')).toHaveText(['4 de 5', '5 de 5', '1'])
+        if (process.env.WORKSPACE_SNAPSHOTS) await page.screenshot({ path: info.outputPath('madurez.png') })
+        await openForm()
+        await expect(dialog.getByLabel('Nivel actual')).toHaveValue('4')
+        await expect(dialog.getByLabel('Nivel objetivo')).toHaveValue('5')
+        await expect(dialog.locator('[name=justification]')).toHaveValue('Cada permiso elevado cuenta con una justificación vigente.')
+        for (const select of [document, evidence]) {
+            await expect(select).toHaveValue(/^\d+$/)
+            const version = await select.inputValue()
+            await expect(summary.locator('a[href="/evidencias/versiones/' + version + '"]')).toContainText('#' + version)
+        }
+        if (process.env.WORKSPACE_SNAPSHOTS) {
+            await page.setViewportSize({ width: 1440, height: 1000 })
+            await dialog.locator('details[open]').scrollIntoViewIfNeeded()
+            await page.screenshot({ path: info.outputPath('evaluacion.png'), animations: 'disabled' })
+        }
+        const north = await evidence.inputValue()
+        await dialog.getByLabel('Nivel actual').fill('1')
+        await page.keyboard.press('Escape')
+        await page.getByRole('button', { name: 'Madurez', exact: true }).click()
+        await row('Nexo Sur').getByRole('button', { name: /NX-ACC/ }).click()
+        await expect(dialog).toContainText('Nexo Sur')
+        await openForm()
+        await expect(dialog.getByLabel('Nivel actual')).toHaveValue('4')
+        await expect(evidence).not.toHaveValue(north)
+        await expect(evidence.locator('option:checked')).toContainText('Nexo Sur')
+    })
+
     test('revisión de las vistas con datos de ejemplo', async ({ page }, info) => {
         test.setTimeout(240_000)
         page.setDefaultTimeout(8_000)
