@@ -19,6 +19,10 @@ docker compose up -d --wait web horizon scheduler
 
 `bin/init-env` crea `.env` con una clave de aplicación y una contraseña de PostgreSQL si el archivo todavía no existe. Conserva el archivo en local. El hook [pre-commit](.githooks/pre-commit) ejecuta Larastan en el contenedor `web` sobre los archivos preparados para cada commit.
 
+### Grupo, sociedades y cargos
+
+En [Controles → Alcance del grupo](http://localhost:8080/controles?tab=grupo) se mantiene la declaración de alcance y el historial de la certificación del grupo. Consulta la [guía para incorporar una sociedad](docs/alcance-grupo.md) y la [guía de relevos y vacantes](docs/continuidad-cargos.md).
+
 ### Catálogo ISO del SGSI
 
 En [Controles → Catálogo ISO](http://localhost:8080/controles?catalog=iso), el oficial puede consultar los requisitos del SGSI y el Anexo A con orientación de 27002. La [guía de consulta e instalación](docs/catalogo-iso.md) explica cómo cargar los dos PDF autorizados en otra instalación. El repositorio solo incluye el importador y ejemplos ficticios.

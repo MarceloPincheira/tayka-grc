@@ -67,7 +67,7 @@ const code=(id:number)=>controls.value.find(item=>item.control_id===id)?.code
                     <TButton @click="emit('decide')">Registrar aplicabilidad</TButton>
                 </template>
             </div>
-            <p v-if="data.manage" class="text-muted">El alcance del grupo identifica las sociedades incluidas en la certificación. Aquí puedes registrar servicios para el conjunto declarado o para una sociedad concreta.</p>
+            <p v-if="data.manage" class="text-muted">La declaración identifica las sociedades del alcance propuesto. Consulta el certificado vigente en Alcance del grupo. Aquí puedes registrar un servicio para el conjunto declarado o para una sociedad concreta.</p>
             <p v-if="!data.scopes.length" class="empty">Sin alcances registrados para tus empresas.</p>
             <details v-for="scope in data.scopes" :key="scope.id" class="border-t border-line pt-4">
                 <summary>{{nameFor(data.companies,scope.company_id)}} · {{scope.service}} · {{scope.period_from}} al {{scope.period_until}}</summary>

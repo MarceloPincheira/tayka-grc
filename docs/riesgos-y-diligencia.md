@@ -17,7 +17,7 @@ Usa tu cuenta individual con segundo factor. El oficial concede los permisos fun
 
 ## Evaluar y tratar un riesgo
 
-1. En **Riesgos**, elige **Registrar riesgo**. Indica la empresa, el propietario, el escenario, el activo, la amenaza y la vulnerabilidad. Vincula los controles pertinentes.
+1. En **Riesgos**, elige **Registrar riesgo**. Indica la empresa, el cargo propietario, el escenario, el activo, la amenaza y la vulnerabilidad. Vincula los controles pertinentes.
 2. Abre el riesgo y selecciona **Evaluar riesgo o simular cambios**. El puntaje se obtiene multiplicando probabilidad por impacto. La escala por eje admite enteros de 2 a 100. Compara resultados de la misma escala.
 3. Elige **Inherente** para registrar la exposición previa a los controles. En **Residual actual**, incluye los controles verificados en la fecha evaluada. El historial conserva fecha, autor, justificación y referencias a las versiones utilizadas.
 4. En **Simulación privada**, añade o retira controles y estima los valores de los dos ejes. Hasta diez niveles por eje se pueden seleccionar en la cuadrícula. Para escalas mayores usa los campos numéricos. El borrador permanece privado y separado del dato vigente. La simulación carece de envío al comité y de generación automática de planes.
@@ -29,7 +29,7 @@ Si la última evaluación residual dio 15 y el borrador proyecta 10, el residual
 
 En **Auditorías**, abre el expediente y registra el hallazgo o la no conformidad. Desde ese hallazgo puedes **Crear acción** aunque todavía no haya un riesgo asociado. En el detalle de la acción, **Añadir vínculo** permite asociarla posteriormente a riesgos, hallazgos, incidentes o acuerdos aprobados. Usa **Evaluar efecto en este riesgo** para documentar el efecto de cada vínculo por separado.
 
-Mantén responsable, progreso y plazo interno en la acción. El cierre al 100 % exige seleccionar un respaldo aprobado, vigente y accesible de la empresa. Cambiar el plazo interno conserva los compromisos externos. Si el nuevo plazo supera la fecha prometida, el oficial recibe un aviso.
+Mantén el cargo responsable, progreso y plazo interno en la acción. El cierre al 100 % exige seleccionar un respaldo aprobado, vigente y accesible de la empresa. Cambiar el plazo interno conserva los compromisos externos. Si el nuevo plazo supera la fecha prometida, el oficial recibe un aviso.
 
 En **Incidentes**, selecciona servicio, gravedad y fecha y hora del hecho. El expediente conserva las personas de guardia en ese momento. Si no existía un turno aplicable, el detalle lo indica. Usa **Registrar seguimiento** para actualizar las medidas y el estado o añadir riesgos y respaldos.
 
@@ -55,7 +55,7 @@ El período incluye los dos días indicados. Antes del inicio y desde el día si
 
 1. En **Crear cuestionario**, selecciona **Recibido de un tercero** o **Solicitado a un tercero**. Indica empresa, tercero, alcance y período. Usa una pregunta por línea, por ejemplo `A01 | ¿Se revisan los permisos de acceso?`. Cada código debe ser único y se conserva entre versiones. Se admiten hasta 500 preguntas y 100 000 caracteres en el campo completo.
 2. En **Preparar nueva versión**, deja el campo de preguntas vacío para recuperar las de la versión elegida o pega la lista revisada. Un código nuevo identifica una pregunta nueva. Para un código existente se compara el texto. Solo las iguales recuperan la respuesta y sus respaldos como borrador pendiente de confirmación.
-3. Para distribuir el trabajo, selecciona el área, una persona asignada a esa empresa y el plazo. La persona necesita permisos de consulta y actualización de terceros. La asignación genera un aviso en la bandeja.
+3. Para distribuir el trabajo, selecciona el área, el cargo responsable y el plazo. Los titulares vigentes en esa área y empresa necesitan permisos de consulta y actualización de terceros. La asignación genera un aviso en la bandeja de cada titular autorizado.
 4. Revisa las sugerencias de la biblioteca y confirma cada respuesta. Las sugerencias corporativas pueden reutilizarse entre empresas. Las referencias de respaldo de una empresa no se trasladan automáticamente a otra.
 5. Para comparar datos estructurados, usa el mismo nombre de métrica. Se señalan diferencias de valor dentro de la misma empresa, alcance y período. El oficial debe aclarar las discrepancias antes de confirmar la revisión, que bloquea la edición de las respuestas. Para corregir después, prepara otra versión.
 6. El oficial puede aprobar respuestas para la biblioteca empresarial o corporativa. Si cambia o vence un respaldo, se retira la sugerencia y se avisa al responsable. Para revalidar, revisa la versión sustituta, prepara una nueva respuesta y vuelve a aprobarla.

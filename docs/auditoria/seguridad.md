@@ -54,3 +54,9 @@ sh bin/verify-load
 ```
 
 Las imágenes se identifican por su huella local. Las etiquetas de base y los catálogos pueden cambiar. Gitleaks detectó la ruta sintética `compliance/v2` en el campo `object_key` de [la prueba de entregas](../../tests/Feature/Diligence/QuestionnaireTest.php#L386). Se verificó que es el nombre ficticio de un objeto de prueba y se agregó su huella exacta de archivo, línea y commit a las seis [excepciones del proyecto](../../.gitleaksignore). No se excluyeron directorios, reglas ni nombres de campo. Se comprobó el historial local. No se publicaron resultados fuera del equipo. Un resultado local favorable no garantiza ausencia de vulnerabilidades ni acredita una certificación.
+
+## Alcance del grupo y continuidad de cargos
+
+La [declaración corporativa](../alcance-grupo.md) y la [asignación de cargos](../continuidad-cargos.md) incluyen la relación entre riesgos y pruebas. En la revisión local pasaron 218 pruebas Pest, 38 de Vitest y 76 recorridos de Playwright. Se repitieron los ocho recorridos de alcance y aplicabilidad tras ajustar los textos. Pasaron Larastan, comprobación de tipos, recuperación aislada y la prueba local de carga.
+
+El resultado cubre la aplicación y los datos de prueba. La elección de sociedades y titulares, la revisión de permisos personales y el contraste de las fechas y del certificado con el documento emitido corresponden al gestor del grupo.

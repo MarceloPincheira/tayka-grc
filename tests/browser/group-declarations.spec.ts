@@ -12,7 +12,7 @@ test('revisa el alcance del grupo y protege la cobertura durante una ampliación
     const declaration = page.getByRole('region', { name: 'Declaración de alcance' })
     const certification = page.getByRole('region', { name: 'Certificación del grupo' })
     const declared = declaration.getByRole('list', { name: 'Sociedades declaradas' })
-    const covered = certification.getByRole('list', { name: 'Sociedades certificadas' })
+    const covered = certification.getByRole('list', { name: 'Sociedades cubiertas por el certificado' })
     const dialog = page.getByRole('dialog')
     const submit = dialog.getByRole('button', { name: 'Guardar declaración' })
     const request = certification.getByRole('button', { name: 'Registrar solicitud de certificación' })

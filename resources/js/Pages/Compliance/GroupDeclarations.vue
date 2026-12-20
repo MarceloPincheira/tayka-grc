@@ -100,8 +100,8 @@ async function saved() {
                         </p>
                     </div>
                     <div>
-                        <h3 class="flex items-center gap-2"><FileCheck2 :size="18" aria-hidden="true" />Sociedades certificadas · {{ certificate.companies.length }}</h3>
-                        <ul aria-label="Sociedades certificadas" class="mt-2 divide-y divide-line">
+                        <h3 class="flex items-center gap-2"><FileCheck2 :size="18" aria-hidden="true" />Sociedades cubiertas por el certificado · {{ certificate.companies.length }}</h3>
+                        <ul aria-label="Sociedades cubiertas por el certificado" class="mt-2 divide-y divide-line">
                             <li v-for="company in certificate.companies" :key="company.id" class="py-2">{{ company.name }} · {{ company.country }}</li>
                         </ul>
                     </div>
