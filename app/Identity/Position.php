@@ -4,6 +4,7 @@ namespace App\Identity;
 
 use App\Compliance\Participants;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder;
@@ -49,10 +50,23 @@ final class Position extends Model
         return self::current()->select('a.person_id')->where(fn ($q) => $q
             ->whereExists(DB::table('evidence_requests as er')
                 ->whereColumn('er.company_id', 'a.company_id')->whereColumn('er.owner_position_id', 'a.position_id'))
-            ->orWhereExists(DB::table('evidence_schedules as es')
-                ->crossJoin('control_decisions as ed')->join('control_scopes as scope', 'ed.scope_id', 'scope.id')
-                ->whereRaw('es.decision_ids @> jsonb_build_array(ed.id)')->whereNotNull('es.next_start')
-                ->whereColumn('scope.company_id', 'a.company_id')->whereColumn('es.owner_position_id', 'a.position_id')));
+            ->orWhereExists(self::scheduledResponsibilities()
+                ->whereColumn('s.company_id', 'a.company_id')->whereColumn('e.owner_position_id', 'a.position_id')));
+    }
+
+    public static function scheduledResponsibilities(): Builder
+    {
+        return DB::table('evidence_schedules as e')
+            ->crossJoin(DB::raw('LATERAL jsonb_array_elements_text(e.decision_ids) as item(decision_id)'))
+            ->join('control_decisions as d', fn ($join) => $join->whereRaw('d.id = item.decision_id::bigint'))
+            ->join('control_scopes as s', 's.id', 'd.scope_id')
+            ->whereNotNull('e.next_start')->select('s.company_id', 'e.owner_position_id');
+    }
+
+    /** @return EloquentBuilder<User> */
+    public static function eligibleUsers(): EloquentBuilder
+    {
+        return Participants::eligible()->whereDoesntHave('roles', fn ($q) => $q->where('name', 'arranque'));
     }
 
     /** @return list<int> */
@@ -61,14 +75,13 @@ final class Position extends Model
         $people = self::current()->where('a.company_id', $companyId)
             ->where('a.position_id', $positionId)->select('a.person_id');
 
-        return Participants::eligible()->whereDoesntHave('roles', fn ($q) => $q->where('name', 'arranque'))
+        return self::eligibleUsers()
             ->whereIn('person_id', $people)->orderBy('id')->pluck('id')->all();
     }
 
     public static function assignmentsFor(User $user): Builder
     {
-        $eligible = Participants::eligible()->whereKey($user->id)
-            ->whereDoesntHave('roles', fn ($q) => $q->where('name', 'arranque'))->select('person_id');
+        $eligible = self::eligibleUsers()->whereKey($user->id)->select('person_id');
 
         return self::current()->whereIn('a.person_id', $eligible)->select('a.company_id', 'a.position_id');
     }

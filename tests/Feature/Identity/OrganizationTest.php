@@ -64,12 +64,12 @@ it('asocia las cuatro responsabilidades de RACI a una actividad del proveedor', 
     $officer = User::factory()->create()->assignRole('oficial');
     $supplier = DB::table('suppliers')->insertGetId(['name' => 'Red']);
     $activity = ['activity' => 'Validar servicio', 'type' => 'suppliers', 'resource_id' => $supplier];
-    foreach (['responsible_id', 'accountable_id', 'consulted_id', 'informed_id'] as $key) {
-        $activity[$key] = DB::table('people')->insertGetId(['name' => fake()->name()]);
+    foreach (['responsible_position_id', 'accountable_position_id', 'consulted_position_id', 'informed_position_id'] as $key) {
+        $activity[$key] = DB::table('positions')->insertGetId(['name' => 'Cargo '.$key]);
     }
     $this->actingAs($officer)->post('/organizacion/raci', $activity)->assertRedirect();
     $this->assertDatabaseHas('raci', $activity);
-    $this->get('/organizacion')->assertInertia(fn (Assert $page) => $page->has('raci', 1)->where('raci.0.accountable_id', $activity['accountable_id']));
+    $this->get('/organizacion')->assertInertia(fn (Assert $page) => $page->has('raci', 1)->where('raci.0.accountable_position_id', $activity['accountable_position_id']));
 });
 
 it('resuelve la guardia histórica por servicio y gravedad y evita turnos solapados', function () {

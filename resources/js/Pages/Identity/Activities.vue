@@ -3,18 +3,28 @@ import { computed, ref } from 'vue'
 import { useForm } from '@inertiajs/vue3'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
-import TStatus from '../../Design/TStatus.vue'
+import PositionHint from '../../Design/PositionHint.vue'
 import SelectEntry from './SelectEntry.vue'
 import { interval, nameOf, type Activity, type Directory, type Kind } from './organization'
 
 const props = defineProps<{ data: Directory }>()
 const kinds: Record<Kind, string> = { assets: 'Activo', suppliers: 'Proveedor', clients: 'Cliente' }
-const roles = { responsible_id: 'R · Ejecuta', accountable_id: 'A · Responde por el resultado', consulted_id: 'C · Se consulta', informed_id: 'I · Se informa' }
-const people = computed(() => props.data.people.filter(person => !person.terminated_at))
+const roles = { responsible_position_id: 'R · Ejecuta', accountable_position_id: 'A · Responde por el resultado', consulted_position_id: 'C · Se consulta', informed_position_id: 'I · Se informa' }
+const positions = computed(() => props.data.catalogs.positions)
+const historyFields = {
+    responsible_position_id: 'responsible_id', accountable_position_id: 'accountable_id',
+    consulted_position_id: 'consulted_id', informed_position_id: 'informed_id',
+} as const
+function roleName(item: Activity, key: keyof typeof roles) {
+    const position = item[key]
+    if (position) return nameOf(positions.value, position)
+    const historical = item[historyFields[key]]
+    return historical && item.ends_at ? nameOf(props.data.people, historical) + ' · Registro anterior' : 'Cargo pendiente'
+}
 const form = useForm({
     type: 'assets' as Kind, resource_id: null as number | null, activity: '',
-    responsible_id: null as number | null, accountable_id: null as number | null,
-    consulted_id: null as number | null, informed_id: null as number | null,
+    responsible_position_id: null as number | null, accountable_position_id: null as number | null,
+    consulted_position_id: null as number | null, informed_position_id: null as number | null,
 })
 const records = computed(() => props.data.resources[form.type].map(item => ({
     id: item.id, name: item.name + (item.company_id ? ' · ' + nameOf(props.data.companies, item.company_id) : ''),
@@ -30,7 +40,7 @@ function revise(item: Activity) {
     form.resource_id = item.resource_id
     form.activity = item.activity
     for (const role of Object.keys(roles) as (keyof typeof roles)[]) {
-        form[role] = people.value.some(person => person.id === item[role]) ? item[role] : null
+        form[role] = item[role]
     }
     panel.value?.querySelector('select')?.focus()
 }
@@ -45,7 +55,7 @@ const visible = computed(() => props.data.raci.filter(row => (history.value || !
         <form ref="panel" class="ds-panel grid gap-5" @submit.prevent="form.post('/organizacion/raci', { onSuccess: () => form.reset() })">
             <header>
                 <h2 class="ds-title">Responsabilidades por actividad</h2>
-                <p class="ds-description">Al registrar la misma actividad para el mismo elemento, se conserva el reparto anterior en el historial.</p>
+                <p class="ds-description">Selecciona un cargo para cada función. Al registrar la misma actividad para el mismo elemento, se conserva el reparto anterior en el historial.</p>
             </header>
             <div class="grid gap-5 md:grid-cols-3">
                 <label class="grid gap-1.5 font-medium">Inventario
@@ -56,11 +66,13 @@ const visible = computed(() => props.data.raci.filter(row => (history.value || !
                 <SelectEntry v-model="form.resource_id" label="Elemento" :options="records" />
                 <TField v-model="form.activity" label="Actividad" required maxlength="255" />
             </div>
-            <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-                <SelectEntry v-for="(label, key) in roles" :key="key" v-model="form[key]" :label="label" :options="people" />
+            <div v-if="positions.length" class="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+                <SelectEntry v-for="(label, key) in roles" :key="key" v-model="form[key]" :label="label" :options="positions" />
             </div>
-            <p v-if="!records.length || !people.length" class="text-muted">Registra el elemento en Inventario y las personas en el directorio para asignar responsabilidades.</p>
-            <TButton type="submit" class="justify-self-start" :loading="form.processing" :disabled="!records.length || !people.length">Guardar responsabilidades</TButton>
+            <PositionHint v-else :positions :staffed="{}" />
+            <p v-if="!records.length" class="text-muted">Registra el elemento en Inventario para asignar responsabilidades.</p>
+            <p v-if="Object.keys(form.errors).length" role="alert" class="text-danger">{{ Object.values(form.errors).join(' ') }}</p>
+            <TButton type="submit" class="justify-self-start" :loading="form.processing" :disabled="!records.length || !positions.length">Guardar responsabilidades</TButton>
         </form>
         <section class="ds-panel">
             <div class="mb-4 flex flex-wrap items-end justify-between gap-4">
@@ -75,9 +87,7 @@ const visible = computed(() => props.data.raci.filter(row => (history.value || !
                 <dl class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     <div v-for="(label, key) in roles" :key="key">
                         <dt class="ds-label">{{ label }}</dt>
-                        <dd class="mt-1 font-medium">{{ nameOf(data.people, item[key]) }}
-                            <TStatus v-if="!item.ends_at && !people.some(person => person.id === item[key])" tone="warning">Reasignar</TStatus>
-                        </dd>
+                        <dd class="mt-1 font-medium">{{ roleName(item, key) }}</dd>
                     </div>
                 </dl>
                 <TButton v-if="!item.ends_at" variant="secondary" class="mt-4" size="sm" @click="revise(item)">Cambiar responsables</TButton>

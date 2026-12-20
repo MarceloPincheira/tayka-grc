@@ -32,7 +32,7 @@ test('asocia las ayudas a cada campo, valida y permite restablecer la solicitud 
     await expect(password).toHaveAttribute('type', 'password')
     await expect(page.getByRole('textbox', { name: 'Organización' })).toBeDisabled()
 
-    const email = page.getByRole('textbox', { name: 'Correo del responsable' })
+    const email = page.getByRole('textbox', { name: 'Correo de contacto' })
     const evidence = page.getByRole('textbox', { name: 'Evidencia solicitada' })
     await expect(evidence).toHaveAccessibleDescription('Nombra el documento que necesitas revisar.')
     await page.getByRole('button', { name: 'Validar campos' }).click()

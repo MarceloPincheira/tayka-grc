@@ -1,6 +1,7 @@
 <?php
 
 use App\Identity\Duty;
+use App\Identity\Position;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Page;
@@ -13,6 +14,42 @@ beforeEach(function () {
     $this->person = DB::table('people')->insertGetId(['name' => 'Titular']);
     $this->holder = User::factory()->create(['person_id' => $this->person]);
     $this->actingAs($this->officer);
+});
+
+it('conserva el cargo y detecta vacantes por empresa en el instante de cada relevo', function () {
+    $otherCompany = DB::table('companies')->insertGetId(['name' => 'Filial', 'country' => 'CL']);
+    $position = DB::table('positions')->insertGetId(['name' => 'OSI']);
+    $fields = ['area_id' => DB::table('areas')->insertGetId(['name' => 'Seguridad']),
+        'position_id' => $position, 'function_id' => DB::table('functions')->insertGetId(['name' => 'Revisión'])];
+    $asset = ['owner_position_id' => $position, 'custodian_position_id' => $position, 'name' => 'Portal'];
+    $assetId = DB::table('assets')->insertGetId($asset + ['company_id' => $this->company]);
+    DB::table('assets')->insert(['company_id' => $otherCompany, 'name' => 'Red'] + $asset);
+    $next = DB::table('people')->insertGetId(['name' => 'Sucesora']);
+    $newUser = User::factory()->create(['person_id' => $next]);
+    DB::table('assignments')->insert([
+        $fields + ['company_id' => $this->company, 'person_id' => $this->person, 'starts_at' => now()->subMonth(), 'ends_at' => now()->addHour()],
+        $fields + ['company_id' => $this->company, 'person_id' => $next, 'starts_at' => now()->addHours(2), 'ends_at' => null],
+        $fields + ['company_id' => $otherCompany, 'person_id' => $this->person, 'starts_at' => now()->subDay(), 'ends_at' => null],
+    ]);
+    expect(Position::holders($this->company, $position))->toBe([$this->holder->id]);
+    $this->get('/organizacion')->assertInertia(fn (Page $page) => $page->has('vacancies', 0));
+    $this->travel(1)->hour();
+    expect(Position::holds($this->holder, $this->company, $position))->toBeFalse()
+        ->and(Position::holds($this->holder, $otherCompany, $position))->toBeTrue()
+        ->and(Position::holds($newUser, $this->company, $position))->toBeFalse();
+    $this->get('/organizacion')->assertInertia(fn (Page $page) => $page->has('vacancies', 1)
+        ->where('vacancies.0.position', 'OSI')->where('vacancies.0.company_id', $this->company));
+    $this->actingAs($this->tech)->get('/organizacion')->assertInertia(fn (Page $page) => $page->has('vacancies', 0));
+    $this->travel(1)->hour();
+    $this->actingAs($this->officer)->get('/organizacion')->assertInertia(fn (Page $page) => $page->has('vacancies', 0));
+    expect(Position::holders($this->company, $position))->toBe([$newUser->id])
+        ->and(Position::holds($newUser, $otherCompany, $position))->toBeFalse()
+        ->and($newUser->allows('manage', 'inventory'))->toBeFalse();
+    $this->assertDatabaseHas('assets', ['id' => $assetId, 'owner_id' => null] + $asset);
+    $newUser->forceFill(['active' => false])->save();
+    expect(Position::holders($this->company, $position))->toBe([]);
+    DB::table('people')->where('id', $next)->update(['terminated_at' => now()]);
+    $this->get('/organizacion')->assertInertia(fn (Page $page) => $page->has('vacancies', 1));
 });
 
 it('cierra un cargo y cancela una asignación futura conservando la cuenta y los demás roles', function () {
@@ -87,14 +124,20 @@ it('reemplaza cada actividad RACI y detecta la baja de una ficha sin cuenta', fu
     $item = DB::table($type)->insertGetId(['name' => 'Ficha'] + ($type === 'assets' ? ['company_id' => $this->company] : []));
     $fields = ['type' => $type, 'resource_id' => $item, 'activity' => 'Revisar', 'responsible_id' => $person,
         'accountable_id' => $new, 'consulted_id' => $this->person, 'informed_id' => $this->person];
-    $this->actingAs($this->tech)->post('/organizacion/raci', $fields)->assertForbidden();
-    $this->actingAs($this->officer)->post('/organizacion/raci', $fields)->assertValid();
+    DB::table('raci')->insert($fields + ['starts_at' => now()->subDay()]);
+    $this->get('/organizacion')->assertInertia(fn (Page $p) => $p->has('pending', 1)->where('pending.0.kind', 'RACI'));
     $this->post("/organizacion/personas/$person/baja", ['reason' => 'Término de contrato'])->assertValid();
-    $this->get('/organizacion')->assertInertia(fn (Page $p) => $p->where('pending.0.kind', 'RACI · R')->where('pending.0.owner_id', null));
-    $this->postJson('/organizacion/raci', $fields)->assertInvalid('person_id');
+    $this->get('/organizacion')->assertInertia(fn (Page $p) => $p->where('pending.0.kind', 'RACI')->where('pending.0.owner_id', null));
+    $this->postJson('/organizacion/raci', $fields)->assertInvalid('responsible_position_id');
     $this->travel(1)->hour();
-    $this->post('/organizacion/raci', ['responsible_id' => $new] + $fields)->assertValid();
-    $this->get('/organizacion')->assertInertia(fn (Page $p) => $p->where('raci.0.responsible_id', $new)
+    $position = DB::table('positions')->insertGetId(['name' => 'OSI']);
+    $roles = ['type' => $type, 'resource_id' => $item, 'activity' => 'Revisar', 'responsible_position_id' => $position,
+        'accountable_position_id' => $position, 'consulted_position_id' => $position, 'informed_position_id' => $position];
+    $this->actingAs($this->tech)->post('/organizacion/raci', $roles)->assertForbidden();
+    $this->actingAs($this->officer)->postJson('/organizacion/raci', ['accountable_position_id' => 999999] + $roles)->assertInvalid('accountable_position_id');
+    $this->postJson('/organizacion/raci', $fields + $roles)->assertInvalid('responsible_id');
+    $this->post('/organizacion/raci', $roles)->assertValid();
+    $this->get('/organizacion')->assertInertia(fn (Page $p) => $p->where('raci.0.responsible_position_id', $position)
         ->where('raci.1.responsible_id', $person)->where('raci.1.ends_at', fn ($end) => $end !== null)->has('pending', 0));
 })->with(['suppliers', 'assets', 'clients']);
 

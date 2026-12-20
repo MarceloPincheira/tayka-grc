@@ -2,7 +2,6 @@
 
 namespace App\Identity;
 
-use App\Compliance\Participants;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -25,7 +24,7 @@ final class OrganizationQuery
             'companies' => DB::table('companies')->orderBy('name')->get(['id', 'name', 'country']),
             'employments' => DB::table('employments')->latest('id')->get(),
             'users' => $users, 'functional' => $functional, 'bootstrap' => $actor->hasRole('arranque'),
-            'catalogs' => [], 'assignments' => [], 'raci' => [], 'resources' => [], 'duties' => [], 'pending' => [], 'eligibleContacts' => [],
+            'catalogs' => [], 'assignments' => [], 'raci' => [], 'resources' => [], 'duties' => [], 'pending' => [], 'vacancies' => [], 'eligibleContacts' => [],
         ];
         if (! $functional) {
             return $data;
@@ -40,52 +39,57 @@ final class OrganizationQuery
         $data['assignments'] = DB::table('assignments')->latest('id')->get();
         $data['raci'] = DB::table('raci')->latest('id')->get();
         $data['duties'] = DB::table('duties')->latest('starts_at')->get();
-        $data['eligibleContacts'] = Participants::eligible()->whereDoesntHave('roles', fn ($q) => $q->where('name', 'arranque'))->pluck('id');
+        $data['eligibleContacts'] = Position::eligibleUsers()->pluck('id');
+        $data['vacancies'] = PositionVacancies::get();
         $inactive = $users->where('active', false)->pluck('id');
-        if ($inactive->isEmpty() && $data['people']->whereNotNull('terminated_at')->isEmpty()) {
-            return $data;
-        }
-        $pending = DB::table('actions')->whereIn('owner_id', $inactive)->where('progress', '<', 100)
+        // Los registros anteriores requieren revisión aunque la cuenta todavía esté habilitada.
+        $pending = DB::table('actions')->whereNotNull('owner_id')->where('progress', '<', 100)
             ->selectRaw("id,owner_id,name,due_on,'Acción' AS kind")
-            ->unionAll(DB::table('evidence_requests')->whereIn('owner_id', $inactive)->where('status', '<>', 'approved')
+            ->unionAll(DB::table('evidence_requests')->whereNotNull('owner_id')->where('status', '<>', 'approved')
                 ->selectRaw("id,owner_id,title,due_on,'Evidencia' AS kind"))
-            ->unionAll(DB::table('evidence_schedules')->whereIn('owner_id', $inactive)->whereNotNull('next_start')
+            ->unionAll(DB::table('evidence_schedules')->whereNotNull('owner_id')->whereNotNull('next_start')
                 ->selectRaw("id,owner_id,title,next_start,'Solicitud periódica' AS kind"))
-            ->unionAll(DB::table('risks')->whereIn('owner_id', $inactive)
+            ->unionAll(DB::table('risks')->whereNotNull('owner_id')
                 ->selectRaw("id,owner_id,name,NULL,'Riesgo' AS kind"))
-            ->unionAll(DB::table('control_assessments')->whereIn('owner_id', $inactive)
+            ->unionAll(DB::table('control_assessments')->whereNotNull('owner_id')
+                ->whereIn('decision_id', DB::table('control_decisions as d')->join('control_scopes as s', 's.id', 'd.scope_id')
+                    ->whereNull('d.owner_position_id')->where('s.period_until', '>=', today())->select('d.id'))
                 ->whereIn('id', DB::table('control_assessments')->selectRaw('max(id)')->groupBy('decision_id'))
                 ->selectRaw("id,owner_id,measure,NULL,'Control' AS kind"))
-            ->unionAll(DB::table('legal_obligations')->whereIn('owner_id', $inactive)->where('valid_until', '>=', today())
+            ->unionAll(DB::table('legal_obligations')->whereNotNull('owner_id')->where('valid_until', '>=', today())
                 ->selectRaw("id,owner_id,regulation,valid_until,'Obligación legal' AS kind"))
-            ->unionAll(DB::table('control_decisions')->whereIn('owner_id', $inactive)
+            ->unionAll(DB::table('control_decisions')->whereNotNull('owner_id')
+                ->whereIn('scope_id', DB::table('control_scopes')->where('period_until', '>=', today())->select('id'))
+                ->whereNotExists(DB::table('control_assessments as a')->whereColumn('a.decision_id', 'control_decisions.id')->whereNotNull('a.owner_position_id'))
                 ->selectRaw("id,owner_id,justification,review_on,'Aplicabilidad' AS kind"))
-            ->unionAll(DB::table('contracts')->whereIn('owner_id', $inactive)
+            ->unionAll(DB::table('contracts')->whereNotNull('owner_id')
                 ->where(fn ($q) => $q->whereNull('ends_on')->orWhere('ends_on', '>=', today()))
                 ->selectRaw("id,owner_id,service,ends_on,'Contrato' AS kind"))
             ->unionAll(DB::table('diligence_answers as a')->join('diligence_questionnaires as q', 'q.id', 'a.questionnaire_id')
-                ->whereIn('a.owner_id', $inactive)->whereNull('q.reviewed_at')->whereNull('a.answered_at')
+                ->whereNotNull('a.owner_id')->whereNull('q.reviewed_at')->whereNull('a.answered_at')
                 ->selectRaw("a.id,a.owner_id,concat(q.title, ' · ', a.code),a.due_on,'Pregunta' AS kind"))
             ->unionAll(DB::table('diligence_library as l')->join('diligence_answers as a', 'a.id', 'l.answer_id')
-                ->whereIn('l.owner_id', $inactive)->whereNull('l.invalidated_at')
+                ->whereNotNull('l.owner_id')->whereNull('l.invalidated_at')
                 ->selectRaw("l.id,l.owner_id,a.code,NULL,'Biblioteca' AS kind"))
             ->unionAll(DB::table('diligence_packages')->whereIn('sender_id', $inactive)->whereNull('sent_at')
                 ->selectRaw("id,sender_id,recipient,NULL,'Entrega pendiente' AS kind"));
         foreach (['assets' => 'Activo', 'services' => 'Servicio', 'processes' => 'Proceso'] as $table => $label) {
-            $pending->unionAll(DB::table($table)->whereIn('owner_id', $inactive)->selectRaw('id,owner_id,name,NULL,? AS kind', [$label]));
+            $pending->unionAll(DB::table($table)->whereNotNull('owner_id')->selectRaw('id,owner_id,name,NULL,? AS kind', [$label]));
         }
-        $pending->unionAll(DB::table('assets')->whereIn('custodian_id', $inactive)->selectRaw("id,custodian_id,name,NULL,'Custodia' AS kind"));
+        $pending->unionAll(DB::table('assets')->whereNotNull('custodian_id')->selectRaw("id,custodian_id,name,NULL,'Custodia' AS kind"));
         foreach (['primary_id' => 'Titular', 'substitute_id' => 'Suplente', 'escalation_id' => 'Escalamiento'] as $field => $label) {
             $pending->unionAll(DB::table('duties as d')->join('services as s', 's.id', 'd.service_id')
                 ->whereIn('d.'.$field, $inactive)->where('d.ends_at', '>', now())
                 ->selectRaw("d.id,d.$field,s.name,d.starts_at::date,? AS kind", ['Guardia · '.$label]));
         }
-        foreach (['responsible_id' => 'R', 'accountable_id' => 'A', 'consulted_id' => 'C', 'informed_id' => 'I'] as $field => $role) {
-            $pending->unionAll(DB::table('raci as r')->join('people as p', 'p.id', 'r.'.$field)
-                ->leftJoin('users as u', 'u.person_id', 'p.id')->whereNotNull('p.terminated_at')->whereNull('r.ends_at')
-                ->selectRaw("r.id,u.id,concat(r.activity, ' · ', p.name),NULL,? AS kind", ['RACI · '.$role]));
-        }
-        $data['pending'] = $pending->orderBy('due_on')->orderBy('kind')->orderBy('id')->get();
+        $pending->unionAll(DB::table('raci')->whereNull('ends_at')->whereNotNull('responsible_id')
+            ->selectRaw("id,NULL,activity,NULL,'RACI' AS kind"));
+        $data['pending'] = $pending->orderBy('due_on')->orderBy('kind')->orderBy('id')->get()
+            ->each(function ($row) {
+                if (! str_starts_with($row->kind, 'Guardia') && $row->kind !== 'Entrega pendiente') {
+                    $row->owner_id = null;
+                }
+            });
 
         return $data;
     }
