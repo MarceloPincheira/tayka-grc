@@ -115,6 +115,8 @@ Prueba a buscar «gestion» sin tilde y filtrar por «Pendiente». Abre «Gesti�
 
 ### [Diálogos y avisos](http://localhost:8080/diseno#dialogos)
 
+Usa `ds-dialog` con una cabecera `ds-dialog-header` y un cuerpo `ds-dialog-body`. El título y el botón «Cerrar» permanecen visibles al recorrer el contenido. Permite llegar a la última acción con teclado y en una pantalla baja. Las [pruebas de desplazamiento](../tests/browser/dialog-scroll.spec.ts) verifican la posición del botón y el retorno del foco.
+
 Explica el efecto de confirmar y nombra el objeto afectado. En una eliminación, ofrece «Cancelar» como foco inicial. Al cerrar con Escape, devuelve el foco a la acción de origen. Si la acción termina, anuncia el resultado y permite cerrar el aviso sin perder el contexto.
 
 ### [Gráficos](http://localhost:8080/diseno#graficos)

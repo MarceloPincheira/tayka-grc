@@ -19,6 +19,10 @@ test('cancelar la eliminación con el teclado conserva el borrador y devuelve el
     await page.keyboard.press('Escape')
     await expect(remove).toBeFocused()
     await expect(message).toContainText('Vista previa')
+    await remove.click()
+    await dialog.getByRole('button', { name: 'Cerrar diálogo' }).click()
+    await expect(remove).toBeFocused()
+    await expect(message).toContainText('Vista previa')
 })
 
 test('confirmar actualiza la notificación local y permite cerrarla sin perder el foco', async ({ page }) => {

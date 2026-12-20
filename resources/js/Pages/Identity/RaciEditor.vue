@@ -52,15 +52,15 @@ function save() {
 
 <template>
     <dialog ref="dialog" :aria-labelledby="title"
-        class="m-auto max-h-[92dvh] w-[min(94vw,44rem)] rounded-panel bg-white p-5 text-ink shadow-xl backdrop:bg-slate-950/40 sm:p-7"
+        class="ds-dialog m-auto w-[min(94vw,44rem)] rounded-panel bg-white text-ink shadow-xl backdrop:bg-slate-950/40"
         @cancel="form.processing && $event.preventDefault()" @close="emit('close')">
-        <header class="mb-5 flex items-center justify-between gap-3">
+        <header class="ds-dialog-header">
             <h2 :id="title" class="ds-title">{{ item ? 'Cambiar responsables' : 'Nueva actividad' }}</h2>
             <TButton variant="ghost" aria-label="Cerrar" :disabled="form.processing" @click="dialog?.close()">
                 <template #icon><X /></template>
             </TButton>
         </header>
-        <form class="grid gap-4" @submit.prevent="save">
+        <form class="ds-dialog-body grid grid-cols-1 gap-4" @submit.prevent="save">
             <div class="grid gap-4 sm:grid-cols-[1fr_2fr]">
                 <label class="grid gap-1.5 font-medium">Inventario
                     <select v-model="form.type" :disabled="!!item" class="ds-input font-normal disabled:bg-soft" @change="form.resource_id = null">

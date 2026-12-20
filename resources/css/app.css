@@ -38,6 +38,29 @@
 }
 
 @layer components {
+    .ds-dialog {
+        @apply max-h-[92dvh] overflow-hidden p-0;
+    }
+    .ds-dialog[open] {
+        @apply flex flex-col;
+    }
+    .ds-dialog-header {
+        @apply flex min-w-0 shrink-0 items-center justify-between gap-3 px-5 pt-5 pb-4 sm:px-7 sm:pt-7;
+    }
+    .ds-dialog-header > :is(h2,h3,div) {
+        @apply max-h-[30dvh] min-w-0 overflow-y-auto overscroll-contain wrap-anywhere;
+    }
+    .ds-dialog-header > button {
+        @apply shrink-0;
+    }
+    .ds-dialog-body {
+        @apply min-h-0 min-w-0 scroll-py-2 overflow-y-auto overscroll-contain px-5 pt-2 pb-5 sm:px-7 sm:pb-7;
+    }
+    @media (max-height: 30rem) {
+        .ds-dialog-header { @apply py-2; }
+        .ds-dialog-body { @apply pb-3; }
+    }
+
     .ds-panel { @apply min-w-0 rounded-panel border border-line bg-white p-4 shadow-[0_2px_3px_rgba(16,47,60,0.025)] sm:p-6; }
     .ds-title { @apply font-display text-lg leading-7 font-bold tracking-tight text-ink; }
     .ds-description { @apply mt-1 text-sm leading-relaxed text-muted; }

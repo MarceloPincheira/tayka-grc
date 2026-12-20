@@ -46,15 +46,15 @@ function save() {
 
 <template>
     <dialog ref="dialog" :aria-labelledby="titleId"
-        class="m-auto max-h-[92dvh] w-[min(94vw,36rem)] rounded-panel bg-white p-5 text-ink shadow-xl backdrop:bg-slate-950/40 sm:p-7"
+        class="ds-dialog m-auto w-[min(94vw,36rem)] rounded-panel bg-white text-ink shadow-xl backdrop:bg-slate-950/40"
         @cancel="form.processing && $event.preventDefault()" @close="emit('close')">
-        <header class="mb-5 flex items-center justify-between gap-3">
+        <header class="ds-dialog-header">
             <h2 :id="titleId" class="ds-title">{{ entry ? meta.edit : meta.create }}</h2>
             <TButton variant="ghost" aria-label="Cerrar" :disabled="form.processing" @click="dialog?.close()">
                 <template #icon><X /></template>
             </TButton>
         </header>
-        <form class="grid gap-5" @submit.prevent="save">
+        <form class="ds-dialog-body grid grid-cols-1 gap-5" @submit.prevent="save">
             <TField v-model="form.name" label="Nombre" required maxlength="255" :placeholder="meta.example" :error="form.errors.name" />
             <div class="grid gap-1.5">
                 <div class="flex items-center justify-between gap-3">
