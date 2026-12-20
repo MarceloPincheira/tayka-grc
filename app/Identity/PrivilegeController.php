@@ -24,16 +24,21 @@ final class PrivilegeController
             'actorId' => $actor->id,
             'bootstrap' => $actor->hasRole('arranque'),
             'approver' => $actor->hasAnyRole(['oficial', 'arranque']),
-            'requests' => DB::table('privilege_requests')->when(! $admin, fn ($q) => $q->where('user_id', $actor->id))->latest('id')->get(),
+            'requests' => DB::table('privilege_requests')->when(! $admin, fn ($q) => $q->where('user_id', $actor->id))
+                ->latest('id')->get(['id', 'user_id', 'action', 'resource', 'inventory_type', 'resource_id', 'company_id',
+                    'starts_at', 'ends_at', 'status', 'reason', 'slack_url', 'committee_id', ...($admin ? ['requested_by', 'decided_by'] : [])]),
             'users' => User::with('roles')->when(! $admin, fn ($q) => $q->whereKey($actor->id))->orderBy('name')->get()
                 ->map(fn (User $user) => [
                     ...$user->only('id', 'name', 'review_due_since'),
                     'active' => $user->enabled(),
                     'roles' => $user->getRoleNames(),
                 ]),
-            'companies' => $admin ? DB::table('companies')->orderBy('name')->get(['id', 'name']) : [],
+            'companies' => DB::table('companies')->when(! $admin, fn ($q) => $q->whereIn('id',
+                DB::table('privilege_requests')->where('user_id', $actor->id)->select('company_id')))->orderBy('name')->get(['id', 'name']),
             'resources' => AccessPolicy::RESOURCES,
-            'actions' => AccessPolicy::ACTIONS,
+            'actions' => array_combine(AccessPolicy::RESOURCES, array_map(AccessPolicy::actionsFor(...), AccessPolicy::RESOURCES)),
+            'companyOnly' => AccessPolicy::COMPANY_ONLY,
+            'inventoryTypes' => AccessPolicy::INVENTORY_TYPES,
             'roles' => AccessPolicy::ROLES,
         ]);
     }

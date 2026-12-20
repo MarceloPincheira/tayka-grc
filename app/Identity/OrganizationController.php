@@ -161,6 +161,14 @@ final class OrganizationController
         return back()->with('success', 'Asignación registrada.');
     }
 
+    public function finishAssignment(Request $request, int $assignment): RedirectResponse
+    {
+        $this->officer($request);
+        Assignment::finish($assignment);
+
+        return back()->with('success', 'Asignación cerrada. Revisa los permisos de la cuenta.');
+    }
+
     public function raci(Request $request): RedirectResponse
     {
         $this->officer($request);
@@ -172,17 +180,17 @@ final class OrganizationController
     public function duty(Request $request): RedirectResponse
     {
         $this->officer($request);
-        Responsibilities::duty($request->validate([
-            'service_id' => 'required|integer|exists:services,id',
-            'severity' => 'required|string|in:baja,media,alta,critica',
-            'starts_at' => 'required|date',
-            'ends_at' => 'required|date|after:starts_at',
-            'primary_id' => 'required|integer|exists:users,id',
-            'substitute_id' => 'required|integer|exists:users,id',
-            'escalation_id' => 'required|integer|exists:users,id',
-        ]));
+        Responsibilities::duty(DutyData::validateAndCreate($request->all()));
 
         return back()->with('success', 'Turno registrado.');
+    }
+
+    public function relieve(Request $request, int $duty): RedirectResponse
+    {
+        $this->officer($request);
+        Responsibilities::relieve($duty, DutyContactsData::validateAndCreate($request->all()));
+
+        return back()->with('success', 'Relevo registrado. Se conserva el turno anterior.');
     }
 
     private function administrator(Request $request): User

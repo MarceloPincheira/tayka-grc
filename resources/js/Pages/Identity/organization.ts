@@ -31,7 +31,7 @@ export type Shift = Period & {
     substitute_id: number
     escalation_id: number
 }
-export type Pending = Entry & { owner_id: number, due_on: string | null, kind: string }
+export type Pending = Entry & { owner_id: number | null, due_on: string | null, kind: string }
 export interface Directory {
     people: Person[]
     users: User[]
@@ -44,6 +44,7 @@ export interface Directory {
     resources: Record<Kind | 'services', Resource[]>
     raci: Activity[]
     duties: Shift[]
+    eligibleContacts: number[]
     pending: Pending[]
 }
 
@@ -65,6 +66,17 @@ export function period(item: Period) {
     if (item.ends_at && instant(item.ends_at) <= instant(item.starts_at)) return 'Cancelada'
     if (item.ends_at && instant(item.ends_at) <= Date.now()) return 'Finalizada'
     return instant(item.starts_at) > Date.now() ? 'Programada' : 'Vigente'
+}
+export function grantStatus(item: Period & {
+    status: string, action: string, resource: string, resource_id: number | null,
+    inventory_type: string | null, company_id: number | null,
+}, now = Date.now()) {
+    if (['granted', 'verification', 'pending', 'committee'].includes(item.status)) {
+        if (item.ends_at && instant(item.ends_at) <= now) return 'expired'
+        if (item.resource === 'inventory' && item.resource_id && (!item.inventory_type || !item.company_id || item.action !== 'view')) return 'ambiguous'
+    }
+    if (item.status === 'granted' && item.action === 'remove') return 'removed'
+    return item.status === 'granted' && instant(item.starts_at) > now ? 'scheduled' : item.status
 }
 export function interval(item: Period) {
     return dateTime(item.starts_at) + ' — ' + dateTime(item.ends_at) + ' · UTC'

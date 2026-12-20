@@ -2,8 +2,8 @@
 
 ## 1. Personas y organización
 
-- [ ] 1.1 Revisar 01–04, 10–12 y 14–15, ajustar identidad, inventario y permisos tipados, probar denegaciones en Pest y documentar criterios, operación y límites en personas.md.
-- [ ] 1.2 Verificar un recorrido de organización o inventario en Playwright con datos aislados y documentar el resultado.
+- [x] 1.1 Revisar 01–04, 10–12 y 14–15, ajustar identidad, inventario y permisos tipados, probar denegaciones en Pest y documentar criterios, operación y límites en personas.md.
+- [x] 1.2 Verificar un recorrido de organización o inventario en Playwright con datos aislados y documentar el resultado.
 
 ## 2. Cumplimiento
 

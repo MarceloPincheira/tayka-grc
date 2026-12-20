@@ -5,7 +5,7 @@ import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
 import TStatus from '../../Design/TStatus.vue'
 import SelectEntry from './SelectEntry.vue'
-import { interval, nameOf, type Directory, type Kind } from './organization'
+import { interval, nameOf, type Activity, type Directory, type Kind } from './organization'
 
 const props = defineProps<{ data: Directory }>()
 const kinds: Record<Kind, string> = { assets: 'Activo', suppliers: 'Proveedor', clients: 'Cliente' }
@@ -19,15 +19,30 @@ const form = useForm({
 const records = computed(() => props.data.resources[form.type].map(item => ({
     id: item.id, name: item.name + (item.company_id ? ' · ' + nameOf(props.data.companies, item.company_id) : ''),
 })))
+function describe(type: Kind, id: number) {
+    const item = props.data.resources[type].find(entry => entry.id === id)
+    return nameOf(props.data.resources[type], id) + (item?.company_id ? ' · ' + nameOf(props.data.companies, item.company_id) : '')
+}
+const panel = ref<HTMLFormElement>()
+function revise(item: Activity) {
+    form.clearErrors()
+    form.type = item.type
+    form.resource_id = item.resource_id
+    form.activity = item.activity
+    for (const role of Object.keys(roles) as (keyof typeof roles)[]) {
+        form[role] = people.value.some(person => person.id === item[role]) ? item[role] : null
+    }
+    panel.value?.querySelector('select')?.focus()
+}
 const query = ref('')
 const history = ref(false)
 const visible = computed(() => props.data.raci.filter(row => (history.value || !row.ends_at) &&
-    [row.activity, nameOf(props.data.resources[row.type], row.resource_id)].some(text => text.toLowerCase().includes(query.value.trim().toLowerCase()))))
+    [row.activity, describe(row.type, row.resource_id)].some(text => text.toLowerCase().includes(query.value.trim().toLowerCase()))))
 </script>
 
 <template>
     <div class="grid gap-5">
-        <form class="ds-panel grid gap-5" @submit.prevent="form.post('/organizacion/raci', { onSuccess: () => form.reset() })">
+        <form ref="panel" class="ds-panel grid gap-5" @submit.prevent="form.post('/organizacion/raci', { onSuccess: () => form.reset() })">
             <header>
                 <h2 class="ds-title">Responsabilidades por actividad</h2>
                 <p class="ds-description">Al registrar la misma actividad para el mismo elemento, se conserva el reparto anterior en el historial.</p>
@@ -54,8 +69,8 @@ const visible = computed(() => props.data.raci.filter(row => (history.value || !
             </div>
             <p v-if="!visible.length" class="ds-description">No hay actividades para mostrar.</p>
             <article v-for="item in visible" :key="item.id" class="border-t border-line py-4">
-                <h2 class="ds-title">{{ item.activity }}</h2>
-                <p>{{ kinds[item.type] }} · {{ nameOf(data.resources[item.type], item.resource_id) }}</p>
+                <h2 class="ds-title wrap-anywhere">#{{ item.id }} · {{ item.activity }}</h2>
+                <p>{{ kinds[item.type] }} · {{ describe(item.type, item.resource_id) }}</p>
                 <p class="mt-1 text-xs text-muted">{{ interval(item) }}</p>
                 <dl class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     <div v-for="(label, key) in roles" :key="key">
@@ -65,6 +80,7 @@ const visible = computed(() => props.data.raci.filter(row => (history.value || !
                         </dd>
                     </div>
                 </dl>
+                <TButton v-if="!item.ends_at" variant="secondary" class="mt-4" size="sm" @click="revise(item)">Cambiar responsables</TButton>
             </article>
         </section>
     </div>

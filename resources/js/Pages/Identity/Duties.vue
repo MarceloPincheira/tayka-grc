@@ -4,12 +4,12 @@ import { useForm } from '@inertiajs/vue3'
 import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import SelectEntry from './SelectEntry.vue'
-import { instant, interval, nameOf, period, type Directory } from './organization'
+import { instant, interval, nameOf, period, type Directory, type Shift } from './organization'
 
 const props = defineProps<{ data: Directory }>()
 const severity: Record<string, string> = { baja: 'Baja', media: 'Media', alta: 'Alta', critica: 'Crítica' }
 const roles = { primary_id: 'Titular', substitute_id: 'Suplente', escalation_id: 'Escalamiento' }
-const contacts = computed(() => props.data.users.filter(user => user.active && !user.roles.includes('arranque')))
+const contacts = computed(() => props.data.users.filter(user => props.data.eligibleContacts.includes(user.id)))
 const services = computed(() => props.data.resources.services.map(item => ({
     id: item.id, name: item.name + ' · ' + nameOf(props.data.companies, item.company_id!),
 })))
@@ -17,6 +17,17 @@ const form = useForm({
     service_id: null as number | null, severity: 'alta', starts_at: '', ends_at: '',
     primary_id: null as number | null, substitute_id: null as number | null, escalation_id: null as number | null,
 })
+const editing = ref<number>()
+const replacement = useForm({
+    primary_id: null as number | null, substitute_id: null as number | null, escalation_id: null as number | null,
+})
+function relieve(item: Shift) {
+    editing.value = item.id
+    replacement.clearErrors()
+    for (const role of Object.keys(roles) as (keyof typeof roles)[]) {
+        replacement[role] = props.data.eligibleContacts.includes(item[role]) ? item[role] : null
+    }
+}
 const moment = ref('')
 const scope = ref<number | null>(null)
 const level = ref('')
@@ -59,7 +70,7 @@ const visible = computed(() => {
             <p v-if="!visible.length" class="ds-description">No hay turnos que coincidan con la consulta.</p>
             <article v-for="item in visible" :key="item.id" class="border-t border-line py-4">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <strong>{{ nameOf(services, item.service_id) }} · {{ severity[item.severity] }}</strong>
+                    <strong class="wrap-anywhere">#{{ item.id }} · {{ nameOf(services, item.service_id) }} · {{ severity[item.severity] }}</strong>
                     <TStatus :tone="period(item) === 'Vigente' ? 'success' : 'neutral'">{{ period(item) }}</TStatus>
                 </div>
                 <p class="mt-2 text-xs text-muted">{{ interval(item) }}</p>
@@ -67,10 +78,25 @@ const visible = computed(() => {
                     <div v-for="(label, key) in roles" :key="key">
                         <dt class="ds-label">{{ label }}</dt>
                         <dd>{{ nameOf(data.users, item[key]) }}
-                            <TStatus v-if="period(item) !== 'Finalizada' && !contacts.some(user => user.id === item[key])" tone="warning">Cuenta inactiva</TStatus>
+                            <TStatus v-if="period(item) !== 'Finalizada' && !contacts.some(user => user.id === item[key])" tone="warning">Relevo pendiente</TStatus>
                         </dd>
                     </div>
                 </dl>
+                <template v-if="period(item) !== 'Finalizada'">
+                    <TButton v-if="editing !== item.id" size="sm" variant="secondary" class="mt-4" @click="relieve(item)">Relevar contactos</TButton>
+                    <form v-else class="mt-4 grid gap-4 rounded-xl bg-soft p-4"
+                        @submit.prevent="replacement.post('/organizacion/guardias/' + item.id + '/relevar', { preserveScroll: true, onSuccess: () => { editing = undefined } })">
+                        <p>{{ period(item) === 'Programada' ? 'El cambio se aplicará desde el inicio de este turno.' : 'El relevo comienza al confirmar y conserva los contactos del período transcurrido.' }}</p>
+                        <div class="grid gap-3 md:grid-cols-3">
+                            <SelectEntry v-for="(label, key) in roles" :key="key" v-model="replacement[key]" :label="label" :options="contacts" />
+                        </div>
+                        <p v-if="replacement.errors.primary_id" role="alert" class="text-danger">{{ replacement.errors.primary_id }}</p>
+                        <div class="flex flex-wrap gap-2">
+                            <TButton type="submit" :loading="replacement.processing">Confirmar relevo</TButton>
+                            <TButton variant="secondary" @click="editing=undefined">Cancelar</TButton>
+                        </div>
+                    </form>
+                </template>
             </article>
         </section>
     </div>

@@ -1,0 +1,15 @@
+<?php
+
+namespace App\Workspace;
+
+use Spatie\LaravelData\Data;
+
+final class InventoryTerminationData extends Data
+{
+    public function __construct(public string $ends_on) {}
+
+    public static function rules(): array
+    {
+        return ['ends_on' => 'required|date_format:Y-m-d'];
+    }
+}

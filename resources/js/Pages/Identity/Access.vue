@@ -5,16 +5,17 @@ import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TField from '../../Design/TField.vue'
 import SelectEntry from './SelectEntry.vue'
-import { dateTime, instant, interval, nameOf, roles as roleNames, type Account, type Entry, type Period } from './organization'
+import { dateTime, grantStatus, interval, nameOf, roles as roleNames, type Account, type Entry, type Period } from './organization'
 
 type Grant = Period & {
     status: string, action: string, resource: string, resource_id: number | null, company_id: number | null,
-    user_id: number, requested_by: number, decided_by: number | null, committee_id: number | null,
+    user_id: number, requested_by?: number, decided_by?: number | null, committee_id: number | null, inventory_type: string | null,
     reason: string, slack_url: string | null,
 }
 const props = defineProps<{
     admin: boolean, approver: boolean, bootstrap: boolean, actorId: number,
-    users: Account[], companies: Entry[], requests: Grant[], resources: string[], roles: string[], actions: string[],
+    users: Account[], companies: Entry[], requests: Grant[], resources: string[], roles: string[], actions: Record<string, string[]>,
+    companyOnly: string[], inventoryTypes: string[],
 }>()
 const names: Record<string, string> = {
     ...roleNames, inventory: 'Inventario', dashboard: 'Indicadores', diligence: 'Debida diligencia', exchange: 'Intercambio Excel',
@@ -25,14 +26,21 @@ const names: Record<string, string> = {
     granted: 'Concedida', pending: 'Pendiente de aprobación', committee: 'En comité', verification: 'Pendiente de verificación',
     rejected: 'Rechazada', revoked: 'Revocada', expired: 'Vencida', scheduled: 'Programada', removed: 'Rol retirado',
     aprobar: 'Aprobar', rechazar: 'Rechazar', verificar: 'Verificar concesión', revocar: 'Revocar',
+    assets: 'Activo', services: 'Servicio', processes: 'Proceso', integrations: 'Integración', contracts: 'Contrato',
+    ambiguous: 'Sin acceso · falta identificar el registro',
 }
 const form = useForm({
     user_id: null as number | null, resource: 'oficial', action: 'grant', reason: '', company_id: null as number | null,
-    resource_id: '', starts_at: '', ends_at: '', slack_url: '',
+    inventory_type: '', resource_id: '', starts_at: '', ends_at: '', slack_url: '',
 })
 const isRole = computed(() => props.roles.includes(form.resource))
-const actions = computed(() => isRole.value ? (props.bootstrap ? ['grant'] : ['grant', 'remove']) : props.actions)
-watch(() => form.resource, () => { form.reset('company_id','resource_id','starts_at','ends_at','slack_url'); form.action = actions.value[0] })
+const actions = computed(() => isRole.value ? (props.bootstrap ? ['grant'] : ['grant', 'remove']) : props.actions[form.resource])
+const inventory = computed(() => form.resource === 'inventory')
+const canScope = computed(() => !props.companyOnly.includes(form.resource) && form.action !== 'create' && (!inventory.value || form.action === 'view'))
+watch(() => form.resource, () => { form.reset('company_id','resource_id','inventory_type','starts_at','ends_at','slack_url'); form.action = actions.value[0] })
+watch(() => form.action, () => form.reset('resource_id', 'inventory_type'))
+watch(() => form.inventory_type, () => form.reset('resource_id'))
+watch(() => form.company_id, () => form.reset('resource_id'))
 const candidates = computed(() => props.users.filter(user => user.active && !user.roles.includes('arranque') && (props.approver || props.actorId !== user.id)))
 const reviews = computed(() => props.users.filter(user => user.review_due_since && user.active))
 const filter = ref<number | null>(null)
@@ -48,11 +56,7 @@ function choose(id: string, url: string) {
 function commit() {
     decision.post(endpoint.value, { onSuccess: () => choose('', '') })
 }
-function status(item: Grant) {
-    if (['granted','verification','pending'].includes(item.status) && item.ends_at && instant(item.ends_at) <= Date.now()) return 'expired'
-    if (item.status === 'granted' && item.action === 'remove') return 'removed'
-    return item.status === 'granted' && instant(item.starts_at) > Date.now() ? 'scheduled' : item.status
-}
+const status = (item: Grant) => grantStatus(item)
 function available(item: Grant) {
     if (!props.approver || item.user_id === props.actorId) return []
     if (props.bootstrap && (item.requested_by !== props.actorId || item.action !== 'grant')) return []
@@ -61,6 +65,7 @@ function available(item: Grant) {
     switch (status(item)) {
         case 'pending': return ['aprobar','rechazar']
         case 'verification': return ['verificar','rechazar']
+        case 'ambiguous': return item.status === 'granted' ? ['revocar'] : ['rechazar']
         case 'granted': case 'scheduled': return props.roles.includes(item.resource) ? [] : ['revocar']
         default: return []
     }
@@ -74,7 +79,7 @@ function available(item: Grant) {
         <p class="ds-description">{{ admin ? 'Los roles se aplican al grupo. Cada permiso funcional puede limitarse por empresa, registro y período.' : 'Consulta tus autorizaciones y su vigencia.' }}</p>
     </header>
     <div class="grid items-start gap-5" :class="admin && 'xl:grid-cols-[minmax(290px,1fr)_2fr]'">
-        <form v-if="admin" class="ds-panel grid gap-4" @submit.prevent="form.post('/accesos', { onSuccess: () => form.reset() })">
+        <form v-if="admin" class="ds-panel grid min-w-0 gap-4" @submit.prevent="form.post('/accesos', { onSuccess: () => form.reset() })">
             <h2 class="ds-title">Solicitar acceso</h2>
             <SelectEntry v-model="form.user_id" label="Cuenta" :options="candidates" />
             <Link v-if="!candidates.length" href="/organizacion" class="font-semibold text-brand">Crear una cuenta en Organización</Link>
@@ -88,8 +93,16 @@ function available(item: Grant) {
                 <select v-model="form.action" class="ds-input font-normal"><option v-for="item in actions" :key="item" :value="item">{{ names[item] }}</option></select>
             </label>
             <template v-if="!isRole">
-                <SelectEntry v-model="form.company_id" label="Empresa" :options="companies" empty="Todas las empresas" />
-                <TField v-model="form.resource_id" label="Identificador del registro" inputmode="numeric" pattern="[1-9][0-9]*" hint="Déjalo vacío para incluir todos los registros." />
+                <p v-if="form.resource === 'audit_events'" class="text-sm text-muted">La bitácora permite consultar eventos de todo el grupo.</p>
+                <SelectEntry v-else v-model="form.company_id" label="Empresa" :options="companies" :empty="form.inventory_type ? undefined : 'Todas las empresas'" />
+                <label v-if="inventory && canScope" class="grid gap-1.5 font-medium">Tipo de registro
+                    <select v-model="form.inventory_type" class="ds-input min-w-0 font-normal">
+                        <option value="">Todo el inventario del ámbito</option>
+                        <option v-for="type in inventoryTypes" :key="type" :value="type">{{ names[type] }}</option>
+                    </select>
+                </label>
+                <TField v-if="canScope && (!inventory || form.inventory_type)" v-model="form.resource_id" label="Identificador del registro" inputmode="numeric"
+                    pattern="[1-9][0-9]*" :required="inventory" :hint="inventory ? 'Copia el número de la ficha en Inventario.' : 'Déjalo vacío para incluir todos los registros.'" :error="form.errors.inventory_type || form.errors.resource_id" />
                 <label class="grid gap-1.5 font-medium">Inicio UTC · por defecto ahora<input v-model="form.starts_at" type="datetime-local" class="ds-input w-full min-w-0"></label>
                 <label class="grid gap-1.5 font-medium">Fin UTC · opcional<input v-model="form.ends_at" type="datetime-local" class="ds-input w-full min-w-0"></label>
                 <TField v-model="form.slack_url" label="Enlace de Slack" hint="Si incluyes un enlace, se deberá verificar la concesión antes de activar el permiso." :error="form.errors.slack_url" />
@@ -120,7 +133,8 @@ function available(item: Grant) {
                         <h3 class="font-bold">#{{ item.id }} · {{ nameOf(users, item.user_id) }}</h3>
                         <TStatus :tone="status(item) === 'granted' ? 'success' : ['verification','pending'].includes(status(item)) ? 'warning' : 'neutral'">{{ names[status(item)] }}</TStatus>
                     </div>
-                    <p>{{ names[item.action] }} · {{ names[item.resource] }} {{ item.resource_id ? '#' + item.resource_id : '' }} · {{ item.company_id ? nameOf(companies, item.company_id) : 'Todo el grupo' }}</p>
+                    <p>{{ names[item.action] }} · {{ names[item.resource] }} {{ item.inventory_type ? '· ' + names[item.inventory_type] : '' }} {{ item.resource_id ? '#' + item.resource_id : '' }} · {{ item.company_id ? nameOf(companies, item.company_id) : 'Todo el grupo' }}</p>
+                    <p v-if="status(item) === 'ambiguous'" class="text-muted">Solicita una nueva aprobación indicando empresa, tipo y número de registro.</p>
                     <p class="text-xs text-muted">{{ interval(item) }}</p>
                     <p class="break-words">{{ item.reason }}</p>
                     <a v-if="item.slack_url" :href="item.slack_url" target="_blank" rel="noopener noreferrer" class="font-medium text-brand">Ver aprobación en Slack</a>
@@ -131,6 +145,7 @@ function available(item: Grant) {
                             @click="choose('grant' + item.id, '/accesos/' + item.id + '/' + action)">{{ names[action] }}</TButton>
                     </div>
                     <form v-if="selected === 'grant' + item.id" class="grid gap-3 rounded-xl bg-soft p-4" @submit.prevent="commit">
+                        <strong>{{ names[endpoint.split('/').at(-1)!] }} · Solicitud #{{ item.id }}</strong>
                         <TField v-model="decision.reason" label="Fundamento de la decisión" :required="/verificar|revocar/.test(endpoint)" minlength="5" maxlength="1000" />
                         <div class="flex flex-wrap gap-2">
                             <TButton type="submit" :loading="decision.processing">Confirmar decisión</TButton>
