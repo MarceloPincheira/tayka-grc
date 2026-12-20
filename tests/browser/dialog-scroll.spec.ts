@@ -41,6 +41,7 @@ for (const [tab, name, submit] of [
 ]) {
     test(`la X permanece fija al recorrer el formulario de «${name}»`, async ({ page }) => {
         await page.goto('/organizacion?tab=' + tab)
+        if (tab === 'asignaciones') await page.getByRole('button', { name: 'Asignar titular' }).click()
         const open = page.getByRole('button', { name, exact: true })
         await open.click()
         await closeAfterScrolling(page, submit)
