@@ -28,8 +28,7 @@ onUnmounted(() => window.removeEventListener('hashchange', navigate))
     <div class="min-h-screen lg:pl-[248px]">
         <a href="#contenido" @click.prevent="content?.focus()" class="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-white focus:p-4">Saltar al contenido</a>
         <aside class="fixed inset-y-0 left-0 hidden w-[248px] border-r border-line lg:block"><GuideNav :active="section.id" /></aside>
-        <dialog ref="menu" class="m-0 h-dvh max-h-none w-72 text-ink backdrop:bg-ink/45" aria-label="Menú de navegación"
-                @click.self="menu?.close()">
+        <dialog ref="menu" class="m-0 h-dvh max-h-none w-72 text-ink backdrop:bg-ink/45" aria-label="Menú de navegación">
             <GuideNav :active="section.id" @close="menu?.close()" />
         </dialog>
         <header class="border-b border-line bg-white">

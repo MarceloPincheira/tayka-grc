@@ -48,3 +48,69 @@ for (const [tab, name, submit] of [
         await expect(open).toBeFocused()
     })
 }
+
+test('el fondo cierra la ficha de control y devuelve el foco', async ({ page }) => {
+    await page.goto('/controles?catalog=iso')
+    await page.getByLabel('Buscar por código o nombre').fill('A.5.1')
+    const control = page.getByRole('button', { name: /A\.5\.1.*Política de prueba/ })
+    await control.click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.mouse.click(2, 2)
+    await expect(page.getByRole('dialog')).toBeHidden()
+    await expect(control).toBeFocused()
+})
+
+test('el fondo pide confirmación y conserva la edición si se cancela el descarte', async ({ page }) => {
+    await page.goto('/evidencias?view=documentos')
+    const trigger = page.getByRole('button', { name: 'Crear documento' })
+    await trigger.click()
+    const dialog = page.getByRole('dialog')
+    const title = dialog.locator('input[name=title]')
+    await title.fill('Borrador de prueba')
+    let message = ''
+    page.once('dialog', async question => {
+        message = question.message()
+        await question.dismiss()
+    })
+    await page.mouse.click(2, 2)
+    expect(message).toContain('cambios sin guardar')
+    await expect(title).toHaveValue('Borrador de prueba')
+    page.once('dialog', question => question.accept())
+    await page.mouse.click(2, 2)
+    await expect(dialog).toBeHidden()
+    await expect(trigger).toBeFocused()
+})
+
+async function verifyBusyDialog(page: Page, path: string, save: string) {
+    const pending = Promise.withResolvers<void>()
+    await page.route(path, async route => {
+        await pending.promise
+        await route.abort()
+    })
+    const dialog = page.getByRole('dialog')
+    try {
+        await dialog.getByRole('button', { name: save }).click()
+        await expect(dialog.locator('button[aria-busy="true"]')).toBeVisible()
+        await page.mouse.click(2, 2)
+        await expect(dialog).toBeVisible()
+    } finally {
+        pending.resolve()
+    }
+}
+
+test('un clic en el fondo respeta el bloqueo al guardar una ficha', async ({ page }) => {
+    await page.goto('/organizacion')
+    await page.getByRole('button', { name: 'Crear ficha' }).click()
+    await page.getByRole('dialog').getByLabel('Nombre completo').fill('Persona de prueba')
+    await verifyBusyDialog(page, '**/organizacion/personas', 'Guardar ficha')
+})
+
+test('un clic en el fondo respeta el bloqueo al guardar una edición de control', async ({ page }) => {
+    await page.goto('/controles?tab=marcos')
+    await page.getByRole('button', { name: 'Añadir edición' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.locator('[name=code]').fill('DEMO')
+    await dialog.locator('[name=name]').fill('Medida de prueba')
+    await dialog.locator('[name=edition]').fill('2025')
+    await verifyBusyDialog(page, '**/controles', 'Guardar edición')
+})
