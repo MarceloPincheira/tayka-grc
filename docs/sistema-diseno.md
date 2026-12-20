@@ -138,6 +138,8 @@ La [redacción de documentos](gestion-documental.md) empieza en modo visual. Usa
 
 ### [Matriz de riesgos](http://localhost:8080/diseno#riesgos)
 
+La guía y el módulo comparten [TRiskMatrix](../resources/js/Design/TRiskMatrix.vue). En el listado se elige un escenario entre los resultados filtrados. En la ficha, la cuadrícula sigue visible con el formulario cerrado y en modo de lectura. Hasta diez niveles se muestran todos los cruces. En escalas mayores los ejes abrevian las marcas e incluyen los puntos evaluados.
+
 Los marcadores distinguen la exposición inherente, la última evaluación y la proyección. La selección de una celda con el teclado o el puntero cambia solo la proyección. Conserva la fecha y el valor del residual actual. La escala de cinco por cinco y los umbrales son ilustrativos y quedan sujetos al método de evaluación que adopte la organización.
 
 ### [Revisión de evidencias](http://localhost:8080/diseno#patrones)

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { Head, Link, router, usePage } from '@inertiajs/vue3'
-import { ArrowLeft, Plus, Search } from 'lucide-vue-next'
+import { ArrowLeft, ArrowRight, Plus, Search } from 'lucide-vue-next'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
 import TProgress from '../../Design/TProgress.vue'
+import TRiskMatrix from '../../Design/TRiskMatrix.vue'
 import TStatus from '../../Design/TStatus.vue'
 import CreateRecord from './CreateRecord.vue'
 import RiskDetail from './RiskDetail.vue'
@@ -46,7 +47,8 @@ function openTask() {
     if (!(panel instanceof HTMLDetailsElement)) return
     panel.open = true
     panel.querySelector('summary')?.focus({ preventScroll: true })
-    panel.scrollIntoView({ block: 'start' })
+    const target = anchor === 'evaluacion' ? panel.closest('section') ?? panel : panel
+    target.scrollIntoView({ block: 'start' })
 }
 onMounted(() => {
     if (creating.value) document.getElementById('nombre-registro')?.focus()
@@ -69,6 +71,14 @@ const results = computed(() => props.records.filter(item =>
     && (!state.value || recordState(props.resource, item, props.today) === state.value)
     && normalizeSearch(['#' + item.id, item.name, item.owner, item.company, item.asset, item.service].join(' ')).includes(normalizeSearch(search.value))
 ))
+const scenarioId = ref<number>()
+const scenario = computed(() => {
+    if (props.resource !== 'risks') return
+    return results.value.find(item => item.id === scenarioId.value)
+        ?? results.value.find(item => item.residual && item.projected)
+        ?? results.value.find(item => item.residual)
+        ?? results.value[0]
+})
 const styles = {
     tableContainer: { class: 'rounded-xl border border-line overflow-x-auto' },
     table: { class: 'w-full text-left', 'aria-label': config.value.title },
@@ -132,6 +142,21 @@ const styles = {
                 <p class="ds-label" role="status">{{ results.length }} de {{ records.length }} registros</p>
                 <TButton v-if="filtered" variant="ghost" size="sm" @click="clearFilters()">Limpiar filtros</TButton>
             </div>
+            <section v-if="scenario" aria-label="Matriz del escenario" class="mb-6 min-w-0 border-t border-line pt-4">
+                <div class="flex flex-wrap items-end justify-between gap-3">
+                    <label class="grid min-w-0 flex-1 basis-72 gap-1.5 font-semibold">Escenario de riesgo
+                        <select :value="scenario.id" class="ds-input w-full max-w-2xl min-w-0 font-normal"
+                            @change="scenarioId=Number(($event.target as HTMLSelectElement).value)">
+                            <option v-for="item in results" :key="item.id" :value="item.id">#{{item.id}} · {{item.name}} · {{item.company}}</option>
+                        </select>
+                    </label>
+                    <Link preserve-state :href="detailUrl(scenario.id)" class="inline-flex min-h-11 items-center gap-2 font-semibold text-brand hover:underline">
+                        Abrir escenario <ArrowRight :size="16" aria-hidden="true" />
+                    </Link>
+                </div>
+                <TRiskMatrix class="mt-4" :scale="scenario.residual?.scale ?? scenario.projected?.scale ?? scenario.inherent?.scale ?? 5"
+                    :inherent="scenario.inherent" :residual="scenario.residual" :projected="scenario.projected" :pending="scenario.pending" />
+            </section>
             <div v-if="!records.length">
                 <h2 class="ds-title">{{ filters.control ? 'Sin riesgos visibles para este control' : 'Sin registros visibles' }}</h2>
                 <p class="ds-description">{{ companies.length ? config.empty : 'Aquí aparecerán los registros que puedas consultar en tu alcance.' }}</p>

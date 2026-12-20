@@ -1,19 +1,39 @@
 import { describe, expect, it } from 'vitest'
 import { assessmentDraft } from '../../resources/js/Pages/Compliance/assessment'
+import { maturityScale } from '../../resources/js/Pages/Compliance/maturityScale'
 
 describe('Nueva evaluación de un control', () => {
     const last = {
         current_level: 0, target_level: 4, justification: 'Prueba de revisión', measure: 'Revisar permisos',
+        projected_level: null, projected_reason: null, target_reason: null,
         version_id: 12, document_version_id: 8,
     }
+    const simple = { detailed: false, projected_level: '', projected_reason: '', target_reason: '' }
+    const detailed = { ...last, projected_level: 0, projected_reason: 'Falta capacidad', target_reason: 'Medición exigida' }
 
     it('parte de los datos de la evaluación seleccionada, incluido el nivel cero', () => {
-        expect(assessmentDraft(last, [{ id: 11 }, { id: 12 }], [{ id: 8 }])).toEqual(last)
+        expect(assessmentDraft(last, [{ id: 11 }, { id: 12 }], [{ id: 8 }])).toEqual({ ...last, ...simple })
+    })
+
+    it('recupera el análisis detallado con una proyección cero y los tres motivos', () => {
+        expect(assessmentDraft(detailed, [{ id: 12 }], [{ id: 8 }])).toEqual({ ...detailed, detailed: true })
+        expect(assessmentDraft(detailed, [], [])).toMatchObject({
+            current_level: '', projected_level: '', target_level: '', version_id: '',
+        })
+        expect(detailed.projected_level).toBe(0)
+    })
+
+    it('presenta los seis niveles en orden con un criterio propio', () => {
+        expect(maturityScale.map(item => item.level)).toEqual([0, 1, 2, 3, 4, 5])
+        expect(maturityScale.map(item => item.name)).toEqual([
+            'Incompleto', 'Ejecutado', 'Gestionado', 'Establecido', 'Predecible', 'Innovador',
+        ])
+        expect(new Set(maturityScale.map(item => item.criterion.trim()).filter(Boolean)).size).toBe(6)
     })
 
     it('conserva los niveles para elegir otro respaldo sin sustituir versiones por su cuenta', () => {
         expect(assessmentDraft(last, [{ id: 15 }], [{ id: 3 }])).toEqual({
-            ...last, version_id: '', document_version_id: '',
+            ...last, ...simple, version_id: '', document_version_id: '',
         })
     })
 
@@ -25,7 +45,7 @@ describe('Nueva evaluación de un control', () => {
 
     it('deja vacía la primera evaluación aunque haya documentos y evidencias disponibles', () => {
         expect(assessmentDraft(undefined, [{ id: 12 }], [{ id: 8 }])).toEqual({
-            current_level: '', target_level: '', measure: '', justification: '', version_id: '', document_version_id: '',
+            ...simple, current_level: '', target_level: '', measure: '', justification: '', version_id: '', document_version_id: '',
         })
     })
 })

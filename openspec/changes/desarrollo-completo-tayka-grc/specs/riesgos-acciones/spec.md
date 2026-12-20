@@ -17,12 +17,32 @@ El sistema SHALL registrar escenario, activo, amenaza, vulnerabilidad, propietar
 - **WHEN** vence la última evidencia suficiente de un control que sustenta un riesgo
 - **THEN** se señala la verificación pendiente y se conservan el valor y fecha de la última evaluación residual hasta una reevaluación.
 
+#### Scenario: Consultar la matriz desde el listado
+- **WHEN** se abre Riesgos con escenarios visibles
+- **THEN** se puede ver la cuadrícula del sistema de diseño y comparar los puntajes del escenario seleccionado sin abrir la edición. La tabla y sus filtros siguen disponibles.
+- **AND** cambiar de escenario o filtrar la lista actualiza las referencias, conserva el alcance autorizado y no registra una evaluación. Sin coincidencias no se muestra una matriz ajena al filtro.
+
+#### Scenario: Matriz visible en la ficha
+- **WHEN** una persona autorizada abre la ficha de un riesgo, incluso en modo de solo lectura o con el formulario cerrado
+- **THEN** ve la matriz de probabilidad por impacto y los puntajes, fechas y marcadores de las referencias disponibles, incluso si coinciden en una celda
+- **AND** la matriz permanece visible al evaluar o simular y distingue los datos pendientes de los ya registrados.
+
+#### Scenario: Escalas de evaluación
+- **WHEN** se consulta la matriz
+- **THEN** se muestran todas las combinaciones para escalas de 2 a 10 y una vista resumida con las coordenadas exactas para escalas mayores
+- **AND** solo se usan los niveles y la leyenda ilustrativa del sistema de diseño para la escala de cinco por cinco, sin suponer umbrales para otras escalas ni comparar puntajes de escalas distintas.
+
 ### Requirement: Simulación aislada
 El sistema SHALL permitir proyectar en borradores los efectos de añadir o quitar controles sin modificar la evaluación vigente.
 
 #### Scenario: Mejora proyectada
 - **WHEN** se simula un control que reduciría el riesgo residual de 15 a 10
 - **THEN** se muestra 10 como proyectado y se conserva 15 como último residual evaluado; el borrador no se envía al comité ni crea un plan automáticamente.
+
+#### Scenario: Vista previa de una simulación
+- **WHEN** una persona con permiso de gestión elige una celda mediante teclado o puntero o modifica los valores numéricos de la simulación
+- **THEN** se sincronizan el marcador, los campos y la diferencia con el residual actual de la misma escala
+- **AND** la selección puede restablecerse y solo se guarda como borrador privado mediante confirmación explícita.
 
 #### Scenario: Aprobación de una mejora
 - **WHEN** se aprueba una mejora sin reevaluar el riesgo con evidencia

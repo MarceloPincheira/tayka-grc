@@ -13,6 +13,8 @@ import GroupDeclarations from './GroupDeclarations.vue'
 import IsoReference from './IsoReference.vue'
 import Maturity from './Maturity.vue'
 import {assessmentDraft} from './assessment'
+import AssessmentLevels from './AssessmentLevels.vue'
+import {maturityLevels,maturityScale} from './maturityScale'
 import LegalMatrix from './LegalMatrix.vue'
 import WorkDialog from './WorkDialog.vue'
 import PostForm from './PostForm.vue'
@@ -60,7 +62,7 @@ function newAssessment() {
     return assessmentDraft(latest.value, availableEvidence.value, props.policies)
 }
 const draft=ref(newAssessment())
-const rating=computed(()=>draft.value.current_level!=='' || draft.value.target_level!=='')
+const rating=computed(()=>draft.value.detailed || draft.value.current_level!=='' || draft.value.target_level!=='')
 const saved=ref(false)
 const assessmentNumber=ref(0)
 const result=ref<HTMLElement>()
@@ -138,7 +140,11 @@ function apply(clear=false) {
                     <h2>{{tab?'Declaración de aplicabilidad (SoA)':'Cobertura del grupo'}}</h2>
                     <p class="ds-description" role="status">{{loading?'Consultando…':(rows.length===1?'1 control':rows.length+' controles')+' · '+(cells.length===1?'1 decisión':cells.length+' decisiones')}} · {{props.filters.date||today}}</p>
                 </div>
-                <div v-if="tab!==3" class="flex-1 sm:max-w-xs lg:min-w-56">
+                <div v-if="tab===3" class="mr-auto">
+                    <h2>Madurez por control</h2>
+                    <p class="ds-description">{{props.filters.date||today}} · Elige un control para consultar o registrar su evaluación.</p>
+                </div>
+                <div v-else class="flex-1 sm:max-w-xs lg:min-w-56">
                     <TField v-model="search" type="search" label="Buscar por código o nombre" placeholder="Buscar control"><template #icon><Search/></template></TField>
                 </div>
                 <TButton variant="secondary" aria-controls="control-filters" :aria-expanded="expanded" :disabled="loading" @click="expanded=!expanded">
@@ -170,7 +176,7 @@ function apply(clear=false) {
             </form>
             <p v-if="failed" role="alert" class="text-danger">No se pudieron consultar los controles. Abre los filtros para reintentar.</p>
             <LegalMatrix v-if="tab===2" :cells :obligations :positions :staffed :manage @open="selected=$event"/>
-            <Maturity v-else-if="tab===3" :maturity @open="selected=$event"/>
+            <Maturity v-else-if="tab===3" :maturity :matrix :key="JSON.stringify(props.filters)" @open="selected=$event"/>
             <p v-else-if="!rows.length" class="empty">
                 <template v-if="search || activeFilters.length">Sin coincidencias. Cambia la búsqueda o limpia los filtros.</template>
                 <template v-else-if="manage">Registra la aplicabilidad de un control para ver su cobertura.
@@ -246,12 +252,7 @@ function apply(clear=false) {
                         <span v-if="latest" class="text-sm text-muted">Evaluación del {{latest.created_at.slice(0,10)}}</span>
                     </div>
                     <template v-if="latest && latest.current_level!==null && latest.target_level!==null">
-                        <dl class="grid grid-cols-3 gap-2 tabular-nums">
-                            <div><dt class="ds-label">Actual</dt><dd class="text-lg font-bold text-brand">{{latest.current_level}} de 5</dd></div>
-                            <div><dt class="ds-label">Objetivo</dt><dd class="text-lg font-bold">{{latest.target_level}} de 5</dd></div>
-                            <div><dt class="ds-label">Brecha</dt><dd class="text-lg font-bold">{{latest.target_level-latest.current_level}}</dd></div>
-                        </dl>
-                        <p class="whitespace-pre-line">{{latest.justification}}</p>
+                        <AssessmentLevels :assessment="latest"/>
                         <div v-if="latest.version_id || latest.document_version_id" class="flex flex-wrap gap-x-5 gap-y-1">
                             <a v-if="latest.version_id" :href="'/evidencias/versiones/'+latest.version_id">Evidencia #{{latest.version_id}}</a>
                             <a v-if="latest.document_version_id" :href="'/evidencias/versiones/'+latest.document_version_id">Versión documental #{{latest.document_version_id}}</a>
@@ -297,20 +298,48 @@ function apply(clear=false) {
                         <summary>Registrar evaluación y madurez</summary>
                         <p v-if="latest" class="mb-3 text-muted">Revisa los datos de la última evaluación. Al guardar se añadirá una nueva al historial.</p>
                         <p v-if="props.filters.date && props.filters.date!==today" class="mb-3 text-muted">La consulta usa otra fecha. La evaluación se registrará con fecha de hoy, {{today}}.</p>
-                        <PostForm :disabled="!positions.length" :action="'/controles/decisiones/'+cell.id+'/evaluaciones'" submit="Guardar evaluación" @saved="assessed">
+                        <PostForm :disabled="!positions.length || (draft.detailed && !availableEvidence.length)" :action="'/controles/decisiones/'+cell.id+'/evaluaciones'" submit="Guardar evaluación" @saved="assessed">
                             <label>Implementación<select name="implemented"><option value="0">En proceso</option><option value="1" :selected="cell.implemented">Implementado</option></select></label>
                             <PositionField :positions :staffed :company-id="cell.company_id" :value="cell.owner_position_id"/>
-                            <label>Medida implementada<textarea v-model="draft.measure" name="measure" required maxlength="4000"/></label>
-                            <label>Justificación<textarea v-model="draft.justification" name="justification" required maxlength="4000"/></label>
+                            <label :class="{'col-span-full':draft.detailed}">Medida implementada<textarea v-model="draft.measure" name="measure" required maxlength="4000"/></label>
+                            <label v-if="!draft.detailed">Justificación<textarea v-model="draft.justification" name="justification" required maxlength="4000"/></label>
                             <label class="col-span-full">Documento asociado<select v-model="draft.document_version_id" name="document_version_id">
                                 <option value="">Sin documento</option><option v-for="p in policies" :key="p.id" :value="p.id">{{p.title}} · v{{p.number}}</option>
                             </select></label>
                             <p v-if="latest?.document_version_id && !policies.some(p=>p.id===latest?.document_version_id)" class="col-span-full text-muted">La versión documental anterior ya no está disponible para esta evaluación.</p>
-                            <p v-if="!availableEvidence.length" class="col-span-full rounded-lg bg-soft p-3 text-muted">Puedes guardar la implementación. Para evaluar la madurez necesitas una evidencia aprobada y vigente de este alcance.</p>
+                            <div class="col-span-full border-t border-line pt-3">
+                                <label><input v-model="draft.detailed" type="checkbox" name="detailed" value="1">Análisis detallado</label>
+                                <p class="text-sm text-muted">Añade el nivel proyectado tras las mejoras y justifica cada nivel por separado.</p>
+                            </div>
+                            <p v-if="!availableEvidence.length" class="col-span-full rounded-lg bg-soft p-3 text-muted">
+                                {{draft.detailed?'Desactiva el análisis detallado para guardar solo la implementación.':'Puedes guardar la implementación.'}}
+                                Para evaluar la madurez necesitas una evidencia aprobada y vigente de este alcance.
+                            </p>
                             <p v-else-if="latest?.current_level!=null && !availableEvidence.some(v=>v.id===latest?.version_id)" class="col-span-full text-muted">La evidencia anterior ya no está disponible para esta evaluación. Selecciona una evidencia vigente para registrar la madurez.</p>
-                            <p v-else class="col-span-full text-muted">Para evaluar madurez indica ambos niveles de 0 a 5 y elige una evidencia vigente.</p>
-                            <label>Nivel actual<input v-model="draft.current_level" type="number" name="current_level" min="0" max="5" :disabled="!availableEvidence.length" :required="rating"></label>
-                            <label>Nivel objetivo<input v-model="draft.target_level" type="number" name="target_level" min="0" max="5" :disabled="!availableEvidence.length" :required="rating"></label>
+                            <p v-else-if="!draft.detailed" class="col-span-full text-muted">Para evaluar madurez indica ambos niveles de 0 a 5 y elige una evidencia vigente.</p>
+                            <template v-if="draft.detailed">
+                                <section class="col-span-full rounded-lg bg-soft p-4">
+                                    <h3>Escala de madurez</h3>
+                                    <ol start="0" class="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+                                        <li v-for="item in maturityScale" :key="item.level">
+                                            <strong>{{item.level}} · {{item.name}}</strong>
+                                            <p class="text-muted">{{item.criterion}}</p>
+                                        </li>
+                                    </ol>
+                                </section>
+                                <div v-for="level in maturityLevels" :key="level.field" class="col-span-full grid gap-3 sm:grid-cols-[12rem_1fr]">
+                                    <label>{{level.title}}
+                                        <input v-model="draft[level.field]" type="number" :name="level.field" min="0" max="5" required :disabled="!availableEvidence.length">
+                                    </label>
+                                    <label>{{level.prompt}}
+                                        <textarea v-model="draft[level.reason]" :name="level.reason" required maxlength="4000" :disabled="!availableEvidence.length"/>
+                                    </label>
+                                </div>
+                            </template>
+                            <template v-else>
+                                <label>Nivel actual<input v-model="draft.current_level" type="number" name="current_level" min="0" max="5" :disabled="!availableEvidence.length" :required="rating"></label>
+                                <label>Nivel objetivo<input v-model="draft.target_level" type="number" name="target_level" min="0" max="5" :disabled="!availableEvidence.length" :required="rating"></label>
+                            </template>
                             <label class="col-span-full">Evidencia{{rating?' (obligatoria)':''}}<select v-model="draft.version_id" name="version_id" :disabled="!availableEvidence.length" :required="rating"><option value="">{{rating?'Selecciona una evidencia':'Sin evidencia'}}</option>
                                 <option v-for="v in availableEvidence" :key="v.id" :value="v.id">{{v.title}} · v{{v.number}}</option>
                             </select></label>
@@ -325,8 +354,11 @@ function apply(clear=false) {
                         <div v-for="a in cell.history" :key="a.id" class="mt-3 grid gap-1 border-t border-line pt-3">
                             <span class="ds-label">{{a.created_at.slice(0,10)}} · Edición {{a.edition}} · {{a.owner}}</span>
                             <strong>{{a.implemented?'Implementado':'En proceso'}} · {{a.measure}}</strong>
-                            <p>{{a.justification}}</p>
-                            <p v-if="a.current_level!==null">Madurez {{a.current_level}} de 5 · Objetivo {{a.target_level}}</p>
+                            <AssessmentLevels v-if="a.projected_level!==null" :assessment="a"/>
+                            <template v-else>
+                                <p>{{a.justification}}</p>
+                                <p v-if="a.current_level!==null">Madurez {{a.current_level}} de 5 · Objetivo {{a.target_level}}</p>
+                            </template>
                             <a v-if="a.document_version_id" :href="'/evidencias/versiones/'+a.document_version_id">Versión documental #{{a.document_version_id}}</a>
                             <a v-if="a.version_id" :href="'/evidencias/versiones/'+a.version_id">Evidencia #{{a.version_id}}</a>
                         </div>

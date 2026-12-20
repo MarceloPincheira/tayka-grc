@@ -19,9 +19,10 @@ export type IsoReference = {
 export type Attachment = {id:number; title:string; number:number}
 export type Assessment = {
     owner:string|null; owner_position_id:number|null; implemented:boolean; current_level:number|null; target_level:number|null
+    projected_level:number|null; projected_reason:string|null; target_reason:string|null
     measure:string|null; justification:string
 }
-export type Cell = Assessment & Scope & Omit<Edition, 'section'> & {
+export type Cell = Omit<Assessment, 'projected_level' | 'projected_reason' | 'target_reason'> & Scope & Omit<Edition, 'section'> & {
     scope_id:number; edition_id:number; country:string; company:string; applicable:boolean; verified:boolean; editable:boolean
     requestable:boolean; review_on:string; documents:(Attachment & Period & {available_today:boolean})[]
     topics:{id:number; title:string; resolved_at:string; status:string; actions:{id:number; name:string; progress:number; due_on:string}[]}[]

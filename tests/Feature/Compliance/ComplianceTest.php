@@ -223,6 +223,83 @@ it('mantiene la edición original de la evaluación y distingue requisitos del A
         ->where('matrix.0.cells.0.history.0.edition', '2022')->where('matrix.0.cells.0.measure', 'Redundancia'));
 });
 
+it('guarda la madurez detallada por decisión sin ordenar los niveles ni completar evaluaciones anteriores', function () {
+    $decision = controlDecision(controlScope($this->company), catalogEntry());
+    $request = requestSupport($this->position, [$decision]);
+    $this->actingAs($this->owner);
+    $version = sendSupport($request);
+    $this->actingAs($this->officer);
+    reviewSupport($version);
+    measureControl($decision, $this->position);
+    measureControl($decision, $this->position, $version);
+    $document = publishPolicy($this->company, [$this->owner->id]);
+    $data = [
+        'implemented' => true, 'owner_position_id' => $this->position, 'measure' => 'Revisión de permisos',
+        'version_id' => $version, 'document_version_id' => $document,
+        'current_level' => 5, 'justification' => 'Las revisiones se ajustan a los incidentes.',
+        'projected_level' => 0, 'projected_reason' => 'La migración interrumpirá el proceso.',
+        'target_level' => 3, 'target_reason' => 'La política exige un procedimiento común.',
+    ];
+    $this->travelTo('2026-06-02 09:00');
+    $this->post("/controles/decisiones/$decision/evaluaciones", $data + ['detailed' => '1', 'author_id' => $this->owner->id])
+        ->assertRedirect()->assertValid();
+    $this->assertDatabaseHas('control_assessments', $data + ['decision_id' => $decision, 'author_id' => $this->officer->id, 'created_at' => now()]);
+    $this->assertDatabaseHas('audit_events', ['event' => 'control.assess', 'user_id' => $this->officer->id,
+        'object_id' => (string) $decision, 'changes->assessment_id' => DB::table('control_assessments')->max('id')]);
+    $this->get('/controles')->assertInertia(fn (Page $page) => $page
+        ->where('maturity.radar.0.gap', -2)
+        ->has('matrix.0.cells.0.history', 3)
+        ->where('matrix.0.cells.0.history.0.justification', $data['justification'])
+        ->where('matrix.0.cells.0.history.0.projected_level', 0)
+        ->where('matrix.0.cells.0.history.0.projected_reason', $data['projected_reason'])
+        ->where('matrix.0.cells.0.history.0.target_reason', $data['target_reason'])
+        ->where('matrix.0.cells.0.history.0.version_id', $version)
+        ->where('matrix.0.cells.0.history.0.document_version_id', $document)
+        ->where('matrix.0.cells.0.history.1.current_level', 0)->where('matrix.0.cells.0.history.1.projected_level', null)
+        ->where('matrix.0.cells.0.history.1.projected_reason', null)->where('matrix.0.cells.0.history.1.target_reason', null)
+        ->where('matrix.0.cells.0.history.2.current_level', null)->where('matrix.0.cells.0.history.2.projected_level', null));
+    $this->get('/controles?date=2026-06-01')->assertInertia(fn (Page $page) => $page
+        ->has('matrix.0.cells.0.history', 2)->where('matrix.0.cells.0.history.0.projected_level', null));
+    expect(Coverage::matrix($this->owner, $this->company))->toBe([]);
+});
+
+it('rechaza la madurez detallada parcial, fuera de escala o sin respaldo autorizado y vigente', function () {
+    $decision = controlDecision(controlScope($this->company), catalogEntry());
+    $path = "/controles/decisiones/$decision/evaluaciones";
+    $request = requestSupport($this->position, [$decision]);
+    $this->actingAs($this->owner);
+    $version = sendSupport($request);
+    $simple = [
+        'implemented' => true, 'owner_position_id' => $this->position, 'measure' => 'Revisión',
+        'current_level' => 0, 'target_level' => 5, 'justification' => 'Revisión pendiente', 'version_id' => $version,
+    ];
+    $data = $simple + ['projected_level' => 0, 'projected_reason' => 'Sin mejoras previstas', 'target_reason' => 'Mejora continua'];
+    $this->post($path, $data)->assertForbidden();
+    $this->actingAs($this->officer)->post($path, $data)->assertInvalid('version_id');
+    reviewSupport($version);
+    $this->post($path, $simple + ['detailed' => '1'])->assertInvalid(['projected_level', 'projected_reason', 'target_reason']);
+    $this->post($path, $simple + ['projected_level' => '0'])->assertInvalid(['projected_reason', 'target_reason']);
+    $this->post($path, ['projected_reason' => '   ', 'target_reason' => str_repeat('a', 4001)] + $data)
+        ->assertInvalid(['projected_reason' => 'Justifica el nivel proyectado.', 'target_reason' => 'La justificación del objetivo admite hasta 4000 caracteres.']);
+    $this->post($path, ['current_level' => null, 'target_level' => null] + $data)->assertInvalid(['current_level', 'target_level']);
+    foreach (['current_level', 'target_level', 'projected_level', 'justification', 'projected_reason', 'target_reason', 'version_id'] as $key) {
+        $this->post($path, [$key => null] + $data)->assertInvalid($key);
+    }
+    foreach ([-1, 6, 1.5, true] as $level) {
+        $this->post($path, ['projected_level' => $level] + $data)->assertInvalid(['projected_level' => 'Usa un nivel entero de 0 a 5.']);
+    }
+    $editor = User::factory()->create();
+    DB::table('privilege_requests')->insert([
+        'user_id' => $editor->id, 'requested_by' => $this->officer->id, 'resource' => 'control', 'action' => 'update',
+        'company_id' => $this->company, 'status' => 'granted', 'starts_at' => now(), 'reason' => 'Evaluar controles',
+    ]);
+    $this->actingAs($editor)->post($path, $data)->assertInvalid('version_id');
+    $this->travelTo('2026-06-03 09:00');
+    $this->actingAs($this->officer)->post($path, $data)->assertInvalid('version_id');
+    $this->assertDatabaseCount('control_assessments', 0);
+    $this->assertDatabaseMissing('audit_events', ['event' => 'control.assess']);
+});
+
 it('mantiene todas las filiales y agrupa los servicios de una empresa al filtrar', function () {
     $edition = catalogEntry();
     foreach (range(1, 5) as $i) {
