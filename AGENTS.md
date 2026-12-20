@@ -8,6 +8,12 @@
 - Validar la seguridad del proyecto con OWASP Top 10, MITRE ATT&CK y CIS Controls, documentando alcance, evidencia y pendientes.
 - Ejecutar Larastan en el contenedor antes de cada commit mediante el hook del proyecto; mantener la misma comprobación en CI cuando se configure el pipeline.
 
+## Confidencialidad de los clientes
+
+- Nunca incluir nombres ni datos de clientes reales en el código, los comentarios, las pruebas ni la documentación de Tayka GRC. La regla también abarca OpenSpec, ejemplos, migraciones, datos de prueba, capturas, nombres de archivos y mensajes de commit.
+- Si el usuario aporta un caso real, extraer únicamente la regla de negocio y expresarla de forma genérica. Usar exclusivamente nombres ficticios y datos sintéticos que impidan identificar al cliente, incluso al combinar varios detalles.
+- Antes de cada commit, revisar los cambios preparados y el mensaje para comprobar que cumplen esta regla.
+
 ## Construcción
 
 - Trabajar por capacidad en el monolito Laravel. El Controller identifica al actor, valida un DTO de Spatie Laravel Data cuando hay una entrada estructurada y devuelve una respuesta de Inertia. Seleccionar los campos públicos de salida. Nunca aceptar del cliente la identidad del actor.
