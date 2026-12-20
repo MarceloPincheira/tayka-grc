@@ -1,5 +1,6 @@
 <?php
 
+use App\Compliance\IsoImportCommand;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\ProtectTransport;
 use Illuminate\Foundation\Application;
@@ -14,6 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    ->withCommands([IsoImportCommand::class])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(ProtectTransport::class);
         $middleware->web(append: [HandleInertiaRequests::class]);

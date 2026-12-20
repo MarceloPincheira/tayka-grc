@@ -30,3 +30,5 @@ Thumbs.db
 
 /test-results
 /playwright-report
+
+/bin/iso/__pycache__/

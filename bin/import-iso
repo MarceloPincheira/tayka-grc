@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+if [[ $# != 3 || ( $1 != --check && $1 != --apply ) ]]; then
+    echo "Uso: bin/import-iso --check|--apply PDF_27001 PDF_27002" >&2
+    exit 2
+fi
+# Los originales se procesan en el host. Solo el lote validado viaja por la tubería.
+"${PYTHON:-python3}" -B "$(dirname "$0")/iso/catalog.py" -- "$2" "$3" |
+    docker compose exec -T web php artisan tayka:iso-import "$1"
