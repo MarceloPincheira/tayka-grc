@@ -1,6 +1,6 @@
 # Tasks
 
-Las tareas cubren la aplicación real y operable con sus 28 funciones y procesos transversales; su orden indica dependencias, no una demo, un MVP ni una reducción del alcance. Cada capacidad requiere su interfaz, persistencia real, autorización, manejo de fallos, pruebas y documentación pertinentes: las simulaciones o datos de prueba no sustituyen su implementación. Cada tarea incluye su comprobación. Antes de implementar la parte afectada, deben acordarse con el usuario los campos de SoA y matriz legal y la separación de los catálogos de áreas, cargos y funciones. El voto del candidato a suplente queda aplazado hasta que se presente el caso, según el documento funcional: no se debe inventar una regla.
+Las tareas cubren la aplicación real y operable con sus 28 funciones y procesos transversales; su orden indica dependencias, no una demo, un MVP ni una reducción del alcance. Cada capacidad requiere su interfaz, persistencia real, autorización, manejo de fallos, pruebas y documentación pertinentes: las simulaciones o datos de prueba no sustituyen su implementación. Cada tarea incluye su comprobación. Los campos de SoA y matriz legal y la separación de catálogos se acordaron con el propietario y quedaron documentados en las especificaciones. El voto del candidato a suplente queda aplazado hasta que se presente el caso, según el documento funcional: no se debe inventar una regla.
 
 ## 1. Preparación y calidad
 
@@ -9,13 +9,13 @@ Las tareas cubren la aplicación real y operable con sus 28 funciones y procesos
 - [x] 1.3 Configurar PostgreSQL, Redis de caché y Redis de colas separados, servicio `web`, Horizon y Scheduler en Compose; verificar arranque, página servida, persistencia y conexión entre servicios.
 - [x] 1.4 Instalar y configurar Pest, Pint, Larastan, Vitest y Playwright; ejecutar sus comandos en contenedores y comprobar que el hook ejecuta Larastan y bloquea un commit con errores o sin analizador disponible.
 - [ ] 1.5 Configurar GitHub Actions, Gitleaks y Dependabot; ejecutar Larastan en CI con la configuración del hook, verificar el pipeline y documentar los comandos locales equivalentes.
-- [ ] 1.6 Completar AGENTS.md con las convenciones Laravel, DTO, Policies, Actions, Eloquent y Query Objects acordadas; verificar que mantiene las preferencias existentes y describe los comandos aplicables.
+- [x] 1.6 Completar AGENTS.md con las convenciones Laravel, DTO, Policies, Actions, Eloquent y Query Objects acordadas; verificar que mantiene las preferencias existentes y describe los comandos aplicables.
 - [ ] 1.7 Ampliar la matriz de trazabilidad existente para enlazar cada función 01–28 a requisitos, tareas y pruebas; verificar sus entradas y actualizar resultados al completar cada módulo.
 
 ## 2. Identidad, organización y autorización (01, 12, 15)
 
 - [ ] 2.1 Implementar fichas personales, cuentas y relaciones de empresa independientes; probar que un traslado conserva cuenta, historia y rol mientras se revisan asignaciones.
-- [ ] 2.2 Acordar con el usuario la separación de catálogos de áreas, cargos y funciones antes de construir esa parte; verificar que la decisión y sus consecuencias quedan registradas en las especificaciones.
+- [x] 2.2 Acordar con el usuario la separación de catálogos de áreas, cargos y funciones antes de construir esa parte; verificar que la decisión y sus consecuencias quedan registradas en las especificaciones.
 - [ ] 2.3 Implementar áreas, cargos, funciones y asignaciones con vigencias según la decisión documentada; probar cambios de titular sin pérdida de historia.
 - [ ] 2.4 Implementar baja laboral global y revocación de sesiones, accesos, permisos temporales y suplencias; probar conservación de autoría y señalización de tareas pendientes.
 - [ ] 2.5 Configurar Fortify con TOTP obligatorio, códigos de recuperación de un uso y restablecimiento administrativo auditado; probar primer ingreso, recuperación y reutilización rechazada.
@@ -50,7 +50,7 @@ Las tareas cubren la aplicación real y operable con sus 28 funciones y procesos
 - [ ] 5.4 Implementar resultados CIS Benchmarks con tecnología, activo, perfil, versión, fecha y fuente; probar carga manual y clasificación de resultados.
 - [ ] 5.5 Implementar madurez por control con niveles de 0 a 5, brecha, justificación y evidencia; probar radar y exclusión de controles no evaluados del promedio.
 - [ ] 5.6 Implementar alcance del SGSI, procesos, partes interesadas, exclusiones justificadas e identidad corporativa de controles; probar consulta por empresa sin duplicar el control.
-- [ ] 5.7 Acordar con el usuario los campos de la SoA y la matriz legal antes de construir esas partes; verificar que las decisiones y criterios de aceptación están documentados.
+- [x] 5.7 Acordar con el usuario los campos de la SoA y la matriz legal antes de construir esas partes; verificar que las decisiones y criterios de aceptación están documentados.
 - [ ] 5.8 Implementar SoA y vista de obligaciones con sus campos acordados, vínculos y filtros de país, empresa y alcance; probar decisiones y filtros por filial.
 - [ ] 5.9 Implementar correspondencias entre controles y reglas de reutilización por período y alcance; probar reglas con respaldos controlados y completar integración documental en 6.6.
 - [ ] 5.10 Implementar seguimiento manual y matriz con controles en filas, empresas o alcances en columnas y estados por celda; probar cobertura de cuatro de cinco filiales con filtro y permisos restringidos.

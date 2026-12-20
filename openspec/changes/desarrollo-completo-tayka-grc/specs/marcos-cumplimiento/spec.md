@@ -45,6 +45,14 @@ El sistema SHALL mantener un SGSI para el grupo, identificadores corporativos ú
 ### Requirement: SoA, obligaciones y correspondencias
 El sistema SHALL relacionar la declaración de aplicabilidad con obligaciones legales y controles equivalentes de otros marcos; las vistas de SoA y obligaciones SHALL admitir filtros por país, empresa y alcance.
 
+#### Scenario: Campos acordados de aplicabilidad
+- **WHEN** se revisa una entrada de la SoA
+- **THEN** se muestran control, alcance, aplicabilidad, justificación, estado, responsable, evidencia y revisión.
+
+#### Scenario: Campos acordados de la matriz legal
+- **WHEN** se filtran las obligaciones por país, empresa y alcance
+- **THEN** cada resultado autorizado identifica norma, artículo, país, empresa, alcance, obligación, control, responsable, vigencia, evidencia y estado.
+
 #### Scenario: Reutilización de evidencia
 - **WHEN** se propone reutilizar una evidencia para controles relacionados
 - **THEN** solo se considera respaldo suficiente donde cubra el período y alcance exigidos.

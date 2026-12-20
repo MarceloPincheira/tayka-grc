@@ -7,7 +7,11 @@ Gestionar las personas, la estructura organizacional y los accesos del SGSI del 
 ## ADDED Requirements
 
 ### Requirement: Personas, cuentas y asignaciones
-El sistema SHALL mantener fichas de personas separadas de las cuentas y registrar áreas, cargos, funciones y asignaciones con vigencia e historia.
+El sistema SHALL mantener fichas de personas separadas de las cuentas y mantener tres catálogos independientes de áreas, cargos y funciones. Cada asignación SHALL identificar la persona, la empresa, las entradas de los tres catálogos y su vigencia, conservando la historia.
+
+#### Scenario: Cambio de titular por empresa
+- **WHEN** se reemplaza al titular de una función en una empresa
+- **THEN** se conserva la asignación anterior con su fecha de término y la nueva con su fecha de inicio, sin alterar otras empresas ni el catálogo de cargos.
 
 #### Scenario: Cambio de filial
 - **WHEN** una persona continúa trabajando en el grupo y cambia de filial o cargo

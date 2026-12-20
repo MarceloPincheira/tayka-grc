@@ -6,3 +6,12 @@
 - Usar Tailwind CSS para los estilos e integrarlo con PrimeVue de forma compatible. Consultar `docs/sistema-diseno.md` y reutilizar los componentes de `resources/js/Design` al crear o modificar interfaces.
 - Validar la seguridad del proyecto con OWASP Top 10, MITRE ATT&CK y CIS Controls, documentando alcance, evidencia y pendientes.
 - Ejecutar Larastan en el contenedor antes de cada commit mediante el hook del proyecto; mantener la misma comprobación en CI cuando se configure el pipeline.
+
+## Construcción
+
+- Trabajar por capacidad en el monolito Laravel. El Controller identifica al actor, valida un DTO de Spatie Laravel Data cuando hay una entrada estructurada y devuelve una respuesta de Inertia. Seleccionar los campos públicos de salida. Nunca aceptar del cliente la identidad del actor.
+- Consultar la Policy de acción, recurso, empresa, alcance y vigencia en el servidor y repetirla al ejecutar trabajos o descargar archivos. Las vistas y los filtros no conceden privilegios.
+- Las Actions coordinan transacciones de negocio y bitácora. Reutilizar reglas en servicios. Publicar avisos idempotentes después de confirmar la operación.
+- Usar modelos Eloquent, relaciones y scopes para consultas de dominio. Extraer las agregaciones o consultas complejas a Query Objects. Evitar un repositorio general sobre Eloquent.
+- Mantener pruebas de aceptación en Pest para cada flujo y sus denegaciones, Vitest para lógica de interfaz y Playwright para recorridos. Ejecutar en contenedores con bases aisladas los [comandos de calidad](README.md#comprobaciones-locales).
+- Consultar el cambio con `.tools/openspec instructions apply --change desarrollo-completo-tayka-grc --json`. Confirmar los criterios antes de marcar una tarea y validar con `.tools/openspec validate desarrollo-completo-tayka-grc --strict --no-interactive`.
