@@ -11,8 +11,9 @@ import Choices from '../Risk/Choices.vue'
 import { date } from '../Risk/models'
 import type { Answer, PageData, Questionnaire, Suggestion } from './types'
 
-const props = defineProps<{ page: PageData; item: Answer; record: Questionnaire }>()
+const props = defineProps<{ page: PageData; item: Answer; record: Questionnaire; initial: boolean }>()
 const url = '/terceros/preguntas/' + props.item.id
+const opened = ref(props.initial)
 const text = ref(props.item.answer ?? '')
 const suggested = ref<Suggestion>()
 const area = ref<number | ''>('')
@@ -25,7 +26,7 @@ const useSuggestion = (s: Suggestion) => {
 }
 </script>
 <template>
-    <article :id="'pregunta-' + item.id" class="ds-panel grid gap-4 target:ring-2 target:ring-brand">
+    <article :id="'pregunta-' + item.id" class="ds-panel grid scroll-mt-24 grid-cols-1 gap-3 target:ring-2 target:ring-brand">
         <div class="flex flex-wrap items-center gap-3">
             <span class="font-semibold text-brand">{{ item.code }}</span>
             <TStatus :tone="item.comparison === 'modificada' ? 'warning' : 'info'" class="capitalize">{{ item.comparison }}</TStatus>
@@ -35,7 +36,7 @@ const useSuggestion = (s: Suggestion) => {
         <h2 class="ds-title">{{ item.question }}</h2>
         <p v-if="item.comparison === 'modificada' && item.previous_question" class="text-muted">Pregunta anterior · {{ item.previous_question }}</p>
         <p v-if="item.owner"><span v-if="item.area">{{ item.area }} · </span>Cargo responsable · {{ item.owner }} · Plazo {{ date(item.due_on) }}</p>
-        <details v-if="page.manage && !record.reviewed_at">
+        <details name="pregunta" v-if="page.manage && !record.reviewed_at">
             <summary class="font-semibold text-brand">Asignar al área y fijar plazo</summary>
             <PositionHint v-if="!page.positions.length" :positions="page.positions" :staffed="page.staffed" />
             <div v-else-if="!areas.length" class="ds-description">
@@ -66,14 +67,14 @@ const useSuggestion = (s: Suggestion) => {
                 <p v-for="change in item.replacements" :key="change.from">Nueva versión disponible · #{{ change.to }} sustituye a #{{ change.from }}</p>
             </div>
         </div>
-        <details v-if="item.editable" :open="!item.answered_at">
+        <details name="pregunta" v-if="item.editable" :open="initial" @toggle="opened = true">
             <summary class="font-semibold text-brand">{{ item.answered_at ? 'Editar respuesta' : 'Preparar respuesta' }}</summary>
             <div v-for="s in item.suggestions" :key="s.id" class="mt-3 grid gap-2 rounded-lg bg-teal-50 p-3">
                 <strong>Biblioteca · {{ s.scope === 'empresa' ? 'Empresa' : 'Corporativa' }}</strong>
                 <p class="whitespace-pre-wrap">{{ s.answer }}</p>
                 <TButton class="justify-self-start" size="sm" variant="secondary" @click="useSuggestion(s)">Usar como borrador</TButton>
             </div>
-            <TaskForm class="mt-4" :action="url + '/responder'" submit="Confirmar respuesta">
+            <TaskForm v-if="opened || initial" class="mt-4" :action="url + '/responder'" submit="Confirmar respuesta">
                 <label class="grid gap-1.5 font-medium sm:col-span-2">Respuesta
                     <textarea class="ds-input h-auto py-2" rows="4" required maxlength="20000" name="answer" v-model="text" />
                 </label>
@@ -100,28 +101,31 @@ const useSuggestion = (s: Suggestion) => {
                 </p>
             </TaskForm>
         </div>
-        <TaskForm v-if="page.officer && record.reviewed_at && !item.stale.length && item.published.length < 2" :action="url + '/biblioteca'"
-            submit="Aprobar para la biblioteca" :disabled="!page.libraryPositions.length">
-            <label class="grid content-start gap-1.5 font-medium">Ámbito de reutilización
-                <select class="ds-input min-w-0" name="scope" required>
-                    <option v-if="!item.published.includes('empresa')" value="empresa">Esta empresa</option>
-                    <option v-if="!item.published.includes('corporativo')" value="corporativo">Corporativo</option>
-                </select>
-            </label>
-            <PositionField v-if="page.libraryPositions.length" label="Cargo responsable de revalidar" :positions="page.libraryPositions"
-                :staffed="page.staffed" :company-id="record.company_id" :value="item.owner_position_id" />
-            <PositionHint v-else-if="!page.positions.length" :positions="page.positions" :staffed="page.staffed" />
-            <p v-else class="ds-description">
-                Para recibir avisos de revalidación se necesita un cargo con un titular autorizado a consultar este cuestionario.
-                <Link class="font-semibold text-brand underline" href="/organizacion?tab=asignaciones">Gestionar asignaciones</Link>
-            </p>
-        </TaskForm>
+        <details v-if="page.officer && record.reviewed_at && !item.stale.length && item.published.length < 2" name="pregunta">
+            <summary class="font-semibold text-brand">Añadir respuesta a la biblioteca</summary>
+            <TaskForm class="mt-4" :action="url + '/biblioteca'"
+                submit="Aprobar para la biblioteca" :disabled="!page.libraryPositions.length">
+                <label class="grid content-start gap-1.5 font-medium">Ámbito de reutilización
+                    <select class="ds-input min-w-0" name="scope" required>
+                        <option v-if="!item.published.includes('empresa')" value="empresa">Esta empresa</option>
+                        <option v-if="!item.published.includes('corporativo')" value="corporativo">Corporativo</option>
+                    </select>
+                </label>
+                <PositionField v-if="page.libraryPositions.length" label="Cargo responsable de revalidar" :positions="page.libraryPositions"
+                    :staffed="page.staffed" :company-id="record.company_id" :value="item.owner_position_id" />
+                <PositionHint v-else-if="!page.positions.length" :positions="page.positions" :staffed="page.staffed" />
+                <p v-else class="ds-description">
+                    Para recibir avisos de revalidación se necesita un cargo con un titular autorizado a consultar este cuestionario.
+                    <Link class="font-semibold text-brand underline" href="/organizacion?tab=asignaciones">Gestionar asignaciones</Link>
+                </p>
+            </TaskForm>
+        </details>
         <div v-for="task in item.actions" :key="task.id" class="rounded-lg border border-line p-3">
             <Link class="font-semibold text-brand" :href="'/acciones?id=' + task.id">#{{ task.id }} · {{ task.name }}</Link>
             <p class="my-2">{{ task.owner }} · Plazo interno {{ date(task.due_on) }} · Compromiso con {{ record.recipient }} {{ date(task.external_due) }}</p>
             <TProgress :value="task.progress" :label="task.name" />
         </div>
-        <details v-if="page.manage && item.answered_at && (page.canCreateAction || page.actions.length)">
+        <details name="pregunta" v-if="page.manage && item.answered_at && (page.canCreateAction || page.actions.length)">
             <summary class="font-semibold text-brand">Vincular un compromiso a una acción</summary>
             <TaskForm class="mt-4" :action="url + '/compromisos'" submit="Registrar compromiso" :disabled="!action && !page.positions.length">
                 <label class="grid gap-1.5 font-medium">Acción del plan

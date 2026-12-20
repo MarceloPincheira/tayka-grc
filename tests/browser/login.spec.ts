@@ -54,6 +54,7 @@ test('crea una cuenta, confirma TOTP y accede con un código de recuperación', 
     }
     await relogin(initialPassword)
     await page.getByRole('button', { name: 'Mostrar código QR' }).click()
+    await expect(page.getByLabel('Nueva contraseña personal')).toBeFocused()
     await page.getByLabel('Nueva contraseña personal').fill(personalPassword)
     await page.getByLabel('Repetir contraseña').fill(personalPassword)
     await page.getByText('Introducir la clave manualmente').click()
@@ -65,6 +66,7 @@ test('crea una cuenta, confirma TOTP y accede con un código de recuperación', 
     await expect(page).toHaveURL('/')
     await relogin(personalPassword)
     await page.getByRole('button', { name: 'Usar un código de recuperación' }).click()
+    await expect(page.getByLabel('Código de recuperación')).toBeFocused()
     await page.getByLabel('Código de recuperación').fill(recovery)
     await page.getByRole('button', { name: 'Verificar e ingresar' }).click()
     await expect(page).toHaveURL('/')

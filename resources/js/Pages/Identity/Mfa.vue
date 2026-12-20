@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3'
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { QrCode, ShieldCheck } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
@@ -59,13 +59,16 @@ async function register() {
         password.value = ''
         confirmation.value = ''
         busy.value = false
+        await nextTick()
+        if (confirmed.value) document.getElementById('recovery-codes')?.focus()
+        else if (enrollment.value) document.getElementById(props.changePassword ? 'enrollment-password' : 'enrollment-code')?.focus()
     }
 }
 </script>
 
 <template>
     <SessionShell :title="confirmed ? 'Códigos de recuperación' : 'Configurar el segundo factor'" :description="description">
-        <div v-if="confirmed" class="mt-6 grid gap-5">
+        <div v-if="confirmed" id="recovery-codes" tabindex="-1" class="mt-6 grid gap-5">
             <TStatus tone="success" class="justify-self-start">Segundo factor activo</TStatus>
             <ul class="grid gap-3 rounded-xl border border-line bg-soft p-4 text-center font-mono text-sm sm:grid-cols-2">
                 <li v-for="item in codes" :key="item">{{ item }}</li>
@@ -78,7 +81,7 @@ async function register() {
             <p v-if="changePassword && !enrollment">También deberás elegir una contraseña personal distinta de la que usaste para entrar.</p>
             <template v-if="enrollment">
                 <template v-if="changePassword">
-                    <TField v-model="password" label="Nueva contraseña personal" type="password" required autocomplete="new-password"
+                    <TField id="enrollment-password" v-model="password" label="Nueva contraseña personal" type="password" required autocomplete="new-password"
                         hint="Usa al menos 14 caracteres y un máximo de 72 bytes." minlength="14" maxlength="72" />
                     <TField v-model="confirmation" label="Repetir contraseña" type="password" required autocomplete="new-password" minlength="14" maxlength="72" />
                 </template>
@@ -88,7 +91,7 @@ async function register() {
                     <summary class="font-medium text-brand">Introducir la clave manualmente</summary>
                     <code class="mt-3 block break-all rounded-lg bg-soft p-3">{{ enrollment.key }}</code>
                 </details>
-                <TField v-model="code" label="Código de verificación" inputmode="numeric" pattern="[0-9]{6}"
+                <TField id="enrollment-code" v-model="code" label="Código de verificación" inputmode="numeric" pattern="[0-9]{6}"
                     placeholder="000000" autocomplete="one-time-code" maxlength="6" required />
             </template>
             <p v-if="error" role="alert" class="text-danger">{{ error }}</p>

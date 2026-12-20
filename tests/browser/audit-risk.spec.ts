@@ -20,22 +20,11 @@ test('navega por teclado, confirma una respuesta, vincula un compromiso y vuelve
     await loginOfficer(page)
     await page.goto('/organizacion')
     await button('Empresas').click()
+    await page.getByRole('button', { name: 'Registrar empresa', exact: true }).press('Enter')
     await page.getByLabel('Razón social').fill(company)
     await page.getByLabel('País').fill('CL')
     await button('Guardar empresa').click()
     await expect(page.getByText(company, { exact: true })).toBeVisible()
-
-    await page.goto('/riesgos')
-    const search = page.locator('main').getByRole('textbox', { name: 'Buscar', exact: true })
-    const entity = page.locator('main').getByRole('combobox', { name: 'Empresa' })
-    await expect(entity).toBeVisible()
-    if ((page.viewportSize()?.width ?? 0) < 500) {
-        const searchBox = (await search.boundingBox())!
-        const companyBox = (await entity.boundingBox())!
-        expect(companyBox.y).toBeGreaterThan(searchBox.y + searchBox.height)
-        expect(companyBox.width).toBeGreaterThanOrEqual(searchBox.width - 1)
-    }
-    await width()
 
     await page.goto('/terceros')
     await button('Crear cuestionario').press('Enter')

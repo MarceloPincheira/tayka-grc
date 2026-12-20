@@ -9,6 +9,17 @@ test('el acceso antiguo de guardias vuelve al directorio y mantiene las asignaci
     const main = page.locator('main')
     await expect(main.getByRole('heading', { name: /^Directorio/ })).toBeVisible()
     await expect(main.getByText(/guardia/i)).toHaveCount(0)
+    const request = main.getByRole('button', { name: 'Solicitar acceso', exact: true })
+    await main.getByRole('link', { name: 'Gestionar accesos' }).press('Enter')
+    await request.press('Enter')
+    const dialog = main.getByRole('dialog', { name: 'Solicitar acceso' })
+    await expect(dialog.getByRole('combobox', { name: 'Cuenta' })).toBeFocused()
+    await dialog.getByLabel('Rol o recurso').selectOption('inventory')
+    await dialog.getByLabel('Tipo de registro').selectOption('assets')
+    await expect(dialog.getByLabel('Identificador del registro')).toHaveAttribute('required', '')
+    await page.keyboard.press('Escape')
+    await expect(request).toBeFocused()
+    await page.goto('/organizacion')
     await main.getByRole('button', { name: 'Matriz RACI' }).click()
     await expect(page).toHaveURL(/tab=raci/)
     await main.getByRole('button', { name: /Reasignación/ }).click()
@@ -26,6 +37,7 @@ test('la empresa contratante es opcional y puede diferir de la empresa donde se 
     await page.goto('/organizacion?tab=empresas')
     await expect(main.getByRole('link', { name: 'Gestionar la declaración de alcance del grupo' })).toHaveAttribute('href', '/controles?tab=grupo')
     for (const name of [employer, company]) {
+        await page.getByRole('button', { name: 'Registrar empresa', exact: true }).press('Enter')
         await main.getByLabel('Razón social').fill(name)
         await main.getByLabel('País').fill('Chile')
         await button('Guardar empresa').click()
@@ -43,6 +55,7 @@ test('la empresa contratante es opcional y puede diferir de la empresa donde se 
     await expect(main.locator('article').getByText(employer, { exact: true })).toBeVisible()
 
     await button('Asignaciones').click()
+    await page.getByRole('button', { name: 'Asignar titular', exact: true }).click()
     const form = main.locator('form').filter({ hasText: 'Asignar titular' })
     for (const [name, label] of Object.entries({
         Empresa: company, Área: 'Área de pruebas', Cargo: 'CFO', Función: 'Función de pruebas', Persona: person,
@@ -74,6 +87,7 @@ test('el oficial recorre con teclado el impacto de un proveedor hasta el servici
     await loginOfficer(page)
     await page.goto('/organizacion')
     await main.getByRole('button', { name: 'Empresas', exact: true }).press('Enter')
+    await page.getByRole('button', { name: 'Registrar empresa', exact: true }).press('Enter')
     await main.getByLabel('Razón social').fill(company)
     await main.getByLabel('País').fill('Chile')
     await main.getByRole('button', { name: 'Guardar empresa' }).press('Enter')

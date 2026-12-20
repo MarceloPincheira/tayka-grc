@@ -22,8 +22,10 @@ export const catalogs = {
 export function catalogFromQuery(value: string | null): Catalog {
     return value === 'positions' || value === 'functions' ? value : 'areas'
 }
+export function normalize(text: string) {
+    return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+}
 export function filterCatalog(entries: CatalogEntry[], query: string) {
-    const normalize = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
     const search = normalize(query.trim())
     return search ? entries.filter(item => normalize(item.name + ' ' + (item.description ?? '')).includes(search)) : entries
 }

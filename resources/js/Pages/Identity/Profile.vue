@@ -11,6 +11,7 @@ const display = useForm({ name: props.profile.name })
 const credentials = useForm({ current_password: '', password: '', password_confirmation: '' })
     .dontRemember('current_password', 'password', 'password_confirmation')
 const attempt = ref(0)
+const security = ref(false)
 
 function saveName() {
     display.patch('/perfil/nombre', {
@@ -41,8 +42,19 @@ function changePassword() {
             <h1 class="text-[32px] leading-10 font-extrabold">Mi perfil</h1>
             <p class="ds-description">Personaliza cómo apareces en Tayka y administra el acceso a tu cuenta.</p>
         </header>
-        <div class="grid grid-cols-1 gap-5 @4xl:grid-cols-2">
-            <div class="grid min-w-0 content-start gap-5">
+        <nav class="mb-5 flex flex-wrap gap-x-5 border-b border-line" aria-label="Mi perfil">
+            <button class="flex items-center gap-2 border-b-2 py-3 font-semibold" :aria-current="!security ? 'page' : undefined"
+                :class="!security ? 'border-brand text-brand' : 'border-transparent text-muted'" :disabled="credentials.processing"
+                @click="security = false; attempt++; credentials.resetAndClearErrors()">
+                <Mail :size="16" aria-hidden="true" />Datos y foto
+            </button>
+            <button class="flex items-center gap-2 border-b-2 py-3 font-semibold" :aria-current="security ? 'page' : undefined"
+                :class="security ? 'border-brand text-brand' : 'border-transparent text-muted'" :disabled="display.processing" @click="security = true">
+                <KeyRound :size="16" aria-hidden="true" />Seguridad
+            </button>
+        </nav>
+        <div>
+            <div v-show="!security" class="grid grid-cols-1 items-start gap-5 @4xl:grid-cols-2">
                 <ProfilePhoto />
                 <form class="ds-panel grid gap-5" aria-labelledby="account-title" @submit.prevent="saveName">
                     <h2 id="account-title" class="ds-title">Datos de la cuenta</h2>
@@ -60,7 +72,7 @@ function changePassword() {
                     </TButton>
                 </form>
             </div>
-            <section class="ds-panel flex flex-col gap-5" aria-labelledby="password-title">
+            <section v-if="security" class="ds-panel grid grid-cols-1 items-start gap-6 @4xl:grid-cols-[3fr_2fr]" aria-labelledby="password-title">
                 <form class="grid gap-5" aria-labelledby="password-title" @submit.prevent="changePassword">
                     <div>
                         <h2 id="password-title" class="ds-title">Contraseña</h2>
@@ -82,7 +94,7 @@ function changePassword() {
                         <template #icon><KeyRound /></template>Cambiar contraseña
                     </TButton>
                 </form>
-                <div class="mt-auto flex items-start gap-3 border-t border-line pt-5">
+                <div class="flex items-start gap-3 rounded-lg bg-soft p-4">
                     <ShieldCheck aria-hidden="true" class="mt-0.5 size-5 shrink-0 text-brand" />
                     <div>
                         <h3 class="text-sm font-semibold">Verificación en dos pasos activa</h3>
