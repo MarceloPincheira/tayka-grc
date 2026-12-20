@@ -7,7 +7,7 @@ import TStatus from '../../Design/TStatus.vue'
 import TProgress from '../../Design/TProgress.vue'
 import PageTitle from './PageTitle.vue'
 import Indicators from './Indicators.vue'
-import { calendarDate, type Company, type Notice } from './types'
+import { calendarDate, controlLink, type Company, type Notice } from './types'
 
 type Cell={company:string;service:string;implemented:boolean;applicable:boolean;verified:boolean;history:{date:string;level:number|null;implemented:boolean}[]}
 type Control={id:number;name:string;code:string;coverage:number|null;verified:boolean;cells:Cell[]}
@@ -26,6 +26,15 @@ const allowedCompanies=computed(()=>props.companies.filter(c=>!form.country || f
 const scopeOptions=computed(()=>Object.entries(props.scopes??{}).filter(([,s])=>
     (!form.company||s.company===Number(form.company)) && allowedCompanies.value.some(c=>c.id===s.company)
 ))
+const filtersOpen = ref(false)
+const filterSummary = computed(() => [
+    props.filter.country,
+    props.companies.find(c => c.id === Number(props.filter.company))?.name,
+    props.scopes?.[props.filter.scope]?.name,
+    props.filter.from && 'Desde ' + calendarDate(props.filter.from),
+    props.filter.until && 'Hasta ' + calendarDate(props.filter.until),
+    props.filter.critical && 'Umbral ' + props.filter.critical + ' %'
+].filter(Boolean).join(' · '))
 const active=ref('controls')
 const summaries=computed(()=>[
     {key:'controls',name:'Controles',value:props.controls?.length,icon:ClipboardCheck,note:(props.controls?.filter(i=>!i.verified && i.coverage!==null).length??0)+' por verificar'},
@@ -54,17 +63,25 @@ const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias'
         </div>
     </section>
     <div v-else class="grid min-w-0 gap-5">
-        <form @submit.prevent="form.get('/')" class="ds-panel flex flex-wrap items-end gap-3">
-            <label class="ds-label grid grow gap-2">País<select class="ds-input" v-model="form.country" @change="form.company='';form.scope=''"><option value="">Todos</option><option v-for="c in new Set(companies.map(c=>c.country))" :key="c">{{ c }}</option></select></label>
+        <button type="button" class="ds-panel flex items-center gap-3 text-left font-semibold text-brand md:hidden"
+            aria-controls="filtros-panel" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">
+            <Filter :size="17" class="shrink-0"/>
+            <span>{{ filtersOpen ? 'Ocultar filtros' : 'Filtros del panel' }}
+                <span class="block text-xs font-normal text-muted wrap-anywhere">{{ filterSummary || 'Todas las empresas y alcances' }}</span>
+            </span>
+        </button>
+        <form id="filtros-panel" @submit.prevent="form.get('/', {onSuccess: () => filtersOpen = false})"
+            class="ds-panel grid-cols-1 items-end gap-3 md:grid md:grid-cols-3 2xl:grid-cols-4" :class="filtersOpen || form.hasErrors ? 'grid' : 'hidden'">
+            <label class="ds-label grid min-w-0 gap-2">País<select class="ds-input" v-model="form.country" @change="form.company='';form.scope=''"><option value="">Todos</option><option v-for="c in new Set(companies.map(c=>c.country))" :key="c">{{ c }}</option></select></label>
             <label class="ds-label grid min-w-0 grow gap-2">Empresa<select class="ds-input min-w-0" v-model="form.company" @change="form.scope=''"><option value="">Grupo</option><option v-for="c in allowedCompanies" :key="c.id" :value="c.id">{{ c.name }}</option></select></label>
             <label class="ds-label grid min-w-0 grow gap-2">Alcance<select class="ds-input min-w-0" v-model="form.scope"><option value="">Todos</option><option v-for="[id,scope] in scopeOptions" :key="id" :value="id">{{ scope.name }}</option></select></label>
-            <label class="ds-label grid grow gap-2">Desde<input type="date" v-model="form.from" class="ds-input"/></label>
-            <label class="ds-label grid grow gap-2">Hasta<input type="date" v-model="form.until" class="ds-input"/></label>
-            <label class="ds-label grid grow gap-2">Umbral crítico residual (%)<input type="number" v-model="form.critical" min="1" max="100" placeholder="Sin definir" class="ds-input"/></label>
-            <TButton type="submit" :loading="form.processing"><template #icon><Filter/></template>Aplicar</TButton><Link href="/" class="px-2 py-2.5 font-medium text-brand">Limpiar</Link>
+            <label class="ds-label grid min-w-0 gap-2">Desde<input type="date" v-model="form.from" class="ds-input"/></label>
+            <label class="ds-label grid min-w-0 gap-2">Hasta<input type="date" v-model="form.until" class="ds-input"/></label>
+            <label class="ds-label grid min-w-0 gap-2">Umbral crítico residual (%)<input type="number" v-model="form.critical" min="1" max="100" placeholder="Sin definir" class="ds-input"/></label>
+            <div class="flex gap-3 items-center md:col-span-3 2xl:col-span-2 2xl:justify-end"><TButton type="submit" :loading="form.processing"><template #icon><Filter/></template>Aplicar</TButton><Link href="/" class="px-2 py-2.5 font-medium text-brand">Limpiar</Link></div>
         </form>
         <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
-            <button v-for="card in summaries" :key="card.key" class="ds-panel text-left hover:border-brand aria-pressed:border-brand aria-pressed:ring-1 aria-pressed:ring-brand"
+            <button v-for="card in summaries" :key="card.key" class="ds-panel min-w-0 text-left hover:border-brand aria-pressed:border-brand aria-pressed:ring-1 aria-pressed:ring-brand"
                 :aria-pressed="active===card.key" @click="active=card.key">
                 <span class="flex items-center justify-between gap-1 text-[13px] font-medium text-muted">{{ card.name }} <component :is="card.icon" :size="18" class="text-brand"/></span>
                 <span class="my-2 block font-display text-3xl font-extrabold tabular-nums">{{ card.value }}</span>
@@ -87,7 +104,7 @@ const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias'
                     <p>{{ !cell.applicable?'No aplica':(cell.implemented?'Implementado':'En proceso')+' · '+(cell.verified?'Verificado':'Verificación pendiente') }}</p>
                     <ul class="mt-2 space-y-1 text-xs text-muted"><li v-for="(h,j) in cell.history" :key="j">{{ calendarDate(h.date) }} · {{ h.implemented?'Implementado':'En proceso' }} · Madurez {{ h.level??'sin evaluar' }}</li></ul>
                 </div>
-                <Link class="mb-4 block font-medium text-brand" :href="'/controles?control_id='+control.id">Consultar control ↗</Link>
+                <Link class="mb-4 block font-medium text-brand" :href="controlLink(control.id, filter)">Consultar control ↗</Link>
             </details>
         </section>
         <section v-else-if="active==='risks'" class="ds-panel">
@@ -96,7 +113,7 @@ const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias'
             <p class="mt-2 text-xs text-muted">{{ filter.critical?'Crítico a partir del '+filter.critical+' % del puntaje máximo de cada escala.':'Define un umbral en los filtros para identificar riesgos críticos según su escala.' }}</p>
             <p v-if="!risks?.length" class="pt-5 text-muted">Sin riesgos en este alcance.</p>
             <Link v-for="r in risks" :key="r.id" :href="'/riesgos?id='+r.id" class="mt-3 flex flex-wrap items-center gap-3 border-t border-line py-3">
-                <strong class="grow text-brand">{{ r.name }} ↗</strong>
+                <strong class="min-w-0 wrap-anywhere grow text-brand">{{ r.name }} ↗</strong>
                 <TStatus v-if="r.critical" tone="danger">Crítico</TStatus>
                 <TStatus v-if="r.pending" tone="warning">Verificación pendiente</TStatus>
                 <span>{{ calendarDate(r.date) }}</span>
@@ -108,7 +125,7 @@ const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias'
                 <h2 class="ds-title">{{ labels[key] }}</h2>
                 <p v-if="!records[key]?.length" class="ds-description">Sin registros para este período.</p>
                 <Link v-for="row in records[key]" :key="row.id+'-'+row.name" :href="urls[key]+'?id='+row.id" class="mt-3 flex flex-wrap items-center gap-4 border-t border-line py-3">
-                    <strong class="grow text-brand">{{ row.name }} ↗</strong><span>{{ calendarDate(row.date) }}</span>
+                    <strong class="min-w-0 wrap-anywhere grow text-brand">{{ row.name }} ↗</strong><span>{{ calendarDate(row.date) }}</span>
                     <TProgress class="min-w-40" v-if="row.progress!==null" :value="row.progress" :label="row.name"/><span v-else>{{ row.status }}</span>
                 </Link>
             </section>
@@ -116,7 +133,7 @@ const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias'
                 <h2 class="ds-title">Compromisos externos</h2>
                 <p v-if="!commitments?.length" class="ds-description">Sin compromisos pendientes.</p>
                 <Link v-for="c in commitments" :key="c.id" :href="'/acciones?id='+c.action_id" class="mt-3 flex flex-wrap items-center gap-4 border-t border-line py-3">
-                    <strong class="grow">{{ c.name }} · {{ c.recipient }}</strong><span>Interno {{ calendarDate(c.internal) }}</span>
+                    <strong class="min-w-0 wrap-anywhere grow">{{ c.name }} · {{ c.recipient }}</strong><span>Interno {{ calendarDate(c.internal) }}</span>
                     <TStatus :tone="c.overdue?'danger':'info'">Externo {{ calendarDate(c.due_on) }}</TStatus>
                 </Link>
             </section>

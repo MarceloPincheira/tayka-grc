@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
 import { randomUUID } from 'node:crypto'
 import { loginOfficer } from './auth'
 
 test('registra un sistema, consulta su impacto y verifica las vistas del oficial', async ({ page }, info) => {
-    test.setTimeout(100_000)
+    test.setTimeout(process.env.WORKSPACE_A11Y ? 240_000 : 100_000)
     const code = randomUUID().slice(0, 8)
     const company = 'Servicios ' + code
     const asset = 'Sistema ' + code
@@ -36,6 +37,10 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
     await expect(page.getByRole('heading', { name: /Impacto y relaciones/ })).toContainText(asset)
 
     await page.goto('/')
+    if (info.project.name === 'móvil') {
+        await expect(page.getByRole('button', { name: /Riesgos/ })).toBeInViewport()
+        await page.getByRole('button', { name: /Filtros del panel/ }).click()
+    }
     await page.getByLabel('Empresa').first().selectOption({ label: company })
     await page.getByRole('button', { name: 'Aplicar', exact: true }).click()
     await expect(page).toHaveURL(/company=\d+/)
@@ -49,6 +54,13 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
         await page.evaluate(() => document.fonts.ready)
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
         expect.soft(overflow, path).toBeLessThanOrEqual(1)
+        if (process.env.WORKSPACE_A11Y) {
+            const report = await new AxeBuilder({ page }).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze()
+            for (const violation of report.violations) {
+                console.log('Accesibilidad', path, violation.id, violation.nodes.map(n => n.target.join(' ')).join(' | '))
+            }
+            expect.soft(report.violations.map(v => v.id), path).toEqual([])
+        }
         if (process.env.WORKSPACE_SNAPSHOTS) {
             await page.screenshot({ path: info.outputPath((path.slice(1) || 'panel') + '.png') })
         }

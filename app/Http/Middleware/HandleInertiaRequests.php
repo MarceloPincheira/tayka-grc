@@ -2,7 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Identity\AccessPolicy;
 use App\Support\Inbox;
+use App\Workspace\InventoryQuery;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Middleware;
@@ -29,11 +31,21 @@ class HandleInertiaRequests extends Middleware
                     $nav[] = '/comite';
                 }
                 $grants = DB::table('privilege_requests')->where('user_id', $u->id)->where('status', 'granted')
-                    ->whereIn('action', ['view', 'manage'])->where('starts_at', '<=', now())
+                    ->where(fn ($q) => $q->whereIn('action', ['view', 'manage'])
+                        ->orWhere(['resource' => 'control', 'action' => 'update']))
+                    ->where('starts_at', '<=', now())
+                    ->where(fn ($q) => $q->where('resource', '!=', 'audit_events')
+                        ->orWhere(fn ($item) => $item->whereNull('company_id')->whereNull('resource_id')))
+                    ->where(fn ($q) => $q->where('resource', '!=', 'inventory')
+                        ->orWhere(fn ($item) => $item->whereNull('resource_id')->whereNull('inventory_type'))
+                        ->orWhere(fn ($item) => $item->whereIn('inventory_type', AccessPolicy::INVENTORY_TYPES)->whereNotNull('resource_id')))
                     ->where(fn ($q) => $q->where('resource', '!=', 'audits')->orWhereNull('resource_id')
                         ->orWhereExists(DB::table('audits as a')->whereColumn('a.id', 'privilege_requests.resource_id')
                             ->where(fn ($s) => $s->whereNull('privilege_requests.company_id')->orWhereColumn('a.company_id', 'privilege_requests.company_id'))))
-                    ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))->pluck('resource')->all();
+                    ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))->distinct()->get(['resource', 'inventory_type'])
+                    ->filter(fn ($grant) => $grant->resource !== 'inventory' || $grant->inventory_type === null
+                        || InventoryQuery::visible($u, $grant->inventory_type)->exists())
+                    ->pluck('resource')->all();
                 $day = today()->toDateString();
                 if ($u->allows('view', 'audits') || in_array('audits', $grants, true)
                     || DB::table('audit_readers as r')->join('audits as a', 'a.id', 'r.audit_id')
