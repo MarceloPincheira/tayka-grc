@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, nextTick } from 'vue'
-import { useForm, router } from '@inertiajs/vue3'
+import { computed, ref, nextTick, onMounted } from 'vue'
+import { useForm, router, usePage } from '@inertiajs/vue3'
 import { MessageSquare, LockKeyhole, Send, ExternalLink, Settings2, Search, Plus } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
@@ -40,6 +40,19 @@ const canWrite = computed(() => props.writable && (privateView.value || props.se
 const form = useForm({ kind:props.settings.chat?'chat':'slack', body:'', slack_url:'', remind_on:'' })
 const drafts = new Map<string, ReturnType<typeof form.data>>()
 const draftKey = () => tab.value + '/' + selected.value
+const reminder = new URL(usePage().url, window.location.origin).searchParams.get('entry')
+const target = props.chat.find(entry => String(entry.id) === reminder && entry.kind === 'slack')
+const unavailable = computed(() => !privateView.value && (form.kind === 'slack' ? !props.settings.slack : !props.settings.chat))
+
+onMounted(() => {
+    if (!target) return
+    choose(keyOf(target))
+    nextTick(() => {
+        const entry = document.getElementById('mensaje-' + target.id)
+        entry?.focus()
+        entry?.scrollIntoView({ block: 'center' })
+    })
+})
 
 function choose(key: string, next = tab.value) {
     if (form.processing || (selected.value === key && next === tab.value)) return
@@ -54,10 +67,10 @@ function choose(key: string, next = tab.value) {
     const draft = drafts.get(draftKey())
     if (draft) Object.assign(form, draft)
     composing.value = Boolean(draft)
-    if (!props.settings.chat) form.kind = 'slack'
-    if (!props.settings.slack) form.kind = 'chat'
+    if (!draft) form.kind = props.settings.chat ? 'chat' : 'slack'
 }
 async function compose() {
+    form.kind = props.settings.chat ? 'chat' : 'slack'
     composing.value = true
     await nextTick()
     message.value?.focus()
@@ -68,6 +81,7 @@ function discard() {
     composing.value = false
 }
 function send(){
+    if (form.processing || unavailable.value || !canWrite.value) return
     const [resource,object_id]=selected.value.split(':')
     form.transform(data=>({...data,kind:privateView.value?'private':data.kind,resource,object_id}))
         .post(path,{preserveScroll:true,onSuccess:discard})
@@ -84,6 +98,7 @@ function send(){
     </PageTitle>
     <p v-if="!company" class="ds-panel">Registra primero una empresa en Organización.</p>
     <template v-else>
+        <p v-if="reminder && !target" role="status" class="mb-3 rounded-lg bg-warning-soft p-3 text-warning">El mensaje del aviso ya no está disponible.</p>
         <nav v-if="officer" aria-label="Comunicaciones de la empresa" class="mb-5 flex flex-wrap gap-x-5 border-b border-line">
             <button v-for="item in tabs" :key="item.key" :aria-pressed="tab===item.key" :disabled="form.processing || channels.processing"
                 class="flex items-center gap-2 border-b-2 border-transparent py-3 font-semibold text-muted hover:text-ink aria-pressed:border-brand aria-pressed:text-brand"
@@ -131,25 +146,34 @@ function send(){
                     <button v-if="officer" class="font-semibold text-brand" @click="choose(selected,'channels')">Configurar canales</button>
                 </p>
                 <p v-if="!selected && canWrite && Object.keys(topics).length" class="ds-description">Elige un registro para {{ privateView?'añadir una nota privada':'escribir en su hilo' }}.</p>
+                <p v-if="composing && unavailable" role="status" class="mt-3 rounded-lg bg-warning-soft p-3 text-warning">
+                    El canal del borrador está desactivado. Actívalo de nuevo o cancela el borrador para escribir otro mensaje.
+                    <button v-if="!canWrite" type="button" class="font-semibold underline" @click="discard">Cancelar borrador</button>
+                </p>
                 <form v-if="canWrite && selected && composing" class="my-5 grid gap-4 rounded-xl bg-soft p-4" @submit.prevent="send">
                     <label v-if="!privateView" class="grid gap-2 font-medium">Canal
-                        <select class="ds-input font-normal" v-model="form.kind">
+                        <select class="ds-input font-normal" v-model="form.kind" :disabled="unavailable" @change="form.clearErrors()">
+                            <option v-if="unavailable" :value="form.kind">{{ form.kind==='chat' ? 'Chat interno' : 'Compromiso en Slack' }} · Desactivado</option>
                             <option v-if="settings.chat" value="chat">Chat interno</option>
                             <option v-if="settings.slack" value="slack">Compromiso en Slack</option>
                         </select>
                     </label>
                     <template v-if="!privateView && form.kind==='slack'">
-                        <TField label="Enlace al compromiso" v-model="form.slack_url" placeholder="https://equipo.slack.com/archives/…" required/>
-                        <label class="grid gap-2">Recordatorio personal<input type="date" class="ds-input" v-model="form.remind_on"/></label>
+                        <TField label="Enlace al compromiso" :error="form.errors.slack_url" v-model="form.slack_url" placeholder="https://equipo.slack.com/archives/…" required/>
+                        <label class="grid gap-2">Recordatorio personal<input type="date" class="ds-input" :min="new Date().toISOString().slice(0,10)" v-model="form.remind_on"/></label>
                     </template>
                     <label class="grid gap-2 font-medium">{{ privateView?'Nota privada':'Mensaje' }}<textarea ref="message" v-model="form.body" required maxlength="6000" class="ds-input h-24 py-2"></textarea></label>
+                    <p v-if="form.errors.body" role="alert" class="text-danger">{{ form.errors.body }}</p>
                     <div class="flex flex-wrap gap-2">
-                        <TButton type="submit" :loading="form.processing"><template #icon><Send/></template>{{ privateView?'Guardar nota':'Registrar mensaje' }}</TButton>
+                        <TButton type="submit" :loading="form.processing" :disabled="unavailable || !form.body.trim()"><template #icon><Send/></template>{{ privateView?'Guardar nota':'Registrar mensaje' }}</TButton>
                         <TButton variant="ghost" :disabled="form.processing" @click="discard">Cancelar</TButton>
                     </div>
                 </form>
                 <p v-if="!visible.length && !composing" class="mt-5 border-t border-line py-8 text-center text-muted">{{ privateView?'Todavía no hay notas.':'Todavía no hay mensajes.' }}</p>
-                <article v-for="item in visible" :key="item.id" class="mt-4 border-t border-line pt-4">
+                <article v-for="item in visible" :key="item.id" :id="'mensaje-' + item.id" tabindex="-1"
+                    :class="item.id===target?.id ? 'rounded-lg border border-brand bg-teal-50 px-4' : 'border-t border-line'"
+                    class="mt-4 pt-4">
+                    <p v-if="item.id===target?.id" class="mb-2 text-xs font-semibold text-brand">Compromiso del aviso</p>
                     <h3 v-if="!selected" class="font-bold">
                         <button class="text-left text-brand hover:underline" @click="choose(keyOf(item))">{{ topicName(keyOf(item)) }}</button>
                     </h3>

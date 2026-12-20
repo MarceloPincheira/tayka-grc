@@ -120,6 +120,10 @@ it('aísla las notas del oficial, comprueba el dominio de Slack y entrega el rec
     CommunicationController::remind();
     CommunicationController::remind();
     $this->assertDatabaseCount('inbox_messages', 1);
+    $entry = DB::table('discussion_entries')->where('kind', 'slack')->sole()->id;
+    $notice = DB::table('inbox_messages')->sole();
+    $this->post("/bandeja/{$notice->id}/abrir")->assertRedirect("/comunicaciones?company=$company&entry=$entry");
+    expect(DB::table('inbox_messages')->sole()->read_at)->not->toBeNull();
     $this->assertDatabaseCount('privilege_requests', 0);
     $this->post($url.'/canales', ['chat' => false, 'slack' => false])->assertValid()->assertRedirect();
     $reader = User::factory()->create();

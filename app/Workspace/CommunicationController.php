@@ -108,7 +108,7 @@ final class CommunicationController
                     $actor = User::find($entry->user_id);
                     if ($actor?->allows('view', 'communication', null, $entry->company_id)
                         && isset(self::topics($actor, $entry->company_id, $entry->resource, $entry->object_id)[$entry->resource.':'.$entry->object_id])) {
-                        Inbox::send($actor->id, 'slack.'.$entry->id, 'Revisar compromiso de Slack del '.$entry->remind_on, '/comunicaciones?company='.$entry->company_id);
+                        Inbox::send($actor->id, 'slack.'.$entry->id, 'Revisar compromiso de Slack del '.$entry->remind_on, '/comunicaciones?company='.$entry->company_id.'&entry='.$entry->id);
                     }
                 }
             });

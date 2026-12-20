@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { Link, useForm } from '@inertiajs/vue3'
 import { CheckCheck, Download, Undo2 } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
@@ -39,6 +39,16 @@ const busy = computed(() => apply.processing || edit.processing || reverse.proce
 const field = ref('due_on')
 const value = ref('')
 const showReverse = ref(false)
+const reversal = ref<HTMLElement>()
+async function toggleReversal(open: boolean) {
+    if (busy.value) return
+    reverse.resetAndClearErrors()
+    showReverse.value = open
+    await nextTick()
+    const control = reversal.value?.querySelector<HTMLElement>(open ? 'input' : 'button')
+    control?.focus()
+    reversal.value?.scrollIntoView({ block: 'nearest' })
+}
 
 function correct() {
     edit.rows = [...selected.value]
@@ -230,16 +240,17 @@ function changed(row: Row, field: string) {
                 </div>
             </form>
         </div>
-        <div v-if="done.length && !plan.reverted_at" class="border-t border-line pt-4">
-            <TButton v-if="!showReverse" variant="secondary" :disabled="busy" @click="showReverse = true">
+        <div ref="reversal" v-if="done.length && !plan.reverted_at" class="border-t border-line pt-4">
+            <TButton v-if="!showReverse" variant="secondary" :disabled="busy" @click="toggleReversal(true)">
                 <template #icon><Undo2 /></template>Revertir carga
             </TButton>
-            <form v-else class="grid grid-cols-1 gap-4" @submit.prevent="reverse.post(url + '/revertir')">
+            <form v-else class="grid grid-cols-1 gap-4" @keydown.esc.prevent="toggleReversal(false)" @submit.prevent="reverse.post(url + '/revertir')">
+                <h3 class="font-display text-base font-bold">Revertir carga #{{ plan.id }} · {{ rows(done.length) }}</h3>
                 <p class="text-muted">Se cerrará la carga y se desharán los cambios de las filas procesadas. Las acciones con cambios posteriores o dependencias quedarán protegidas.</p>
-                <TField v-model="reverse.reason" label="Motivo de la reversión" minlength="5" maxlength="1000" required />
+                <TField v-model="reverse.reason" label="Motivo de la reversión" :error="reverse.errors.reason" minlength="5" maxlength="1000" required />
                 <div class="flex flex-wrap gap-3">
                     <TButton type="submit" variant="danger" :disabled="busy" :loading="reverse.processing">Confirmar reversión</TButton>
-                    <TButton variant="secondary" :disabled="busy" @click="showReverse = false">Cancelar</TButton>
+                    <TButton variant="secondary" :disabled="busy" @click="toggleReversal(false)">Cancelar</TButton>
                 </div>
             </form>
         </div>
