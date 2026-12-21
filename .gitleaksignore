@@ -9,3 +9,14 @@ e1c092db499f336443b81570a3228eb5a38dfa3eb5d09ad089ffece65e795462:tests/Feature/I
 d7041c137b17ffb2a9d8faa6b400f27adabdbe034ad3eaa4701655e2b77abbff:tests/Feature/Diligence/QuestionnaireTest.php:generic-api-key:386
 # Contraseña sintética utilizada en la prueba aislada de inscripción TOTP de MCP.
 8ee8efe8f27e1db797b60b3ef4170415f176fedc72b76cf5a6e84f8c9a511bd2:tests/Feature/Mcp/AuthorizationTest.php:generic-api-key:74
+
+# Los mismos datos sintéticos tras corregir la autoría de main y dev.
+# Las demás ramas todavía referencian los commits originales.
+415210b24f1a297325a257be9c817acc4a8c98cbae6f562c7077d06c5182bd85:tests/Feature/Identity/AuthenticationTest.php:generic-api-key:130
+fcc815c8ea117a75cf47c3222793feb670fe27e3d0d62fe4f58c22c7a969accf:tests/Feature/Identity/AuthenticationTest.php:generic-api-key:42
+fcc815c8ea117a75cf47c3222793feb670fe27e3d0d62fe4f58c22c7a969accf:tests/Feature/Identity/BootstrapRecoveryTest.php:generic-api-key:56
+fcc815c8ea117a75cf47c3222793feb670fe27e3d0d62fe4f58c22c7a969accf:tests/Feature/Identity/BootstrapRecoveryTest.php:generic-api-key:91
+fcc815c8ea117a75cf47c3222793feb670fe27e3d0d62fe4f58c22c7a969accf:tests/Feature/NoticeVisibilityTest.php:generic-api-key:24
+c62f629ecb7316a71dcfe110a49bc411ee1a5e6d09a8d715d7c18d0488c6c451:tests/Feature/Identity/AuthenticationTest.php:generic-api-key:88
+3e63c631349f0139da5e81e1bf6b8fe7963cf04ac73813565b5906fec9319dd8:tests/Feature/Diligence/QuestionnaireTest.php:generic-api-key:386
+7fe5ecb3dbdc68aa73da4e119dff5df1ab33f89f94d7e226e93b0753b17442f7:tests/Feature/Mcp/AuthorizationTest.php:generic-api-key:74
