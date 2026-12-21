@@ -1,5 +1,6 @@
 <?php
 
+use App\Identity\Http\Controllers\GroupLogoController;
 use App\Identity\Http\Controllers\MfaController;
 use App\Identity\Http\Controllers\OrganizationController;
 use App\Identity\Http\Controllers\PrivilegeController;
@@ -42,6 +43,10 @@ Route::middleware(['auth', EnsureAccess::class])->group(function () {
     Route::get('/perfil/foto', [ProfilePhotoController::class, 'show']);
     Route::post('/perfil/foto', [ProfilePhotoController::class, 'store'])->middleware('throttle:10,1,profile-photo');
     Route::delete('/perfil/foto', [ProfilePhotoController::class, 'destroy']);
+
+    Route::get('/organizacion/grupo/logo', [GroupLogoController::class, 'show']);
+    Route::post('/organizacion/grupo/logo', [GroupLogoController::class, 'store'])->middleware('throttle:30,1,group-logo');
+    Route::delete('/organizacion/grupo/logo', [GroupLogoController::class, 'destroy']);
 
     Route::prefix('organizacion')->whereNumber(['person', 'user'])->controller(OrganizationController::class)->group(function () {
         Route::get('/', 'index');

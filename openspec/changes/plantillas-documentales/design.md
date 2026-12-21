@@ -1,0 +1,22 @@
+## Context
+
+La biblioteca usa Tiptap, Markdown, PHPWord y Dompdf. Cada instalación representa un grupo. El ciclo de revisión depende de los tipos política, procedimiento y anexo.
+
+## Goals / Non-Goals
+
+Conservar el flujo documental y sus controles de acceso. Incorporar modelos propios con contenido y diseño separados. Las otras categorías se vinculan a un tipo existente. Se trabaja con los documentos de Biblioteca que pueden identificar informes de otros módulos. Queda abierta la generación desde datos vivos de cada módulo. Se preservan los adjuntos originales.
+
+## Decisions
+
+- Las instalaciones nuevas reciben cinco modelos. La actualización identifica las plantillas de fábrica por su identificador original, nombre y primera revisión sin autor ni cambios posteriores. Elimina las que carecen de vínculos y aplica borrado lógico a las que respaldan documentos. Las versiones existentes pueden seguir usando su revisión original.
+
+- GET /evidencias/plantillas devuelve {templates:Template[]} con últimas revisiones para gestores. GET /evidencias/plantillas/{id} para OSI devuelve {revisions:Template[]} descendente. POST /evidencias/plantillas recibe {name,kind,layout,body,id?,base_revision_id?} JSON y devuelve {template:Template} con 201. Duplicar crea sin id. Template contiene id,revision_id,revision,name,kind (policy|procedure|annex),layout,body,author (string|null),created_at (string|null). Las revisiones no se sobrescriben.
+- layout contiene paper (A4|Letter), orientation (portrait|landscape), margins ({top,right,bottom,left} en mm enteros 15 a 35), fontFamily (Arial|Times New Roman|Courier New), fontSize (entero 9 a 16 pt), color (#rrggbb, acento), header, footer, before, after (texto protegido, header/footer hasta 180 y before/after 2000 caracteres), logoPosition (none|header|before|after|footer), logoAlign (left|center|right), logoWidth (40 a 320 px). El logo del grupo es un campo visual con posición propia. Cabecera y pie usan altura reducida para encajar. Campos literales {{grupo.nombre}}, {{documento.codigo}}, {{documento.titulo}}, {{documento.version}}, {{documento.aprobador}}, {{documento.vigencia}}, {{documento.historial}}, {{pagina.actual}}, {{pagina.total}}. Los números de página se reservan a cabecera y pie.
+- body y editor_json son documentos Tiptap JSON. Párrafo y heading (nivel 1..3) con textAlign left|center|right|justify y lineHeight 1|1.15|1.5|2. Marcas bold italic underline strike textStyle (fontFamily, fontSize entero 8..48, color hexadecimal). bulletList, orderedList, listItem, hardBreak, pageBreak, horizontalRule, blockquote. image local {src:PNG data URI,width:40..640 px,alt,align:left|center|right}. Máximo 1 MiB por PNG, 2048 por lado y 4 MiB por documento JSON. table con border all|none|horizontal, tableRow, tableCell y tableHeader con colspan,rowspan. Se descartan atributos nulos y se valida el árbol en servidor.
+- Formularios de documento con plantilla envían template_revision_id y editor_json (cadena JSON) sin markdown. El servidor genera Markdown desde JSON, guarda el contenido enriquecido cifrado en la misma transacción y lee la plantilla por id. La vista GET /evidencias/versiones/{id}/vista añade editor_json como objeto y template solo si es una versión con plantilla. La política de descarga protege cada lectura. App\\Compliance\\Services\\DocumentDesign::forVersion(int $versionId): ?array devuelve ['template'=>Template,'editor_json'=>array] para los exportadores.
+- Word y PDF usan la plantilla asociada, colores, elementos enriquecidos y datos de la ficha. La huella de presentación incluye los datos variables que cambian. GET /evidencias/versiones/{id}?plantilla=1 entrega Markdown compuesto con imágenes. La fuente sin parámetro queda intacta. GET /evidencias/versiones/{id}/exportar/pdf?vista=1 permite previsualizar sin generar emisión. POST /evidencias/plantillas/vista recibe {layout,body,name,kind} para OSI y devuelve PDF de muestra sin guardar. Los clientes solo envían los campos editables.
+- Markdown prioriza texto, tablas e imágenes portables. Tipografías, geometría de página y paginación se aplican a Word y PDF. La vista en papel es orientativa y el PDF permite verificar la distribución. Sin licencias nuevas ni servidores externos.
+
+## Risks / Trade-offs
+
+La paginación depende del procesador de texto y sus tipografías. Para evitar contenidos no confiables se limitan nodos, dimensiones y formatos y se evitan rutas remotas. Los documentos sin diseño mantienen el editor actual. Los controles visuales del grupo se conservan junto a sus emisiones.

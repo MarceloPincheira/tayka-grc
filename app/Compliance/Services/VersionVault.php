@@ -147,10 +147,18 @@ final class VersionVault
     {
         abort_unless($version->confirmed_at && ! $version->damaged_at, 409);
         try {
-            self::verifiedBytes($version);
+            self::verifyContent($version);
         } catch (Throwable $e) {
             report($e);
             abort(409, 'La versión no se puede verificar.');
+        }
+    }
+
+    private static function verifyContent(object $version): void
+    {
+        self::verifiedBytes($version);
+        if ($version->mime === self::MARKDOWN) {
+            DocumentDesign::forVersion($version->id);
         }
     }
 
@@ -166,7 +174,7 @@ final class VersionVault
                 continue;
             }
             try {
-                self::verifiedBytes($version);
+                self::verifyContent($version);
             } catch (Throwable) {
                 $issues[] = "No se pudo verificar la versión $version->id";
             }

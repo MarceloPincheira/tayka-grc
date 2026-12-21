@@ -7,8 +7,14 @@ use App\Compliance\Actions\TransitionDocument;
 use App\Compliance\Data\DocumentTransitionData;
 use App\Compliance\Data\DocumentVersionData;
 use App\Compliance\Policies\DocumentPolicy;
+use App\Compliance\Policies\DocumentTemplatePolicy;
+use App\Compliance\Queries\DocumentVersionRows;
+use App\Compliance\Services\DocumentDesign;
+use App\Compliance\Services\DocumentLogo;
 use App\Compliance\Services\Participants;
+use App\Compliance\Services\TemplatePresentation;
 use App\Compliance\Services\VersionVault;
+use App\Identity\Models\GroupLogo;
 use App\Models\User;
 use App\Support\Services\Audit;
 use Illuminate\Http\JsonResponse;
@@ -134,21 +140,57 @@ final class DocumentController
             Audit::record('version.preview.failed', 'document_version', $id);
             abort(415, 'La vista requiere texto UTF-8.');
         }
+        $design = $v->mime === VersionVault::MARKDOWN && $v->request_id === null ? DocumentDesign::forVersion($id) : null;
+        if ($design !== null) {
+            $design['fields'] = TemplatePresentation::fields($v);
+            $design['classification'] = $v->classification;
+            $design['version_rows'] = DocumentVersionRows::forVersion($v);
+            $design['logo_url'] = TemplatePresentation::logo($design['template']['layout'])['src'] ?? null;
+            $actor = $request->user()->refresh();
+            $this->authorizedVersion($actor, $id, preview: true);
+            if (! in_array($v->kind, DocumentTemplatePolicy::types($actor), true)) {
+                unset($design['template']['body']);
+            }
+        }
         Audit::record('version.preview', 'document_version', $id);
 
         return response()->json([
             'id' => $v->id, 'title' => $v->title, 'number' => $v->number, 'mime' => $v->mime, 'content' => $bytes,
+            ...($design ?? []),
+            ...(! $design && $v->mime === VersionVault::MARKDOWN && $v->request_id === null && GroupLogo::configured()
+                ? ['logo_available' => true] : []),
         ], 200, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     public function download(Request $request, int $id): Response
     {
+        $request->validate(['logo' => 'sometimes|boolean', 'plantilla' => 'sometimes|boolean']);
+        $designed = $request->boolean('plantilla');
+        abort_if($designed && $request->boolean('logo'), 422);
         [$v, $bytes] = $this->verifiedContent($request->user(), $id, preview: false);
-        Audit::record('version.download', 'document_version', $id);
+        $logo = $request->boolean('logo') && $v->mime === VersionVault::MARKDOWN && $v->request_id === null
+            ? DocumentLogo::current() : null;
+        if ($designed) {
+            abort_unless($v->mime === VersionVault::MARKDOWN && $v->request_id === null, 404);
+            try {
+                $sheet = TemplatePresentation::forVersion($v);
+                abort_unless($sheet !== null, 404);
+                $bytes = $sheet->markdown();
+            } catch (\LengthException) {
+                abort(422, 'Demasiado contenido para esta presentación.');
+            }
+        } elseif ($logo) {
+            $bytes = $logo->markdown($bytes);
+        }
+        if ($designed || $logo) {
+            $this->authorizedVersion($request->user()->refresh(), $id, preview: false);
+        }
+        Audit::record('version.download', 'document_version', $id, $designed ? ['template' => true] : ($logo ? ['logo' => true] : []));
         $extension = $v->mime === VersionVault::MARKDOWN ? 'md' : (MimeTypes::getDefault()->getExtensions($v->mime)[0] ?? 'bin');
+        $suffix = $designed ? '-con-plantilla' : ($logo ? '-con-logo' : '');
 
         return response($bytes, 200, [
-            'Content-Type' => 'application/octet-stream', 'Content-Disposition' => "attachment; filename=documento-$v->document_id-v$v->number.$extension",
+            'Content-Type' => 'application/octet-stream', 'Content-Disposition' => "attachment; filename=documento-$v->document_id-v$v->number$suffix.$extension",
             'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff',
         ]);
     }

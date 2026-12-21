@@ -89,12 +89,12 @@ final readonly class DocumentExport
         $this->landscape = $landscape;
     }
 
-    public static function render(object $version, string $markdown, string $format): string
+    public static function render(object $version, string $markdown, string $format, ?DocumentLogo $logo = null): string
     {
         $document = new self($version, $markdown);
 
         return match ($format) {
-            'docx' => (new WordDocument)->render($document),
+            'docx' => (new WordDocument)->render($document, $logo),
             'pdf' => (new PdfDocument)->render($document),
             default => throw new InvalidArgumentException('Formato de exportación no admitido.'),
         };

@@ -67,3 +67,7 @@ it('explica la reasignación en la búsqueda y conserva el término anterior', (
         }))
     }
 })
+
+it('mantiene el destino Biblioteca al diseñar una plantilla', () => {
+    expect(selectedDestination('/evidencias?view=plantillas')).toBe('/evidencias?view=lecturas')
+})

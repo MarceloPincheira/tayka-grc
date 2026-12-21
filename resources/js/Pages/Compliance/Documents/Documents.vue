@@ -174,7 +174,7 @@ function state(v:DocumentVersion){
                 <a v-if="!version.damaged_at && !version.previewable" :href="'/evidencias/versiones/'+version.id"><Download :size="16" aria-hidden="true"/>Descargar versión</a>
             </div>
             <p class="text-muted"><strong>Acceso al publicar</strong> · {{version.organization_wide?'Toda la organización':'Cuentas autorizadas'}}</p>
-            <DocumentReader v-if="version.previewable" :id="version.id"/>
+            <DocumentReader v-if="version.previewable" :key="version.status" :id="version.id"/>
             <Transcription v-else-if="!version.damaged_at && (version.transcribed || (version.can_manage && ['application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(version.mime)))"
                 :id="version.id" :transcribed="version.transcribed"/>
             <div v-if="version.status==='observed'" class="grid justify-items-start gap-3 rounded-lg bg-warning-soft p-4">

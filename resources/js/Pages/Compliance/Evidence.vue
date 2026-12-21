@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import {computed,ref} from 'vue'
+import {computed,defineAsyncComponent,ref,shallowRef} from 'vue'
 import {Head,usePage,router} from '@inertiajs/vue3'
-import {Plus,Search,Download,ListChecks,BookOpen,Files,CalendarDays,Settings2} from 'lucide-vue-next'
+import {Plus,Search,Download,ListChecks,BookOpen,Files,CalendarDays,LayoutTemplate,Settings2} from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TProgress from '../../Design/TProgress.vue'
 import RequestDetail from './Evidence/RequestDetail.vue'
+import type { Template } from './Templates/template'
+import DocumentForm from './Documents/DocumentForm.vue'
 import Documents from './Documents/Documents.vue'
 import Transcription from './Documents/Transcription.vue'
 import DocumentReader from './Documents/DocumentReader.vue'
@@ -18,6 +20,8 @@ import PostForm from './Evidence/PostForm.vue'
 import {matches,documentKinds,stateNames,type Evidence,type EvidenceItem} from './types'
 import './compliance.css'
 
+const TemplateLibrary=defineAsyncComponent(()=>import('./Templates/TemplateLibrary.vue'))
+const picked=shallowRef<Template>()
 const props=defineProps<Evidence>()
 const page=usePage()
 const query=new URL(page.url,'https://tayka.local').searchParams
@@ -25,11 +29,12 @@ const allTabs=computed(()=>[
     {id:'solicitudes',label:'Solicitudes',icon:ListChecks},
     {id:'lecturas',label:'Mis lecturas',icon:BookOpen},
     ...(props.manage||props.versions.length?[{id:'documentos',label:'Documentos',icon:Files}]:[]),
+    ...(props.manage?[{id:'plantillas',label:'Plantillas',icon:LayoutTemplate}]:[]),
     ...(props.officer?[{id:'programaciones',label:'Programaciones',icon:CalendarDays},{id:'reglas',label:'Reglas de revisión',icon:Settings2}]:[]),
 ])
 const tab=ref(query.has('decision_id')||query.has('request_id')?'solicitudes':
     allTabs.value.find(t=>t.id===query.get('view'))?.id??(query.get('view')==='documentos'?'lecturas':'solicitudes'))
-const inLibrary=(id:string)=>id==='lecturas'||id==='documentos'
+const inLibrary=(id:string)=>id==='lecturas'||id==='documentos'||id==='plantillas'
 const library=computed(()=>inLibrary(tab.value))
 const tabs=computed(()=>allTabs.value.filter(t=>inLibrary(t.id)===library.value))
 const title=computed(()=>library.value?'Biblioteca documental':'Evidencias')
@@ -183,6 +188,11 @@ const late=computed(()=>props.items.filter(i=>i.late).length)
                 </div>
             </WorkDialog>
         </section>
+        <template v-else-if="tab==='plantillas'">
+            <TemplateLibrary :officer @use="picked=$event"/>
+            <DocumentForm v-if="picked" :data="props" :initial-template="picked"
+                @close="picked=undefined" @saved="picked=undefined;navigate('documentos')"/>
+        </template>
         <Documents v-else-if="tab==='documentos'" :data="props"/>
         <Schedules v-else-if="tab==='programaciones' && officer" :schedules :positions :staffed :decisions/>
         <ReviewRules v-else-if="tab==='reglas' && officer" :companies :rules :roles :scopes/>

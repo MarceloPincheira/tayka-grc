@@ -5,6 +5,7 @@ namespace App\Compliance\Actions;
 use App\Compliance\Data\TranscriptionCorrectionData;
 use App\Compliance\Models\DocumentTranscription;
 use App\Compliance\Policies\DocumentPolicy;
+use App\Compliance\Services\DocumentLogo;
 use App\Compliance\Services\ExtractDocumentText;
 use App\Compliance\Services\VersionVault;
 use App\Models\User;
@@ -76,7 +77,7 @@ final class ManageTranscription
         });
     }
 
-    public function read(User $user, int $id, ?int $revision = null, bool $download = false): array
+    public function read(User $user, int $id, ?int $revision = null, bool $download = false, bool $withLogo = false): array
     {
         $version = $this->authorize($user, $id, false);
         $records = DocumentTranscription::query()->where('version_id', $id)->latest('revision');
@@ -87,17 +88,22 @@ final class ManageTranscription
             return ['current' => null, 'history' => [], 'can_manage' => true];
         }
         $this->original($version);
+        $logo = $download && $withLogo ? DocumentLogo::current() : null;
         $version = $this->authorize($user, $id, false);
-        $manage = DocumentPolicy::manage($user, $version);
         abort_unless(hash_equals($version->sha256, $record->source_sha256), 409);
+        if ($download) {
+            $suffix = $logo ? '-con-logo' : '';
+            $markdown = $logo ? $logo->markdown($record->markdown) : $record->markdown;
+            Audit::record('transcription.download', 'document_version', $id, ['revision' => $record->revision] + ($logo ? ['logo' => true] : []));
+
+            return ['name' => "documento-$version->document_id-v$version->number-r$revision$suffix.md", 'markdown' => $markdown];
+        }
+        $manage = DocumentPolicy::manage($user, $version);
         $history = $records->leftJoin('users', 'users.id', '=', 'document_transcriptions.author_id')
             ->get(['revision', 'document_transcriptions.created_at', 'users.name as author'])
             ->map(fn ($row) => ['revision' => $row->revision, 'date' => $row->created_at, 'author' => $row->author ?? 'Cuenta eliminada', 'automatic' => $row->revision === 1]);
         $current = $history->firstWhere('revision', $record->revision) + ['markdown' => $record->markdown, 'notice' => $record->notice];
-        Audit::record($download ? 'transcription.download' : 'transcription.view', 'document_version', $id, ['revision' => $record->revision]);
-        if ($download) {
-            return ['name' => "documento-$version->document_id-v$version->number-r$revision.md", 'markdown' => $record->markdown];
-        }
+        Audit::record('transcription.view', 'document_version', $id, ['revision' => $record->revision]);
 
         return ['current' => $current, 'history' => $history, 'can_manage' => $manage];
     }

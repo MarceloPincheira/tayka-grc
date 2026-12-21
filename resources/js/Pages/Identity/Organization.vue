@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3'
-import { Pencil, Plus, Search } from 'lucide-vue-next'
+import { Image, Pencil, Plus, Search } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
 import SelectEntry from './Shared/SelectEntry.vue'
 import IdentityDialog from './Shared/IdentityDialog.vue'
+import GroupLogoEditor from './Organization/GroupLogoEditor.vue'
+import { logoAlignments } from './Organization/groupLogo'
 import Profiles from './Organization/Profiles.vue'
 import OrganizationCatalogs from './Organization/OrganizationCatalogs.vue'
 import Assignments from './Organization/Assignments.vue'
@@ -44,6 +46,7 @@ const company = useForm({ name: '', country: '', revision: undefined as string |
 const companyId = ref<number>()
 const group = useForm({ name: '', revision: 0 })
 const naming = ref(false)
+const editingLogo = ref(false)
 function editGroup() {
     group.name = data.corporateGroup.name ?? ''
     group.revision = data.corporateGroup.revision
@@ -121,13 +124,26 @@ function createPerson() {
         <p v-else class="ds-panel text-muted">Crea la primera ficha para registrar una persona. Después podrás habilitar su cuenta.</p>
     </div>
     <section v-else-if="tab === 'empresas'" class="ds-panel grid gap-5">
-        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-soft p-4">
-            <div class="min-w-0">
-                <p class="ds-label">Nombre del grupo</p>
-                <p class="mt-1 font-semibold wrap-anywhere">{{ corporateGroup.name || 'Sin definir' }}</p>
+        <div class="grid gap-4 rounded-xl bg-soft p-4" :class="{ 'xl:grid-cols-2': functional && groupLogo }">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <p class="ds-label">Nombre del grupo</p>
+                    <p class="mt-1 font-semibold wrap-anywhere">{{ corporateGroup.name || 'Sin definir' }}</p>
+                </div>
+                <TButton variant="secondary" aria-haspopup="dialog" @click="editGroup">{{ corporateGroup.name ? 'Editar nombre' : 'Definir nombre' }}</TButton>
             </div>
-            <TButton variant="secondary" aria-haspopup="dialog" @click="editGroup">{{ corporateGroup.name ? 'Editar nombre' : 'Definir nombre' }}</TButton>
+            <div v-if="functional && groupLogo" class="flex flex-wrap items-center gap-3 border-t border-line pt-4 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-4">
+                <img v-if="groupLogo.url" :src="groupLogo.url" alt="Logo del grupo" class="h-12 w-20 rounded-md border border-line bg-[#fff] object-contain p-1" />
+                <div class="flex-auto">
+                    <p class="ds-label">Logo en documentos</p>
+                    <p class="mt-1 text-sm text-muted">{{ groupLogo.url ? logoAlignments[groupLogo.alignment] + ' · ' + groupLogo.width + ' px' : 'Sin logo en Word y Markdown' }}</p>
+                </div>
+                <TButton variant="secondary" aria-haspopup="dialog" @click="editingLogo = true">
+                    <template #icon><Image /></template>Configurar logo
+                </TButton>
+            </div>
         </div>
+        <GroupLogoEditor v-if="editingLogo && functional && groupLogo" :saved="groupLogo" @close="editingLogo = false" />
         <IdentityDialog v-if="naming" title="Nombre del grupo" submit="Guardar nombre" :busy="group.processing"
             :errors="group.errors" @save="saveGroup" @close="naming = false">
             <TField v-model="group.name" label="Nombre del grupo" required maxlength="255"

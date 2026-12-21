@@ -37,6 +37,11 @@ final class AccessPolicy
         return $user->enabled() && $user->hasAnyRole(['oficial', 'tecnico', 'arranque']);
     }
 
+    public function manageGroupLogo(User $user): bool
+    {
+        return $user->enabled() && $user->hasRole('oficial');
+    }
+
     public function canReset(User $actor, User $target): bool
     {
         return $this->resettableUsers($actor)->whereKey($target->id)->exists();

@@ -23,6 +23,12 @@ if (! $app->environment('testing') || DB::connection()->getConfig('host') !== 't
     throw new RuntimeException('La base para las pruebas de navegador no está aislada.');
 }
 
+// Una ejecución interrumpida puede dejar el logo de prueba activo para toda la biblioteca.
+DB::table('group_logos')->whereNotNull('image')->update([
+    'image' => null, 'pixel_width' => null, 'pixel_height' => null,
+    'width' => 160, 'alignment' => 'left', 'revision' => 0,
+]);
+
 umask(0077);
 $directory = storage_path('framework/testing/browser-identities');
 File::ensureDirectoryExists($directory, 0700);

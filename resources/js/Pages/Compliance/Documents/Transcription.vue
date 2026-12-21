@@ -5,12 +5,14 @@ import { Download, FileText } from 'lucide-vue-next'
 import TButton from '../../../Design/TButton.vue'
 import MarkdownPreview from '../Editor/MarkdownPreview.vue'
 import WorkDialog from '../Shared/WorkDialog.vue'
+import MarkdownDownloads from './MarkdownDownloads.vue'
 
 type Revision = { revision:number; author:string; date:string; automatic:boolean }
 type RecordSet = {
     current: (Revision & { markdown:string; notice:string }) | null
     history: Revision[]
     can_manage: boolean
+    logo_available?: boolean
 }
 const props=defineProps<{id:number; transcribed:boolean; readOnly?:boolean}>()
 const url='/evidencias/versiones/'+props.id+'/transcripciones'
@@ -91,8 +93,11 @@ async function load(action:'read'|'generate'|'correct', revision?:number) {
     <WorkDialog v-if="opened && current && result" title="Transcripción Markdown" :dirty="editing && text!==current.markdown" panel @close="close">
         <div class="grid min-w-0 grid-cols-1 gap-4">
             <div class="flex flex-wrap items-center gap-3">
-                <a :href="'/evidencias/versiones/'+id"><Download :size="16" aria-hidden="true"/>Descargar original</a>
-                <a :href="url+'/'+current.revision+'/descarga'"><Download :size="16" aria-hidden="true"/>Descargar Markdown</a>
+                <a class="inline-flex items-center gap-1.5 font-semibold text-brand hover:underline" :href="'/evidencias/versiones/'+id">
+                    <Download :size="16" aria-hidden="true"/>Descargar original
+                </a>
+                <p v-if="editing" class="text-sm text-muted">Guarda o cancela la corrección para descargar el Markdown.</p>
+                <MarkdownDownloads v-else-if="!pending" :url="url+'/'+current.revision+'/descarga'" :logo="result.logo_available" transcription/>
             </div>
             <div class="rounded-lg bg-soft p-4">
                 <p class="font-semibold">{{current.automatic?'Extracción automática':'Corrección manual'}} · Revisión {{current.revision}}</p>

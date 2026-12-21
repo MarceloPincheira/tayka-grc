@@ -59,6 +59,28 @@ it('transcribe el original local, conserva sus bytes y separa el historial de co
     expect(DB::table('audit_events')->get()->toJson())->not->toContain('Cotejo interno', 'Verificar permisos');
 })->with(['docx', 'pdf']);
 
+it('identifica la copia Markdown de la revisión solicitada sin alterar su fuente ni el original Word', function () {
+    $v = uploadTranscriptionSource('docx');
+    $base = "/evidencias/versiones/$v->id";
+    $url = "$base/transcripciones";
+    $first = $this->postJson($url)->assertCreated()->json('current.markdown');
+    $this->postJson("$url/correcciones", ['base_revision' => 1, 'markdown' => 'Versión siguiente'])->assertCreated();
+    $this->getJson("$url/1/descarga?logo=otro")->assertUnprocessable()->assertJsonValidationErrors('logo');
+    $this->post('/organizacion/grupo/logo', [
+        'logo' => UploadedFile::fake()->image('vertical.png', 200, 800),
+        'alignment' => 'right', 'width' => 320, 'revision' => 0,
+    ])->assertValid()->assertRedirect();
+    $copy = $this->get("$url/1/descarga?logo=1")->assertDownload("documento-$v->document_id-v1-r1-con-logo.md")->getContent();
+    expect($copy)->toContain('align="right"', 'width="80"', 'height="320"', 'data:image/png;base64,')
+        ->toEndWith("\n\n".$first);
+    expect($copy)->not->toContain('Versión siguiente');
+    $this->get("$url/1/descarga")->assertContent($first);
+    $this->getJson("$url/1")->assertJsonPath('current.markdown', $first);
+    expect(hash('sha256', $this->get("$base?logo=1")->assertOk()->getContent()))->toBe($v->sha256);
+    $this->assertDatabaseCount('document_transcriptions', 2);
+    $this->actingAs($this->reader)->get("$url/1/descarga?logo=1")->assertForbidden();
+});
+
 it('exige permiso e integridad en todas las operaciones', function () {
     $v = uploadTranscriptionSource('docx');
     $url = "/evidencias/versiones/$v->id/transcripciones";
@@ -123,4 +145,17 @@ it('indica que hace falta OCR para una página sin texto sin guardar la copia', 
     $response = $this->postJson("/evidencias/versiones/$v->id/transcripciones")->assertUnprocessable();
     expect($response->json('errors.file.0'))->toContain('OCR');
     $this->assertDatabaseCount('document_transcriptions', 0);
+});
+
+it('indica la disponibilidad del logo también en la vista de las transcripciones', function () {
+    $v = uploadTranscriptionSource('docx');
+    $url = "/evidencias/versiones/$v->id/transcripciones";
+    $source = $this->postJson($url)->assertCreated()->assertJsonMissingPath('logo_available')->json('current.markdown');
+    $this->post('/organizacion/grupo/logo', [
+        'logo' => UploadedFile::fake()->image('insignia.png', 160, 60),
+        'width' => 120, 'alignment' => 'right', 'revision' => 0,
+    ])->assertRedirect()->assertValid();
+    $this->getJson("$url/1")->assertOk()->assertJsonPath('logo_available', true)
+        ->assertJsonPath('current.markdown', $source)->assertDontSee('base64');
+    $this->actingAs($this->reader)->getJson($url)->assertForbidden()->assertDontSee('logo_available');
 });

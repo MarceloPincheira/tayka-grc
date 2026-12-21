@@ -4,6 +4,7 @@ use App\Compliance\Http\Controllers\BenchmarkController;
 use App\Compliance\Http\Controllers\ControlController;
 use App\Compliance\Http\Controllers\ControlMeasureController;
 use App\Compliance\Http\Controllers\DocumentController;
+use App\Compliance\Http\Controllers\DocumentTemplateController;
 use App\Compliance\Http\Controllers\EvidenceController;
 use App\Compliance\Http\Controllers\ExportDocumentController;
 use App\Compliance\Http\Controllers\GroupDeclarationController;
@@ -45,6 +46,10 @@ Route::prefix('evidencias')->group(function () {
     Route::post('solicitudes/{id}/presentar', [EvidenceController::class, 'submit'])->whereNumber('id');
     Route::post('versiones/{id}/revisar', [EvidenceController::class, 'review'])->whereNumber('id');
     Route::post('documentos', [DocumentController::class, 'create']);
+    Route::get('plantillas', [DocumentTemplateController::class, 'index']);
+    Route::get('plantillas/{id}', [DocumentTemplateController::class, 'history'])->whereNumber('id');
+    Route::post('plantillas', [DocumentTemplateController::class, 'store']);
+    Route::post('plantillas/vista', [DocumentTemplateController::class, 'preview'])->middleware('throttle:20,1,template-preview');
     Route::post('documentos/{id}/acceso', [DocumentController::class, 'access'])->whereNumber('id');
     Route::post('versiones/{id}/transicion', [DocumentController::class, 'transition'])->whereNumber('id');
     Route::post('versiones/{id}/lectura', [DocumentController::class, 'read'])->whereNumber('id');

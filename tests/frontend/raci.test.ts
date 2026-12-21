@@ -21,6 +21,7 @@ function directory(...raci: Activity[]): Directory {
         raci, functional: true, bootstrap: false,
         users: [], employments: [], assignments: [], pending: [], vacancies: [],
         corporateGroup: { name: null, revision: 0 },
+        groupLogo: { url: null, alignment: 'left', width: 160, revision: 0 },
         people: [{ id: 8, name: 'Persona anterior', contact: null, terminated_at: null, revision: 'v1' }],
         companies: [{ id: 2, name: 'Filial ficticia del Pacífico', country: 'CL', revision: 'v1' }],
         resources: {

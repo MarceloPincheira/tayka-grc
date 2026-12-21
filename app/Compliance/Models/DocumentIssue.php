@@ -3,6 +3,8 @@
 namespace App\Compliance\Models;
 
 use App\Compliance\Services\DocumentExport;
+use App\Compliance\Services\DocumentLogo;
+use App\Compliance\Services\TemplatePresentation;
 use App\Compliance\Services\VersionVault;
 use Illuminate\Database\Eloquent\Model;
 use LengthException;
@@ -16,19 +18,21 @@ final class DocumentIssue extends Model
 
     private const MAX_BYTES = 10 * 1024 * 1024;
 
-    protected $hidden = ['content', 'source_sha256', 'sha256'];
+    protected $hidden = ['content', 'source_sha256', 'sha256', 'logo_fingerprint'];
 
     protected function casts(): array
     {
         return ['content' => 'encrypted'];
     }
 
-    public static function identity(object $version, string $format): array
+    public static function identity(object $version, string $format, ?DocumentLogo $logo, ?TemplatePresentation $sheet = null): array
     {
         return [
             'version_id' => $version->id, 'format' => $format,
             'status' => $version->status, 'label' => DocumentExport::label($version),
             'valid_from' => $version->valid_from, 'valid_until' => $version->valid_until,
+            // El índice existente distingue también el diseño completo y sus valores resueltos.
+            'logo_fingerprint' => $sheet->fingerprint ?? $logo->fingerprint ?? '',
         ];
     }
 

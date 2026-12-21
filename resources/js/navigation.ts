@@ -80,7 +80,7 @@ export function selectedDestination(url: string) {
     const tab = params.get('tab') ?? ''
     if (pathname === '/' && view === 'indicadores') return '/?view=indicadores'
     if (pathname === '/evidencias' && !params.has('request_id') && !params.has('decision_id')
-        && (view === 'lecturas' || view === 'documentos')) return '/evidencias?view=lecturas'
+        && (view === 'lecturas' || view === 'documentos' || view === 'plantillas')) return '/evidencias?view=lecturas'
     if (pathname === '/inventario') {
         const type = params.get('impact')?.split(':')[0] ?? tab
         if (Object.hasOwn(partners,type)) return '/inventario?tab=' + type
@@ -101,7 +101,7 @@ const aliases: Record<string, string> = {
     '/organizacion?tab=raci':'Matriz RACI',
     '/organizacion?tab=catalogos':'Funciones',
     '/controles':'Madurez GAP aplicabilidad',
-    '/evidencias?view=lecturas':'Documentos políticas procedimientos',
+    '/evidencias?view=lecturas':'Documentos políticas procedimientos plantillas',
     '/inventario':'Activos procesos servicios dependencias',
 }
 

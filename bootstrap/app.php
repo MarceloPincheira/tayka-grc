@@ -22,12 +22,12 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withCommands([IsoImportCommand::class, CreateOfficerCommand::class])
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->trimStrings(except: ['markdown', fn (Request $request) => $request->is('oauth/*')]);
+        $middleware->trimStrings(except: ['markdown', fn (Request $request) => $request->is('oauth/*', 'evidencias/plantillas', 'evidencias/plantillas/vista')]);
         $middleware->append(ProtectTransport::class);
         $middleware->web(append: [HandleInertiaRequests::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontFlash(['markdown', 'source_note']);
+        $exceptions->dontFlash(['markdown', 'source_note', 'editor_json', 'page_sections', 'body', 'layout']);
         $exceptions->render(function (ThrottleRequestsException $e, Request $request) {
             if ($request->header('X-Inertia')) {
                 return back()->withErrors(['rate' => 'Demasiados intentos. Espera antes de continuar.']);

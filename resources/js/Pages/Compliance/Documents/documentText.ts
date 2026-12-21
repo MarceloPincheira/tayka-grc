@@ -1,3 +1,7 @@
+import type { JSONContent } from '@tiptap/core'
+import type { Template } from '../Templates/template'
+import type { PageSections } from '../Templates/pageSections'
+import type { Classification, VersionRow } from './versionRows'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 
 type DocumentPreview = {
@@ -6,6 +10,14 @@ type DocumentPreview = {
     number: number
     mime: 'text/markdown' | 'text/plain'
     content: string
+    logo_available?: boolean
+    template?: Template
+    page_sections?: PageSections
+    version_rows?: VersionRow[]
+    classification?: Classification | null
+    editor_json?: JSONContent
+    fields?: Record<string,string>
+    logo_url?: string | null
 }
 
 // El texto pertenece a la vista abierta. No debe guardarse en las props ni en el historial de Inertia.

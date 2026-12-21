@@ -1,5 +1,15 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
+
+export async function switchDialogToDark(page: Page, dialog: Locator) {
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    // Medir el contraste final del diálogo cuando tanto el texto como el fondo hayan cambiado de tema.
+    await dialog.evaluate(async el => {
+        const transitions = el.getAnimations({ subtree: true }).filter(anim => anim instanceof CSSTransition)
+        await Promise.allSettled(transitions.map(anim => anim.finished))
+    })
+}
 
 export async function reviewPage(page: Page, accessibility = true) {
     await page.evaluate(() => document.fonts.ready)

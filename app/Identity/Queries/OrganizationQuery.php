@@ -5,6 +5,7 @@ namespace App\Identity\Queries;
 use App\Identity\Data\RaciData;
 use App\Identity\Models\CatalogEntry;
 use App\Identity\Models\CorporateGroup;
+use App\Identity\Models\GroupLogo;
 use App\Identity\Policies\AccessPolicy;
 use App\Identity\Services\DirectoryRevision;
 use App\Models\User;
@@ -26,6 +27,7 @@ final class OrganizationQuery
         ]);
         $data = [
             'corporateGroup' => CorporateGroup::current(),
+            'groupLogo' => $functional ? GroupLogo::settings() : null,
             'people' => DB::table('people')->orderBy('name')->get(['id', 'name', 'contact', 'terminated_at', 'updated_at'])
                 ->map(DirectoryRevision::present(...)),
             'companies' => DB::table('companies')->orderBy('name')->get(['id', 'name', 'country', 'updated_at'])

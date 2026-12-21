@@ -26,7 +26,7 @@ final class WordDocument
 
     private int $width;
 
-    public function render(DocumentExport $document): string
+    public function render(DocumentExport $document, ?DocumentLogo $logo = null): string
     {
         $this->word = new PhpWord;
         $this->word->getDocInfo()->setCreator('Tayka GRC');
@@ -51,10 +51,21 @@ final class WordDocument
             ['borderBottomSize' => 6, 'borderBottomColor' => 'B1CFCB', 'borderBottomSpace' => 7]);
         $this->section->addFooter()->addPreserveText('Página {PAGE} de {NUMPAGES}',
             ['size' => 9, 'color' => '526775'], ['alignment' => 'right']);
+        if ($logo) {
+            // PhpWord expresa la imagen en puntos. La referencia de la vista previa es de 96 px por pulgada.
+            $this->section->addImage($logo->png, [
+                'alignment' => $logo->alignment, 'width' => $logo->width * 72 / 96, 'height' => $logo->height * 72 / 96,
+            ]);
+        }
         $this->section->addTitle($document->title, 0);
         $this->section->addText($document->dates, ['size' => 10, 'color' => '526775'], ['spaceAfter' => 220, 'keepNext' => true]);
         $this->blocks($document->body);
 
+        return self::bytes($this->word);
+    }
+
+    public static function bytes(PhpWord $word): string
+    {
         // No persistir una copia sin cifrar en el almacenamiento de la aplicación.
         $file = tempnam(sys_get_temp_dir(), 'tayka-');
         if ($file === false) {
@@ -63,7 +74,7 @@ final class WordDocument
         $escaping = Settings::isOutputEscapingEnabled();
         try {
             Settings::setOutputEscapingEnabled(true);
-            (new Word2007($this->word))->save($file);
+            (new Word2007($word))->save($file);
 
             return file_get_contents($file) ?: throw new RuntimeException('No se pudo leer el documento.');
         } finally {

@@ -518,3 +518,17 @@ it('mantiene permisos y plazos individuales al calcular por lotes las lecturas p
     expect($pending())->toBe([$v2->id => '2026-08-19']);
     expect($count)->toBeLessThan(40);
 });
+
+it('indica la disponibilidad del logo sin añadir la imagen ni cambiar la fuente', function () {
+    $this->post('/evidencias/documentos', $this->base)->assertValid();
+    $version = DB::table('document_versions')->sole();
+    $url = "/evidencias/versiones/$version->id/vista";
+    $this->getJson($url)->assertOk()->assertJsonMissingPath('logo_available');
+    $this->post('/organizacion/grupo/logo', [
+        'logo' => UploadedFile::fake()->image('grupo.png', 160, 60),
+        'width' => 120, 'alignment' => 'center', 'revision' => 0,
+    ])->assertRedirect()->assertValid();
+    $this->getJson($url)->assertOk()->assertJsonPath('logo_available', true)
+        ->assertJsonPath('content', $this->base['markdown'])->assertDontSee('base64');
+    $this->actingAs($this->reader)->getJson($url)->assertForbidden()->assertDontSee('logo_available');
+});

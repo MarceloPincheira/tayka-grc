@@ -163,7 +163,7 @@ La [guía del catálogo ISO](docs/catalogo-iso.md) explica los requisitos y la i
 | --- | --- |
 | Incorporación del SGSI | [Recorrido de incorporación y evaluación](docs/incorporacion-y-evaluacion-sgsi.md) · [Edición por módulo](docs/edicion-contextual.md) |
 | Organización | [Grupo, sociedades y servicios compartidos](docs/alcance-grupo.md) · [Titulares y reasignaciones](docs/continuidad-cargos.md) |
-| Cumplimiento | [Biblioteca, transcripción a Markdown y versiones](docs/gestion-documental.md) · [Controles y evidencias](docs/auditoria/cumplimiento.md) |
+| Cumplimiento | [Biblioteca, transcripción a Markdown y versiones](docs/gestion-documental.md) · [Plantillas y editor visual](docs/gestion-documental.md#diseñar-una-plantilla) · [Logo del grupo en Word y Markdown](docs/gestion-documental.md#configurar-el-logo-del-grupo) · [Controles y evidencias](docs/auditoria/cumplimiento.md) |
 | Gestión del riesgo | [Riesgos, comité y debida diligencia](docs/riesgos-y-diligencia.md) · [Panel ejecutivo](docs/auditoria/panel.md) |
 | Integraciones | [Intercambio Excel](docs/intercambio.md) · [Consultas MCP con ChatGPT y Claude](docs/conector-mcp.md) |
 
