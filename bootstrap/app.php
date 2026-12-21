@@ -3,6 +3,7 @@
 use App\Compliance\IsoImportCommand;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\ProtectTransport;
+use App\Identity\CreateOfficerCommand;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -19,7 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
             require base_path('routes/mcp.php');
         },
     )
-    ->withCommands([IsoImportCommand::class])
+    ->withCommands([IsoImportCommand::class, CreateOfficerCommand::class])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trimStrings(except: ['markdown', fn (Request $request) => $request->is('oauth/*')]);
         $middleware->append(ProtectTransport::class);

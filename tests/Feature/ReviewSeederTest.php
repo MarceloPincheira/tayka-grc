@@ -15,6 +15,19 @@ beforeEach(function () {
     $this->officer = User::factory()->create()->assignRole('oficial');
 });
 
+it('mantiene los ejemplos fuera de la carga predeterminada y permite cargarlos explícitamente', function () {
+    $this->artisan('db:seed', ['--no-interaction' => true])->assertSuccessful();
+    $this->assertDatabaseCount('companies', 0);
+    $this->assertDatabaseCount('control_decisions', 0);
+    $this->assertDatabaseMissing('audit_events', ['event' => 'review.seeded']);
+
+    $this->artisan('db:seed', ['--class' => ReviewSeeder::class, '--no-interaction' => true])->assertSuccessful();
+    $this->assertDatabaseCount('companies', 2);
+    $this->assertDatabaseCount('control_decisions', 10);
+    $this->assertDatabaseHas('audit_events', ['event' => 'review.seeded']);
+    expect($this->officer->fresh()->hasRole('oficial'))->toBeTrue();
+});
+
 it('carga escenarios relacionados y permite al oficial recorrer los módulos', function () {
     $this->seed(ReviewSeeder::class);
     $company = DB::table('companies')->where('name', '[Ejemplo] Nexo Norte')->sole()->id;
