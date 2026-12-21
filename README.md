@@ -41,6 +41,10 @@ Consulta la [guía de riesgos, comité y terceros](docs/riesgos-y-diligencia.md)
 
 ### Recorrer el sistema con datos ficticios
 
+La carga base de `just artisan db:seed` restablece los roles estructurales sin duplicarlos y no incorpora ejemplos. Opcionalmente, `TAYKA_ISO_SEED_PATH` puede apuntar a un lote JSON autorizado accesible desde el contenedor web. Si se configura y el archivo falta o es inválido, la carga falla. Los textos ISO permanecen fuera del repositorio.
+
+Para generar el lote desde los dos PDF autorizados, utiliza `python3 -B bin/iso/catalog.py -- PDF_27001 PDF_27002` y redirige la salida a un archivo privado. Monta ese archivo en el contenedor, establece `TAYKA_ISO_SEED_PATH` con su ruta dentro del contenedor y ejecuta `just artisan db:seed`. La [guía ISO](docs/catalogo-iso.md) también describe la importación directa sin archivo intermedio.
+
 En [Organización → Áreas y cargos](http://localhost:8080/organizacion?tab=catalogos&catalog=functions) el oficial puede buscar y editar áreas, cargos y funciones con su descripción. En Asignaciones también puede crear una función al asignar un titular.
 
 Tras el primer acceso, la carga opcional de [ejemplos de revisión](docs/datos-revision.md) requiere un único oficial activo y almacenamiento privado local. Agrega registros al entorno actual, incluidos los indicadores y, si el historial está vacío, la primera declaración de alcance ficticia del grupo.
