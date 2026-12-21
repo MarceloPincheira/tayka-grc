@@ -1,2 +1,2 @@
-FROM node:24-alpine3.25
+FROM node:26-alpine3.25
 RUN apk upgrade --no-cache
