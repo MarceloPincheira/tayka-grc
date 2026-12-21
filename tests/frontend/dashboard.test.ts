@@ -68,3 +68,18 @@ test('la banda de una celda guiada usa el riesgo ajustado más alto y deja las v
     expect(cellBand('process', 5, 5, 5, [])).toBeUndefined()
     expect(cellBand('process', 5, 5, 5, [point, { ...point, score: 10 }])?.label).toBe('Crítico')
 })
+
+it('agrupa los valores del radar por control sin alterar su numeración', async () => {
+    const { groupGapPoints } = await import('../../resources/js/Pages/Workspace/overview')
+    const rows = [{ theme: 'A', label: 'A · Norte' }, { theme: 'B', label: 'B · Norte' }, { theme: 'A', label: 'A · Sur' }]
+    expect(groupGapPoints(rows)).toEqual([
+        { code: 'A', items: [{ index: 1, point: rows[0] }, { index: 3, point: rows[2] }] },
+        { code: 'B', items: [{ index: 2, point: rows[1] }] },
+    ])
+})
+
+it('mantiene separados los controles distintos que comparten código', async () => {
+    const { groupGapPoints } = await import('../../resources/js/Pages/Workspace/overview')
+    const points = [{ theme: '5.1', controlKey: 1 }, { theme: '5.1', controlKey: 2 }]
+    expect(groupGapPoints(points)).toHaveLength(2)
+})

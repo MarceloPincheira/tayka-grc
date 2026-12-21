@@ -155,11 +155,14 @@ const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias'
                     <span v-else class="text-muted">Sin alcance aplicable</span>
                     <TStatus class="justify-self-start" :tone="control.coverage===null?'neutral':control.verified?'success':'warning'">{{ control.coverage===null?'No aplica':control.verified?'Verificado':'Pendiente' }}</TStatus>
                 </summary>
-                <div v-for="(cell,i) in control.cells" :key="i" class="mb-2 rounded-lg bg-soft p-4">
-                    <h3 class="font-bold">{{ cell.company }} · {{ cell.service }}</h3>
-                    <p>{{ !cell.applicable?'No aplica':(cell.implemented?'Implementado':'En proceso')+' · '+(cell.verified?'Verificado':'Verificación pendiente') }}</p>
+                <p class="mb-2 text-sm text-muted">Consulta el estado de cada alcance y despliega su historial cuando lo necesites.</p>
+                <details v-for="(cell,i) in control.cells" :key="i" class="mb-2 rounded-lg bg-soft p-3">
+                    <summary class="flex cursor-pointer flex-wrap items-center justify-between gap-2">
+                        <span class="font-semibold">{{ cell.company }} · {{ cell.service }}</span>
+                        <span class="text-sm text-muted">{{ !cell.applicable?'No aplica':(cell.implemented?'Implementado':'En proceso')+' · '+(cell.verified?'Verificado':'Verificación pendiente') }}</span>
+                    </summary>
                     <ul class="mt-2 space-y-1 text-xs text-muted"><li v-for="(h,j) in cell.history" :key="j">{{ calendarDate(h.date) }} · {{ h.implemented?'Implementado':'En proceso' }} · Madurez {{ h.level??'sin evaluar' }}</li></ul>
-                </div>
+                </details>
                 <Link class="mb-4 block font-medium text-brand" :href="controlLink(control.id, filter)">Consultar control ↗</Link>
             </details>
         </section>

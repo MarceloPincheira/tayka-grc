@@ -45,3 +45,19 @@ describe('Brecha de madurez por decisión y tema', () => {
         expect(maturityTheme({ framework: 'annex', code: 'PR-1' })).toBe('Otros del Anexo A')
     })
 })
+
+it('agrupa las evaluaciones por control conservando los resultados y su orden', async () => {
+    const { groupMaturity } = await import('../../resources/js/Pages/Compliance/maturityGap')
+    const a = { cell: { control_id: 1 }, current: 2 }
+    const b = { cell: { control_id: 2 }, current: 4 }
+    const c = { cell: { control_id: 1 }, current: 3 }
+    expect(groupMaturity([a, b, c])).toEqual([[a, c], [b]])
+})
+
+it('mantiene ocho evaluaciones de un mismo control en un único grupo', async () => {
+    const { groupMaturity } = await import('../../resources/js/Pages/Compliance/maturityGap')
+    const points = Array.from({ length: 8 }, (_, index) => ({ cell: { control_id: 12, company_id: index + 1 }, current: index % 5 }))
+    const groups = groupMaturity(points)
+    expect(groups).toHaveLength(1)
+    expect(groups[0]).toEqual(points)
+})

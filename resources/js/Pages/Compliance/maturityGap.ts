@@ -59,3 +59,15 @@ export function classifyGap(gap: number, analysis: ReturnType<typeof analyzeGaps
     if (gap === analysis.minimum?.gap) return 'Menor brecha'
     return 'Intermedia'
 }
+
+/** Conserva cada evaluación y reúne los alcances bajo su control. */
+export function groupMaturity<T extends { cell: { control_id: number } }>(points: T[]): T[][] {
+    const groups = new Map<number, T[]>()
+    for (const point of points) {
+        const id = point.cell.control_id
+        const group = groups.get(id) ?? []
+        group.push(point)
+        groups.set(id, group)
+    }
+    return [...groups.values()]
+}

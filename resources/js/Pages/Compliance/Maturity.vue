@@ -2,13 +2,13 @@
 import { computed, ref } from 'vue'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
-import { analyzeGaps, classifyGap, maturityTheme } from './maturityGap'
+import { analyzeGaps, classifyGap, groupMaturity, maturityTheme } from './maturityGap'
 import { matches, type Controls } from './types'
 import WorkDialog from './WorkDialog.vue'
 import MaturityRadar from './MaturityRadar.vue'
 
 const props = defineProps<Pick<Controls, 'maturity' | 'matrix'>>()
-defineEmits<{ open: [decisionId: number] }>()
+defineEmits<{ open: [decisionId: number], openGroup: [controlId: number] }>()
 const theme = ref('')
 const picking = ref(false)
 const search = ref('')
@@ -28,6 +28,11 @@ const points = computed(() => {
         return cell ? [{ ...point, cell, theme: maturityTheme(cell), projected: cell.history[0]?.projected_level ?? null }] : []
     })
 })
+const groups = computed(() => groupMaturity(points.value))
+const expandedControls = ref<number[]>([])
+function toggleControl(id: number) {
+    expandedControls.value = expandedControls.value.includes(id) ? expandedControls.value.filter(item => item !== id) : [...expandedControls.value, id]
+}
 const pending = computed(() => sample.value.filter(cell => cell.current_level === null))
 const analysis = computed(() => analyzeGaps(points.value))
 const total = computed(() => analysis.value.total)
@@ -47,7 +52,7 @@ const matching = computed(() => candidates.value.filter(cell =>
         <div class="flex flex-wrap items-end gap-3">
             <div class="mr-auto">
                 <h3>Análisis GAP</h3>
-                <p class="ds-description" role="status">Controles evaluados · {{total.count}} de {{sample.length}} · {{pending.length}} sin evaluar</p>
+                <p class="ds-description" role="status">Alcances evaluados · {{total.count}} de {{sample.length}} · {{pending.length}} sin evaluar</p>
             </div>
             <label class="sm:min-w-48"><span class="sr-only">Tema de madurez</span>
                 <select v-model="theme" @change="selected=[]">
@@ -84,7 +89,7 @@ const matching = computed(() => candidates.value.filter(cell =>
                             </tfoot>
                         </table>
                     </div>
-                    <p class="text-xs leading-5 text-muted">Promedios sobre 5. La brecha es el objetivo menos el nivel actual.
+                    <p class="text-xs leading-5 text-muted">Promedios por alcance sobre 5. La brecha es el objetivo menos el nivel actual. Los promedios pueden ocultar diferencias entre empresas.
                         <template v-if="total.projections">La proyección se basa en {{total.projections}} de {{total.count}} evaluaciones.</template>
                         <template v-else>Aún no se han registrado proyecciones.</template></p>
                 </div>
@@ -92,11 +97,15 @@ const matching = computed(() => candidates.value.filter(cell =>
             <div class="matrix-scroll" tabindex="0" role="region" aria-label="Niveles de madurez por control">
                 <table class="record-table tabular-nums">
                     <thead><tr><th>Control y alcance</th><th>Actual</th><th>Proyectado</th><th>Objetivo</th><th>Brecha</th><th>Clasificación</th><th>Justificación y evidencia</th></tr></thead>
-                    <tbody>
-                        <tr v-for="(point,i) in points" :key="point.decision_id">
+                    <tbody v-for="group in groups" :key="group[0].cell.control_id">
+                        <tr class="bg-soft">
+                            <th scope="row" class="text-left"><button type="button" class="font-semibold text-brand hover:underline" :data-group-control="group[0].cell.control_id" aria-haspopup="dialog" @click="$emit('openGroup',group[0].cell.control_id)">{{group[0].cell.code}} · {{group[0].cell.name}}</button></th>
+                            <td colspan="6"><button type="button" class="font-semibold text-brand hover:underline" :aria-expanded="expandedControls.includes(group[0].cell.control_id)" @click="toggleControl(group[0].cell.control_id)">{{expandedControls.includes(group[0].cell.control_id) ? 'Ocultar alcances' : 'Ver alcances'}} · {{group.length}}</button></td>
+                        </tr>
+                        <tr v-for="point in group" v-show="expandedControls.includes(group[0].cell.control_id)" :key="point.decision_id">
                             <td class="sm:min-w-48">
                                 <button type="button" class="text-left font-semibold text-brand hover:underline" aria-haspopup="dialog" @click="$emit('open',point.decision_id)">
-                                    {{i+1}}. {{point.cell.code}} · {{point.cell.name}}
+                                    {{points.indexOf(point)+1}}. {{point.cell.code}} · {{point.cell.name}}
                                     <span class="mt-1 block text-xs font-normal text-muted">{{point.cell.company}} · {{point.cell.service}}</span>
                                 </button>
                             </td>
@@ -105,10 +114,7 @@ const matching = computed(() => candidates.value.filter(cell =>
                             <td data-label="Objetivo">{{point.target}}</td>
                             <td data-label="Brecha" class="font-bold">{{point.gap}}</td>
                             <td data-label="Clasificación"><span class="text-xs font-semibold" :class="point.gap<=0 ? 'text-success' : point.gap===analysis.maximum?.gap ? 'text-warning' : 'text-muted'">{{classifyGap(point.gap,analysis)}}</span></td>
-                            <td data-label="Justificación y evidencia" class="sm:min-w-44">
-                                <p class="line-clamp-2">{{point.reason}}</p>
-                                <a v-if="point.version_id" :href="'/evidencias/versiones/'+point.version_id">Evidencia #{{point.version_id}}</a>
-                            </td>
+                            <td data-label="Justificación y evidencia" class="sm:min-w-44"><p class="line-clamp-2">{{point.reason}}</p><a v-if="point.version_id" :href="'/evidencias/versiones/'+point.version_id">Evidencia #{{point.version_id}}</a></td>
                         </tr>
                     </tbody>
                 </table>

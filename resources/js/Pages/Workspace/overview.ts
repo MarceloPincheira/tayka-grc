@@ -45,7 +45,7 @@ export type GapCell = {
     company: string; service: string; applicable: boolean
     current: number | null; projected: number | null; target: number | null
 }
-export type GapControl = { code: string; name: string; cells: GapCell[] }
+export type GapControl = { id?: number; code: string; name: string; cells: GapCell[] }
 
 export function gapSummary(controls: GapControl[]) {
     let applicable = 0
@@ -55,10 +55,22 @@ export function gapSummary(controls: GapControl[]) {
         if (cell.current === null || cell.target === null) return []
         return [{
             label: [control.code, cell.company, cell.service].join(' · '),
-            theme: control.code, current: cell.current, projected: cell.projected, target: cell.target,
+            theme: control.code, controlKey: control.id ?? control.code + '|' + control.name, current: cell.current, projected: cell.projected, target: cell.target,
             gap: cell.target - cell.current,
         }]
     }))
     points.sort((a, b) => b.gap - a.gap)
     return { points, applicable, total: analyzeGaps(points).total }
+}
+
+/** Agrupa la leyenda sin modificar el orden ni la numeración del radar. */
+export function groupGapPoints<T extends { theme: string, controlKey?: number | string }>(points: T[]): { code: string, items: { index: number, point: T }[] }[] {
+    const groups = new Map<string | number, { index: number, point: T }[]>()
+    points.forEach((point, index) => {
+        const key = point.controlKey ?? point.theme
+        const items = groups.get(key) ?? []
+        items.push({ index: index + 1, point })
+        groups.set(key, items)
+    })
+    return [...groups.values()].map(items => ({ code: items[0].point.theme, items }))
 }

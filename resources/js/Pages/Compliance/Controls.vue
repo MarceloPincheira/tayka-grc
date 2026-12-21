@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed,ref} from 'vue'
+import {computed,nextTick,ref} from 'vue'
 import {Head,router,usePage} from '@inertiajs/vue3'
 import {Search,Plus,ChevronRight,BookOpen,Building2,SlidersHorizontal,Grid2X2,ListChecks,Scale,ChartNoAxesCombined,Library,ShieldCheck} from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
@@ -8,11 +8,13 @@ import TProgress from '../../Design/TProgress.vue'
 import TField from '../../Design/TField.vue'
 import ApplicabilityDialog from './ApplicabilityDialog.vue'
 import ControlPanel from './ControlPanel.vue'
+import GroupControlPanel from './GroupControlPanel.vue'
+import {coverageName, coverageLabel} from './coverageView'
 import Catalog from './Catalog.vue'
 import GroupDeclarations from './GroupDeclarations.vue'
 import Maturity from './Maturity.vue'
 import LegalMatrix from './LegalMatrix.vue'
-import {matches,nameFor,type Controls} from './types'
+import {matches,nameFor,type Controls,type Row} from './types'
 import './compliance.css'
 
 const props=defineProps<Controls>()
@@ -46,7 +48,22 @@ const search=ref('')
 const rows=computed(()=>props.matrix.filter(row=>matches(row.code+' '+row.name,search.value)))
 const cells=computed(()=>rows.value.flatMap(row=>row.cells))
 const obligations=computed(()=>props.obligations.filter(item=>cells.value.some(c=>c.id===item.decision_id)))
-const columns=computed(()=>props.companies.filter(c=>cells.value.some(cell=>cell.company_id===c.id)))
+const groupName=computed(()=>props.declarations.length ? props.declarations[0].group_name : props.matrix.some(row=>row.company_count>1) ? 'Grupo' : coverageName([],props.companies))
+const groupCompanies=computed(()=>{
+    const members=props.declarations[0]?.companies
+    return members?.length ? props.companies.filter(company=>members.some(member=>member.id===company.id)) : props.companies
+})
+const missingCompanies=(row:Row)=>groupCompanies.value.filter(company=>!row.cells.some(cell=>cell.company_id===company.id)).length
+const groupControl=ref<number>(0)
+const returningEntry=ref<number>(0)
+function openEntry(id:number) { returningEntry.value=id; selected.value=id }
+function closeGroup() {
+    const id=groupControl.value
+    groupControl.value=0
+    returningEntry.value=0
+    void nextTick(()=>document.querySelector<HTMLButtonElement>(`[data-group-control="${id}"]`)?.focus())
+}
+const groupRow=computed(()=>props.matrix.find(row=>row.id===groupControl.value))
 const registration=ref<{mode:'scope'|'decide';editionId?:number}>()
 const selected=ref<number>(0)
 const cell=computed(()=>props.matrix.flatMap(row=>row.cells).find(item=>item.id===selected.value))
@@ -97,7 +114,7 @@ function apply(clear=false) {
         <section v-if="tab<4" class="ds-panel grid grid-cols-1 gap-4">
             <div class="flex flex-wrap items-end gap-3">
                 <div v-if="tab<2" class="mr-auto w-full lg:w-auto">
-                    <h2>{{tab?'Declaración de aplicabilidad (SoA)':'Cobertura del grupo'}}</h2>
+                    <h2>{{tab?'Declaración de aplicabilidad (SoA)':'Cobertura de '+groupName}}</h2>
                     <p class="ds-description" role="status">{{loading?'Consultando…':(rows.length===1?'1 control':rows.length+' controles')+' · '+(cells.length===1?'1 decisión':cells.length+' decisiones')}} · {{props.filters.date||today}}</p>
                 </div>
                 <div v-if="tab===3" class="mr-auto">
@@ -138,7 +155,7 @@ function apply(clear=false) {
             <p v-if="loading && tab>=2" role="status" class="text-muted">Consultando controles…</p>
             <fieldset :disabled="loading" :aria-busy="loading" aria-label="Resultados de controles" class="grid grid-cols-1 gap-4 disabled:opacity-60">
                 <LegalMatrix v-if="tab===2" :cells :obligations :positions :staffed :manage @open="selected=$event"/>
-                <Maturity v-else-if="tab===3" :maturity :matrix :key="JSON.stringify(props.filters)" @open="selected=$event"/>
+                <Maturity v-else-if="tab===3" :maturity :matrix :key="JSON.stringify(props.filters)" @open="selected=$event" @open-group="groupControl=$event"/>
                 <p v-else-if="!rows.length" class="empty">
                     <template v-if="search || activeFilters.length">Sin coincidencias. Cambia la búsqueda o limpia los filtros.</template>
                     <template v-else-if="manage">Registra la aplicabilidad de un control para ver su cobertura.
@@ -147,52 +164,27 @@ function apply(clear=false) {
                     <template v-else>No hay controles disponibles para esta fecha. Prueba otra fecha de consulta.</template>
                 </p>
                 <template v-else-if="!tab">
-                    <p class="text-sm text-muted">El avance incluye a todas las filiales donde aplica el control. Abre un servicio para ver sus evidencias.</p>
-                    <div class="matrix-scroll" role="region" aria-label="Cobertura por empresa" tabindex="0">
-                        <table class="record-table coverage-table">
-                            <thead><tr><th>Control corporativo</th><th>Grupo</th><th v-for="company in columns" :key="company.id">{{company.name}}</th></tr></thead>
+                    <p class="text-sm text-muted">El estado consolidado considera todas las empresas aplicables. Abre un control para consultar sus alcances y evidencias.</p>
+                    <div class="overflow-x-auto" role="region" aria-label="Cobertura consolidada" tabindex="0">
+                        <table class="record-table w-full">
+                            <thead><tr><th>Control</th><th>{{groupName}}</th><th>Estado</th><th><span class="sr-only">Detalle</span></th></tr></thead>
                             <tbody><tr v-for="row in rows" :key="row.id">
-                                <td class="sm:min-w-44"><span class="ds-label">{{row.code}}</span><p class="mt-1 font-semibold">{{row.name}}</p>
-                                    <details v-if="columns.some(company=>!row.cells.some(c=>c.company_id===company.id))" class="mt-2 sm:hidden">
-                                        <summary>Empresas sin decisión</summary>
-                                        <ul><li v-for="company in columns.filter(company=>!row.cells.some(c=>c.company_id===company.id))" :key="company.id">{{company.name}}</li></ul>
-                                    </details>
-                                </td>
-                                <td data-label="Grupo" class="sm:min-w-52">
-                                    <template v-if="row.coverage!==null">
-                                        <p class="mb-1 font-medium">{{row.implemented_count}} de {{row.company_count}} · {{row.coverage===100?'Implementado':'En proceso'}}</p>
-                                        <TProgress :value="row.coverage" :label="'Implementación corporativa de '+row.name"/>
-                                        <TStatus class="mt-2" :tone="row.verified?'success':'warning'">{{row.verified?'Verificado':'Verificación pendiente'}}</TStatus>
-                                    </template>
-                                    <span v-else>No aplica</span>
-                                </td>
-                                <td v-for="company in columns" :key="company.id" :data-label="company.name" class="sm:min-w-48" :class="{'max-sm:hidden':!row.cells.some(c=>c.company_id===company.id)}">
-                                    <button v-for="entry in row.cells.filter(c=>c.company_id===company.id)" :key="entry.id" class="relative grid w-full gap-1 rounded-lg border border-line p-2 text-left hover:border-brand hover:bg-teal-50 sm:border-transparent sm:px-0 sm:py-0 sm:hover:border-transparent [&+button]:mt-2" aria-haspopup="dialog" @click="selected=entry.id">
-                                        <span class="flex items-center justify-between gap-3 font-semibold text-brand"><span><span class="sr-only">{{row.code}} · {{company.name}} · </span>{{entry.service}}</span><ChevronRight class="shrink-0" :size="15" aria-hidden="true"/></span>
-                                        <span v-if="!entry.applicable">No aplica</span>
-                                        <span v-else class="flex flex-wrap items-center gap-2">
-                                            <span>{{entry.implemented?'Implementado':'En proceso'}}</span>
-                                            <TStatus :tone="entry.verified?'success':'warning'">{{entry.verified?'Verificado':'Pendiente'}}</TStatus>
-                                        </span>
-                                    </button>
-                                    <span v-if="!row.cells.some(c=>c.company_id===company.id)" class="text-muted">Sin decisión</span>
-                                </td>
+                                <td><span class="ds-label">{{row.code}}</span><p class="mt-1 font-semibold">{{row.name}}</p></td>
+                                <td><template v-if="row.coverage!==null"><p class="mb-1 font-medium">{{row.implemented_count}} de {{row.company_count}} empresas implementadas</p><TProgress :value="row.coverage" :label="'Implementación de '+row.name"/></template><span v-else>No aplica</span></td>
+                                <td><TStatus :tone="row.coverage===null?'neutral':row.verified?'success':'warning'">{{row.verified && missingCompanies(row) ? 'Verificado en alcances registrados' : coverageLabel(row.coverage,row.verified)}}</TStatus><p v-if="missingCompanies(row)" class="mt-1 text-xs text-muted">{{missingCompanies(row)}} sin decisión visible</p></td>
+                                <td><TButton variant="ghost" :data-group-control="row.id" :aria-label="'Ver detalle de '+row.code+' · '+row.name" aria-haspopup="dialog" @click="groupControl=row.id">Ver detalle <ChevronRight :size="16" aria-hidden="true"/></TButton></td>
                             </tr></tbody>
                         </table>
                     </div>
                 </template>
-                <div v-else class="matrix-scroll" role="region" aria-label="Decisiones de aplicabilidad" tabindex="0">
-                    <table class="record-table fixed-reference">
-                        <thead><tr><th>Control</th><th>Alcance</th><th>Decisión y motivo</th><th>Implementación</th><th>Responsable</th><th>Evidencia</th><th>Revisión</th><th>Normativa</th></tr></thead>
-                        <tbody><tr v-for="c in cells" :key="c.id">
-                            <td class="sm:min-w-44"><button class="text-left font-semibold text-brand" aria-haspopup="dialog" @click="selected=c.id">{{c.code}} · {{c.name}}</button></td>
-                            <td data-label="Alcance" class="sm:min-w-44">{{c.country}} · {{c.company}} · {{c.service}}</td>
-                            <td data-label="Decisión y motivo" class="sm:min-w-48"><strong>{{c.applicable?'Aplica':'No aplica'}}</strong><p>{{c.justification}}</p></td>
-                            <td data-label="Implementación">{{!c.applicable?'—':c.implemented?'Implementado':'En proceso'}}</td>
-                            <td data-label="Responsable">{{c.owner||'Por asignar'}}</td>
-                            <td data-label="Evidencia" class="sm:min-w-44"><a v-for="file in c.documents" :key="file.id" :href="'/evidencias/versiones/'+file.id">{{file.title}} · v{{file.number}}</a><span v-if="!c.documents.length">—</span></td>
-                            <td data-label="Revisión" class="whitespace-nowrap">{{c.review_on||'Sin fecha'}}</td>
-                            <td data-label="Normativa" class="sm:min-w-36"><button v-for="legal in obligations.filter(i=>i.decision_id===c.id)" :key="legal.id" class="text-left text-brand" @click="openTab(2)">{{legal.regulation}} · {{legal.article}}</button><span v-if="!obligations.some(i=>i.decision_id===c.id)">—</span></td>
+                <div v-else class="overflow-x-auto" role="region" aria-label="Decisiones de aplicabilidad consolidadas" tabindex="0">
+                    <table class="record-table w-full">
+                        <thead><tr><th>Control</th><th>{{groupName}}</th><th>Implementación</th><th><span class="sr-only">Detalle</span></th></tr></thead>
+                        <tbody><tr v-for="row in rows" :key="row.id">
+                            <td><span class="ds-label">{{row.code}}</span><p class="mt-1 font-semibold">{{row.name}}</p></td>
+                            <td><span v-if="row.cells.every(c=>c.applicable)">Aplica en los alcances visibles</span><span v-else-if="row.cells.every(c=>!c.applicable)">No aplica en los alcances visibles</span><span v-else>Decisiones distintas según alcance</span></td>
+                            <td><span v-if="row.coverage!==null">{{row.implemented_count}} de {{row.company_count}} empresas · {{row.coverage}} %</span><span v-else>No aplica</span></td>
+                            <td><TButton variant="ghost" :data-group-control="row.id" :aria-label="'Ver detalle de '+row.code+' · '+row.name" aria-haspopup="dialog" @click="groupControl=row.id">Ver detalle <ChevronRight :size="16" aria-hidden="true"/></TButton></td>
                         </tr></tbody>
                     </table>
                 </div>
@@ -202,6 +194,7 @@ function apply(clear=false) {
         <Catalog v-else :data="props" :benchmarks="tab===5" :iso="tab===isoTab"
             @scope="registration={mode:'scope'}" @decide="registration={mode:'decide',editionId:$event}"/>
         <ApplicabilityDialog v-if="manage && registration" v-bind="registration" :data="props" @close="registration=undefined"/>
+        <GroupControlPanel v-if="groupRow && !cell" :row="groupRow" :group-name="groupName" :companies="groupCompanies" :restore-id="returningEntry" @close="closeGroup" @open="openEntry"/>
         <ControlPanel v-if="cell" :key="cell.id" :cell :data="props" @close="selected=0"/>
     </div>
 </template>
