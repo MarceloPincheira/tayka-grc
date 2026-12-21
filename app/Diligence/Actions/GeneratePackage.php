@@ -1,0 +1,127 @@
+<?php
+
+namespace App\Diligence\Actions;
+
+use App\Diligence\Data\DeliveryProfileData;
+use App\Diligence\Data\GeneratePackageData;
+use App\Diligence\Models\DeliveryPackage;
+use App\Diligence\Models\DeliveryProfile;
+use App\Diligence\Models\Questionnaire;
+use App\Diligence\Services\PackageArchive;
+use App\Models\User;
+use App\Support\Services\Audit;
+use App\Support\Services\Inbox;
+use Closure;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use RuntimeException;
+use Throwable;
+
+final class GeneratePackage
+{
+    public function __construct(private PackageArchive $archive) {}
+
+    /** @param Closure(): DeliveryProfileData $validate */
+    public function createProfile(User $actor, int $id, Closure $validate): int
+    {
+        abort_unless($actor->hasRole('oficial'), 403);
+        $item = Questionnaire::query()->findOrFail($id);
+        $data = $validate();
+        $terms = $data->terms();
+
+        return DB::transaction(function () use ($item, $data, $actor, $terms) {
+            $profile = DeliveryProfile::query()->insertGetId([
+                'company_id' => $item->company_id,
+                'recipient' => $item->recipient,
+                'author_id' => $actor->id,
+                'name' => $data->name,
+                'created_at' => now(),
+                'fields' => json_encode($data->fields),
+                'exclude_codes' => json_encode($data->exclude_codes),
+                'exclude_versions' => json_encode(array_map('intval', $data->exclude_versions)),
+                'redactions' => Crypt::encryptString(json_encode($terms, JSON_THROW_ON_ERROR)),
+            ]);
+            Audit::record('entrega.perfil', 'diligence_profiles', $profile, [
+                'fields' => $data->fields,
+                'redactions' => count($terms),
+            ]);
+
+            return $profile;
+        });
+    }
+
+    /** @param Closure(): GeneratePackageData $validate */
+    public function generate(User $actor, int $id, Closure $validate): void
+    {
+        abort_unless($actor->hasRole('oficial'), 403);
+        $item = Questionnaire::query()->findOrFail($id);
+        abort_unless($item->reviewed_at !== null, 409);
+
+        $data = $validate();
+        $profile = DeliveryProfile::forQuestionnaire($item)->find($data->profile_id);
+        abort_unless($profile !== null, 403);
+        $sender = User::query()->findOrFail($data->sender_id);
+        abort_unless($item->canReceive($sender, true), 403);
+
+        $key = 'diligence/'.Str::uuid();
+        try {
+            [$bytes, $versions, $answers] = $this->archive->make($item, $profile, $actor, $sender);
+            $stored = $this->storeEncrypted($key, $bytes);
+            unset($bytes);
+            $this->archive->bytes((object) $stored);
+            $record = $stored + [
+                'questionnaire_id' => $item->id,
+                'authorized_by' => $actor->id,
+                'sender_id' => $sender->id,
+                'profile_id' => $profile->id,
+                'recipient' => $item->recipient,
+                'versions' => json_encode($versions),
+                'answer_ids' => json_encode($answers),
+                'created_at' => now(),
+            ];
+            DB::transaction(fn () => $this->register($record, $versions));
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            report($e);
+            Storage::disk('private')->delete($key);
+            throw ValidationException::withMessages([
+                'profile_id' => 'No se pudo verificar el paquete. Revisa las versiones y vuelve a intentarlo.',
+            ]);
+        }
+    }
+
+    /** @return array{object_key: string, sha256: string} */
+    private function storeEncrypted(string $key, string $bytes): array
+    {
+        $encrypted = Crypt::encryptString(base64_encode($bytes));
+        if (! Storage::disk('private')->put($key, $encrypted, ['visibility' => 'private'])) {
+            throw new RuntimeException('Fallo de escritura.');
+        }
+
+        return ['object_key' => $key, 'sha256' => hash('sha256', $bytes)];
+    }
+
+    /**
+     * @param  array<string, mixed>  $record
+     * @param  list<int>  $versions
+     */
+    private function register(array $record, array $versions): void
+    {
+        $package = DeliveryPackage::query()->insertGetId($record);
+        Audit::record('entrega.generada', 'diligence_packages', $package, [
+            'versions' => $versions,
+            'profile_id' => $record['profile_id'],
+            'sender_id' => $record['sender_id'],
+        ]);
+        Inbox::send(
+            $record['sender_id'],
+            "paquete.$package",
+            "El paquete #$package está listo. Confirma el envío solo después de entregarlo.",
+            '/terceros?id='.$record['questionnaire_id'],
+        );
+    }
+}

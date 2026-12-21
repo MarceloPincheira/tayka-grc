@@ -8,35 +8,36 @@ Se priorizó el trabajo en escritorio a 1280 × 720 y 1440 × 900. El criterio f
 
 | Vista | Dificultad observada | Resultado y comprobación manual |
 | --- | --- | --- |
-| Navegación | En un portátil se perdían los últimos destinos del menú. | A 1280 × 720 comprueba que se ven desde Resumen hasta Bitácora. El enlace actual queda visible y la búsqueda mantiene la consulta al volver a sus resultados. |
+| Navegación | En un portátil se perdían los últimos destinos del menú. | A 1280 × 720 comprueba que se ven desde Resumen hasta Excel con Organización desplegada. El enlace actual queda visible y la búsqueda mantiene la consulta al volver a sus resultados. |
 | Resumen | Los filtros y la cobertura desplazaban los indicadores fuera de la vista. | Primero se muestran las cinco tarjetas. Selecciona Indicadores para ir a KPI, KRI y OKR. Al aplicar filtros se ve el resumen con la empresa y el período. |
 | Bandeja | El estado de lectura costaba distinguirlo al recorrer mensajes. | Cambia entre Todos y Sin leer. Revisa el contador, la fecha y el estado. Abre un aviso o márcalo como leído desde la fila. |
 | Inventario | Había que desplegar cada activo para comparar sus cargos. | Busca por nombre, número o cargo, filtra por empresa y compara propietario y criticidad. Abre el detalle para ver custodio, evidencias o dependencias. |
 | Controles | Los filtros ocupaban el inicio de la vista. Al desplazarse por muchas sociedades se perdía la referencia. | Busca junto al título, abre Filtros cuando los necesites y recorre la matriz conservando su cabecera y primera columna. Comprueba el acceso al catálogo ISO y a la declaración del grupo. |
-| Biblioteca | Los documentos y sus destinatarios se gestionaban junto a las solicitudes. | Abre las lecturas vigentes desde el menú. En Documentos puedes comparar una edición, consultar el historial y exportar la versión elegida. |
+| Ficha de control | La lectura competía con los formularios y el historial. | Abre el panel desde una tabla filtrada. Comprueba madurez, responsable y próxima revisión. Recorre las pestañas con el teclado y vuelve al control de origen. |
+| Biblioteca | Los documentos y sus destinatarios se gestionaban junto a las solicitudes. | Abre las lecturas vigentes desde el menú. En Documentos, **Leer versión** abre la publicación vigente. Puedes consultar el borrador en su ficha y abrir ediciones anteriores desde el historial. |
 | Evidencias | Se mezclaban las solicitudes, las lecturas y la configuración de revisión. | Filtra por estado, abre el detalle desde la fila y revisa por separado las versiones, programaciones, reglas y prórrogas. |
 | Riesgos | Era difícil comparar la exposición y pasar a la evaluación. | Ordena por propietario o por puntaje. Abre Evaluar y regresa al listado con los filtros. Recorre la matriz de simulación con las flechas. |
 | Acciones | El seguimiento y el alta competían por espacio. | Ordena por responsable, plazo o avance. Usa Actualizar desde la fila. Distingue el plazo interno del compromiso externo. |
 | Incidentes | Gravedad, fecha y situación quedaban dispersas. | Filtra por estado, ordena por gravedad y abre Registrar seguimiento en el incidente correspondiente. |
 | Auditorías | Para comparar períodos y hallazgos había que abrir cada ficha. | Compara ambas columnas y añade un hallazgo desde la auditoría elegida. |
 | Comité | Agenda, votaciones, sesiones y suplencias compartían un recorrido largo. | Cambia entre «Agenda», «Decisiones», «Sesiones y actas» y «Suplencias». Busca un asunto y despliega solo la operación en curso. |
-| Terceros | Al revisar cuestionarios era difícil separar preguntas, revisión y entregas. | Compara tercero, período y estado. Filtra pendientes sin perder la respuesta en edición. Verifica la preparación y confirmación de entrega en su sección. |
+| Terceros | Al revisar cuestionarios era difícil separar preguntas, revisión y entregas. | Comprueba que Proveedores, Clientes, Contratos e Integraciones estén junto a Debida diligencia. Compara tercero, período y estado. Filtra pendientes sin perder la respuesta en edición. Verifica la preparación y confirmación de entrega en su sección. |
 | Comunicaciones | La configuración precedía a los mensajes y el registro se elegía en un desplegable largo. | Selecciona una conversación desde el buscador lateral. Cambia entre hilos compartidos, notas del oficial y canales. Los borradores se separan por registro y visibilidad en memoria mientras permanezcas en esa empresa y pantalla. |
 | Excel | Sirvió de referencia para separar operaciones. | Se conserva el flujo anterior de exportación, importación de acciones, importación CIS e historial. Comprueba la empresa, la vista previa de columnas y la descarga. |
-| Organización | Los formularios permanentes restaban espacio a directorio, empresas y asignaciones. | Abre el alta cuando la necesites. Comprueba la ficha, el historial, la asignación de titulares y el acceso a catálogos y matriz RACI. |
+| Organización | Los formularios permanentes restaban espacio a directorio, empresas y asignaciones. | Abre el alta cuando la necesites. Comprueba Personas y cuentas, Áreas y cargos, Asignaciones y las dos vistas de Responsabilidades. Abre una vacante y verifica el cargo y la empresa antes de asignar titular. |
 | Accesos | La lista vertical dificultaba comparar solicitudes. | Filtra por cuenta y estado. Contrasta permiso y vigencia por fila. Comprueba el diálogo de decisión y cancélalo con Escape. |
 | Bitácora | Faltaban encabezados y era necesario copiar identificadores para relacionar eventos. | Expande una operación y filtra por autor o evento, o abre el historial por tipo e ID del objeto. |
 | Perfil e ingreso | Contraseña y datos personales se editaban en la misma pantalla. | Abre Datos y foto o Seguridad. Comprueba el foco al pasar del segundo factor al código de recuperación. |
 | Búsqueda | Dos registros con el mismo nombre podían parecer duplicados. | Los resultados muestran la empresa. Afina por tipo y sociedad dentro de las primeras 100 coincidencias autorizadas. |
 
-El [recorrido de revisión](../../tests/browser/ux-review.spec.ts) usa las 17 entradas del menú del oficial más perfil y búsqueda. Se guardan 57 capturas en Chromium. En el panel con datos de ejemplo a 1280 × 720 se ven las cinco tarjetas y cuatro filas de cobertura. Antes, con los filtros abiertos, solo se veía el encabezado de cobertura y su descripción. Las dos resoluciones de escritorio se revisan por ancho y composición. Se ejecuta axe a 1280 × 720 y, como control de regresiones, a 390 × 844. Los [casos de riesgo](../../tests/browser/risk.spec.ts), [inventario y organización](../../tests/browser/workspace.spec.ts), [perfil y avisos](../../tests/browser/personal.spec.ts) y [entregas](../../tests/browser/audit-delivery.spec.ts) comprueban operaciones adicionales. La [matriz de seguridad](seguridad.md) registra el alcance de las denegaciones.
+El [recorrido de revisión](../../tests/browser/ux-review.spec.ts) usa los 26 destinos del menú del oficial con datos de ejemplo, el perfil y la búsqueda. La galería reúne 84 capturas de navegación y dos adicionales de **Biblioteca** que muestran el listado de versiones y el visor en escritorio. Las dos resoluciones de escritorio se revisan por ancho y composición. Se ejecuta axe a 1280 × 720 y, como control de regresiones, a 390 × 844. Los [casos de riesgo](../../tests/browser/risk.spec.ts), [inventario y organización](../../tests/browser/workspace.spec.ts), [perfil y avisos](../../tests/browser/personal.spec.ts) y [entregas](../../tests/browser/audit-delivery.spec.ts) comprueban operaciones adicionales. La [matriz de seguridad](seguridad.md) registra el alcance de las denegaciones.
 
 ## Recorridos por perfil
 
 - **Oficial.** Abre Resumen y pulsa Tab para llegar a «Saltar al contenido». En móvil abre el menú, recorre sus opciones con Tab, pulsa Escape y comprueba que el foco vuelve al botón. Entra a Bandeja con el teclado. El contenido recibe el foco tras la navegación. La sección activa se anuncia en el menú.
 - **Dirección.** El panel muestra los indicadores antes de desplegar los filtros. «Filtros del panel» muestra los valores aplicados. Al abrir el detalle de cobertura se conservan país, empresa, alcance y fecha de corte. Los límites del período inicial y el umbral crítico pertenecen al panel. La [prueba del enlace](../../tests/frontend/dashboard.test.ts) incluye acentos y puntuación.
 - **Lector de inventario.** El [recorrido restringido](../../tests/browser/audit-navigation.spec.ts) inicia sesión con una cuenta distinta. Busca «Archivo regional» y abre el único activo autorizado. Hay dos objetos deliberadamente invisibles, uno de la misma empresa y otro de una filial distinta. Se verifica que falten acciones de escritura y que la ruta de bitácora deniegue el acceso directo.
-- **Editor de controles.** La actualización individual permite llegar a la matriz desde el menú y desde la búsqueda. Se comprueba la pérdida de ambas vías al vencer el permiso en [WorkspaceTest](../../tests/Feature/WorkspaceTest.php). Un permiso antiguo de inventario sin tipo ya no muestra un enlace sin destino.
+- **Editor de controles.** La actualización individual permite llegar a la matriz desde el menú y desde la búsqueda. Se comprueba la pérdida de ambas vías al vencer el permiso en [WorkspaceTest](../../tests/Feature/Workspace/WorkspaceTest.php). Un permiso antiguo de inventario sin tipo ya no muestra un enlace sin destino.
 
 ## Antecedentes de la revisión de accesibilidad
 
@@ -53,9 +54,9 @@ Abre `storage/framework/testing/ux-review/index.html` en el navegador. Cada vist
 Para probar también las operaciones con cuentas de distintos perfiles, ejecuta desde la raíz
 
 ```sh
-docker compose run --rm -T node npm run build
+docker compose run --rm -T node node --run build
 docker compose up -d --wait --force-recreate test-web
-docker compose run --rm -T -e WORKSPACE_A11Y=1 -e WORKSPACE_SNAPSHOTS=1 browser npm run e2e -- workspace.spec audit- --workers=3
+docker compose run --rm -T -e WORKSPACE_A11Y=1 -e WORKSPACE_SNAPSHOTS=1 browser node --run e2e -- workspace.spec audit- --workers=3
 ```
 
 Las capturas se generan en `test-results`, fuera de Git. El servidor de prueba genera cuentas y códigos de recuperación aislados. Los datos y claves de ese servidor no sirven para entrar a localhost:8080.

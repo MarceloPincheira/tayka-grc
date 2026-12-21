@@ -1,18 +1,38 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
-import { Head, useForm } from '@inertiajs/vue3'
-import { KeyRound, Mail, Save } from 'lucide-vue-next'
+import { Head, router, useForm, usePage } from '@inertiajs/vue3'
+import { KeyRound, Mail, Plug, Save } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
-import ProfilePhoto from './ProfilePhoto.vue'
-import ProfileAuthenticator from './ProfileAuthenticator.vue'
+import AppearanceOptions from '../../Design/AppearanceOptions.vue'
+import ProfilePhoto from './Profile/ProfilePhoto.vue'
+import ProfileAuthenticator from './Profile/ProfileAuthenticator.vue'
+import ProfileConnections from './Profile/ProfileConnections.vue'
+import type { Connection } from './Profile/mcp'
 
-const props = defineProps<{ profile: { name: string, email: string } }>()
+const props = defineProps<{ profile: { name: string, email: string }, connections: Connection[] }>()
 const display = useForm({ name: props.profile.name })
 const credentials = useForm({ current_password: '', password: '', password_confirmation: '' })
     .dontRemember('current_password', 'password', 'password_confirmation')
 const attempt = ref(0)
-const security = ref(false)
+const tabs = [
+    { key: 'datos', label: 'Datos y foto', icon: Mail },
+    { key: 'seguridad', label: 'Seguridad', icon: KeyRound },
+    { key: 'conexiones', label: 'Conexiones', icon: Plug },
+] as const
+type Tab = typeof tabs[number]['key']
+const requested = new URL(usePage().url, window.location.origin).searchParams.get('tab')
+const tab = ref<Tab>(tabs.find(item => item.key === requested)?.key ?? 'datos')
+
+function selectTab(next: Tab) {
+    if (tab.value === next) return
+    if (tab.value === 'seguridad') {
+        attempt.value++
+        credentials.resetAndClearErrors()
+    }
+    tab.value = next
+    router.replace({ url: next === 'datos' ? '/perfil' : '/perfil?tab=' + next, preserveState: true, preserveScroll: true })
+}
 
 function saveName() {
     display.patch('/perfil/nombre', {
@@ -46,39 +66,47 @@ function changePassword() {
     <div class="@container mx-auto max-w-[1080px]">
         <header class="mb-6">
             <h1 class="text-[32px] leading-10 font-extrabold">Mi perfil</h1>
-            <p class="ds-description">Personaliza cómo apareces en Tayka y administra el acceso a tu cuenta.</p>
+            <p class="ds-description">Personaliza cómo apareces en Tayka GRC y administra el acceso a tu cuenta.</p>
         </header>
-        <nav class="mb-5 flex flex-wrap gap-x-5 border-b border-line" aria-label="Mi perfil">
-            <button class="flex items-center gap-2 border-b-2 py-3 font-semibold" :aria-current="!security ? 'page' : undefined"
-                :class="!security ? 'border-brand text-brand' : 'border-transparent text-muted'" :disabled="credentials.processing"
-                @click="security = false; attempt++; credentials.resetAndClearErrors()">
-                <Mail :size="16" aria-hidden="true" />Datos y foto
-            </button>
-            <button class="flex items-center gap-2 border-b-2 py-3 font-semibold" :aria-current="security ? 'page' : undefined"
-                :class="security ? 'border-brand text-brand' : 'border-transparent text-muted'" :disabled="display.processing" @click="security = true">
-                <KeyRound :size="16" aria-hidden="true" />Seguridad
+        <nav class="mb-5 flex flex-wrap gap-x-4 border-b border-line sm:gap-x-5" aria-label="Mi perfil">
+            <button v-for="item in tabs" :key="item.key" type="button" class="flex items-center gap-2 border-b-2 py-3 font-semibold"
+                :aria-current="tab === item.key ? 'page' : undefined"
+                :class="tab === item.key ? 'border-brand text-brand' : 'border-transparent text-muted'"
+                :disabled="credentials.processing || display.processing" @click="selectTab(item.key)">
+                <component :is="item.icon" :size="16" aria-hidden="true" class="hidden sm:block" />{{ item.label }}
             </button>
         </nav>
         <div>
-            <div v-show="!security" class="grid grid-cols-1 items-start gap-5 @4xl:grid-cols-2">
-                <ProfilePhoto />
+            <div v-show="tab === 'datos'" class="grid grid-cols-1 items-start gap-5 @4xl:grid-cols-2">
+                <div class="grid min-w-0 gap-5">
+                    <ProfilePhoto />
+                    <section class="ds-panel @container" aria-labelledby="appearance-title">
+                        <h2 id="appearance-title" class="ds-title">Apariencia</h2>
+                        <p class="ds-description mb-4">Elige un tema para Tayka GRC. Con Sistema, el tema se adapta a cada dispositivo.</p>
+                        <AppearanceOptions />
+                    </section>
+                </div>
                 <form class="ds-panel grid gap-5" aria-labelledby="account-title" @submit.prevent="saveName">
                     <h2 id="account-title" class="ds-title">Datos de la cuenta</h2>
                     <TField v-model="display.name" label="Nombre visible" autocomplete="name" required maxlength="255"
                         :error="display.errors.name" :disabled="display.processing"
-                        hint="Tu ficha en Organización conservará su nombre original."
+                        hint="El cambio solo afecta a tu cuenta. El nombre de tu ficha en Organización se edita por separado."
                         @update:model-value="display.clearErrors('name')" />
                     <TField :model-value="profile.email" label="Correo electrónico" type="email" readonly autocomplete="username"
                         hint="Este es tu correo de inicio de sesión. Aquí solo puedes consultarlo.">
                         <template #icon><Mail /></template>
                     </TField>
-                    <TButton type="submit" class="justify-self-start" :loading="display.processing"
-                        :disabled="!display.name.trim() || display.name.trim() === profile.name || credentials.processing">
-                        <template #icon><Save /></template>Guardar nombre
-                    </TButton>
+                    <div class="flex flex-wrap gap-2">
+                        <TButton type="submit" :loading="display.processing"
+                            :disabled="!display.name.trim() || display.name.trim() === profile.name || credentials.processing">
+                            <template #icon><Save /></template>Guardar nombre
+                        </TButton>
+                        <TButton v-if="display.name !== profile.name" variant="secondary" :disabled="display.processing"
+                            @click="display.name = profile.name; display.clearErrors()">Descartar cambios</TButton>
+                    </div>
                 </form>
             </div>
-            <div v-if="security" class="ds-panel grid grid-cols-1 items-start gap-6 @4xl:grid-cols-[3fr_2fr]">
+            <div v-if="tab === 'seguridad'" class="ds-panel grid grid-cols-1 items-start gap-6 @4xl:grid-cols-[3fr_2fr]">
                 <form class="grid gap-5" aria-labelledby="password-title" @submit.prevent="changePassword">
                     <div>
                         <h2 id="password-title" class="ds-title">Contraseña</h2>
@@ -102,6 +130,7 @@ function changePassword() {
                 </form>
                 <ProfileAuthenticator :disabled="credentials.processing || display.processing" />
             </div>
+            <ProfileConnections v-if="tab === 'conexiones'" :connections="connections" />
         </div>
     </div>
 </template>

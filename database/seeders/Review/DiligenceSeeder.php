@@ -2,8 +2,8 @@
 
 namespace Database\Seeders\Review;
 
-use App\Diligence\PackageArchive;
-use App\Diligence\Questionnaire;
+use App\Diligence\Models\Questionnaire;
+use App\Diligence\Services\PackageArchive;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;

@@ -2,9 +2,9 @@
 
 namespace App\Providers;
 
-use App\Identity\BootstrapCommand;
+use App\Identity\Console\Commands\BootstrapCommand;
 use App\Models\User;
-use App\Support\Audit;
+use App\Support\Services\Audit;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -39,9 +39,17 @@ final class IdentityServiceProvider extends ServiceProvider
                 return $request->attributes->get('identity.candidate');
             }
             $request->merge(['remember' => false]);
+            // Solo se retoma el consentimiento local, nunca el retorno externo del cliente.
+            $intended = $request->session()->get('url.intended');
+            $consent = is_string($intended) && str_starts_with($intended, url('/oauth/authorize').'?')
+                ? '/oauth/authorize?'.parse_url($intended, PHP_URL_QUERY)
+                : null;
             $request->session()->forget(['login', 'identity', 'url.intended']);
             $user = User::where('email', $request->input('email'))->first();
             if (! $user || ! $user->enabled() || ! Hash::check($request->input('password'), $user->password)) {
+                if ($consent) {
+                    $request->session()->put('url.intended', url($consent));
+                }
                 Audit::record($user && ! $user->enabled() ? 'login.disabled' : 'login.failed', 'user', $user->id ?? 'unknown');
 
                 return null;
@@ -52,6 +60,9 @@ final class IdentityServiceProvider extends ServiceProvider
             ]);
             if (! $user->hasEnabledTwoFactorAuthentication()) {
                 $request->session()->put('url.intended', '/mfa');
+                $request->session()->put('identity.after_enrollment', $consent);
+            } elseif ($consent) {
+                $request->session()->put('url.intended', $consent);
             }
             $request->attributes->set('identity.candidate', $user);
 

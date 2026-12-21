@@ -1,6 +1,6 @@
 <?php
 
-use App\Support\SecurityAlerts;
+use App\Support\Actions\SecurityAlerts;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 

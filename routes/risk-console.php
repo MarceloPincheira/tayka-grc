@@ -1,6 +1,6 @@
 <?php
 
-use App\Risk\ReviewDeadlines;
+use App\Risk\Actions\ReviewDeadlines;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 

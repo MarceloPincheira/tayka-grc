@@ -1,8 +1,8 @@
 <?php
 
-use App\Identity\ChangeAuthenticator;
+use App\Identity\Actions\ChangeAuthenticator;
 use App\Models\User;
-use App\Support\Inbox;
+use App\Support\Services\Inbox;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;

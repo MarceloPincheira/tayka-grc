@@ -1,6 +1,6 @@
 <?php
 
-use App\Identity\Position;
+use App\Identity\Models\Position;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Page;
@@ -99,7 +99,7 @@ it('conserva los pendientes del SGSI tras una baja sin exponer ni alterar las gu
     $this->get('/organizacion')->assertInertia(fn (Page $page) => $page
         ->missing('duties')->missing('eligibleContacts')->missing('resources.services')
         ->has('pending', 5)
-        ->where('pending', fn ($rows) => collect($rows)->pluck('kind')->sort()->values()->all() === [
+        ->where('pending', fn ($rows) => $rows->pluck('kind')->sort()->values()->all() === [
             'Activo', 'Contrato', 'Custodia', 'Pregunta', 'Servicio',
         ]));
     $this->actingAs($this->tech)->get('/organizacion')->assertInertia(fn (Page $page) => $page

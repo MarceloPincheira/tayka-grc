@@ -1,17 +1,30 @@
-// El tema de Tailwind es la fuente de color para las muestras y la descarga.
-const theme = getComputedStyle(document.documentElement)
+import { shallowReactive } from 'vue'
+
 const names = [
     'ink', 'brand', 'mint', 'sun', 'coral', 'brand-hover', 'brand-active',
     'muted', 'line', 'soft', 'white', 'success', 'success-soft', 'warning',
     'warning-soft', 'danger', 'danger-soft', 'info', 'info-soft',
 ]
-export const colors: Record<string, string> = Object.fromEntries(
-    names.map(name => [name, theme.getPropertyValue('--color-' + name).trim().toUpperCase().replace(/^#(.)(.)(.)$/, '#$1$1$2$2$3$3')]),
-)
+const themeNames = [...names, 'on-brand', 'selected', 'track', 'inverse', 'on-inverse']
+
+function readColors(keys: string[]): Record<string, string> {
+    const theme = getComputedStyle(document.documentElement)
+    return Object.fromEntries(keys.map(name => {
+        const hex = theme.getPropertyValue('--color-' + name).trim().toUpperCase()
+        return [name, hex.replace(/^#(.)(.)(.)$/, '#$1$1$2$2$3$3')]
+    }))
+}
+
+export const currentColors = () => readColors(themeNames)
+export const guideColors = shallowReactive(currentColors())
+
+export function refreshGuideColors() {
+    Object.assign(guideColors, currentColors())
+}
 
 export const tokens = {
     version: '0.1',
-    colors,
+    get colors() { return readColors(names) },
     typography: {
         display: 'Manrope', sans: 'Inter',
         page: { size: 32, lineHeight: 40, weight: 800 },
@@ -31,11 +44,13 @@ export const tokens = {
 }
 
 export function downloadTokens() {
-    const file = new Blob([JSON.stringify(tokens, null, 2)], { type: 'application/json' })
+    const dark = document.documentElement.dataset.designTheme === 'dark'
+    const data = dark ? { ...tokens, theme: 'dark', colors: guideColors } : tokens
+    const file = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(file)
     const link = document.createElement('a')
     link.href = url
-    link.download = 'tayka-grc-tokens.json'
+    link.download = dark ? 'tayka-grc-tokens-oscuro.json' : 'tayka-grc-tokens.json'
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

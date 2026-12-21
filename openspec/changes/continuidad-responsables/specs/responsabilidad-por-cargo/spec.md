@@ -2,7 +2,7 @@
 
 ### Requirement: Responsabilidad institucional
 
-Tayka SHALL registrar por cargo la propiedad, la custodia, las responsabilidades permanentes y los cuatro roles RACI, vinculados al ámbito del registro.
+Tayka GRC SHALL registrar por cargo la propiedad, la custodia, las responsabilidades permanentes y los cuatro roles RACI, vinculados al ámbito del registro.
 
 #### Scenario: Cambio de titular
 
@@ -22,7 +22,7 @@ Tayka SHALL registrar por cargo la propiedad, la custodia, las responsabilidades
 
 ### Requirement: Acceso y entrega
 
-Tayka SHALL resolver el destinatario por cargo y aplicar la política del recurso, la empresa y la vigencia antes de autorizar cada operación.
+Tayka GRC SHALL resolver el destinatario por cargo y aplicar la política del recurso, la empresa y la vigencia antes de autorizar cada operación.
 
 #### Scenario: Relevo de evidencias
 
@@ -37,7 +37,7 @@ Tayka SHALL resolver el destinatario por cargo y aplicar la política del recurs
 
 ### Requirement: Primera decisión de aplicabilidad
 
-Tayka SHALL facilitar el alta del primer alcance y cargo desde la declaración de aplicabilidad según permisos.
+Tayka GRC SHALL facilitar el alta del primer alcance y cargo desde la declaración de aplicabilidad según permisos.
 
 #### Scenario: Catálogos incompletos
 

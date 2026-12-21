@@ -30,9 +30,9 @@ Los casos anteriores incluyen denegaciones, permisos y verificaciones de documen
 | Función del alcance | Hallazgo corregido o comportamiento verificado | Guía | Prueba |
 | --- | --- | --- | --- |
 | 01. Usuarios y cuentas | Traslado, baja, revisión y tareas que necesitan nuevo responsable | [Personas](personas.md) | [Pest](../../tests/Feature/Identity/ContinuityTest.php) |
-| 02. Activos | Lectura por tipo, relevo de propietario o custodio y aislamiento | [Inventario](personas.md) | [Pest](../../tests/Feature/InventoryAccessTest.php) |
+| 02. Activos | Lectura por tipo, relevo de propietario o custodio y aislamiento | [Inventario](personas.md) | [Pest](../../tests/Feature/Workspace/InventoryAccessTest.php) |
 | 03. Proveedores | Relación contrato-servicio, vigencias, relevos y evidencias | [Contratos](personas.md) | [Playwright](../../tests/browser/audit-identity.spec.ts) |
-| 04. Clientes e integraciones | API, permisos y dependencias por servicio y filial | [Inventario](personas.md) | [Pest](../../tests/Feature/WorkspaceTest.php) |
+| 04. Clientes e integraciones | API, permisos y dependencias por servicio y filial | [Inventario](personas.md) | [Pest](../../tests/Feature/Workspace/WorkspaceTest.php) |
 | 05. ISO 27001 | Separación de requisitos y Anexo A, edición e historial | [Marcos](cumplimiento.md) | [Pest](../../tests/Feature/Compliance/ComplianceTest.php) |
 | 06. ISO 27002 | Orientación vinculada a la edición evaluada | [Marcos](cumplimiento.md) | [Pest](../../tests/Feature/Compliance/ComplianceTest.php) |
 | 07. CIS Controls | IG, salvaguardas incluidas y exclusiones justificadas | [Marcos](cumplimiento.md) | [Pest](../../tests/Feature/Compliance/ComplianceTest.php) |
@@ -56,7 +56,7 @@ Los casos anteriores incluyen denegaciones, permisos y verificaciones de documen
 | 25. Incidentes | Servicio, gravedad, medidas, riesgos y planes vinculados | [Incidentes](riesgo.md) | [Pest](../../tests/Feature/Risk/RiskTest.php) |
 | 26. Auditorías | Restricción del auditor de certificación a su expediente y plazo | [Auditorías](riesgo.md) | [Pest](../../tests/Feature/Risk/RiskTest.php) |
 | 27. Planes de acción | Orígenes, fechas externas, progreso y evidencias | [Acciones](riesgo.md) | [Pest](../../tests/Feature/Risk/RiskTest.php) |
-| 28. Panel ejecutivo | Filtros, corte, fecha de medición, cálculo del umbral y detalle restringido | [Dirección](panel.md) | [Pest](../../tests/Feature/WorkspaceTest.php) |
+| 28. Panel ejecutivo | Filtros, corte, fecha de medición, cálculo del umbral y detalle restringido | [Dirección](panel.md) | [Pest](../../tests/Feature/Workspace/WorkspaceTest.php) |
 
 ## Flujos transversales y decisiones
 

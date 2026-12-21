@@ -1,80 +1,91 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3'
-import { BookOpen, Building2, ClipboardList, GitFork, KeyRound, ListChecks, Plus, Search, Users } from 'lucide-vue-next'
+import { Image, Pencil, Plus, Search } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
-import TStatus from '../../Design/TStatus.vue'
-import SelectEntry from './SelectEntry.vue'
-import IdentityDialog from './IdentityDialog.vue'
-import Profiles from './Profiles.vue'
-import OrganizationCatalogs from './OrganizationCatalogs.vue'
-import Assignments from './Assignments.vue'
-import Activities from './Activities.vue'
-import { catalogFromQuery, nameOf, normalize, type Directory } from './organization'
+import SelectEntry from './Shared/SelectEntry.vue'
+import IdentityDialog from './Shared/IdentityDialog.vue'
+import GroupLogoEditor from './Organization/GroupLogoEditor.vue'
+import { logoAlignments } from './Organization/groupLogo'
+import Profiles from './Organization/Profiles.vue'
+import OrganizationCatalogs from './Organization/OrganizationCatalogs.vue'
+import Assignments from './Organization/Assignments.vue'
+import Responsibilities from './Organization/Responsibilities.vue'
+import { catalogFromQuery, currentHolders, normalize, organizationTab, organizationTitles, profileFromQuery, searchAfterRename, type Company, type Directory } from './Organization/organization'
 
 const data = defineProps<Directory>()
 const page = usePage()
 const params = new URL(page.url, 'https://tayka.local').searchParams
 const catalog = ref(catalogFromQuery(params.get('catalog')))
-const needsReview = computed(() => data.pending.length + data.vacancies.length)
-const reviewSearch = ref('')
-const reviewTerm = computed(() => normalize(reviewSearch.value.trim()))
-const openPositions = computed(() => data.vacancies.filter(item => normalize([item.position, item.company ?? 'Grupo · RACI corporativa'].join(' ')).includes(reviewTerm.value)))
-const openTasks = computed(() => data.pending.filter(item => normalize([item.kind, '#' + item.id, item.name, item.owner_id && nameOf(data.users, item.owner_id)].join(' ')).includes(reviewTerm.value)))
-const sections = computed(() => [
-    { key: 'personas', label: 'Personas', icon: Users },
-    { key: 'empresas', label: 'Empresas', icon: Building2 },
-    ...(data.functional ? [
-        { key: 'catalogos', label: 'Catálogos', icon: BookOpen },
-        { key: 'asignaciones', label: 'Asignaciones', icon: GitFork },
-        { key: 'raci', label: 'Matriz RACI', icon: ClipboardList },
-        { key: 'reasignacion', label: 'Reasignación', icon: ListChecks },
-    ] : []),
-])
-const requested = params.get('tab') === 'asignaciones' && params.has('catalog') ? 'catalogos' : params.get('tab')
-const tab = ref(sections.value.find(item => item.key === requested)?.label ?? 'Personas')
-const selectedPerson = ref(data.people.find(person => person.id === Number(params.get('persona')))?.id)
+const tab = ref(organizationTab(params, data.functional))
+const selectedPerson = ref(profileFromQuery(params, data.people, data.users))
+const holders = computed(() => data.functional ? currentHolders(data.assignments, data.people) : undefined)
+const title = computed(() => organizationTitles[tab.value])
 function selectPerson(id: number) {
     selectedPerson.value = id
-    openSection('Personas')
+    openSection('personas')
 }
-function openSection(label: string, kind = catalog.value) {
-    const section = sections.value.find(item => item.label === label)
-    if (!section) return
-    tab.value = label
+function openSection(target: typeof tab.value, kind = catalog.value) {
+    tab.value = target
     catalog.value = kind
     const url = new URL(page.url, 'https://tayka.local')
-    url.searchParams.set('tab', section.key)
-    if (section.key === 'personas' && selectedPerson.value) url.searchParams.set('persona', String(selectedPerson.value))
+    url.searchParams.set('tab', target)
+    url.searchParams.delete('cuenta')
+    if (target === 'personas' && selectedPerson.value) url.searchParams.set('persona', String(selectedPerson.value))
     else url.searchParams.delete('persona')
-    if (section.key === 'catalogos') url.searchParams.set('catalog', kind)
+    if (target === 'catalogos') url.searchParams.set('catalog', kind)
     else url.searchParams.delete('catalog')
     const path = url.pathname + url.search
     if (page.url !== path) router.replace({ url: path, preserveScroll: true, preserveState: true })
 }
 onMounted(() => {
-    if (requested && !sections.value.some(item => item.key === requested)) openSection('Personas')
+    if (params.has('tab') && params.get('tab') !== tab.value) openSection(tab.value)
 })
-const company = useForm({ name: '', country: '' })
+const company = useForm({ name: '', country: '', revision: undefined as string | undefined })
+const companyId = ref<number>()
+const group = useForm({ name: '', revision: 0 })
+const naming = ref(false)
+const editingLogo = ref(false)
+function editGroup() {
+    group.name = data.corporateGroup.name ?? ''
+    group.revision = data.corporateGroup.revision
+    group.clearErrors()
+    naming.value = true
+}
+function saveGroup() {
+    group.put('/organizacion/grupo', { preserveScroll: true, onSuccess: () => { naming.value = false } })
+}
 const person = useForm({ name: '', contact: '', company_id: null as number | null })
 const showForm = ref(false)
 const registering = ref(false)
 const query = ref('')
 const companiesFound = computed(() => data.companies.filter(item => normalize(item.name + ' ' + item.country).includes(normalize(query.value.trim()))))
-function registerCompany() {
-    company.post('/organizacion/empresas', { onSuccess() {
-        registering.value = false
-        company.reset()
-        query.value = ''
-    } })
+function openCompany(item?: Company) {
+    company.clearErrors()
+    companyId.value = item?.id
+    company.name = item?.name ?? ''
+    company.country = item?.country ?? ''
+    company.revision = item?.revision
+    registering.value = true
+}
+function saveCompany() {
+    const options = {
+        preserveScroll: true,
+        onSuccess() {
+            registering.value = false
+            query.value = searchAfterRename(query.value, company.name, company.country)
+        },
+    }
+    if (companyId.value) company.patch('/organizacion/empresas/' + companyId.value, options)
+    else company.post('/organizacion/empresas', options)
 }
 const finish = useForm({})
 const ready = computed(() => data.users.some(item => item.roles.includes('oficial') && item.active))
 
 function createPerson() {
     const existing = new Set(data.people.map(p => p.id))
-    person.post('/organizacion/personas', { onSuccess() {
+    person.post('/organizacion/personas', { preserveScroll: true, onSuccess() {
         const created = data.people.filter(p => !existing.has(p.id) && p.name === person.name.trim())
         if (created.length === 1) selectPerson(created[0].id)
         person.reset()
@@ -84,30 +95,17 @@ function createPerson() {
 </script>
 
 <template>
-    <Head title="Organización" />
-    <header class="flex flex-wrap items-center justify-between gap-4">
-        <div>
-            <h1 class="text-[32px] leading-10 font-extrabold">Organización</h1>
-            <p class="ds-description">{{ functional ? 'Gestiona personas, empresas y responsabilidades del grupo.' : 'Gestiona las fichas personales y las cuentas del grupo.' }}</p>
-        </div>
-        <Link href="/accesos" class="flex items-center gap-2 font-semibold text-brand"><KeyRound :size="16" aria-hidden="true" />Gestionar accesos</Link>
+    <Head :title />
+    <header class="mb-5">
+        <h1 class="text-[32px] leading-10 font-extrabold">{{ title }}</h1>
     </header>
-    <section v-if="bootstrap" class="ds-panel mt-5 border-info/30 bg-info-soft">
+    <section v-if="bootstrap" class="ds-panel mb-5 border-info/30 bg-info-soft">
         <h2 class="ds-title">Configurar la instalación</h2>
-        <p class="mt-2 leading-6">Crea la ficha y la cuenta del oficial. En Accesos, solicita el rol de oficial de seguridad y aprueba la solicitud.</p>
+        <p class="mt-2 leading-6">Crea la ficha y la cuenta del oficial. En <Link href="/accesos" class="font-semibold text-brand underline">Accesos</Link>, solicita el rol de oficial de seguridad y aprueba la solicitud.</p>
         <p class="mt-2 mb-4">Al finalizar se cerrará esta sesión y quedará desactivada la cuenta de arranque.</p>
         <TButton :disabled="!ready" :loading="finish.processing" @click="finish.post('/organizacion/finalizar')">Finalizar arranque</TButton>
     </section>
-    <nav aria-label="Organización" class="my-5 grid grid-cols-2 gap-x-2 border-b border-line sm:flex sm:flex-wrap sm:gap-x-4">
-        <button v-for="section in sections" :key="section.label" :aria-current="tab === section.label ? 'page' : undefined"
-            class="flex items-center gap-1.5 border-b-2 py-3 text-left text-sm font-semibold"
-            :class="tab === section.label ? 'border-brand text-brand' : 'border-transparent text-muted hover:text-ink'"
-            @click="openSection(section.label)">
-            <component :is="section.icon" :size="16" aria-hidden="true" />{{ section.label }}
-            <span v-if="section.label === 'Reasignación' && needsReview" class="rounded-full bg-warning-soft px-1.5 text-xs tabular-nums text-warning">{{ needsReview }}</span>
-        </button>
-    </nav>
-    <div v-if="tab === 'Personas'" class="grid gap-5">
+    <div v-if="tab === 'personas'" class="grid gap-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="ds-title">Directorio · {{ people.length }}</h2>
             <TButton aria-haspopup="dialog" @click="showForm = true"><template #icon><Plus /></template>Crear ficha</TButton>
@@ -121,13 +119,39 @@ function createPerson() {
                 <p class="text-xs leading-5 text-muted">Puedes asignar la empresa más adelante. La ficha y la cuenta de acceso se crean por separado.</p>
             </div>
         </IdentityDialog>
-        <Profiles v-if="people.length" :selected-person :people :users :companies :employments @select="selectPerson" />
+        <Profiles v-if="people.length" :selected-person :people :users :companies :employments
+            :holdings="holders?.byPerson" :positions="catalogs.positions" @select="selectPerson" />
         <p v-else class="ds-panel text-muted">Crea la primera ficha para registrar una persona. Después podrás habilitar su cuenta.</p>
     </div>
-    <section v-else-if="tab === 'Empresas'" class="ds-panel grid gap-5">
+    <section v-else-if="tab === 'empresas'" class="ds-panel grid gap-5">
+        <div class="grid gap-4 rounded-xl bg-soft p-4" :class="{ 'xl:grid-cols-2': functional && groupLogo }">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <p class="ds-label">Nombre del grupo</p>
+                    <p class="mt-1 font-semibold wrap-anywhere">{{ corporateGroup.name || 'Sin definir' }}</p>
+                </div>
+                <TButton variant="secondary" aria-haspopup="dialog" @click="editGroup">{{ corporateGroup.name ? 'Editar nombre' : 'Definir nombre' }}</TButton>
+            </div>
+            <div v-if="functional && groupLogo" class="flex flex-wrap items-center gap-3 border-t border-line pt-4 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-4">
+                <img v-if="groupLogo.url" :src="groupLogo.url" alt="Logo del grupo" class="h-12 w-20 rounded-md border border-line bg-[#fff] object-contain p-1" />
+                <div class="flex-auto">
+                    <p class="ds-label">Logo en documentos</p>
+                    <p class="mt-1 text-sm text-muted">{{ groupLogo.url ? logoAlignments[groupLogo.alignment] + ' · ' + groupLogo.width + ' px' : 'Sin logo en Word y Markdown' }}</p>
+                </div>
+                <TButton variant="secondary" aria-haspopup="dialog" @click="editingLogo = true">
+                    <template #icon><Image /></template>Configurar logo
+                </TButton>
+            </div>
+        </div>
+        <GroupLogoEditor v-if="editingLogo && functional && groupLogo" :saved="groupLogo" @close="editingLogo = false" />
+        <IdentityDialog v-if="naming" title="Nombre del grupo" submit="Guardar nombre" :busy="group.processing"
+            :errors="group.errors" @save="saveGroup" @close="naming = false">
+            <TField v-model="group.name" label="Nombre del grupo" required maxlength="255"
+                hint="Se mostrará en Cobertura y se sugerirá al crear una declaración. Las versiones anteriores conservan su nombre." />
+        </IdentityDialog>
         <header class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="ds-title">Empresas del grupo · {{ companies.length }}</h2>
-            <TButton aria-haspopup="dialog" @click="registering = true"><template #icon><Plus /></template>Registrar empresa</TButton>
+            <TButton aria-haspopup="dialog" @click="openCompany()"><template #icon><Plus /></template>Registrar empresa</TButton>
         </header>
         <p class="text-muted">La certificación corresponde al grupo. Registrar una razón social no otorga la certificación.
             <Link v-if="functional" href="/controles?tab=grupo" class="font-semibold text-brand underline">Gestionar la declaración de alcance del grupo</Link>
@@ -141,50 +165,22 @@ function createPerson() {
             Sin coincidencias. <TButton variant="ghost" @click="query = ''">Limpiar búsqueda</TButton>
         </div>
         <ul v-else class="divide-y divide-line wrap-anywhere">
-            <li v-for="item in companiesFound" :key="item.id" class="flex flex-wrap justify-between gap-2 py-3">
-                <strong>{{ item.name }}</strong><span class="text-muted">{{ item.country }}</span>
+            <li v-for="item in companiesFound" :key="item.id" class="flex flex-wrap items-center justify-between gap-2 py-3">
+                <div class="min-w-0 flex-auto"><strong>{{ item.name }}</strong><p class="text-sm text-muted">{{ item.country }}</p></div>
+                <span v-if="holders" class="text-sm text-muted">Titulares vigentes · {{ holders.byCompany.get(item.id)?.size ?? 0 }}</span>
+                <TButton size="sm" variant="secondary" aria-haspopup="dialog" :aria-label="'Editar empresa ' + item.name" @click="openCompany(item)">
+                    <template #icon><Pencil /></template>Editar
+                </TButton>
             </li>
         </ul>
-        <IdentityDialog v-if="registering" title="Registrar empresa" submit="Guardar empresa" :busy="company.processing"
-            :errors="company.errors" @save="registerCompany" @close="company.resetAndClearErrors(); registering = false">
+        <IdentityDialog v-if="registering" :title="companyId ? 'Editar empresa' : 'Registrar empresa'" :submit="companyId ? 'Guardar cambios' : 'Guardar empresa'"
+            :busy="company.processing" :disabled="!!company.errors.revision" :errors="company.errors" @save="saveCompany" @close="registering = false">
             <TField v-model="company.name" label="Razón social" required maxlength="255" />
             <TField v-model="company.country" label="País" maxlength="255" required />
+            <p v-if="companyId" class="text-sm text-muted">La empresa conserva sus vínculos, titulares e historial. Los registros actuales mostrarán los datos corregidos.</p>
         </IdentityDialog>
     </section>
-    <OrganizationCatalogs v-else-if="tab === 'Catálogos'" :data="data" :kind="catalog" @select="openSection('Catálogos', $event)" />
-    <Assignments v-else-if="tab === 'Asignaciones'" :data="data" @manage="openSection('Catálogos')" />
-    <Activities v-else-if="tab === 'Matriz RACI'" :data="data" />
-    <section v-else class="ds-panel">
-        <div v-if="needsReview" class="mb-5 flex flex-wrap items-end gap-3">
-            <div class="min-w-0 flex-auto sm:max-w-md">
-                <TField v-model="reviewSearch" type="search" label="Buscar pendientes" placeholder="Cargo, empresa, tipo o registro"><template #icon><Search /></template></TField>
-            </div>
-            <TButton v-if="reviewSearch" variant="ghost" @click="reviewSearch = ''">Limpiar búsqueda</TButton>
-            <p role="status" class="py-3 text-muted">{{ openPositions.length + openTasks.length }} de {{ needsReview }} pendientes</p>
-        </div>
-        <p v-if="needsReview && !openTasks.length && !openPositions.length" class="text-muted">Sin coincidencias. Prueba otra búsqueda.</p>
-        <div v-if="openPositions.length" class="mb-6">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <h2 class="ds-title">Cargos sin titular</h2>
-                <TButton variant="secondary" size="sm" @click="openSection('Asignaciones')">Gestionar asignaciones</TButton>
-            </div>
-            <p class="ds-description">Las responsabilidades se mantienen en el cargo. Registra una asignación vigente para cubrir la vacante.</p>
-            <ul class="divide-y divide-line wrap-anywhere">
-                <li v-for="item in openPositions" :key="item.company_id + '-' + item.position_id" class="flex flex-wrap items-center justify-between gap-3 py-3">
-                    <div><strong>{{ item.position }}</strong><p class="text-muted">{{ item.company ?? 'Grupo · RACI corporativa' }}</p></div>
-                    <TStatus tone="warning">Sin titular</TStatus>
-                </li>
-            </ul>
-        </div>
-        <h2 v-if="openTasks.length || !needsReview" class="ds-title">Responsabilidades por reasignar</h2>
-        <p v-if="openTasks.length" class="ds-description mb-4">Usa el identificador de cada registro para revisar la responsabilidad en su módulo de origen.</p>
-        <TStatus v-if="!needsReview" tone="success">Sin tareas pendientes de reasignación</TStatus>
-        <ul class="divide-y divide-line wrap-anywhere">
-            <li v-for="item in openTasks" :key="item.kind + item.id" class="flex flex-wrap items-center justify-between gap-3 py-3">
-                <div><p class="ds-label">{{ item.kind }} #{{ item.id }}</p><strong>{{ item.name }}</strong></div>
-                <p class="text-muted">{{ item.owner_id ? nameOf(users, item.owner_id) : 'Cargo pendiente' }} <span v-if="item.due_on">· {{ item.due_on }}</span></p>
-                <TButton v-if="item.kind.startsWith('RACI')" size="sm" variant="secondary" @click="openSection('Matriz RACI')">Ir a la matriz</TButton>
-            </li>
-        </ul>
-    </section>
+    <OrganizationCatalogs v-else-if="tab === 'catalogos'" :data :kind="catalog" @select="openSection('catalogos', $event)" />
+    <Assignments v-else-if="tab === 'asignaciones'" :data @manage="openSection('catalogos')" />
+    <Responsibilities v-else :data :tab @select="openSection" />
 </template>

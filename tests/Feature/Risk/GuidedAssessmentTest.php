@@ -15,6 +15,7 @@ beforeEach(function () {
     $this->base = ['kind' => 'inherente', 'assessed_on' => today()->toDateString(), 'justification' => 'Revisión del escenario'];
 });
 
+/** @param array{company_id: int, owner_position_id: int, name: string, threat: string, vulnerability: string} $risk */
 function assessmentPath(array $risk, string $method): string
 {
     $process = $method === 'process';
@@ -26,16 +27,19 @@ function assessmentPath(array $risk, string $method): string
     return "/riesgos/$id/evaluaciones";
 }
 
+/** @return array{confidentiality: int, integrity: int, availability: int, threat: int, vulnerability: int} */
 function assetFactors(): array
 {
     return ['confidentiality' => 5, 'integrity' => 4, 'availability' => 2, 'threat' => 4, 'vulnerability' => 2];
 }
 
+/** @return array{exposure: int, frequent: int, participation: int, incidents: int, severity: int} */
 function processFactors(): array
 {
     return ['exposure' => 1, 'frequent' => 1, 'participation' => 1, 'incidents' => 0, 'severity' => 5];
 }
 
+/** @return array<string, int|string> */
 function protectionFactors(string $type, int $grade): array
 {
     return ['control_type' => $type] + array_fill_keys(['application', 'monitoring', 'responsibility', 'prevention', 'documentation'], $grade);

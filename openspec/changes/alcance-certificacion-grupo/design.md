@@ -4,7 +4,7 @@ La sección 13 del alcance funcional y la arquitectura establecen una instalaci�
 
 ## Goals / Non-Goals
 
-Una declaración para todo el grupo, con las sociedades incluidas al emitir cada versión. La solicitud y la respuesta de la certificadora se registran en Tayka. El envío y la emisión son externos.
+Una declaración para todo el grupo, con las sociedades incluidas al emitir cada versión. La solicitud y la respuesta de la certificadora se registran en Tayka GRC. El envío y la emisión son externos.
 
 ## Decisions
 

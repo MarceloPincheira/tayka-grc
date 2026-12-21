@@ -14,10 +14,12 @@ if (process.env.WORKSPACE_UX === '1') {
         await loginOfficer(page)
         await page.goto('/controles?tab=madurez')
         await expect(page.getByRole('heading', { name: 'Análisis GAP' })).toBeVisible()
+        const openScopes = () => page.getByRole('row').filter({ hasText: 'NX-ACC' }).getByRole('button', { name: /Ver alcances/ }).click()
+        await openScopes()
         await expect(page.getByText(/Controles sin evaluar/)).toBeVisible()
         await expect(row.locator('[data-label=Proyectado]')).toHaveText('—')
         await row.getByRole('button', { name: /NX-ACC/ }).click()
-        await dialog.getByText('Registrar evaluación y madurez').click()
+        await dialog.getByRole('button', { name: 'Nueva evaluación' }).click()
         await dialog.getByLabel('Análisis detallado').check()
         await field('current_level').fill('2')
         await field('justification').fill('El equipo revisa cada trimestre el informe de permisos.')
@@ -27,14 +29,37 @@ if (process.env.WORKSPACE_UX === '1') {
         await field('target_reason').fill('El indicador debe detectar cada autorización sin respaldo.')
         await button('Guardar evaluación').click()
         await expect(dialog.getByRole('region', { name: 'Madurez del control' }).locator('dd')).toHaveText(['2 de 5', '3 de 5', '4 de 5', '2'])
-        await page.mouse.click(2, 2)
+        if (info.project.name === 'móvil') {
+            await dialog.getByRole('button', { name: 'Cerrar', exact: true }).click()
+        } else {
+            await page.mouse.click(2, 2)
+        }
         await expect(dialog).toBeHidden()
         await page.reload()
+        await openScopes()
         await expect(row.locator('[data-label=Proyectado]')).toHaveText('3')
         await expect(row.locator('[data-label=Brecha]')).toHaveText('2')
         await expect(row).toContainText('Mayor brecha')
-        await expect(page.getByRole('img', { name: /Radar de nivel actual/ })).toBeVisible()
+        const radar = page.getByRole('img', { name: /Radar de nivel actual, proyectado y objetivo/ })
+        await expect(radar).toBeVisible()
         await capture('analisis')
+        const matrix = page.getByRole('region', { name: 'Niveles de madurez por control' })
+        const levels = await matrix.innerText()
+        const drawsColor = (rgb: number[]) => radar.evaluate((canvas: HTMLCanvasElement, [r, g, b]) => {
+            const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data
+            for (let i = 0; i < pixels.length; i += 4) {
+                if (pixels[i] === r && pixels[i + 1] === g && pixels[i + 2] === b && pixels[i + 3] === 255) return true
+            }
+            return false
+        }, rgb)
+        await expect.poll(() => drawsColor([8, 121, 107])).toBe(true)
+        await page.emulateMedia({ colorScheme: 'dark' })
+        await expect.poll(() => drawsColor([77, 217, 193])).toBe(true)
+        await expect(matrix).toHaveText(levels, { useInnerText: true })
+        await capture('analisis-oscuro')
+        await page.emulateMedia({ colorScheme: 'light' })
+        await expect.poll(() => drawsColor([8, 121, 107])).toBe(true)
+        await expect(matrix).toHaveText(levels, { useInnerText: true })
         await page.getByLabel('Tema de madurez').selectOption({ label: 'CIS Controls' })
         await expect(row).toHaveCount(0)
         await page.getByLabel('Tema de madurez').selectOption('')
@@ -48,7 +73,7 @@ if (process.env.WORKSPACE_UX === '1') {
         await expect(row).toContainText('Brecha uniforme')
         await expect(page.getByRole('button', { name: /NX-REC/ })).toHaveCount(0)
         await row.getByRole('button', { name: /NX-ACC/ }).click()
-        await dialog.getByText('Registrar evaluación y madurez').click()
+        await dialog.getByRole('button', { name: 'Nueva evaluación' }).click()
         await expect(field('projected_level')).toHaveValue('3')
         await expect(field('target_reason')).toHaveValue('El indicador debe detectar cada autorización sin respaldo.')
         await capture('detalle')

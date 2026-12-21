@@ -11,7 +11,7 @@ Tayka GRC necesita convertir el alcance funcional acordado y su arquitectura en 
 - Formalizar comportamientos y escenarios verificables para cada capacidad; mantener la [trazabilidad](trazabilidad.md) entre las 28 funciones, sus especificaciones y pruebas.
 - Mantener expresamente pendientes las decisiones no cerradas y preparar el sistema para operar sin la integración de IA prevista para el futuro.
 - Exigir persistencia real, controles de acceso, trazabilidad, manejo de errores, pruebas y preparación operativa verificables para las capacidades entregadas.
-- Aplicar Tailwind CSS para los estilos y verificar la seguridad propia de Tayka frente a OWASP Top 10, MITRE ATT&CK y CIS Controls mediante una [matriz de validación](seguridad-validacion.md).
+- Aplicar Tailwind CSS para los estilos y verificar la seguridad propia de Tayka GRC frente a OWASP Top 10, MITRE ATT&CK y CIS Controls mediante una [matriz de validación](seguridad-validacion.md).
 - Excluir los comportamientos que el alcance deja fuera: acceso por la sola condición de tercero, envío automático de documentos, promoción de simulaciones al comité y creación automática de planes desde estas.
 
 ## Capabilities
@@ -30,7 +30,7 @@ Tayka GRC necesita convertir el alcance funcional acordado y su arquitectura en 
 - `comunicaciones-busqueda`: bandeja, chat, Slack, notas privadas y buscador con autorización.
 - `intercambio-excel`: plantillas, importación incremental, validación y exportación autorizada.
 - `integridad-operacion`: bitácora transaccional, archivos privados, trabajos asíncronos y servicios contenerizados.
-- `seguridad-aplicacion`: controles y verificación de seguridad de Tayka, separados del catálogo CIS que gestionan sus usuarios.
+- `seguridad-aplicacion`: controles y verificación de seguridad de Tayka GRC, separados del catálogo CIS que gestionan sus usuarios.
 
 ### Modified Capabilities
 

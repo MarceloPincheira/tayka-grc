@@ -2,7 +2,7 @@
 
 ### Requirement: Comparación RACI por cargo
 
-Tayka SHALL mostrar al oficial la matriz RACI con actividades y elementos en filas y cargos en columnas, distinguiendo cada rol mediante su letra y una leyenda.
+Tayka GRC SHALL mostrar al oficial la matriz RACI con actividades y elementos en filas y cargos en columnas, distinguiendo cada rol mediante su letra y una leyenda.
 
 #### Scenario: Reparto múltiple
 

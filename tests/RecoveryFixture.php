@@ -1,8 +1,8 @@
 <?php
 
-use App\Compliance\VersionVault;
+use App\Compliance\Services\VersionVault;
 use App\Models\User;
-use App\Support\Inbox;
+use App\Support\Services\Inbox;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;

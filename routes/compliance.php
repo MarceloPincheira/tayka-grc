@@ -1,13 +1,16 @@
 <?php
 
-use App\Compliance\BenchmarkController;
-use App\Compliance\ControlController;
-use App\Compliance\DocumentController;
-use App\Compliance\EvidenceController;
-use App\Compliance\ExportDocumentController;
-use App\Compliance\GroupDeclarationController;
-use App\Compliance\IsoReferenceController;
-use App\Compliance\LegalController;
+use App\Compliance\Http\Controllers\BenchmarkController;
+use App\Compliance\Http\Controllers\ControlController;
+use App\Compliance\Http\Controllers\ControlMeasureController;
+use App\Compliance\Http\Controllers\DocumentController;
+use App\Compliance\Http\Controllers\DocumentTemplateController;
+use App\Compliance\Http\Controllers\EvidenceController;
+use App\Compliance\Http\Controllers\ExportDocumentController;
+use App\Compliance\Http\Controllers\GroupDeclarationController;
+use App\Compliance\Http\Controllers\IsoReferenceController;
+use App\Compliance\Http\Controllers\LegalController;
+use App\Compliance\Http\Controllers\TranscriptionController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('controles')->group(function () {
@@ -19,6 +22,10 @@ Route::prefix('controles')->group(function () {
     Route::post('/', [ControlController::class, 'catalog']);
     Route::post('alcances', [ControlController::class, 'scope']);
     Route::post('decisiones', [ControlController::class, 'decide']);
+    Route::post('medidas', [ControlMeasureController::class, 'store']);
+    Route::post('medidas/{id}', [ControlMeasureController::class, 'update'])->whereNumber('id');
+    Route::post('medidas/{id}/pruebas', [ControlMeasureController::class, 'run'])->whereNumber('id');
+    Route::post('pruebas/{id}/revisar', [ControlMeasureController::class, 'review'])->whereNumber('id');
     Route::post('decisiones/{id}/cargo', [ControlController::class, 'assignOwner'])->whereNumber('id');
     Route::post('obligaciones/{id?}', [LegalController::class, 'save'])->whereNumber('id');
     Route::post('correspondencias', [ControlController::class, 'equivalent']);
@@ -39,11 +46,22 @@ Route::prefix('evidencias')->group(function () {
     Route::post('solicitudes/{id}/presentar', [EvidenceController::class, 'submit'])->whereNumber('id');
     Route::post('versiones/{id}/revisar', [EvidenceController::class, 'review'])->whereNumber('id');
     Route::post('documentos', [DocumentController::class, 'create']);
+    Route::get('plantillas', [DocumentTemplateController::class, 'index']);
+    Route::get('plantillas/{id}', [DocumentTemplateController::class, 'history'])->whereNumber('id');
+    Route::post('plantillas', [DocumentTemplateController::class, 'store']);
+    Route::post('plantillas/vista', [DocumentTemplateController::class, 'preview'])->middleware('throttle:20,1,template-preview');
     Route::post('documentos/{id}/acceso', [DocumentController::class, 'access'])->whereNumber('id');
     Route::post('versiones/{id}/transicion', [DocumentController::class, 'transition'])->whereNumber('id');
     Route::post('versiones/{id}/lectura', [DocumentController::class, 'read'])->whereNumber('id');
     Route::post('versiones/{id}/constancia', [DocumentController::class, 'external'])->whereNumber('id');
     Route::get('versiones/{id}/exportar/{format}', ExportDocumentController::class)
         ->whereNumber('id')->whereIn('format', ['docx', 'pdf'])->middleware('throttle:20,1');
+    Route::prefix('versiones/{id}/transcripciones')->where(['id' => '[1-9][0-9]{0,17}', 'revision' => '[1-9][0-9]{0,8}'])->group(function () {
+        Route::get('/{revision?}', [TranscriptionController::class, 'show']);
+        Route::get('/{revision}/descarga', [TranscriptionController::class, 'download']);
+        Route::post('/', [TranscriptionController::class, 'generate'])->middleware('throttle:10,1');
+        Route::post('/correcciones', [TranscriptionController::class, 'correct'])->middleware('throttle:20,1');
+    });
+    Route::get('versiones/{id}/vista', [DocumentController::class, 'preview'])->whereNumber('id');
     Route::get('versiones/{id}', [DocumentController::class, 'download'])->whereNumber('id');
 });

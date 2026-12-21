@@ -1,6 +1,6 @@
 ## Context
 
-Los catálogos de área, cargo y función son independientes. Una persona puede tener varios cargos. El alcance funcional y la arquitectura de Tayka exigen trazabilidad y permisos acotados por empresa y vigencia.
+Los catálogos de área, cargo y función son independientes. Una persona puede tener varios cargos. El alcance funcional y la arquitectura de Tayka GRC exigen trazabilidad y permisos acotados por empresa y vigencia.
 
 ## Goals / Non-Goals
 

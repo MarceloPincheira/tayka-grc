@@ -1,0 +1,73 @@
+import { expect, it } from 'vitest'
+import { navigation, selectedDestination, inventorySections, findDestinations, pendingRecordUrl, partyField } from '../../resources/js/navigation'
+
+const officer = {
+    nav: ['/', '/?view=indicadores', '/bandeja', '/inventario', '/controles', '/evidencias', '/terceros', '/organizacion', '/accesos', '/auditorias'],
+    roles: ['oficial'], inventoryTypes: ['assets','services','processes','contracts','integrations'],
+}
+
+it('separa las áreas por tarea y las filtra antes de mostrar sus grupos', () => {
+    const groups = navigation(officer)
+    expect(groups.find(g => g.label === 'Terceros')?.items.map(i => i.label)).toEqual(['Proveedores','Clientes','Contratos','Integraciones','Debida diligencia'])
+    expect(groups.find(g => g.label === 'Organización')?.items.map(i => i.label)).toEqual(['Personas y cuentas','Empresas','Áreas y cargos','Asignaciones','Responsabilidades','Accesos'])
+    expect(inventorySections('assets', officer.inventoryTypes)).toEqual(['assets','services','processes','dependencias'])
+    expect(inventorySections('contracts', ['contracts'])).toEqual(['suppliers','contracts'])
+    const restricted = navigation({...officer,roles:[],nav:['/', '/evidencias','/inventario','/accesos'],inventoryTypes:['assets']})
+    expect(restricted.every(g => g.items.length)).toBe(true)
+    expect(restricted.map(g => g.label)).not.toContain('Terceros')
+    expect(restricted.flatMap(g => g.items.map(i => i.label))).toEqual(['Resumen','Mis accesos','Evidencias','Biblioteca','Inventario'])
+    const technical = navigation({nav:['/organizacion','/accesos'],roles:['tecnico'],inventoryTypes:[]})
+    expect(technical.flatMap(g => g.items.map(i => i.label))).toEqual(['Personas y cuentas','Empresas','Accesos'])
+})
+
+it.each([
+    ['/inventario?impact=contracts%3A5','/inventario?tab=contracts'],
+    ['/inventario?tab=processes','/inventario'],
+    ['/organizacion?tab=reasignacion','/organizacion?tab=raci'],
+    ['/organizacion?tab=asignaciones&catalog=areas','/organizacion?tab=catalogos'],
+    ['/organizacion?persona=7','/organizacion?tab=personas'],
+    ['/evidencias?view=documentos','/evidencias?view=lecturas'],
+    ['/evidencias?request_id=1&view=lecturas','/evidencias'],
+    ['/?company=4&view=indicadores','/?view=indicadores'],
+    ['/controles?tab=madurez','/controles'],
+])('identifica el destino de %s', (url, target) => {
+    expect(selectedDestination(url)).toBe(target)
+})
+
+it('encuentra tareas específicas sin sugerir secciones administrativas ocultas', () => {
+    const paths = (q: string, access = officer) => findDestinations(access, q).map(item => item.href)
+    expect(paths('ráci')).toEqual(['/organizacion?tab=raci'])
+    expect(paths('Vacante')).toEqual(['/organizacion?tab=reasignacion'])
+    expect(paths('cargos')).toEqual(['/organizacion?tab=catalogos'])
+    expect(paths('avisos')).toEqual(['/bandeja'])
+    expect(paths('contraseña')).toEqual(['/perfil?tab=seguridad'])
+    expect(paths('vacantes', {...officer,roles:['tecnico']})).toEqual([])
+    expect(paths('título de registro ajeno')).toEqual([])
+})
+
+it('construye enlaces de responsabilidades solo para entidades identificables', () => {
+    expect(pendingRecordUrl('Acción',7)).toBe('/acciones?id=7')
+    expect(pendingRecordUrl('Riesgo',7)).toBe('/riesgos?id=7')
+    expect(pendingRecordUrl('Custodia',7)).toBe('/inventario?impact=assets:7')
+    expect(pendingRecordUrl('Evidencia',7)).toBe('/evidencias?request_id=7')
+    expect(pendingRecordUrl('Control',7)).toBeUndefined()
+    expect(pendingRecordUrl('Pregunta',7)).toBeUndefined()
+})
+
+it('precarga solo la relación compatible con la tarea de alta', () => {
+    expect(partyField('contracts')).toBe('supplier_id')
+    expect(partyField('integrations')).toBe('client_id')
+    expect(partyField('assets')).toBeUndefined()
+})
+
+it('explica la reasignación en la búsqueda y conserva el término anterior', () => {
+    for (const text of ['vacantes', 'reasignar', 'sin titular', 'pendientes']) {
+        expect(findDestinations(officer, text)).toContainEqual(expect.objectContaining({
+            label: 'Reasignar responsabilidades', href: '/organizacion?tab=reasignacion',
+        }))
+    }
+})
+
+it('mantiene el destino Biblioteca al diseñar una plantilla', () => {
+    expect(selectedDestination('/evidencias?view=plantillas')).toBe('/evidencias?view=lecturas')
+})

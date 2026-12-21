@@ -1,8 +1,8 @@
 <?php
 
-use App\Compliance\GroupDeclarationData;
-use App\Compliance\GroupDeclarationQuery;
-use App\Compliance\ManageGroupDeclaration;
+use App\Compliance\Actions\ManageGroupDeclaration;
+use App\Compliance\Data\GroupDeclarationData;
+use App\Compliance\Queries\GroupDeclarationQuery;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +17,7 @@ beforeEach(function () {
     $this->actingAs($this->officer);
 });
 
+/** @return array{certificate_reference: string, certifier: string, certified_on: string, valid_until: string} */
 function groupCertificate(string $reference = 'SGSI-01'): array
 {
     return ['certificate_reference' => $reference, 'certifier' => 'Entidad certificadora',

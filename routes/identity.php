@@ -1,14 +1,15 @@
 <?php
 
-use App\Identity\CatalogEntry;
-use App\Identity\Challenge;
-use App\Identity\EnsureAccess;
-use App\Identity\MfaController;
-use App\Identity\OrganizationController;
-use App\Identity\PrivilegeController;
-use App\Identity\ProfileController;
-use App\Identity\ProfileMfaController;
-use App\Identity\ProfilePhotoController;
+use App\Identity\Http\Controllers\GroupLogoController;
+use App\Identity\Http\Controllers\MfaController;
+use App\Identity\Http\Controllers\OrganizationController;
+use App\Identity\Http\Controllers\PrivilegeController;
+use App\Identity\Http\Controllers\ProfileController;
+use App\Identity\Http\Controllers\ProfileMfaController;
+use App\Identity\Http\Controllers\ProfilePhotoController;
+use App\Identity\Http\Middleware\Challenge;
+use App\Identity\Http\Middleware\EnsureAccess;
+use App\Identity\Models\CatalogEntry;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
 use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
@@ -33,6 +34,8 @@ Route::middleware(['auth', EnsureAccess::class.':enroll'])->group(function () {
 Route::middleware(['auth', EnsureAccess::class])->group(function () {
     Route::get('/perfil', [ProfileController::class, 'show']);
     Route::patch('/perfil/nombre', [ProfileController::class, 'name']);
+    Route::delete('/perfil/conexiones/{id}', [ProfileController::class, 'revokeConnection'])->whereNumber('id');
+    Route::patch('/perfil/tema', [ProfileController::class, 'theme']);
     Route::put('/perfil/contrasena', [ProfileController::class, 'password'])->middleware('throttle:5,1,profile-password');
     Route::post('/perfil/2fa/iniciar', [ProfileMfaController::class, 'start'])->middleware('throttle:5,1,profile-mfa-start')->block();
     Route::post('/perfil/2fa/confirmar', [ProfileMfaController::class, 'confirm'])->middleware('throttle:5,1,profile-mfa-confirm')->block();
@@ -41,10 +44,17 @@ Route::middleware(['auth', EnsureAccess::class])->group(function () {
     Route::post('/perfil/foto', [ProfilePhotoController::class, 'store'])->middleware('throttle:10,1,profile-photo');
     Route::delete('/perfil/foto', [ProfilePhotoController::class, 'destroy']);
 
+    Route::get('/organizacion/grupo/logo', [GroupLogoController::class, 'show']);
+    Route::post('/organizacion/grupo/logo', [GroupLogoController::class, 'store'])->middleware('throttle:30,1,group-logo');
+    Route::delete('/organizacion/grupo/logo', [GroupLogoController::class, 'destroy']);
+
     Route::prefix('organizacion')->whereNumber(['person', 'user'])->controller(OrganizationController::class)->group(function () {
         Route::get('/', 'index');
+        Route::put('/grupo', 'group');
         Route::post('/empresas', 'company');
+        Route::patch('/empresas/{company}', 'updateCompany')->whereNumber('company');
         Route::post('/personas', 'person');
+        Route::patch('/personas/{person}', 'updatePerson');
         Route::post('/personas/{person}/cuenta', 'account');
         Route::post('/personas/{person}/trasladar', 'transfer');
         Route::post('/personas/{person}/baja', 'terminate');

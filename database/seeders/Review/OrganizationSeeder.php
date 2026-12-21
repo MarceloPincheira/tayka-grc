@@ -2,7 +2,7 @@
 
 namespace Database\Seeders\Review;
 
-use App\Identity\CatalogEntry;
+use App\Identity\Models\CatalogEntry;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;

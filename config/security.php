@@ -8,7 +8,7 @@ return [
             'threshold' => (int) env('SECURITY_DENIAL_THRESHOLD', 5),
             'events' => [
                 'login.failed', 'login.disabled', 'mfa.failed', 'session.revoked',
-                'privilege.denied', 'version.download.denied', 'entrega.descarga.denied',
+                'privilege.denied', 'version.download.denied', 'version.preview.denied', 'entrega.descarga.denied',
             ],
         ],
         'privileges' => [

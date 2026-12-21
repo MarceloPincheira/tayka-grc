@@ -2,9 +2,9 @@
 
 use App\Models\User;
 use App\Support\DeliverNotice;
-use App\Support\Inbox;
-use App\Workspace\DashboardQuery;
-use App\Workspace\Scope;
+use App\Support\Services\Inbox;
+use App\Workspace\Queries\DashboardQuery;
+use App\Workspace\Queries\Scope;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;

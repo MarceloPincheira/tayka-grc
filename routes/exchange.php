@@ -1,6 +1,6 @@
 <?php
 
-use App\Exchange\ExchangeController;
+use App\Exchange\Http\Controllers\ExchangeController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('intercambio')->whereNumber(['company', 'template', 'batch'])->controller(ExchangeController::class)->group(function () {

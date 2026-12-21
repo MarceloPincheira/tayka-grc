@@ -43,12 +43,12 @@ onUnmounted(() => window.removeEventListener('keydown', shortcutKey))
 
 <template>
     <button aria-label="Buscar en la guía" aria-haspopup="dialog" aria-keyshortcuts="Meta+k Control+k" @click="open"
-        class="flex h-10 items-center gap-2.5 rounded-lg border border-transparent px-2.5 text-[13px] text-muted hover:border-brand sm:w-52 sm:border-line sm:bg-soft xl:w-64">
+        class="flex h-10 items-center gap-2.5 rounded-lg border border-transparent px-2.5 text-[13px] text-muted hover:border-brand sm:w-52 sm:border-line sm:bg-soft xl:w-60 2xl:w-64">
         <Search :size="17" aria-hidden="true" />
         <span class="hidden sm:block">Buscar en la guía</span>
         <kbd class="ml-auto hidden rounded border border-line bg-white px-1.5 py-0.5 font-sans text-xs sm:block">{{ shortcut }}</kbd>
     </button>
-    <dialog ref="dialog" aria-label="Buscar en la guía" class="ds-dialog mx-auto mt-[12dvh] max-h-[76dvh] w-[min(34rem,100%_-_2rem)] rounded-2xl bg-white text-ink shadow-xl backdrop:bg-ink/45">
+    <dialog ref="dialog" aria-label="Buscar en la guía" class="ds-dialog mx-auto mt-[12dvh] max-h-[76dvh] w-[min(34rem,100%_-_2rem)] rounded-2xl bg-white text-ink shadow-xl backdrop:bg-inverse/45">
         <div class="ds-dialog-header border-b border-line px-4 py-3">
             <Search :size="20" class="text-muted" aria-hidden="true"/>
             <input ref="input" v-model="query" type="search" aria-label="Buscar sección" placeholder="Buscar sección o componente"

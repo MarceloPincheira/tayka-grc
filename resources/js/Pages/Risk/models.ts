@@ -89,17 +89,51 @@ export interface Entry extends Snapshot, Finding {
 }
 export const severityRank = (item: Entry) => String(['baja', 'media', 'alta', 'critica'].indexOf(item.severity))
 export const states = {
-    risks: ['Sin evaluar', 'Verificación pendiente', 'Evaluado'],
+    risks: ['Sin evaluar', 'Sin residual', 'Verificación pendiente', 'Evaluado'],
     actions: ['Vencida', 'En plazo', 'Completada'],
     incidents: ['Abierto', 'En proceso', 'Cerrado'],
     audits: ['Programada', 'En curso', 'Finalizada'],
 }
 
-type StateFields = Pick<Entry, 'residual' | 'pending' | 'progress' | 'due_on' | 'status' | 'starts_on' | 'ends_on'>
+type DeadlineFields = Pick<Entry, 'progress' | 'due_on'> & Partial<Pick<Entry, 'commitments'>>
+export function nextDeadline(action: DeadlineFields) {
+    if (action.progress === 100) return
+    return (action.commitments ?? []).reduce<{ due_on: string; recipient?: string }>(
+        (first, item) => item.due_on < first.due_on ? item : first, { due_on: action.due_on })
+}
+
+type TitleFields = Pick<Entry, 'manage' | 'certification' | 'progress' | 'status' | 'ends_on'>
+export function canRenameRecord(resource: Module, entry: TitleFields, today: string) {
+    if (!entry.manage || entry.certification) return false
+    if (resource === 'actions') return entry.progress < 100
+    if (resource === 'incidents') return entry.status !== 'cerrado'
+    return resource !== 'audits' || entry.ends_on >= today
+}
+
+type TaskFields = Pick<Entry, 'manage' | 'certification' | 'residual' | 'progress' | 'status' | 'findings'>
+export function recordTask(resource: Module, entry: TaskFields) {
+    if (!entry.manage || entry.certification) return
+    const { anchor } = modules[resource]
+    switch (resource) {
+        case 'risks': return { anchor, label: entry.residual ? 'Reevaluar o simular cambios' : 'Evaluar riesgo o simular cambios' }
+        case 'actions': return entry.progress < 100 ? { anchor, label: 'Actualizar avance' } : undefined
+        case 'incidents': return entry.status !== 'cerrado' ? { anchor, label: 'Registrar seguimiento' } : undefined
+        case 'audits': {
+            const pending = entry.findings.find(f => f.status !== 'cerrado')
+            return pending ? { anchor: 'hallazgo-' + pending.id, label: 'Revisar hallazgo pendiente' }
+                : { anchor, label: 'Registrar hallazgo o no conformidad' }
+        }
+    }
+}
+
+type StateFields = DeadlineFields & Pick<Entry, 'inherent' | 'residual' | 'pending' | 'status' | 'starts_on' | 'ends_on'>
 export function recordState(resource: Module, entry: StateFields, today: string) {
     switch (resource) {
-        case 'risks': return !entry.residual ? 'Sin evaluar' : entry.pending ? 'Verificación pendiente' : 'Evaluado'
-        case 'actions': return entry.progress === 100 ? 'Completada' : entry.due_on < today ? 'Vencida' : 'En plazo'
+        case 'risks': return !entry.residual ? entry.inherent ? 'Sin residual' : 'Sin evaluar' : entry.pending ? 'Verificación pendiente' : 'Evaluado'
+        case 'actions': {
+            const deadline = nextDeadline(entry)
+            return !deadline ? 'Completada' : deadline.due_on < today ? 'Vencida' : 'En plazo'
+        }
         case 'incidents': return descriptions[entry.status]
         case 'audits': return entry.starts_on > today ? 'Programada' : entry.ends_on < today ? 'Finalizada' : 'En curso'
     }

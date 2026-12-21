@@ -4,7 +4,7 @@ import { nextTick, ref } from 'vue'
 import { KeyRound, Smartphone } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
-import SessionShell from './SessionShell.vue'
+import SessionShell from './Shared/SessionShell.vue'
 
 const recovery = ref(false)
 const form = useForm({ code: '', recovery_code: '' })

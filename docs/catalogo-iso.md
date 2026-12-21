@@ -47,11 +47,11 @@ bin/import-iso --check "/ruta/27001.pdf" "/ruta/27002.pdf"
 
 Se cotejaron los códigos, títulos, textos, secciones y páginas con una lectura independiente de los PDF. La instalación local partió con el catálogo vacío. La primera carga agregó 123 registros en cada una de las tablas `controls`, `control_editions` e `iso_references`. Se compararon todos los campos y las huellas de cada fila con el lote. La repetición produjo cero altas, conservó los identificadores y dejó un único evento de importación. No se crearon alcances, decisiones ni evaluaciones.
 
-La huella SHA-256 del lote canónico de esta instalación es `bf9b20fee35c6c3e5d4fb8fc6d7cf1a7228a9aac05ea5c5702b85a49a91d602a`. Las de los PDF están en [IsoCatalog](../app/Compliance/IsoCatalog.php). Las [pruebas del comando](../tests/Feature/Compliance/IsoImportTest.php) usan registros inventados para cubrir alteraciones, fallos transaccionales, conflictos, ediciones anteriores y repetición.
+La huella SHA-256 del lote canónico de esta instalación es `bf9b20fee35c6c3e5d4fb8fc6d7cf1a7228a9aac05ea5c5702b85a49a91d602a`. Las de los PDF están en [IsoCatalog](../app/Compliance/Services/IsoCatalog.php). Las [pruebas del comando](../tests/Feature/Compliance/IsoImportTest.php) usan registros inventados para cubrir alteraciones, fallos transaccionales, conflictos, ediciones anteriores y repetición.
 
 ## Seguridad y límites de la validación
 
-La [matriz de seguridad de Tayka](auditoria/seguridad.md) y las [referencias de validación](../openspec/changes/desarrollo-completo-tayka-grc/seguridad-validacion.md) se amplían para este catálogo con las siguientes comprobaciones locales.
+La [matriz de seguridad de Tayka GRC](auditoria/seguridad.md) y las [referencias de validación](../openspec/changes/desarrollo-completo-tayka-grc/seguridad-validacion.md) se amplían para este catálogo con las siguientes comprobaciones locales.
 
 | Riesgo y referencias | Evidencia | Límite |
 | --- | --- | --- |

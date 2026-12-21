@@ -1,0 +1,123 @@
+import { expect, test } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
+import { loginOfficer } from './auth'
+
+test('crea y corrige un servicio sin perder los filtros ni desplegar la fila', async ({ page }) => {
+    const code = randomUUID().slice(0, 8)
+    const name = 'Atención ' + code
+    const dialog = page.getByRole('dialog')
+    await loginOfficer(page)
+    await page.goto('/inventario?tab=services')
+    const create = page.getByRole('button', { name: 'Nuevo registro' })
+    await create.click()
+    await expect(dialog).toHaveAccessibleName('Nuevo servicio')
+    await dialog.getByLabel('Empresa').selectOption({ label: 'Lectura Norte' })
+    await dialog.getByLabel('Nombre').fill(name)
+    await dialog.getByLabel('Responsable (cargo)').selectOption({ label: 'OSI' })
+    await dialog.getByRole('button', { name: 'Guardar registro' }).click()
+    await expect(dialog).toBeHidden()
+    const search = page.getByRole('searchbox', { name: 'Buscar en Servicios' })
+    await search.fill(code)
+    await page.getByLabel('Filtrar por empresa').selectOption({ label: 'Lectura Norte' })
+    const row = page.locator('main article').filter({ hasText: name })
+    const edit = row.getByRole('button', { name: 'Editar ' + name })
+    await edit.click()
+    await expect(dialog.getByLabel('Nombre')).toHaveValue(name)
+    await expect(dialog.getByRole('combobox')).toHaveCount(0)
+    await dialog.getByLabel('Nombre').fill('Descartado')
+    await page.keyboard.press('Escape')
+    await expect(edit).toBeFocused()
+    await edit.click()
+    await expect(dialog.getByLabel('Nombre')).toHaveValue(name)
+    await dialog.getByLabel('Nombre').fill(name + ' central')
+    await dialog.getByRole('button', { name: 'Guardar cambios' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(row.locator('summary')).toContainText(name + ' central')
+    await expect(row.locator('details')).not.toHaveAttribute('open')
+    await expect(search).toHaveValue(code)
+    await expect(page.getByLabel('Filtrar por empresa').locator('option:checked')).toHaveText('Lectura Norte')
+})
+
+for (const [tab, label] of [['assets', 'Activo'], ['suppliers', 'Proveedor'], ['clients', 'Cliente']]) {
+    test('edita desde la fila y confirma el cambio al recargar · ' + label, async ({ page }) => {
+        const code = randomUUID().slice(0, 8)
+        const name = label + ' ' + code
+        const updated = name + ' central'
+        const field = tab === 'suppliers' ? 'Nombre de fantasía' : 'Nombre'
+        const dialog = page.getByRole('dialog')
+        await loginOfficer(page)
+        await page.goto('/inventario?tab=' + tab)
+        await page.getByRole('button', { name: 'Nuevo registro' }).click()
+        await dialog.getByLabel(field).fill(name)
+        if (tab === 'assets') {
+            await dialog.getByLabel('Empresa').selectOption({ label: 'Lectura Norte' })
+            for (const role of ['Propietario (cargo)', 'Custodio (cargo)']) {
+                await dialog.getByLabel(role).selectOption({ label: 'OSI' })
+            }
+            await dialog.getByLabel('Tipo').selectOption('Sistema')
+            await dialog.getByLabel('Sensibilidad').fill('Interna')
+            await dialog.getByLabel('Criticidad').fill('Media')
+        } else if (tab === 'suppliers') {
+            await dialog.getByLabel('Razón social').fill('Empresa ' + code)
+        }
+        await dialog.getByRole('button', { name: 'Guardar registro' }).click()
+        await expect(dialog).toBeHidden()
+        const row = page.locator('main article').filter({ hasText: code })
+        await expect(row.locator('details').first()).not.toHaveAttribute('open')
+        await row.getByRole('button', { name: 'Editar ' + name }).click()
+        await expect(dialog.getByLabel(field)).toHaveValue(name)
+        await dialog.getByLabel(field).fill(updated)
+        if (tab === 'assets') await dialog.getByLabel('Criticidad').fill('Alta')
+        if (tab === 'suppliers') await expect(dialog.getByLabel('Razón social')).toHaveValue('Empresa ' + code)
+        await dialog.getByRole('button', { name: tab === 'suppliers' ? 'Guardar identidad' : 'Guardar cambios' }).click()
+        await expect(dialog).toBeHidden()
+        await page.reload()
+        await expect(row).toHaveCount(1)
+        await expect(row.locator('summary').first()).toContainText(updated)
+        if (tab === 'assets') await expect(row.locator('summary').first()).toContainText('Alta')
+        if (tab === 'suppliers') await expect(row.locator('summary').first()).toContainText('Empresa ' + code)
+        await row.scrollIntoViewIfNeeded()
+        await expect(row.getByRole('button', { name: 'Editar ' + updated })).toBeInViewport({ ratio: 1 })
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    })
+}
+
+test('reasigna el custodio desde Editar sin perder la corrección abierta', async ({ page }, info) => {
+    await loginOfficer(page)
+    await page.goto('/inventario?tab=assets')
+    const name = info.project.name === 'escritorio' ? 'Archivo regional interno' : 'Archivo regional Sur'
+    const row = page.locator('main article').filter({ hasText: name })
+    await row.getByRole('button', { name: 'Editar ' + name }).click()
+    const editor = page.getByRole('dialog', { name: 'Editar activo' })
+    await editor.getByLabel('Nombre').fill('Borrador temporal')
+    const trigger = editor.getByRole('button', { name: /Cambiar custodio/ })
+    await expect(trigger).toBeVisible()
+    await trigger.click()
+    const change = page.getByRole('dialog', { name: /Cambiar custodio/ })
+    await change.getByLabel('Nuevo cargo').selectOption({ label: 'CTO' })
+    await change.getByRole('button', { name: 'Cancelar' }).click()
+    await expect(trigger).toBeFocused()
+    await trigger.click()
+    await expect(change.getByLabel('Nuevo cargo').locator('option:checked')).toHaveText('Seleccionar')
+    await expect(change.getByRole('button', { name: 'Confirmar reasignación' })).toBeDisabled()
+    await change.getByLabel('Nuevo cargo').selectOption({ label: 'CTO' })
+    await change.getByRole('button', { name: 'Confirmar reasignación' }).click()
+    await expect(change).toBeHidden()
+    await expect(editor.getByLabel('Nombre')).toHaveValue('Borrador temporal')
+    await expect(editor).toContainText('CTO')
+    await editor.getByRole('button', { name: 'Cancelar' }).click()
+    await row.locator('summary').click()
+    await expect(row).toContainText('CTO')
+})
+
+test('la fila móvil identifica al propietario y evita valores vacíos aislados', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await loginOfficer(page)
+    await page.goto('/inventario?tab=assets')
+    const row = page.locator('main article').filter({ hasText: 'Archivo regional interno' })
+    const summary = row.locator('summary').first()
+    await expect(summary.getByText('Propietario', { exact: true })).toBeVisible()
+    await expect(summary.getByText('Criticidad', { exact: true })).not.toBeVisible()
+    await expect(summary.getByText('—', { exact: true })).not.toBeVisible()
+    await expect(row.getByRole('button', { name: /Editar Archivo regional interno/ })).toBeVisible()
+})

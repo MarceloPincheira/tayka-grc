@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowUpRight, ArrowRight, Palette, Type, Copy, Check } from 'lucide-vue-next'
-import { colors } from './tokens'
+import { guideColors as colors } from './tokens'
 import { useCopy } from './useCopy'
 import type { Component } from 'vue'
 
@@ -11,11 +11,11 @@ const swatches = { ink: 'Tinta', brand: 'Verde', mint: 'Menta', sun: 'Sol', cora
 
 <template>
     <div class="grid gap-5 xl:gap-6">
-        <section class="relative isolate overflow-hidden rounded-2xl bg-ink px-6 py-9 text-white sm:px-10 sm:py-11">
+        <section class="relative isolate overflow-hidden rounded-2xl bg-inverse px-6 py-9 text-on-inverse sm:px-10 sm:py-11">
             <svg viewBox="0 0 660 260" aria-hidden="true" class="absolute inset-y-0 right-0 -z-10 h-full opacity-20 min-[900px]:opacity-100 lg:opacity-30 min-[1200px]:opacity-100">
                 <defs>
-                    <radialGradient id="sky"><stop stop-color="#13bc9d" stop-opacity=".5"/><stop offset="1" stop-color="#102f3c" stop-opacity="0"/></radialGradient>
-                    <linearGradient id="fade"><stop offset=".36" stop-color="#102f3c"/><stop offset="1" stop-color="#102f3c" stop-opacity="0"/></linearGradient>
+                    <radialGradient id="sky"><stop stop-color="#13bc9d" stop-opacity=".5"/><stop offset="1" stop-color="var(--color-inverse)" stop-opacity="0"/></radialGradient>
+                    <linearGradient id="fade"><stop offset=".36" stop-color="var(--color-inverse)"/><stop offset="1" stop-color="var(--color-inverse)" stop-opacity="0"/></linearGradient>
                     <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#fff6cc"/><stop offset="1" stop-color="#5bdec2"/></linearGradient>
                 </defs>
                 <circle cx="455" cy="125" r="320" fill="url(#sky)"/>
@@ -34,7 +34,7 @@ const swatches = { ink: 'Tinta', brand: 'Verde', mint: 'Menta', sun: 'Sol', cora
             </svg>
             <div class="flex items-center gap-3 text-[11px] font-bold tracking-[.18em] text-[#8cedd3]"><span class="h-px w-7 bg-mint"></span>TAYKA GRC</div>
             <h1 tabindex="-1" class="mt-3 text-3xl font-extrabold tracking-[-.045em] focus:outline-none sm:text-[42px] sm:leading-tight xl:text-5xl">Sistema de diseño</h1>
-            <p class="mt-3 max-w-[26rem] text-[15px] leading-6 text-slate-100">Fundamentos, componentes y patrones para construir las interfaces de Tayka GRC.</p>
+            <p class="mt-3 max-w-[26rem] text-[15px] leading-6 text-on-inverse/95">Fundamentos, componentes y patrones para construir las interfaces de Tayka GRC.</p>
         </section>
         <div class="grid gap-5 md:grid-cols-2 xl:gap-6">
             <section class="ds-panel">

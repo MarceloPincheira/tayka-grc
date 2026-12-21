@@ -53,7 +53,7 @@ El [recorrido integrado](../../../tests/Feature/Compliance/IntegratedTest.php) r
 | --- | --- | --- |
 | [Integridad y operación](specs/integridad-operacion/spec.md) | 3.1–3.6 | [Reversión si falla la bitácora, avisos después de confirmar la transacción, reintento, Horizon y control de concurrencia][operacion]. [Carga interrumpida, conciliación de huérfanos, cifrado y alteración de contenido][cumplimiento]. [Revalidación antes de descargar Excel][excel]. |
 | [Comité y suplencias](specs/comite-suplencias/spec.md) | 8.1–8.7 | [Agenda, votaciones, firmas de acta, enmiendas y delegaciones][comite]. [Privilegios del oficial][permisos] y [excepciones][riesgos]. El cómputo del voto del candidato integrante sigue aplazado. Se prueba que el sistema mantiene el caso pendiente. |
-| [Comunicaciones y búsqueda](specs/comunicaciones-busqueda/spec.md) | 9.1–9.5 | [Bandeja individual y reintentos][operacion]. [Vigencia de los avisos y revocación](../../../tests/Feature/NoticeVisibilityTest.php). [Historial de chat, notas privadas, enlace de Slack, recordatorio y búsqueda autorizada][espacio]. La prueba de enlaces no contacta con un espacio de trabajo externo. |
+| [Comunicaciones y búsqueda](specs/comunicaciones-busqueda/spec.md) | 9.1–9.5 | [Bandeja individual y reintentos][operacion]. [Vigencia de los avisos y revocación](../../../tests/Feature/Support/NoticeVisibilityTest.php). [Historial de chat, notas privadas, enlace de Slack, recordatorio y búsqueda autorizada][espacio]. La prueba de enlaces no contacta con un espacio de trabajo externo. |
 | [Intercambio Excel](specs/intercambio-excel/spec.md) | 11.1–11.6 | [Mapeo, agrupación y vínculos, coincidencias débiles, correcciones, carga parcial, actualización incremental y reversión protegida][excel]. |
 | [Seguridad de la aplicación](specs/seguridad-aplicacion/spec.md) | 14.1–14.6 | La [matriz de validación](seguridad-validacion.md) distingue las comprobaciones de OWASP, ATT&CK y CIS, sus evidencias y los riesgos pendientes. El catálogo de salvaguardas de la función 07 se gestiona por separado. |
 
@@ -61,7 +61,7 @@ El [recorrido integrado](../../../tests/Feature/Compliance/IntegratedTest.php) r
 
 - Los recorridos de [autenticación](../../../tests/browser/login.spec.ts), [cumplimiento][navegador-cumplimiento], [riesgos y diligencia](../../../tests/browser/risk.spec.ts), [Excel](../../../tests/browser/exchange.spec.ts) y [espacio de trabajo](../../../tests/browser/workspace.spec.ts) se ejecutan sobre una red aislada. Las pruebas de la guía visual `/diseno` solo ejercitan sus ejemplos.
 - El ensayo local cubre una restauración aislada y el reintento de la entrega. Siguen pendientes los objetivos de operación, el despliegue y la recuperación sobre la infraestructura elegida. Los resultados locales de aplicación no acreditan esas pruebas sobre infraestructura de destino.
-- La integración futura con IA y MCP queda fuera de las funciones 01–28 según el alcance acordado.
+- La lectura delegada de la función 29 se verifica en el [cambio del conector MCP](../conector-mcp-consultas/validacion.md) y conserva el alcance de las funciones 01–28.
 
 [org]: specs/organizacion-accesos/spec.md
 [inventario]: specs/inventarios-dependencias/spec.md
@@ -74,12 +74,12 @@ El [recorrido integrado](../../../tests/Feature/Compliance/IntegratedTest.php) r
 [organizacion]: ../../../tests/Feature/Identity/OrganizationTest.php
 [autenticacion]: ../../../tests/Feature/Identity/AuthenticationTest.php
 [permisos]: ../../../tests/Feature/Identity/PrivilegeTest.php
-[espacio]: ../../../tests/Feature/WorkspaceTest.php
+[espacio]: ../../../tests/Feature/Workspace/WorkspaceTest.php
 [cumplimiento]: ../../../tests/Feature/Compliance/ComplianceTest.php
 [integrada]: ../../../tests/Feature/Compliance/IntegratedTest.php
 [riesgos]: ../../../tests/Feature/Risk/RiskTest.php
 [comite]: ../../../tests/Feature/Risk/CommitteeTest.php
 [cuestionarios]: ../../../tests/Feature/Diligence/QuestionnaireTest.php
 [excel]: ../../../tests/Feature/Exchange/ExchangeTest.php
-[operacion]: ../../../tests/Feature/OperationsTest.php
+[operacion]: ../../../tests/Feature/Support/OperationsTest.php
 [navegador-cumplimiento]: ../../../tests/browser/compliance.spec.ts

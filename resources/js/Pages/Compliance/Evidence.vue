@@ -1,33 +1,43 @@
 <script setup lang="ts">
-import {computed,ref} from 'vue'
+import {computed,defineAsyncComponent,ref,shallowRef} from 'vue'
 import {Head,usePage,router} from '@inertiajs/vue3'
-import {Plus,Search,Download,ListChecks,BookOpen,Files,CalendarDays,Settings2} from 'lucide-vue-next'
+import {Plus,Search,Download,ListChecks,BookOpen,Files,CalendarDays,LayoutTemplate,Settings2} from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TProgress from '../../Design/TProgress.vue'
-import RequestDetail from './RequestDetail.vue'
-import Documents from './Documents.vue'
-import DocumentReader from './DocumentReader.vue'
-import WorkDialog from './WorkDialog.vue'
-import Schedules from './Schedules.vue'
-import RequestForm from './RequestForm.vue'
-import ReviewRules from './ReviewRules.vue'
-import PostForm from './PostForm.vue'
+import RequestDetail from './Evidence/RequestDetail.vue'
+import type { Template } from './Templates/template'
+import DocumentForm from './Documents/DocumentForm.vue'
+import Documents from './Documents/Documents.vue'
+import Transcription from './Documents/Transcription.vue'
+import DocumentReader from './Documents/DocumentReader.vue'
+import WorkDialog from './Shared/WorkDialog.vue'
+import Schedules from './Evidence/Schedules.vue'
+import RequestForm from './Evidence/RequestForm.vue'
+import ReviewRules from './Evidence/ReviewRules.vue'
+import PostForm from './Evidence/PostForm.vue'
 import {matches,documentKinds,stateNames,type Evidence,type EvidenceItem} from './types'
 import './compliance.css'
 
+const TemplateLibrary=defineAsyncComponent(()=>import('./Templates/TemplateLibrary.vue'))
+const picked=shallowRef<Template>()
 const props=defineProps<Evidence>()
 const page=usePage()
 const query=new URL(page.url,'https://tayka.local').searchParams
-const tabs=computed(()=>[
+const allTabs=computed(()=>[
     {id:'solicitudes',label:'Solicitudes',icon:ListChecks},
     {id:'lecturas',label:'Mis lecturas',icon:BookOpen},
     ...(props.manage||props.versions.length?[{id:'documentos',label:'Documentos',icon:Files}]:[]),
+    ...(props.manage?[{id:'plantillas',label:'Plantillas',icon:LayoutTemplate}]:[]),
     ...(props.officer?[{id:'programaciones',label:'Programaciones',icon:CalendarDays},{id:'reglas',label:'Reglas de revisión',icon:Settings2}]:[]),
 ])
 const tab=ref(query.has('decision_id')||query.has('request_id')?'solicitudes':
-    tabs.value.find(t=>t.id===query.get('view'))?.id??(!props.items.length && props.readings.length && !props.manage?'lecturas':'solicitudes'))
+    allTabs.value.find(t=>t.id===query.get('view'))?.id??(query.get('view')==='documentos'?'lecturas':'solicitudes'))
+const inLibrary=(id:string)=>id==='lecturas'||id==='documentos'||id==='plantillas'
+const library=computed(()=>inLibrary(tab.value))
+const tabs=computed(()=>allTabs.value.filter(t=>inLibrary(t.id)===library.value))
+const title=computed(()=>library.value?'Biblioteca documental':'Evidencias')
 const search=ref('')
 const status=ref('')
 const onlyPending=ref(false)
@@ -78,16 +88,17 @@ const remaining=computed(()=>props.items.filter(i=>i.status!=='approved').length
 const late=computed(()=>props.items.filter(i=>i.late).length)
 </script>
 <template>
-    <Head title="Documentos y evidencias"/>
+    <Head :title/>
     <div class="compliance">
         <header class="flex flex-wrap items-center justify-between gap-3">
             <div>
-                <h1>{{tab==='lecturas' || tab==='documentos'?'Biblioteca documental':'Documentos y evidencias'}}</h1>
-                <p class="ds-description">{{remaining===1?'1 evidencia pendiente':remaining+' evidencias pendientes'}} · {{pending===1?'1 lectura por confirmar':pending+' lecturas por confirmar'}}</p>
+                <h1>{{ title }}</h1>
+                <p v-if="library" class="ds-description">{{pending===1?'1 lectura por confirmar':pending+' lecturas por confirmar'}}</p>
+                <p v-else class="ds-description">{{remaining===1?'1 evidencia pendiente':remaining+' evidencias pendientes'}} · {{late===1?'1 atrasada':late+' atrasadas'}}</p>
             </div>
             <TButton v-if="tab==='solicitudes' && decisions.length" @click="creating=true"><template #icon><Plus/></template>Solicitar evidencia</TButton>
         </header>
-        <nav aria-label="Vistas de evidencias">
+        <nav v-if="tabs.length>1" :aria-label="library?'Vistas de biblioteca':'Vistas de evidencias'">
             <button v-for="view in tabs" :key="view.id" :aria-current="tab===view.id?'page':undefined" @click="navigate(view.id)">
                 <component :is="view.icon" :size="16" class="hidden shrink-0 sm:block" aria-hidden="true"/>{{view.label}}
             </button>
@@ -153,10 +164,11 @@ const late=computed(()=>props.items.filter(i=>i.late).length)
             </p>
             <article v-for="reading in shownReadings" :key="reading.id" class="flex flex-wrap items-center gap-4 border-t border-line py-4">
                 <div class="mr-auto"><h3>{{reading.title}} · v{{reading.number}}</h3><p class="ds-description">{{documentKinds[reading.kind]}} · Hasta {{reading.valid_until}}<template v-if="reading.organization_wide"> · Toda la organización</template></p></div>
-                <TButton v-if="reading.mime==='text/markdown'" size="sm" variant="secondary" aria-haspopup="dialog" @click="readingId=reading.id">
+                <TButton v-if="reading.previewable" size="sm" variant="secondary" aria-haspopup="dialog" @click="readingId=reading.id">
                     <template #icon><BookOpen/></template>Leer documento
                 </TButton>
                 <a v-else :href="'/evidencias/versiones/'+reading.id"  :aria-label="'Descargar '+reading.title+' · v'+reading.number"><Download :size="16" aria-hidden="true"/>Descargar</a>
+                <Transcription v-if="reading.transcribed" :id="reading.id" transcribed read-only/>
                 <TStatus v-if="reading.read_on" tone="success">Lectura del {{reading.read_on}}</TStatus>
                 <template v-else-if="reading.due_on">
                     <TStatus :tone="reading.due_on<today?'danger':'warning'">Plazo {{reading.due_on}}</TStatus>
@@ -176,6 +188,11 @@ const late=computed(()=>props.items.filter(i=>i.late).length)
                 </div>
             </WorkDialog>
         </section>
+        <template v-else-if="tab==='plantillas'">
+            <TemplateLibrary :officer @use="picked=$event"/>
+            <DocumentForm v-if="picked" :data="props" :initial-template="picked"
+                @close="picked=undefined" @saved="picked=undefined;navigate('documentos')"/>
+        </template>
         <Documents v-else-if="tab==='documentos'" :data="props"/>
         <Schedules v-else-if="tab==='programaciones' && officer" :schedules :positions :staffed :decisions/>
         <ReviewRules v-else-if="tab==='reglas' && officer" :companies :rules :roles :scopes/>

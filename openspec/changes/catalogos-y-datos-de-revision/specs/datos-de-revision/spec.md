@@ -2,7 +2,7 @@
 
 ### Requirement: Recorridos con datos sintéticos
 
-Tayka SHALL permitir cargar en local escenarios relacionados de los modelos de negocio con el oficial existente.
+Tayka GRC SHALL permitir cargar en local escenarios relacionados de los modelos de negocio con el oficial existente.
 
 #### Scenario: Primera carga explícita
 

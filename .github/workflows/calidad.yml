@@ -18,16 +18,18 @@ jobs:
       - name: Preparar servicios y dependencias bloqueadas
         run: |
           sh bin/init-env
-          docker compose build web postgres queue node
+          docker compose --profile tools build web postgres queue node browser
           docker compose run --rm --no-deps -T web composer install --no-interaction --prefer-dist
-          docker compose run --rm -T node npm ci
+          docker compose run --rm -T node sh bin/install-frontend
           docker compose up -d --wait web
       - name: Ejecutar las comprobaciones locales
         run: sh bin/verify
       - name: Comprobar dependencias
         run: |
           docker compose run --rm --no-deps -T web composer audit --locked
-          docker compose run --rm -T node npm audit --audit-level=high
+          npm audit --package-lock-only --ignore-scripts --audit-level=high
+      - name: Comprobar los paquetes de servicios y herramientas
+        run: sh bin/scan-images
       - name: Detener los servicios
         if: always()
         run: |

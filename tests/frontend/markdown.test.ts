@@ -5,12 +5,12 @@ import { history, undo, redo } from '@tiptap/pm/history'
 import { EditorState, TextSelection, type Transaction } from '@tiptap/pm/state'
 import { addColumnAfter } from '@tiptap/pm/tables'
 import type { EditorView } from '@tiptap/pm/view'
-import { pastePlainText, tableFromCells, visualExtensions } from '../../resources/js/Pages/Compliance/markdownVisual'
+import { pastePlainText, tableFromCells, visualExtensions } from '../../resources/js/Pages/Compliance/Editor/markdownVisual'
 import { renderToString } from 'vue/server-renderer'
 import {
     markdownChanges, markdownError, markdownLimit, pastedTable, readMarkdown,
-} from '../../resources/js/Pages/Compliance/markdown'
-import { markdownPreview } from '../../resources/js/Pages/Compliance/markdownPreview'
+} from '../../resources/js/Pages/Compliance/Editor/markdown'
+import { markdownPreview } from '../../resources/js/Pages/Compliance/Editor/markdownPreview'
 
 describe('Vista previa de documentos', () => {
     it('presenta títulos, listas, tablas, énfasis y código como elementos semánticos', async () => {

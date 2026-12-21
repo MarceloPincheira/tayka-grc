@@ -141,7 +141,7 @@ const example = `<DataTable unstyled :value="controles" dataKey="id">
         <TCode :code="example" />
 
         <dialog ref="dialog" aria-labelledby="control-title"
-            class="ds-dialog m-auto w-[min(92vw,28rem)] rounded-2xl bg-white text-sm text-slate-700 shadow-xl backdrop:bg-ink/50">
+            class="ds-dialog m-auto w-[min(92vw,28rem)] rounded-2xl bg-white text-sm text-slate-700 shadow-xl backdrop:bg-inverse/50">
             <template v-if="selected">
                 <div class="ds-dialog-header">
                     <div>

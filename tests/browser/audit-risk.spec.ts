@@ -18,8 +18,7 @@ test('navega por teclado, confirma una respuesta, vincula un compromiso y vuelve
     }
 
     await loginOfficer(page)
-    await page.goto('/organizacion')
-    await button('Empresas').click()
+    await page.goto('/organizacion?tab=empresas')
     await page.getByRole('button', { name: 'Registrar empresa', exact: true }).press('Enter')
     await page.getByLabel('Razón social').fill(company)
     await page.getByLabel('País').fill('CL')
@@ -58,7 +57,12 @@ test('navega por teclado, confirma una respuesta, vincula un compromiso y vuelve
     await button('Registrar compromiso').press('Enter')
     await page.getByRole('link', { name: new RegExp(action) }).click()
     await expect(page.getByRole('heading', { name: action })).toBeVisible()
-    await expect(page.getByText('Responsable (cargo) · CTO', { exact: true })).toBeVisible()
+    const summary = page.getByRole('region', { name: 'Resumen del registro' })
+    await expect(summary.getByText('CTO', { exact: true })).toBeVisible()
+    await expect(summary).toContainText('30/06/2027')
+    await expect(summary).toContainText('Banco ' + id)
+    await expect(summary).toContainText('15/07/2027')
+    await expect(summary.getByRole('button', { name: 'Actualizar avance' })).toBeInViewport()
     await expect(page.getByText('Anterior al plazo interno')).toBeVisible()
     await width()
     await page.getByRole('link', { name: /Respuesta #.*Respuesta a tercero/ }).click()

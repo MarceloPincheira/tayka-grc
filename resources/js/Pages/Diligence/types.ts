@@ -9,8 +9,8 @@ export interface Suggestion {
 }
 export interface Answer {
     id: number; code: string; question: string; answer?: string; metric?: string; value?: string; answered_at?: string
-    comparison: string; previous_question?: string; owner?: string; area?: string; due_on?: string; editable: boolean
-    versions: number[]; controls: number[]; stale: number[]; published: string[]; suggestions: Suggestion[]
+    comparison: string; previous_question?: string; owner?: string; area?: string; area_id?: number | null; due_on?: string; editable: boolean
+    versions: number[]; previewable_versions: number[]; controls: number[]; stale: number[]; published: string[]; suggestions: Suggestion[]
     owner_position_id?: number | null; libraryOwners: Record<string, string | null>
     actions: (Option & { progress: number; due_on: string; external_due: string; owner: string })[]
     replacements: { from: number; to: number }[]

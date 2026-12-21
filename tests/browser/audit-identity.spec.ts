@@ -1,6 +1,36 @@
-import { expect, test } from '@playwright/test'
+import { openDestination } from './navigation'
+import { expect, test, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { loginOfficer } from './auth'
+
+async function openOrganizationSection(page: Page, name: string) {
+    await expect(page.getByRole('main')).toBeVisible()
+    const menu = page.getByRole('button', { name: 'Abrir menú' })
+    if (await menu.isVisible()) await menu.press('Enter')
+    await page.locator('aside').getByRole('link', { name, exact: true }).press('Enter')
+}
+
+test('la ficha personal distingue cuenta, permisos e historial y permite regresar desde Accesos', async ({ page }) => {
+    await loginOfficer(page)
+    await page.goto('/organizacion?tab=personas')
+    const main = page.locator('main')
+    const profile = main.getByRole('article')
+    await expect(main.getByRole('heading', { level: 1 })).toHaveText('Personas y cuentas')
+    await main.getByRole('searchbox', { name: 'Buscar por nombre' }).fill('Titular de pruebas')
+    await main.getByRole('button', { name: /Titular de pruebas/ }).press('Enter')
+    await expect(profile.getByRole('heading', { name: 'Titular de pruebas' })).toBeFocused()
+    await expect(profile).toContainText('Persona activa')
+    await expect(profile).toContainText('Roles de la cuenta')
+    await expect(profile.locator('details').filter({ hasText: 'Historia laboral' })).toHaveJSProperty('open', false)
+    await expect(profile.getByRole('button', { name: 'Dar de baja' })).toBeHidden()
+    await profile.getByRole('link', { name: /solicitudes de acceso|permisos pendientes/ }).press('Enter')
+    await expect(page).toHaveURL(/accesos\?cuenta=\d+/)
+    await expect(main).toContainText('Asignar un cargo no concede permisos')
+    await main.getByRole('link', { name: 'Volver a la ficha' }).press('Enter')
+    await expect(profile.getByRole('heading', { name: 'Titular de pruebas' })).toBeVisible()
+    await page.reload()
+    await expect(profile.getByRole('heading', { name: 'Titular de pruebas' })).toBeVisible()
+})
 
 test('el acceso antiguo de guardias vuelve al directorio y mantiene las asignaciones del SGSI', async ({ page }) => {
     await loginOfficer(page)
@@ -10,7 +40,7 @@ test('el acceso antiguo de guardias vuelve al directorio y mantiene las asignaci
     await expect(main.getByRole('heading', { name: /^Directorio/ })).toBeVisible()
     await expect(main.getByText(/guardia/i)).toHaveCount(0)
     const request = main.getByRole('button', { name: 'Solicitar acceso', exact: true })
-    await main.getByRole('link', { name: 'Gestionar accesos' }).press('Enter')
+    await openOrganizationSection(page, 'Accesos')
     await request.press('Enter')
     const dialog = main.getByRole('dialog', { name: 'Solicitar acceso' })
     await expect(dialog.getByRole('combobox', { name: 'Cuenta' })).toBeFocused()
@@ -20,9 +50,13 @@ test('el acceso antiguo de guardias vuelve al directorio y mantiene las asignaci
     await page.keyboard.press('Escape')
     await expect(request).toBeFocused()
     await page.goto('/organizacion')
-    await main.getByRole('button', { name: 'Matriz RACI' }).click()
+    await openOrganizationSection(page, 'Responsabilidades')
     await expect(page).toHaveURL(/tab=raci/)
-    await main.getByRole('button', { name: /Reasignación/ }).click()
+    await main.getByRole('button', { name: /Reasignar responsabilidades/ }).click()
+    await expect(page).toHaveURL(/tab=reasignacion/)
+    const queue = main.getByRole('region', { name: 'Reasignar responsabilidades' })
+    await expect(queue).toContainText('Si un cargo quedó sin titular')
+    await expect(queue.getByRole('link', { name: 'Ver historial de asignaciones' })).toHaveAttribute('href', '/organizacion?tab=asignaciones')
     await expect(main.getByText(/guardia/i)).toHaveCount(0)
 })
 
@@ -43,7 +77,7 @@ test('la empresa contratante es opcional y puede diferir de la empresa donde se 
         await button('Guardar empresa').click()
         await expect(main.getByText(name, { exact: true })).toBeVisible()
     }
-    await button('Personas').click()
+    await openOrganizationSection(page, 'Personas y cuentas')
     await button('Crear ficha').click()
     const employerField = main.getByRole('combobox', { name: 'Empresa contratante' })
     await expect(employerField.locator('option:checked')).toHaveText('Sin empresa contratante')
@@ -52,11 +86,11 @@ test('la empresa contratante es opcional y puede diferir de la empresa donde se 
     await button('Guardar ficha').click()
     await expect(button('Crear ficha')).toBeVisible()
     await main.getByLabel('Buscar por nombre').fill(person)
-    await expect(main.locator('article').getByText(employer, { exact: true })).toBeVisible()
+    await expect(main.locator('article dl').getByText(employer, { exact: true })).toBeVisible()
 
-    await button('Asignaciones').click()
+    await openOrganizationSection(page, 'Asignaciones')
     await page.getByRole('button', { name: 'Asignar titular', exact: true }).click()
-    const form = main.locator('form').filter({ hasText: 'Asignar titular' })
+    const form = page.getByRole('dialog', { name: 'Asignar titular', exact: true })
     for (const [name, label] of Object.entries({
         Empresa: company, Área: 'Área de pruebas', Cargo: 'CFO', Función: 'Función de pruebas', Persona: person,
     })) {
@@ -74,7 +108,7 @@ test('el oficial recorre con teclado el impacto de un proveedor hasta el servici
     const supplier = 'Soporte ' + code
     const contract = 'Mantenimiento ' + code
     const main = page.locator('main')
-    const form = main.locator('form').first()
+    const form = main.getByRole('dialog')
     async function open(type: string) {
         await main.getByRole('button', { name: type, exact: true }).press('Enter')
         await main.getByRole('button', { name: 'Nuevo registro' }).press('Enter')
@@ -86,7 +120,7 @@ test('el oficial recorre con teclado el impacto de un proveedor hasta el servici
     }
     await loginOfficer(page)
     await page.goto('/organizacion')
-    await main.getByRole('button', { name: 'Empresas', exact: true }).press('Enter')
+    await openOrganizationSection(page, 'Empresas')
     await page.getByRole('button', { name: 'Registrar empresa', exact: true }).press('Enter')
     await main.getByLabel('Razón social').fill(company)
     await main.getByLabel('País').fill('Chile')
@@ -99,6 +133,7 @@ test('el oficial recorre con teclado el impacto de un proveedor hasta el servici
     await form.getByLabel('Nombre').fill(service)
     await form.getByLabel('Responsable (cargo)').selectOption({ label: 'OSI' })
     await save(service)
+    await openDestination(page, 'Terceros', 'Proveedores')
     await open('Proveedores')
     await form.getByLabel('Nombre').fill(supplier)
     await save(supplier)
@@ -115,8 +150,8 @@ test('el oficial recorre con teclado el impacto de un proveedor hasta el servici
     const agreement = main.locator('details').filter({ hasText: contract })
     await agreement.locator('summary').press('Enter')
     await agreement.getByRole('button', { name: 'Cambiar responsable' }).press('Enter')
-    await agreement.getByLabel('Nuevo cargo').selectOption({ label: 'CTO' })
-    await agreement.getByRole('button', { name: 'Confirmar reasignación' }).press('Enter')
+    await page.getByRole('dialog').getByLabel('Nuevo cargo').selectOption({ label: 'CTO' })
+    await page.getByRole('dialog').getByRole('button', { name: 'Confirmar reasignación' }).press('Enter')
     await expect(agreement.locator('dd').filter({ hasText: 'CTO' })).toBeVisible()
     await agreement.getByRole('button', { name: 'Vincular evidencia' }).press('Enter')
     await expect(agreement.getByText('No hay otras versiones vigentes y accesibles para esta empresa.')).toBeVisible()
@@ -139,4 +174,52 @@ test('el oficial recorre con teclado el impacto de un proveedor hasta el servici
     await expect(heading).toContainText(service)
     await expect(heading).toBeFocused()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
+})
+
+test('corrige razón social y ficha activa desde el listado sin cambiar de identidad ni perder búsquedas', async ({ page }) => {
+    const code = randomUUID().slice(0, 8)
+    const company = 'Estuario ' + code
+    const person = 'Isa ' + code
+    const main = page.getByRole('main')
+    const dialog = main.getByRole('dialog')
+    const button = (name: string) => main.getByRole('button', { name, exact: true })
+    await loginOfficer(page)
+    await page.goto('/organizacion?tab=empresas')
+    await button('Registrar empresa').click()
+    await dialog.getByLabel('Razón social').fill(company)
+    await dialog.getByLabel('País').fill('Chile')
+    await button('Guardar empresa').click()
+    await expect(dialog).toHaveCount(0)
+    await main.getByLabel('Buscar empresa').fill(code)
+    await button('Editar empresa ' + company).press('Enter')
+    await expect(dialog.getByLabel('Razón social')).toHaveValue(company)
+    await dialog.getByLabel('Razón social').fill(company + ' Sur')
+    await button('Guardar cambios').click()
+    await expect(dialog).toHaveCount(0)
+    await expect(main.getByLabel('Buscar empresa')).toHaveValue(code)
+    await expect(button('Editar empresa ' + company + ' Sur')).toBeVisible()
+    await page.goto('/organizacion?tab=personas')
+    await button('Crear ficha').click()
+    await dialog.getByLabel('Nombre completo').fill(person)
+    await dialog.getByLabel('Empresa contratante').selectOption({ label: company + ' Sur' })
+    await button('Guardar ficha').click()
+    await expect(main.getByRole('heading', { name: person })).toBeVisible()
+    await main.getByLabel('Buscar por nombre').fill(code)
+    await button('Editar ficha').press('Enter')
+    await expect(dialog.getByLabel('Nombre completo')).toHaveValue(person)
+    await dialog.getByLabel('Nombre completo').fill('Borrador')
+    await page.keyboard.press('Escape')
+    await expect(button('Editar ficha')).toBeFocused()
+    await button('Editar ficha').click()
+    await expect(dialog.getByLabel('Nombre completo')).toHaveValue(person)
+    await dialog.getByLabel('Nombre completo').fill(person + ' R.')
+    await dialog.getByLabel('Contacto').fill(code + '@example.test')
+    await button('Guardar cambios').click()
+    await expect(main.getByRole('heading', { name: person + ' R.' })).toBeVisible()
+    await expect(main.getByLabel('Buscar por nombre')).toHaveValue(code)
+    await page.reload()
+    const profile = main.getByRole('article')
+    await expect(profile).toContainText(code + '@example.test')
+    await expect(profile).toContainText(company + ' Sur')
+    await expect(profile).toContainText('Sin cuenta')
 })

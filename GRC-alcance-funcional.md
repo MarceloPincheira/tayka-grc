@@ -4,7 +4,7 @@
 
 El inventario original reúne **28 funciones** de gobierno, riesgo y cumplimiento. La función 11 quedó retirada por decisión del propietario y conserva su número para trazabilidad. El producto debe servir tanto a una empresa como a un grupo con varias filiales. El grupo define los controles aplicables dentro de un único sistema de gestión de seguridad de la información (SGSI). Cada filial registra su avance y las evidencias que respaldan la implementación.
 
-La integración con inteligencia artificial se identifica como una evolución futura. La numeración conserva el inventario original y no fija el orden de desarrollo.
+La función 29 adelanta las consultas delegadas desde asistentes de IA. La numeración conserva el inventario original y no fija el orden de desarrollo.
 
 ## Índice
 
@@ -47,7 +47,7 @@ La integración con inteligencia artificial se identifica como una evolución fu
   - [28. Panel ejecutivo](#28-panel-ejecutivo)
 - [Comité, suplencias y comunicaciones](#comité-suplencias-y-comunicaciones)
 - [Importación y exportación en Excel](#importación-y-exportación-en-excel)
-- [29. Integración futura con inteligencia artificial](#29-integración-futura-con-inteligencia-artificial)
+- [29. Integración con inteligencia artificial](#29-integración-con-inteligencia-artificial)
 - [Decisiones pendientes y límites](#decisiones-pendientes-y-límites)
 
 ## Decisiones de la revisión
@@ -313,11 +313,15 @@ Los hilos internos se vinculan a solicitudes, controles, riesgos o hallazgos. Un
 | Cargar por partes | Se pueden importar los registros válidos, descargar en Excel los rechazados con el motivo de cada error y volver a cargar solo las correcciones. |
 | Actualizar o revertir | La carga incremental muestra el antes y el después. El usuario elige los cambios y conserva registros ausentes del archivo. La reversión protege las ediciones posteriores y queda en la bitácora. |
 
-## 29. Integración futura con inteligencia artificial
+## 29. Integración con inteligencia artificial
+
+Cada instalación puede habilitar el [conector MCP de solo lectura](docs/conector-mcp.md) para ChatGPT y Claude. La organización selecciona asistentes, cuentas y categorías. Cada titular inicia sesión con segundo factor, revisa el destino y los campos que pueden salir, y autoriza o cancela. Puede consultar y revocar sus conexiones en **Mi perfil → Conexiones**.
+
+Las consultas de controles, madurez, riesgos, documentos vigentes y solicitudes de evidencia se limitan a los permisos actuales del titular. El conector devuelve campos estructurados y metadatos. Los archivos, textos documentales, notas, comentarios y decisiones de negocio quedan fuera. Las concesiones, consultas, denegaciones identificadas y revocaciones quedan en la bitácora.
 
 La revisión básica de coherencia usa reglas sobre campos estructurados. Para texto libre, la IA opcional podrá señalar posibles contradicciones con otras respuestas, políticas y controles. La decisión final será del revisor. La incorporación de evidencias por MCP también queda para una etapa futura.
 
-La empresa definirá qué módulos, usuarios y categorías de información admite la integración. El usuario podrá revisar el contenido antes de enviarlo. El GRC conservará los permisos, la revisión humana y la trazabilidad de las decisiones.
+Antes de ampliar la integración a textos libres o adjuntos se deberá definir la revisión de cada envío por el titular y conservar la trazabilidad de la decisión humana.
 
 ## Decisiones pendientes y límites
 

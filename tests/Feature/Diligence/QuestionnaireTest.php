@@ -1,9 +1,9 @@
 <?php
 
-use App\Diligence\Answer;
-use App\Diligence\Questionnaire;
+use App\Diligence\Models\Answer;
+use App\Diligence\Models\Questionnaire;
 use App\Models\User;
-use App\Support\NoticeVisibility;
+use App\Support\Queries\NoticeVisibility;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -38,6 +38,12 @@ function diligencePermissions(User $user, User $officer, int $company): void
     }
 }
 
+/**
+ * @return array{
+ *     company_id: int, recipient: string, title: string, direction: string,
+ *     scope: string, period_from: string, period_until: string, questions: string
+ * }
+ */
 function questionnaireFixture(int $company): array
 {
     return ['company_id' => $company, 'recipient' => 'Banco', 'title' => 'Renovación', 'direction' => 'recibido',
@@ -142,6 +148,8 @@ it('traspasa la pregunta pendiente solo a titulares con cargo, empresa, área y 
     diligenceHolder($otherPosition, $this->company, DB::table('positions')->insertGetId(['name' => 'CTO']), $area);
     $due = today()->addDay()->toDateString();
     $this->post("$url/asignar", ['owner_position_id' => $this->position, 'area_id' => $area, 'due_on' => $due])->assertValid();
+    $this->get('/terceros?id='.$answer->questionnaire_id)->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('answers.0.area_id', $area)->where('answers.0.owner_position_id', $this->position)->where('answers.0.due_on', $due));
     $this->assertDatabaseHas('notice_outbox', ['user_id' => $first->id]);
     $this->assertDatabaseHas('notice_outbox', ['user_id' => $partner->id]);
     foreach ([$otherCompany, $otherArea, $otherPosition, $noGrant] as $unauthorized) {

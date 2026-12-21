@@ -3,6 +3,8 @@
 namespace App\Support;
 
 use App\Models\User;
+use App\Support\Queries\NoticeVisibility;
+use App\Support\Services\Audit;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +15,7 @@ final class DeliverNotice implements ShouldQueue
 
     public int $tries = 4;
 
+    /** @var list<int> */
     public array $backoff = [10, 60, 180];
 
     public function __construct(public int $noticeId) {}

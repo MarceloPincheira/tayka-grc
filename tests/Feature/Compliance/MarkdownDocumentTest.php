@@ -1,8 +1,8 @@
 <?php
 
-use App\Compliance\DocumentVersionData;
-use App\Compliance\ManageDocument;
-use App\Compliance\VersionVault;
+use App\Compliance\Actions\ManageDocument;
+use App\Compliance\Data\DocumentVersionData;
+use App\Compliance\Services\VersionVault;
 use App\Models\User;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\UploadedFile;

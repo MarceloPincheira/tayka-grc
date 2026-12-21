@@ -31,7 +31,7 @@ export const riskBands = {
         { label: 'Moderado', range: '3 a < 5', upper: 5, style: medium },
         { label: 'Alto', range: '5 a < 10', upper: 10, style: high },
         { label: 'Crítico', range: '10 a < 15', upper: 15, style: critical },
-        { label: 'Extremo', range: '15–25', upper: 25, style: 'bg-rose-900 text-white' },
+        { label: 'Extremo', range: '15–25', upper: 25, style: 'bg-rose-900 text-on-inverse' },
     ],
 }
 

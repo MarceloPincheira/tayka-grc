@@ -1,7 +1,7 @@
 <?php
 
-use App\Exchange\ExportQuery;
-use App\Exchange\TemplateData;
+use App\Exchange\Data\TemplateData;
+use App\Exchange\Queries\ExportQuery;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -10,6 +10,7 @@ use PhpOffice\PhpSpreadsheet\Reader\Xlsx as Reader;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx as Writer;
 
+/** @param list<list<scalar|null>> $rows */
 function exchangeFile(array $rows): UploadedFile
 {
     $book = new Spreadsheet;
@@ -20,6 +21,7 @@ function exchangeFile(array $rows): UploadedFile
     return UploadedFile::fake()->createWithContent('acciones.xlsx', (string) ob_get_clean());
 }
 
+/** @return list<list<scalar|null>> */
 function excelRows(string $bytes): array
 {
     $file = UploadedFile::fake()->createWithContent('export.xlsx', $bytes);
@@ -43,6 +45,7 @@ function exchangeTemplate(): int
     return DB::table('exchange_templates')->value('id');
 }
 
+/** @param list<list<scalar|null>> $rows */
 function loadActions(array $rows, int $template): int
 {
     $file = exchangeFile([['Actividad', 'Cargo', 'ID grupo', 'Código local', 'Fecha', 'Tipo', 'Registro', 'Avance'], ...$rows]);
@@ -51,6 +54,12 @@ function loadActions(array $rows, int $template): int
     return DB::table('exchange_batches')->max('id');
 }
 
+/**
+ * @return array{
+ *     rows: list<array{fields: array<string, scalar|null>, error: ?string, ...}>, revision: string,
+ *     id: int, template_id: int, reverted_at: ?string, protected: list<int>
+ * }
+ */
 function actionPreview(int $id): array
 {
     return test()->get('/intercambio?batch='.$id)->assertOk()->viewData('page')['props']['preview'];
@@ -77,6 +86,36 @@ it('exporta columnas en el orden elegido, excluye otras filiales y escribe texto
         ->and($rows[1][0])->toBe('=1+1')->and($rows[1][1])->toBe('OSI');
     $this->get("/intercambio/empresas/$other/exportar/actions?template=$template")->assertNotFound();
     $this->assertDatabaseHas('audit_events', ['event' => 'exchange.download']);
+});
+
+it('exporta la identidad de proveedores solo para contratos de la sociedad autorizada', function () {
+    $reader = User::factory()->create();
+    $other = DB::table('companies')->insertGetId(['name' => 'Sociedad ajena', 'country' => 'CL']);
+    foreach ([$this->company, $other] as $company) {
+        $supplier = DB::table('suppliers')->insertGetId([
+            'name' => "Origen $company", 'legal_name' => "Prestador $company SpA", 'trade_name' => "=Marca $company",
+        ]);
+        DB::table('contracts')->insert([
+            'company_id' => $company, 'owner_position_id' => $this->position, 'supplier_id' => $supplier,
+            'service' => 'Telefonía', 'criticality' => 'Alta', 'starts_on' => today(), 'evaluation' => 'Conforme',
+        ]);
+    }
+    $grant = [
+        'user_id' => $reader->id, 'requested_by' => $this->officer->id, 'action' => 'view', 'reason' => 'Validar contratos',
+        'status' => 'granted', 'starts_at' => now(), 'company_id' => $this->company,
+    ];
+    DB::table('privilege_requests')->insert([$grant + ['resource' => 'exchange'], $grant + ['resource' => 'inventory']]);
+    $this->actingAs($reader)->get("/intercambio/empresas/$other/exportar/contracts")->assertForbidden();
+    $url = "/intercambio/empresas/$this->company/exportar/contracts";
+    $link = $this->get($url)->assertRedirect()->headers->get('Location');
+    $book = excelRows($this->get($link)->assertOk()->streamedContent());
+    expect($book)->toHaveCount(2);
+    expect(array_combine($book[0], $book[1]))->toMatchArray([
+        'Proveedor' => "Origen $this->company", 'Razón social' => "Prestador $this->company SpA", 'Nombre de fantasía' => "=Marca $this->company",
+    ]);
+    $link = $this->get($url)->assertRedirect()->headers->get('Location');
+    DB::table('privilege_requests')->where('resource', 'inventory')->update(['status' => 'revoked']);
+    $this->get($link)->assertForbidden();
 });
 
 it('exporta los cargos de cada módulo y deja en blanco las responsabilidades personales antiguas', function () {

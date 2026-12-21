@@ -7,7 +7,11 @@ use Illuminate\Support\Facades\DB;
 
 final class RiskEvidence
 {
-    /** Datos de integración que también consumen la matriz de cobertura y las solicitudes. */
+    /**
+     * Datos de integración que también consumen la matriz de cobertura y las solicitudes.
+     *
+     * @return array{int, int} Identificadores de control y versión documental.
+     */
     public static function create(int $company, User $officer): array
     {
         $period = ['period_from' => today(), 'period_until' => today()->addMonth()];

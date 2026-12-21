@@ -1,6 +1,7 @@
 @import "@fontsource-variable/inter/index.css";
 @import "@fontsource-variable/manrope/index.css";
 @import "tailwindcss";
+@import "./design-theme.css";
 @source "../js";
 
 @theme static {
@@ -10,6 +11,12 @@
     --color-brand: #08796b;
     --color-brand-hover: #066458;
     --color-brand-active: #075048;
+    --color-on-brand: #ffffff;
+    --color-inverse: #102f3c;
+    --color-nav-active: #00635f;
+    --color-on-inverse: #ffffff;
+    --color-selected: #e2f6f0;
+    --color-track: #f0f4f6;
     --color-mint: #51d2b4;
     --color-sun: #f5c065;
     --color-coral: #ec785f;
@@ -38,6 +45,32 @@
 }
 
 @layer components {
+    :where(table) :is(time, .ds-status) { white-space: nowrap; }
+    :where(table) .ds-action { overflow-wrap: normal; word-break: normal; min-width: min-content; }
+    .ds-sidebar-nav {
+        color-scheme: dark;
+        --scroll-thumb: #658590;
+    }
+    @media (forced-colors: none) {
+        /* El área de arrastre es más ancha que el indicador visible. */
+        .ds-sidebar-nav::-webkit-scrollbar { width: 10px; }
+        .ds-sidebar-nav::-webkit-scrollbar-track { background: transparent; }
+        .ds-sidebar-nav::-webkit-scrollbar-thumb {
+            background: var(--scroll-thumb) padding-box;
+            border: 3px solid transparent;
+            border-radius: 999px;
+        }
+        .ds-sidebar-nav::-webkit-scrollbar-thumb:hover {
+            background-color: var(--color-mint);
+            border-width: 2px;
+        }
+        @supports not selector(::-webkit-scrollbar) {
+            .ds-sidebar-nav {
+                scrollbar-width: thin;
+                scrollbar-color: var(--scroll-thumb) var(--color-inverse);
+            }
+        }
+    }
     .ds-dialog {
         @apply max-h-[92dvh] overflow-hidden p-0;
     }

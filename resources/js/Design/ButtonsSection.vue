@@ -79,7 +79,7 @@ const code = computed(() => {
             <div class="my-5 grid gap-5 lg:grid-cols-2">
                 <fieldset class="min-w-0">
                     <legend class="ds-label mb-2">Tamaño</legend>
-                    <div class="flex flex-wrap gap-1 rounded-lg bg-[#f0f4f6] p-1">
+                    <div class="flex flex-wrap gap-1 rounded-lg bg-track p-1">
                         <label v-for="(label, key) in sizes" :key="key" class="grow cursor-pointer">
                             <input v-model="size" type="radio" name="button-size" :value="key" class="peer sr-only" @change="resetPreview" />
                             <span class="block rounded-md px-2 py-2 text-center text-[13px] font-medium text-slate-600 peer-checked:bg-white peer-checked:text-brand peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-teal-700">{{ label }}</span>
@@ -88,7 +88,7 @@ const code = computed(() => {
                 </fieldset>
                 <fieldset class="min-w-0">
                     <legend class="ds-label mb-2">Estado</legend>
-                    <div class="flex flex-wrap gap-1 rounded-lg bg-[#f0f4f6] p-1">
+                    <div class="flex flex-wrap gap-1 rounded-lg bg-track p-1">
                         <label v-for="(label, key) in states" :key="key" class="grow cursor-pointer">
                             <input v-model="state" type="radio" name="button-state" :value="key" class="peer sr-only" @change="resetPreview" />
                             <span class="block rounded-md px-2 py-2 text-center text-[13px] font-medium text-slate-600 peer-checked:bg-white peer-checked:text-brand peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-teal-700">{{ label }}</span>

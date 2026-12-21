@@ -1,6 +1,6 @@
 <?php
 
-use App\Identity\Position;
+use App\Identity\Models\Position;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -187,7 +187,7 @@ it('reserva al oficial el restablecimiento de cuentas con permisos sin rol, supl
         'next_start' => today()->addMonth(), 'period_from' => today(), 'period_until' => today()->addWeek(), 'due_on' => today()->addDays(10),
     ]);
     $this->actingAs($tech)->get('/organizacion')->assertInertia(fn (Assert $page) => $page->has('users', 7)
-        ->where('users', fn ($users) => collect($users)->every(fn ($u) => ! $u['can_reset'])));
+        ->where('users', fn ($users) => $users->every(fn ($u) => ! $u['can_reset'])));
     $reason = ['reason' => 'Teléfono perdido'];
     foreach ([$grantee, $delegate, $auditor, $reader, $assignee] as $user) {
         $this->post("/organizacion/cuentas/$user->id/restablecer", $reason)->assertForbidden();

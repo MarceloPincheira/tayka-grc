@@ -10,7 +10,7 @@ La ejecución local fue automatizada con Codex y las herramientas del proyecto. 
 | --- | --- | --- |
 | Funcionalidad y controles de aplicación | Pasaron 128 pruebas PHP con 3.359 aserciones sobre la revisión `92fced7`. | [Funcionalidad](../../../tests/Feature), [rutas y trazabilidad](../../../tests/Unit). Los botones y permisos se prueban además en navegador. |
 | Cumplimiento e integridad | Se comprobó la separación de acceso entre lectores de certificación, personal interno y responsables de evidencia. También se simularon una carga interrumpida, pérdida y alteración de archivos. | [Documentos][docs], [integración][integrada] y [seguridad][seguridad]. |
-| Autenticación y privacidad | Se verificó rotación de contraseña durante la activación del segundo factor, recuperación acotada, revocación y entrega autorizada. | [Identidad][autenticacion], [arranque](../../../tests/Feature/Identity/BootstrapRecoveryTest.php), [avisos](../../../tests/Feature/NoticeVisibilityTest.php) y [alertas][pruebas-alertas]. |
+| Autenticación y privacidad | Se verificó rotación de contraseña durante la activación del segundo factor, recuperación acotada, revocación y entrega autorizada. | [Identidad][autenticacion], [arranque](../../../tests/Feature/Identity/BootstrapRecoveryTest.php), [avisos](../../../tests/Feature/Support/NoticeVisibilityTest.php) y [alertas][pruebas-alertas]. |
 | Producción simulada | La guía de diseño queda fuera del enrutador y el panel exige acceso. HTTP y cabeceras de proxy sin confianza fueron rechazados. | [Rutas][rutas] y [transporte][operacion]. La configuración TLS externa queda pendiente. |
 | Análisis global | Larastan y Pint pasaron en contenedores. En el hook se generan los manifiestos de Laravel en el directorio temporal privado del contenedor. | [Configuración](../../../phpstan.neon.dist) y [hook][hook]. Sigue pendiente la ejecución remota. |
 
@@ -21,7 +21,7 @@ Con los [servicios locales](../../../README.md) operativos, ejecutar `sh bin/ver
 En el mismo entorno local pasaron **7 pruebas de alertas con 99 aserciones**. Al ejecutarlas junto con [Operaciones][operacion] pasaron 14 pruebas y 157 aserciones. Estos casos están incluidos en el recuento global, por lo que no se suman al total. La huella SHA-256 de [SecurityAlertsTest.php][pruebas-alertas] fue `8c3f46dfda2d053c30a59de4bb85fe444b68e05e5c18be7df1eca3707212e65d`. Pint y Larastan pasaron en la implementación, la configuración, el comando y las pruebas de alertas.
 
 ```sh
-docker compose exec -T -e TEST_TOKEN=compliance -e DB_DATABASE=tayka_test_compliance web vendor/bin/pest tests/Feature/SecurityAlertsTest.php tests/Feature/OperationsTest.php
+docker compose exec -T -e TEST_TOKEN=compliance -e DB_DATABASE=tayka_test_compliance web vendor/bin/pest tests/Feature/Support/SecurityAlertsTest.php tests/Feature/Support/OperationsTest.php
 docker compose exec -T web php artisan schedule:list
 ```
 
@@ -72,12 +72,12 @@ La selección se basa en [MITRE ATT&CK Enterprise v20.1](https://attack.mitre.or
 | Documentos desde la carga, pasando por el almacenamiento privado, hasta el revisor. Versiones, historial y cobertura. | [T1565 · Manipulación de datos](https://attack.mitre.org/techniques/T1565/). Se verifica el contenido antes de aprobar y se conserva la referencia a la versión previa. | [Documentos][docs] comprueba rechazo de contenido alterado, revisión de una corrección y denegación de descarga vencida. [Integración][integrada] conserva la evaluación histórica. | Operación debe validar permisos del repositorio externo y controles ante cambios simultáneos del objeto y sus metadatos. |
 | Conservación entre PostgreSQL, objetos y copias. Evidencia disponible para auditoría. | [T1070.004 · Eliminación de archivos](https://attack.mitre.org/techniques/T1070/004/). La supresión de evidencia puede ocultar actividad. Un objeto ausente queda fuera de las versiones vigentes tras la conciliación. | [Seguridad][seguridad] simula la desaparición de un objeto privado y verifica `version.damaged`, una sola alerta y descarga prohibida. El caso solo mide la detección de esa pérdida. | Operación debe ensayar restauración conjunta, aislamiento de copias y protección de registros frente a borrado. |
 | Trabajos entre transacción de negocio, cola, consumidor y bandeja. Avisos y destinatarios. | [T1565 · Manipulación de datos](https://attack.mitre.org/techniques/T1565/). Se difiere el despacho hasta la confirmación y el [consumidor][entrega] recupera el aviso por identificador y bloquea la fila. | [Operación][operacion] verifica la entrega pendiente, el reintento, el aislamiento por persona y la exclusión configurada de tareas. Un fallo inducido deja una única aprobación y un aviso tras recuperarse. | Operación debe comprobar autenticación de Redis, alertas de errores repetidos, recuperación de trabajadores y exclusión entre servidores reales. |
-| Enlaces y entradas desde usuarios hacia Tayka, Slack y servicios externos. Destinos y datos compartidos. | [T1190 · Aplicación expuesta](https://attack.mitre.org/techniques/T1190/). Se restringen entradas y enlaces. Las referencias de Slack siguen sujetas a verificación de la aprobación. | [Comunicaciones][espacio] rechaza dominios ajenos y comprueba un recordatorio. [Bandeja][operacion] rechaza enlaces externos. [Permisos][permisos] conserva pendiente una aprobación de Slack. Las pruebas se ejecutaron sin conexión a Slack. | Operación y desarrollo deben comprobar el perímetro, la política de salida y el registro de rechazos al habilitar conexiones. |
+| Enlaces y entradas desde usuarios hacia Tayka GRC, Slack y servicios externos. Destinos y datos compartidos. | [T1190 · Aplicación expuesta](https://attack.mitre.org/techniques/T1190/). Se restringen entradas y enlaces. Las referencias de Slack siguen sujetas a verificación de la aprobación. | [Comunicaciones][espacio] rechaza dominios ajenos y comprueba un recordatorio. [Bandeja][operacion] rechaza enlaces externos. [Permisos][permisos] conserva pendiente una aprobación de Slack. Las pruebas se ejecutaron sin conexión a Slack. | Operación y desarrollo deben comprobar el perímetro, la política de salida y el registro de rechazos al habilitar conexiones. |
 | Construcción desde registros de paquetes y CI hasta la entrega. Dependencias y artefactos. | [T1195.001 · Dependencias y herramientas](https://attack.mitre.org/techniques/T1195/001/). Se fijan versiones en los archivos de bloqueo. La instalación de CI usa esos archivos. | Las auditorías locales de Composer y npm se registran abajo. Detectan avisos publicados dentro de su alcance. | Desarrollo y seguridad deben validar procedencia de artefactos, resultados de imágenes y gestión de alertas del repositorio. |
 
 ## Salvaguardas CIS Controls v8.1
 
-Esta selección protege el desarrollo y la operación de Tayka. El [catálogo de controles de las organizaciones usuarias](specs/marcos-cumplimiento/spec.md) tiene un alcance distinto. Se consultaron [CIS Controls v8.1](https://www.cisecurity.org/controls/v8-1), el [navegador de salvaguardas](https://www.cisecurity.org/controls/cis-controls-navigator/) y los [criterios de evaluación del control 16](https://cas8.docs.cisecurity.org/en/latest/source/Controls16/). Las seis salvaguardas se proponen por su relación directa con los flujos anteriores. Queda pendiente la decisión formal de aplicabilidad y excepciones en cada fila.
+Esta selección protege el desarrollo y la operación de Tayka GRC. El [catálogo de controles de las organizaciones usuarias](specs/marcos-cumplimiento/spec.md) tiene un alcance distinto. Se consultaron [CIS Controls v8.1](https://www.cisecurity.org/controls/v8-1), el [navegador de salvaguardas](https://www.cisecurity.org/controls/cis-controls-navigator/) y los [criterios de evaluación del control 16](https://cas8.docs.cisecurity.org/en/latest/source/Controls16/). Las seis salvaguardas se proponen por su relación directa con los flujos anteriores. Queda pendiente la decisión formal de aplicabilidad y excepciones en cada fila.
 
 | Salvaguarda y alcance | Evidencia disponible | Pendiente y rol propuesto |
 | --- | --- | --- |
@@ -125,8 +125,8 @@ La siguiente tabla propone una forma de seguimiento. **No hay una excepción apr
 [autenticacion]: ../../../tests/Feature/Identity/AuthenticationTest.php
 [permisos]: ../../../tests/Feature/Identity/PrivilegeTest.php
 [organizacion]: ../../../tests/Feature/Identity/OrganizationTest.php
-[espacio]: ../../../tests/Feature/WorkspaceTest.php
-[operacion]: ../../../tests/Feature/OperationsTest.php
+[espacio]: ../../../tests/Feature/Workspace/WorkspaceTest.php
+[operacion]: ../../../tests/Feature/Support/OperationsTest.php
 [seguridad]: ../../../tests/Feature/Compliance/SecurityTest.php
 [docs]: ../../../tests/Feature/Compliance/ComplianceTest.php
 [integrada]: ../../../tests/Feature/Compliance/IntegratedTest.php
@@ -135,9 +135,9 @@ La siguiente tabla propone una forma de seguimiento. **No hay una excepción apr
 [excel]: ../../../tests/Feature/Exchange/ExchangeTest.php
 [diligencia]: ../../../tests/Feature/Diligence/QuestionnaireTest.php
 [rutas]: ../../../tests/Unit/DesignRoutesTest.php
-[boveda]: ../../../app/Compliance/VersionVault.php
-[participantes]: ../../../app/Compliance/Participants.php
-[sesiones]: ../../../app/Identity/EnsureAccess.php
+[boveda]: ../../../app/Compliance/Services/VersionVault.php
+[participantes]: ../../../app/Compliance/Services/Participants.php
+[sesiones]: ../../../app/Identity/Http/Middleware/EnsureAccess.php
 [entrega]: ../../../app/Support/DeliverNotice.php
 [configuracion]: ../../../app/Providers/AppServiceProvider.php
 [ci]: ../../../.github/workflows/calidad.yml
@@ -147,8 +147,8 @@ La siguiente tabla propone una forma de seguimiento. **No hay una excepción apr
 [php]: ../../../composer.lock
 [node]: ../../../package-lock.json
 [compose]: ../../../compose.yaml
-[pruebas-alertas]: ../../../tests/Feature/SecurityAlertsTest.php
-[procesador-alertas]: ../../../app/Support/SecurityAlerts.php
+[pruebas-alertas]: ../../../tests/Feature/Support/SecurityAlertsTest.php
+[procesador-alertas]: ../../../app/Support/Actions/SecurityAlerts.php
 [config-alertas]: ../../../config/security.php
 [programacion-alertas]: ../../../routes/security-console.php
-[visibilidad]: ../../../app/Support/NoticeVisibility.php
+[visibilidad]: ../../../app/Support/Queries/NoticeVisibility.php

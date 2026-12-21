@@ -37,20 +37,20 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 1' INT TERM
-ux_compose run --rm -T node npm run build
+ux_compose run --rm -T node node --run build
 ux_compose up -d --wait test-web || { ux_compose logs test-web; exit 1; }
 if [ "$examples" = 0 ]; then
-    ux_compose run --rm -T -e WORKSPACE_SNAPSHOTS=1 browser npm run e2e -- \
+    ux_compose run --rm -T -e WORKSPACE_SNAPSHOTS=1 browser node --run e2e -- \
         ciclo- audit-delivery.spec exchange.spec personal.spec --project=escritorio \
         --output=storage/framework/testing/ux-flows --workers=1 --reporter=list
     ux_compose run --rm -T node node tests/browser/ux-gallery.mjs --flujos
     echo "Recorridos en storage/framework/testing/ux-flows/index.html"
     exit 0
 fi
-ux_compose run --rm -T -e WORKSPACE_UX=1 browser npm run e2e -- ux-review.spec \
+ux_compose run --rm -T -e WORKSPACE_UX=1 browser node --run e2e -- ux-review.spec \
     --output=storage/framework/testing/ux-review --workers=1 --reporter=list
-ux_compose run --rm -T -e WORKSPACE_UX=1 -e WORKSPACE_SNAPSHOTS=1 browser npm run e2e -- \
-    ux-dashboard.spec ux-gap.spec ux-risk-matrix.spec ux-risk-methods.spec --project=escritorio \
+ux_compose run --rm -T -e WORKSPACE_UX=1 -e WORKSPACE_SNAPSHOTS=1 browser node --run e2e -- \
+    ux-dashboard.spec ux-gap.spec ux-risk-cycles.spec ux-risk-matrix.spec ux-risk-methods.spec cobertura-grupo.spec --project=escritorio \
     --output=storage/framework/testing/ux-matrices --workers=1 --reporter=list
 ux_compose run --rm -T node node tests/browser/ux-gallery.mjs
 echo "Galería local en storage/framework/testing/ux-review/index.html"

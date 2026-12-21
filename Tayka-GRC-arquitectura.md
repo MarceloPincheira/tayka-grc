@@ -4,7 +4,7 @@
 
 Tayka GRC se construirá como un **monolito modular en Laravel y PHP**. Cada instalación atenderá a una organización con una o varias empresas y un solo sistema de gestión de seguridad de la información (SGSI). La organización que despliegue el código operará su propia instalación.
 
-Este diseño cubre las **28 funciones** del [alcance funcional](./GRC-alcance-funcional.md) y sus procesos transversales. La integración con inteligencia artificial, identificada como función 29, es una evolución prevista. El orden de construcción responde a dependencias técnicas y conserva el alcance completo.
+Este diseño cubre las **28 funciones** del [alcance funcional](./GRC-alcance-funcional.md), sus procesos transversales y las consultas delegadas de la función 29. El orden de construcción responde a dependencias técnicas y conserva el alcance completo.
 
 > **Criterio central.** Los roles se asignan para toda la organización. La empresa que contrata a una persona y la filial que aporta una evidencia son datos del negocio. Ninguno de esos vínculos cambia por sí solo el rol del usuario.
 
@@ -42,6 +42,8 @@ Las flechas muestran los principales flujos de datos. Los workers consultan Redi
 
 **Interfaz.** Vue 3, TypeScript e Inertia forman la base. PrimeVue Community aporta tablas, filtros y formularios. Chart.js genera los radares por control y los gráficos del panel ejecutivo. Cada organización que desarrolle una derivación deberá comprobar su elegibilidad para PrimeVue y gestionar su propia licencia. La clave de desarrollo queda fuera del repositorio.
 
+**Apariencia por cuenta.** La preferencia se guarda en `users.theme` y se comparte por Inertia con el titular. El valor inicial `system` sigue `prefers-color-scheme` en cada dispositivo. Blade resuelve la apariencia antes de cargar los estilos y Vue sincroniza la cabecera, el perfil y los gráficos sin remontar el módulo. La guía de diseño mantiene su propio selector de comparación.
+
 ## 2. Módulos y responsabilidades
 
 La tabla agrupa las funciones por los datos que mantienen. Los números remiten al documento funcional. Los módulos comparten el mismo despliegue y la misma base de datos.
@@ -63,20 +65,61 @@ La tabla agrupa las funciones por los datos que mantienen. Los números remiten 
 
 ## 3. Organización del código
 
-Se priorizan las convenciones y capacidades nativas de Laravel. Cada módulo incorpora las piezas que necesita. Se usa Eloquent directamente, con consultas reutilizables en el modelo y sin una capa general de repositorios.
+El primer directorio bajo `app/` identifica el módulo de negocio. Dentro de él, las clases se agrupan por responsabilidad y solo se crean las carpetas necesarias. Composer resuelve el espacio de nombres `App` desde `app/` según PSR-4. Por ejemplo, `App\Risk\Data\AssessmentData` y `App\Compliance\Data\AssessmentData` son entradas distintas, cada una con sus propias reglas de validación.
 
-| Pieza | Responsabilidad | Ejemplo en Tayka |
+| Directorio del módulo | Responsabilidad | Ejemplo en Tayka GRC |
 | --- | --- | --- |
-| Controller | Recibir la solicitud y devolver la respuesta | Mostrar el formulario o responder a Inertia. |
-| DTO de Spatie Laravel Data | Tipar los datos, validar entradas y delimitar salidas | Recibir la decisión y el comentario de revisión. Derivar la identidad del revisor de la sesión. |
-| Policy | Evaluar permisos sobre una acción y un recurso | Comprobar si el revisor puede resolver esa solicitud y si aplica la segregación de funciones. |
-| Action | Ejecutar un caso de uso y coordinar su transacción | Aprobar una evidencia y registrar la decisión. |
-| Service | Compartir reglas de negocio entre casos de uso | Determinar si el conjunto de respaldos cubre el período y el alcance exigidos. |
-| Modelo Eloquent y scopes | Definir relaciones, conversiones y filtros reutilizables | Consultar evidencias vigentes de un control a una fecha. |
-| Query Object | Construir consultas con varias relaciones o agregaciones | Calcular cobertura corporativa y desglosarla por filial. |
-| Evento, listener y job | Ejecutar efectos derivados y trabajos diferidos | Avisar al responsable una vez confirmada la revisión. |
+| `Http/Controllers` | Identificar al actor y responder a la solicitud | Mostrar la ficha del ciclo mediante Inertia. |
+| `Http/Middleware` | Comprobar condiciones de acceso antes del controlador | Validar la conexión MCP. |
+| `Data` | Tipar y validar entradas con DTO de Spatie Laravel Data | Recibir la decisión y el comentario de revisión. |
+| `Policies` | Evaluar permisos sobre una acción y un recurso | Comprobar la segregación de funciones del revisor. |
+| `Actions` | Ejecutar un caso de uso y coordinar su transacción | Aprobar una evidencia y registrar la decisión. |
+| `Services` | Compartir reglas de negocio entre casos de uso | Calcular la puntuación de un riesgo. |
+| `Models` | Definir relaciones, conversiones y filtros reutilizables en Eloquent | Relacionar un ciclo con sus escenarios. |
+| `Queries` | Consultar varias relaciones o agregar resultados | Obtener el avance de una evaluación. |
+| `Console/Commands` | Exponer operaciones mediante Artisan | Importar el catálogo ISO. |
+
+El controlador obtiene el actor de la sesión, valida la entrada y devuelve la respuesta. La lectura completa de una pantalla se delega en una consulta del módulo. Cuando se modifica un registro, una acción coordina la autorización, la transacción y la bitácora. Los eventos, escuchas y trabajos en cola ejecutan efectos derivados, como avisar al responsable después de confirmar una revisión.
+
+Para obtener registros de dominio se usan modelos, relaciones y filtros de Eloquent. Las consultas que agregan resultados o combinan tablas pueden usar Query Builder dentro de `Queries`. Los bloqueos y las escrituras atómicas se mantienen junto a la transacción que los necesita. El controlador recibe un resultado listo para entregar.
+
+La [prueba de arquitectura HTTP](tests/Unit/ControllerArchitectureTest.php) analiza el código de los controladores y middleware. Indica el archivo y la línea cuando detecta llamadas estáticas a `DB` o modelos Eloquent y operaciones de persistencia como `refresh` o `lockForUpdate`. Al revisar un cambio, comprueba también que el controlador recibe los datos ya seleccionados y que la consulta mantiene los filtros de autorización.
+
+El módulo `Mcp` conserva el submódulo `OAuth` y separa los servidores de las herramientas. Los proveedores de Laravel permanecen en `app/Providers`. Dos nombres completos se mantienen por compatibilidad con los datos persistidos. Las asignaciones de roles identifican al usuario por `App\Models\User` y los avisos pendientes de entrega llevan la clase serializada `App\Support\DeliverNotice`.
 
 Para compartir contratos con Vue se prevé generar tipos de TypeScript a partir de los DTO de salida mediante Spatie TypeScript Transformer. Cada salida identifica expresamente los campos visibles para el destinatario.
+
+### Páginas y pruebas
+
+En `resources/js/Pages`, Inertia resuelve las vistas de la raíz y las de primer nivel de cada módulo. Los componentes internos y las utilidades específicas se agrupan debajo por función. Por ejemplo, [Controls.vue](resources/js/Pages/Compliance/Controls.vue) sigue siendo la página `Compliance/Controls`. La vista delega la matriz en [Legal/LegalMatrix.vue](resources/js/Pages/Compliance/Legal/LegalMatrix.vue) y la consulta de madurez en [Maturity/Maturity.vue](resources/js/Pages/Compliance/Maturity/Maturity.vue). Los componentes comunes del sistema de diseño permanecen en `resources/js/Design`.
+
+Al añadir una página, actualiza el [inventario de entradas de Inertia](tests/frontend/inertia-pages.test.ts). Para las clases PHP, la [prueba de estructura](tests/Unit/ModuleStructureTest.php) comprueba la carga por PSR-4 y la ubicación de los tipos principales. Las pruebas de aceptación se agrupan en `tests/Feature/<Módulo>`. Las de diseño y preparación general de datos se mantienen en la raíz de esa carpeta.
+
+### Cómo seguir una petición de Controles
+
+En [routes/compliance.php](routes/compliance.php), `GET /controles` lleva a [ControlController::index](app/Compliance/Http/Controllers/ControlController.php). El método valida los [filtros](app/Compliance/Data/ControlFiltersData.php), pide los datos a [ControlPageQuery::read](app/Compliance/Queries/ControlPageQuery.php), registra la lectura y responde con Inertia. Para investigar un dato de la pantalla, conviene buscar la clave de la respuesta en esa consulta y seguir el método que la calcula.
+
+| Pregunta | Dónde mirar | Qué comprobar |
+|---|---|---|
+| ¿Por qué cambia la cobertura? | [Coverage](app/Compliance/Queries/Coverage.php) y [CoverageProjection](app/Compliance/Queries/CoverageProjection.php) | Una empresa cuenta una vez al completar todos los servicios aplicables. Filtrar el detalle conserva el total del grupo. |
+| ¿El usuario puede editar la celda? | [ControlMatrixQuery](app/Compliance/Queries/ControlMatrixQuery.php) y [AssessControl](app/Compliance/Actions/AssessControl.php) | La pantalla refleja el período y el permiso. La acción vuelve a comprobarlos al guardar. |
+| ¿De dónde vienen los acuerdos? | [ResolvedTopicQuery](app/Risk/Queries/ResolvedTopicQuery.php) | Se consultan juntos por control y se separan las acciones por empresa y permiso. |
+| ¿Por qué falta una referencia? | [ControlDocumentQuery](app/Compliance/Queries/ControlDocumentQuery.php) y [DocumentPolicy](app/Compliance/Policies/DocumentPolicy.php) | Una referencia histórica se oculta si el usuario perdió el acceso a la versión. |
+| ¿Qué impide editar una medida? | [ControlMeasureQuery](app/Compliance/Queries/ControlMeasureQuery.php) | Se comprueban todas las decisiones vinculadas, incluidas las que el filtro dejó fuera. |
+
+Las [pruebas de cumplimiento](tests/Feature/Compliance/ComplianceTest.php) cubren los filtros, la visibilidad de referencias y el número de consultas de acuerdos. Las [pruebas de medidas](tests/Feature/Compliance/ControlMeasuresTest.php) cubren las revisiones, los permisos por empresa y las fechas de corte.
+
+### Cómo seguir una petición compartida
+
+- **Sesión y segundo factor.** [SessionAccess](app/Identity/Services/SessionAccess.php) comprueba la versión y la vigencia de la sesión. La verificación de Fortify ocurre dentro de la transacción que bloquea la cuenta. Las [pruebas de autenticación](tests/Feature/Identity/AuthenticationTest.php) ejercitan estos límites.
+- **Navegación.** [HandleInertiaRequests](app/Http/Middleware/HandleInertiaRequests.php) comparte con Inertia el resultado de [NavigationQuery](app/Workspace/Queries/NavigationQuery.php). La navegación y [AccessPolicy](app/Identity/Policies/AccessPolicy.php) usan el mismo filtro de [permisos vigentes](app/Identity/Models/PrivilegeRequest.php). Cada destino comprueba sus permisos por separado, incluso con una URL directa. Véanse las [pruebas de acceso al inventario](tests/Feature/Workspace/InventoryAccessTest.php).
+- **Procesos programados.** El [comando de recordatorios](routes/workspace-console.php) llama directamente a [ManageCommunications](app/Workspace/Actions/ManageCommunications.php). Un proceso que necesite ejecutar la misma operación puede reutilizar la acción sin construir una petición HTTP.
+
+### Flujo de referencia · Creación de un ciclo en `App\Risk`
+
+1. En `routes/risk.php`, `POST /riesgos/ciclos` llega a `Http\Controllers\RiskCycleController::store`. El controlador obtiene al actor de la sesión y valida la entrada con `Data\RiskCycleData`.
+2. `Actions\ManageRiskCycle::create` verifica permisos, empresa y método, crea el modelo `Models\RiskCycle`, vincula los escenarios y registra la operación en una transacción.
+3. El controlador redirige a `GET /riesgos/ciclos/{id}`. El método `show` usa `Queries\RiskCycleQuery::detail` para comprobar el acceso y devolver el estado actual o el cierre histórico.
 
 ### Flujo de referencia · Revisión de evidencia
 
@@ -86,7 +129,7 @@ Para compartir contratos con Vue se prevé generar tipos de TypeScript a partir 
 4. Después de confirmar la transacción, se despachan los avisos. Un fallo de notificación permite reintentar el envío sin repetir la aprobación.
 5. La matriz vuelve a consultar implementación y verificación por separado. El sistema conserva la evaluación de riesgo hasta que se realice una nueva.
 
-La interfaz web, los comandos y las tareas programadas reutilizan los mismos casos de uso y controles. Un futuro servidor MCP invocará esas mismas operaciones.
+La interfaz web, los comandos y las tareas programadas reutilizan los mismos casos de uso y controles. El servidor MCP reutiliza las políticas y consultas del dominio para devolver proyecciones de lectura.
 
 ## 4. Identidad y accesos
 
@@ -149,7 +192,7 @@ Las condiciones de acceso temporal se comprueban en cada operación, aunque se r
 
 ## 7. Calidad y entrega
 
-GitHub Actions coordinará las verificaciones del repositorio. La revisión de seguridad asistida por IA se ejecutará bajo demanda y se mantendrá separada de la futura integración de IA para consultar el GRC.
+GitHub Actions coordinará las verificaciones del repositorio. La revisión de seguridad asistida por IA se ejecutará bajo demanda y se mantendrá separada del conector de consultas.
 
 | Área | Herramientas acordadas | Casos representativos |
 | --- | --- | --- |
@@ -184,7 +227,7 @@ GitHub Actions coordinará las verificaciones del repositorio. La revisión de s
 | Desarrollo | Fijar versiones compatibles, plasmar las convenciones acordadas en `AGENTS.md` y configurar el pipeline. |
 | Alcance funcional | Detallar campos de la declaración de aplicabilidad y la matriz legal, separar catálogos de áreas, cargos y funciones y resolver el voto del candidato a suplente cuando se presente el caso. |
 
-**Evolución prevista.** Para la función 29 se contempla Laravel MCP. La primera modalidad propuesta es de consulta, con herramientas explícitas, autorización por usuario, registro de accesos y revisión de los datos que saldrían de la instalación. Quedan para esa etapa la selección de proveedores de IA, la incorporación de evidencias mediante MCP y las políticas de consumo. El funcionamiento ordinario de Tayka se mantiene independiente de esos servicios.
+**Función 29.** El [conector de consultas](docs/conector-mcp.md) usa Laravel MCP sobre HTTP y Laravel Passport con clientes confidenciales preinscritos, código de autorización y PKCE S256. Fortify protege la sesión de consentimiento. Cada petición de ChatGPT o Claude requiere un token Bearer y una conexión vigente para el mismo usuario, cliente y recurso. Los permisos se resuelven en las políticas del dominio. La integración viene desactivada y Tayka GRC funciona sin los asistentes. Quedan pendientes la política de tratamiento de datos por proveedor, el seguimiento de costos y la revisión previa a cualquier envío de contenido o incorporación de evidencias.
 
 ---
 

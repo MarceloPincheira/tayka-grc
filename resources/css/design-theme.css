@@ -1,0 +1,74 @@
+/* El producto y la guía independiente comparten la misma paleta. */
+html:is([data-theme="dark"], [data-design-theme="dark"]) {
+    color-scheme: dark;
+    --color-soft: #0b141e;
+    --color-white: #132430;
+    --color-ink: #e8f2f6;
+    --color-muted: #a2b8c5;
+    --color-line: #314553;
+    --color-inverse: #0a1c29;
+    --color-nav-active: #12564f;
+    --color-on-inverse: #e8f2f6;
+    --color-track: #0d1b26;
+    --color-selected: #16433f;
+
+    --color-brand: #4dd9c1;
+    --color-brand-hover: #76ead3;
+    --color-brand-active: #36bfa8;
+    --color-on-brand: #062c2b;
+    --color-mint: #72e5c7;
+    --color-sun: #ffd184;
+    --color-coral: #ff927b;
+
+    --color-success: #79e4ba;
+    --color-success-soft: #103e35;
+    --color-info: #8fc7ff;
+    --color-info-soft: #153752;
+    --color-warning: #ffd287;
+    --color-warning-soft: #4c381a;
+    --color-danger: #ff9ba9;
+    --color-danger-soft: #502534;
+
+    /* Campos, tablas y controles de los ejemplos de Tailwind y PrimeVue. */
+    --color-slate-50: #192f3e;
+    --color-slate-100: #233b4c;
+    --color-slate-200: var(--color-line);
+    --color-slate-300: #6a8799;
+    --color-slate-400: #8fa9ba;
+    --color-slate-500: var(--color-muted);
+    --color-slate-600: #b6cbd7;
+    --color-slate-700: #d2e3ed;
+    --color-teal-50: var(--color-selected);
+    --color-teal-100: #1b514c;
+    --color-teal-700: var(--color-brand);
+    --color-teal-800: var(--color-brand-hover);
+    --color-teal-900: #adf6e6;
+    --color-red-600: #ff8498;
+    --color-red-700: var(--color-danger);
+    --color-red-800: #ffb4bf;
+    --color-red-900: #f77e92;
+    --color-amber-50: var(--color-warning-soft);
+    --color-amber-950: var(--color-warning);
+    --color-emerald-50: var(--color-success-soft);
+    --color-emerald-900: var(--color-success);
+    --color-sky-50: var(--color-info-soft);
+    --color-sky-900: var(--color-info);
+    --color-rose-50: var(--color-danger-soft);
+    --color-rose-700: var(--color-danger);
+
+    /* Las bandas de riesgo conservan el orden de severidad de la matriz. */
+    --color-orange-200: #673619;
+    --color-orange-950: #ffcca4;
+    --color-rose-200: #70283e;
+    --color-rose-950: #ffc6d0;
+    --color-rose-900: #a42344;
+}
+
+html:is([data-theme="dark"], [data-design-theme="dark"]) .ds-dialog {
+    border: 1px solid var(--color-slate-300);
+    box-shadow: 0 24px 72px rgb(0 7 14 / 50%);
+}
+
+html:is([data-theme="dark"], [data-design-theme="dark"]) dialog::backdrop {
+    background-color: rgb(2 8 16 / 72%);
+}

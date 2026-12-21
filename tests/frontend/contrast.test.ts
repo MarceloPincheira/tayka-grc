@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { globSync, readFileSync } from 'node:fs'
+import { findProp, NodeTypes, parse, type TemplateChildNode } from '@vue/compiler-dom'
 import { describe, expect, it } from 'vitest'
 import { textContrast } from '../../resources/js/Design/contrast'
 
@@ -23,11 +24,18 @@ describe('Contraste de texto WCAG AA', () => {
     })
 })
 
-describe('Paleta de Tayka GRC', () => {
-    const css = readFileSync(new URL('../../resources/css/app.css', import.meta.url), 'utf8')
+function palette(css: string): Record<string, string> {
     const colors = Object.fromEntries(
         Array.from(css.matchAll(/--color-([\w-]+):\s*(#[0-9a-f]{6})\s*;/gi), ([, name, hex]) => [name, hex]),
     )
+    for (const [, name, token] of css.matchAll(/--color-([\w-]+):\s*var\(--color-([\w-]+)\)\s*;/gi)) {
+        colors[name] = colors[token]
+    }
+    return colors
+}
+
+describe('Paleta de Tayka GRC', () => {
+    const colors = palette(readFileSync(new URL('../../resources/css/app.css', import.meta.url), 'utf8'))
 
     it.each([
         ['ink', 'white'],
@@ -47,5 +55,57 @@ describe('Paleta de Tayka GRC', () => {
         ['info', 'info-soft'],
     ])('permite leer texto normal de %s sobre %s', (text, background) => {
         expect(textContrast(colors[text], colors[background]).normal).toBe(true)
+    })
+})
+
+describe('Paleta oscura de Tayka GRC', () => {
+    const colors = palette(readFileSync(new URL('../../resources/css/design-theme.css', import.meta.url), 'utf8'))
+
+    it('permite leer texto, acciones y estados sobre sus superficies', () => {
+        const pairs = [
+            ...['ink', 'muted', 'brand', 'danger', 'warning'].flatMap(fg => [[fg, 'white'], [fg, 'soft']]),
+            ...['brand', 'brand-hover', 'brand-active', 'danger'].map(bg => ['on-brand', bg]),
+            ...['success', 'warning', 'info', 'danger'].map(fg => [fg, fg + '-soft']),
+            ['ink', 'inverse'], ['on-inverse', 'inverse'], ['brand-hover', 'selected'],
+            ['orange-950', 'orange-200'], ['rose-950', 'rose-200'],
+        ]
+        for (const [fg, bg] of pairs) {
+            expect(textContrast(colors[fg], colors[bg]).ratio, fg + ' sobre ' + bg).toBeGreaterThanOrEqual(4.5)
+        }
+        expect(textContrast(colors['slate-300'], colors.white).ratio, 'borde del campo').toBeGreaterThanOrEqual(3)
+    })
+
+    it('mantiene legibles los avisos condicionales y las acciones principales de los módulos', () => {
+        // Incluye las ramas v-if que no se muestran al abrir cada pantalla en el navegador.
+        function inspect(file: string, nodes: TemplateChildNode[], notice = false, surface = 'white') {
+            for (const node of nodes) {
+                if (node.type !== NodeTypes.ELEMENT) continue
+                const role = findProp(node, 'role')
+                const message = notice || (role?.type === NodeTypes.ATTRIBUTE && ['status', 'alert'].includes(role.value?.content ?? ''))
+                const attr = findProp(node, 'class')
+                const classes = attr?.type === NodeTypes.ATTRIBUTE ? attr.value?.content.split(/\s+/) ?? [] : []
+                if (message) {
+                    for (const name of classes.filter(c => /^bg-[a-z]+-\d+$/.test(c))) {
+                        expect.soft(colors[name.slice(3)], file + ':' + node.loc.start.line + ' · ' + name).toBeDefined()
+                    }
+                }
+                const bg = classes.find(c => c.startsWith('bg-') && colors[c.slice(3)])?.slice(3) ?? surface
+                if (message || bg === 'brand') {
+                    for (const name of classes.filter(c => c.startsWith('text-'))) {
+                        const fg = name.slice(5)
+                        if (!colors[fg] && !/^[a-z]+-\d+$/.test(fg)) continue
+                        const label = file + ':' + node.loc.start.line + ' · ' + name + ' sobre ' + bg
+                        expect.soft(colors[fg], label).toBeDefined()
+                        if (colors[fg]) expect.soft(textContrast(colors[fg], colors[bg]).normal, label).toBe(true)
+                    }
+                }
+                inspect(file, node.children, message, bg)
+            }
+        }
+        const modules = globSync('resources/js/Pages/*/**/*.vue')
+        expect(modules).not.toHaveLength(0)
+        for (const file of ['resources/js/Layout.vue', ...modules]) {
+            inspect(file, parse(readFileSync(file, 'utf8'), { parseMode: 'sfc' }).children)
+        }
     })
 })

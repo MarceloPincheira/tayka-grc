@@ -2,15 +2,17 @@
 import { computed, nextTick, ref } from 'vue'
 import { Head, Link, router, usePage } from '@inertiajs/vue3'
 import { ArrowLeft, ClipboardCheck, FileQuestion, Package, Plus, Search } from 'lucide-vue-next'
+import { questionnaireStep } from '../../priorities'
 import TField from '../../Design/TField.vue'
 import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TProgress from '../../Design/TProgress.vue'
-import TaskForm from '../Risk/TaskForm.vue'
+import TaskForm from '../Risk/Actions/TaskForm.vue'
+import RenameTitle from '../Risk/Shared/RenameTitle.vue'
 import { date, normalizeSearch } from '../Risk/models'
 import { directions, type PageData } from './types'
-import ResponseEditor from './ResponseEditor.vue'
-import Packages from './Packages.vue'
+import ResponseEditor from './Components/ResponseEditor.vue'
+import Packages from './Components/Packages.vue'
 
 const props = defineProps<PageData>()
 const active = computed(() => props.records.find(row => row.id === Number(props.selected)))
@@ -42,6 +44,16 @@ const filtered = computed(() => props.records.filter(r => (!direction.value || r
     && (!progress.value || !!r.reviewed_at === (progress.value === 'revisado'))
     && normalizeSearch([r.id, r.title, r.recipient, r.company, r.scope].join(' ')).includes(normalizeSearch(search.value))))
 const answered = computed(() => props.answers?.filter(a => a.answered_at).length ?? 0)
+const step = computed(() => active.value ? questionnaireStep(!!active.value.reviewed_at, answered.value, props.answers.length) : null)
+function nextStep() {
+    if (!step.value) return
+    if (step.value.tab === 'respuestas') {
+        filter.value = 'pendiente'
+        query.value = ''
+    }
+    navigate(step.value.tab)
+    nextTick(() => document.getElementById('tareas-cuestionario')?.focus())
+}
 const canRepeat = computed(() => props.companies.some(c => c.id === active.value?.company_id))
 const query = ref('')
 const shown = computed(() => props.answers.filter(a =>
@@ -87,9 +99,14 @@ async function resetSearch() {
                 <p v-if="active" class="ds-description">{{ directions[active.direction] }} · {{ active.scope }} · {{ date(active.period_from) }} – {{ date(active.period_until) }}</p>
                 <p v-else class="ds-description">Cuestionarios recibidos, solicitudes a terceros y entregas autorizadas.</p>
             </div>
-            <TButton id="crear-cuestionario" v-if="!creating && (active ? canRepeat : companies.length)" @click="toggleForm(true)">
+            <div class="flex flex-wrap items-center gap-2">
+                <TStatus v-if="active && !creating" :tone="active.reviewed_at?'success':'info'">{{active.reviewed_at?'Revisado':'En preparación'}}</TStatus>
+                <RenameTitle v-if="active && !creating && manage && !active.reviewed_at" :key="active.id" :name="active.title" :action="'/terceros/' + active.id + '/titulo'" />
+                <TButton v-if="!creating && step && (tab!==step.tab || (tab==='respuestas' && filter!=='pendiente'))" @click="nextStep">{{ step.label }}</TButton>
+                <TButton id="crear-cuestionario" :variant="active?'secondary':'primary'" v-if="!creating && (active ? canRepeat : companies.length)" @click="toggleForm(true)">
                 <template #icon><Plus /></template>{{ active ? 'Preparar nueva versión' : 'Crear cuestionario' }}
-            </TButton>
+                </TButton>
+            </div>
         </header>
         <section v-if="creating" class="ds-panel grid grid-cols-1 gap-4" @keydown.esc="toggleForm(false)">
             <div class="flex flex-wrap items-center justify-between gap-3">
@@ -175,7 +192,7 @@ async function resetSearch() {
             </div>
         </section>
         <div v-else v-show="!creating" class="grid min-w-0 grid-cols-1 gap-4">
-            <nav class="flex flex-wrap gap-x-4 border-b border-line" aria-label="Cuestionario">
+            <nav id="tareas-cuestionario" tabindex="-1" class="flex flex-wrap gap-x-4 border-b border-line" aria-label="Cuestionario">
                 <button v-for="item in tabs" :key="item.key" :aria-current="tab === item.key ? 'page' : undefined"
                     class="flex items-center gap-1.5 border-b-2 py-3 font-semibold"
                     :class="tab === item.key ? 'border-brand text-brand' : 'border-transparent text-muted hover:text-ink'"

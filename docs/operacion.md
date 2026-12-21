@@ -22,12 +22,12 @@ El despliegue de producción debe entregar HTTPS al servidor de la aplicación o
 Antes de actualizar una instalación con datos, respaldar PostgreSQL, los objetos y la configuración de la revisión actual. Registrar la revisión de Git y los identificadores de imagen. Al pasar de la versión de desarrollo inicial a esta revisión, construir también las imágenes de PostgreSQL y Redis. No eliminar sus volúmenes.
 
 ```sh
-docker compose build --pull web postgres queue
+docker compose --profile tools build --pull web postgres queue node browser
 docker compose stop scheduler horizon
 docker compose up -d --wait postgres cache queue
 docker compose run --rm --no-deps web composer install
-docker compose run --rm node npm ci
-docker compose run --rm node npm run build
+docker compose run --rm -T node sh bin/install-frontend
+docker compose run --rm -T node node --run build
 docker compose run --rm --no-deps web php artisan migrate
 docker compose up -d --wait web horizon scheduler
 docker compose exec web php artisan migrate:status
@@ -42,14 +42,18 @@ Para verificar, abrir [el acceso local](http://localhost:8080/login), probar el 
 
 Pulsa tu nombre al pie del menú para abrir [Mi perfil](http://localhost:8080/perfil). En móvil, abre primero el menú. El nombre visible pertenece a la cuenta. El correo de inicio de sesión es de solo lectura y la ficha de Organización se administra por separado.
 
+En **Apariencia**, elige **Claro**, **Oscuro** o **Sistema**. También puedes hacerlo desde el botón junto a la campana en cualquier módulo. La opción se guarda en tu cuenta sin necesidad de pulsar Guardar. **Sistema** es la opción inicial y sigue los cambios de cada dispositivo. Si cambiaste de cuenta en otra pestaña, recarga la anterior antes de elegir un tema.
+
 - **Foto de perfil.** Elige una imagen JPEG o PNG de hasta 2 MB y 4096 píxeles por lado. Comprueba el recorte central y pulsa **Guardar foto**. Al eliminarla vuelves a ver tus iniciales. Solo el titular puede consultar la imagen. La aplicación conserva una miniatura JPEG de hasta 320 × 320 en la base de datos. La tabla se crea con las migraciones habituales.
 - **Contraseña.** Indica la actual y confirma una nueva. Al guardar se renueva tu sesión y se cierran las demás. Conservas el segundo factor y los códigos de recuperación sin usar.
 - **Cambiar autenticador.** En **Seguridad**, pulsa **Cambiar autenticador** y confirma tu contraseña con el código de la aplicación actual. Si perdiste el dispositivo, elige **Usar un código de recuperación**. Ese código se consume al mostrar el QR, incluso si cancelas después.
 - Escanea el QR con la nueva aplicación o introduce la clave manualmente. Confirma con los seis dígitos de esa aplicación antes de diez minutos. Hasta entonces el autenticador anterior sigue funcionando. Si caduca la solicitud, inicia otra.
-- Al confirmar, Tayka cierra las demás sesiones e invalida el autenticador y los códigos antiguos. Guarda los ocho códigos nuevos antes de pulsar **Ya guardé los códigos**. Solo se muestran una vez. Si también perdiste los códigos y no tienes acceso al autenticador, solicita el restablecimiento de la cuenta al responsable de accesos.
+- Al confirmar, Tayka GRC cierra las demás sesiones e invalida el autenticador y los códigos antiguos. Guarda los ocho códigos nuevos antes de pulsar **Ya guardé los códigos**. Solo se muestran una vez. Si también perdiste los códigos y no tienes acceso al autenticador, solicita el restablecimiento de la cuenta al responsable de accesos.
 - **Campana.** Muestra los tres avisos visibles más recientes. La cifra cuenta todos los pendientes. Pulsa un aviso para marcarlo leído y abrir su destino. **Ver más** lleva a la [bandeja](http://localhost:8080/bandeja). También puedes marcar un aviso como leído desde ahí sin abrir su destino.
 
 ## Trabajos, alertas y acceso
+
+Las consultas en línea y las descargas denegadas por permisos cuentan para el mismo umbral. En la bitácora se distinguen por los eventos `version.preview.denied` y `version.download.denied`. Las consultas autorizadas generan `version.preview`. La confirmación de lectura genera `document.read`.
 
 - Horizon procesa las colas. Solo un técnico activo con autenticación multifactor y sesión vigente puede abrir su panel. Revisar trabajos fallidos, espera de la cola, memoria, reinicios y antigüedad de la salida pendiente. Consultar `docker compose logs --since 15m horizon scheduler` desde una terminal autorizada. Mantener el contenido de los registros fuera de los informes compartidos.
 - Redis de colas usa AOF, almacenamiento persistente y `noeviction`. Redis de caché es independiente y permite expulsión. Verificar tanto el espacio para AOF como el consumo de memoria. Un Redis sin capacidad puede rechazar escrituras.
@@ -76,7 +80,7 @@ Ejecutar `sh bin/verify-recovery` después de construir las tres imágenes. El [
 3. Restaura con `pg_restore --exit-on-error` en otra base y extrae los objetos en otro directorio. Simula que se perdió el trabajo de Redis. Recupera el aviso desde la salida transaccional, comprueba el destinatario y verifica que se registra una sola entrega.
 4. Comprueba el descifrado, la huella y el contenido de cada versión, la relación con el documento, las autorizaciones y la bitácora. Al salir elimina únicamente el proyecto y los archivos temporales del ensayo.
 
-**Resultado local**. Se restauraron ambas versiones, con conciliación sin incidencias y una sola entrega. También pasó la prueba de fallo de escritura del aviso seguida de reintento en [OperationsTest](../tests/Feature/OperationsTest.php). En la nube será necesario coordinar una instantánea consistente con las versiones de objetos, custodiar copias cifradas y medir pérdida y duración de recuperación frente a los objetivos aprobados.
+**Resultado local**. Se restauraron ambas versiones, con conciliación sin incidencias y una sola entrega. También pasó la prueba de fallo de escritura del aviso seguida de reintento en [OperationsTest](../tests/Feature/Support/OperationsTest.php). En la nube será necesario coordinar una instantánea consistente con las versiones de objetos, custodiar copias cifradas y medir pérdida y duración de recuperación frente a los objetivos aprobados.
 
 ## Procedencia de la entrega
 
@@ -84,9 +88,11 @@ Ejecutar `sh bin/verify-recovery` después de construir las tres imágenes. El [
 
 ## Imágenes
 
-La [segunda revisión de seguridad](auditoria/seguridad.md) contiene las imágenes actualizadas y su [inventario de hallazgos](auditoria/imagenes.csv). La tabla histórica de abajo describe la primera revisión.
+La [revisión de seguridad](auditoria/seguridad.md#actualización-del-21-de-diciembre-de-2026) contiene las imágenes verificadas. El [inventario de hallazgos](auditoria/imagenes.csv) y la tabla de abajo son históricos.
 
-Ejecutar `sh bin/scan-images` tras construir web, postgres, queue y node y descargar Playwright. El escáner obtiene su base de vulnerabilidades, guarda cada imagen por separado y analiza los archivos sin red ni acceso al socket de Docker. Los informes en `.codex/trivy/scan.*` no se versionan. Revisar cada hallazgo antes de promover una versión. Ver la [matriz de seguridad](../openspec/changes/desarrollo-completo-tayka-grc/seguridad-validacion.md).
+Para actualizar solo las herramientas, ejecutar `just tools`. El [instalador](../bin/install-frontend) utiliza [Bun con el bloqueo congelado](https://bun.com/docs/pm/cli/install) y omite los scripts de instalación de terceros. Conservar `package-lock.json` como único bloqueo de JavaScript y actualizarlo junto con `package.json` al cambiar dependencias. Node ejecuta los comandos del proyecto mediante `node --run`. Al actualizar Playwright, mantener la misma versión en [la imagen de navegador](../docker/browser.Dockerfile) y en el bloqueo.
+
+Ejecutar `just scan-images` tras construir web, postgres, queue, node y browser. El escáner actualiza su catálogo y comprueba cada imagen sin red ni acceso al socket de Docker. En `.codex/trivy/scan.*` se conservan la identidad, la plataforma y el informe JSON por servicio. Los resultados son locales. Un error operativo, una evidencia ausente o un aviso alto o crítico interrumpen la entrega. Repetir el análisis en la arquitectura del despliegue y revisar la [matriz de seguridad](../openspec/changes/desarrollo-completo-tayka-grc/seguridad-validacion.md).
 
 ### Primer registro del 20 de diciembre de 2026
 

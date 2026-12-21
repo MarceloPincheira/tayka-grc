@@ -1,3 +1,4 @@
+import { openDestination } from './navigation'
 import { expect, test, type Locator } from '@playwright/test'
 import { reviewPage } from './reviewPage'
 import { randomUUID } from 'node:crypto'
@@ -21,8 +22,7 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
     const errors: string[] = []
     page.on('pageerror', error => errors.push(page.url() + ' ' + error.message + ' ' + error.stack?.slice(0, 180)))
     await loginOfficer(page)
-    await page.goto('/organizacion')
-    await page.getByRole('button', { name: 'Empresas', exact: true }).click()
+    await page.goto('/organizacion?tab=empresas')
     await page.getByRole('button', { name: 'Registrar empresa', exact: true }).click()
     await page.getByLabel('Razón social').fill(company)
     await page.getByLabel('País').fill('CL')
@@ -31,7 +31,7 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
 
     await page.goto('/inventario')
     await page.getByRole('button', { name: 'Nuevo registro' }).click()
-    const form = page.locator('main form')
+    const form = page.getByRole('dialog')
     await form.getByLabel('Empresa').selectOption({ label: company })
     await form.getByLabel('Nombre').fill(asset)
     const owner = form.getByLabel('Propietario (cargo)')
@@ -56,12 +56,12 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
     await expect(ownerDetail).toContainText('OSI')
     await expect(record.locator('dl > div').filter({ hasText: 'Custodio (cargo)' })).toContainText('CTO')
     await record.getByRole('button', { name: /Cambiar propietario/ }).click()
-    const replacement = record.getByLabel('Nuevo cargo')
+    const replacement = page.getByRole('dialog').getByLabel('Nuevo cargo')
     await expect(replacement).not.toContainText('OSI')
     await replacement.selectOption({ label: 'CFO' })
-    await record.getByRole('button', { name: 'Confirmar reasignación' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Confirmar reasignación' }).click()
     await expect(ownerDetail).toContainText('CFO')
-    const search = page.getByRole('searchbox', { name: 'Buscar en Tayka' })
+    const search = page.getByRole('searchbox', { name: 'Buscar en Tayka GRC', exact: true })
     await search.fill(code)
     await search.press('Enter')
     const result = page.getByRole('link', { name: new RegExp(asset) })
@@ -70,8 +70,7 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
     await expect(page.getByRole('heading', { name: /Impacto y relaciones/ })).toContainText(asset)
     await expect(page.getByText('Propietario · CFO · Custodio · CTO', { exact: true })).toBeVisible()
 
-    await page.goto('/organizacion')
-    await page.getByRole('button', { name: 'Matriz RACI' }).click()
+    await page.goto('/organizacion?tab=raci')
     const matrix = page.getByRole('table', { name: 'Matriz RACI' })
     const activity = 'Revisión ' + code
     const rows = matrix.getByRole('row').filter({ hasText: activity })
@@ -133,11 +132,32 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
     await history.uncheck()
     await expect(rows).toHaveCount(1)
 
-    await page.getByRole('button', { name: /Reasignación/ }).click()
+    await page.getByRole('button', { name: /Reasignar responsabilidades/ }).click()
     await expect(page.getByRole('heading', { name: 'Cargos sin titular' })).toBeVisible()
-    await expect(page.locator('main li').filter({ hasText: company }).filter({ hasText: 'OSI' })).toHaveCount(1)
-    await page.getByRole('button', { name: 'Gestionar asignaciones' }).click()
-    await expect(page.getByRole('button', { name: 'Asignar titular', exact: true })).toBeVisible()
+    const pending = page.getByRole('searchbox', { name: 'Buscar pendientes' })
+    await pending.fill(company)
+    const vacancy = page.locator('main li').filter({ hasText: company }).filter({ hasText: 'OSI' })
+    const assign = vacancy.getByRole('button', { name: /Asignar titular/ })
+    await assign.press('Enter')
+    const assignment = page.getByRole('dialog', { name: 'Asignar titular', exact: true })
+    const selection = (name: string) => assignment.getByRole('combobox', { name, exact: true })
+    await expect(selection('Empresa').locator('option:checked')).toHaveText(company)
+    await expect(selection('Cargo').locator('option:checked')).toHaveText('OSI')
+    await expect(selection('Área')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(assign).toBeFocused()
+    await expect(pending).toHaveValue(company)
+    await assign.click()
+    for (const [name, label] of Object.entries({ Área: 'Área de pruebas', Función: 'Función de pruebas', Persona: 'Titular de pruebas' })) {
+        await selection(name).selectOption({ label })
+    }
+    await assignment.getByRole('button', { name: 'Guardar asignación' }).click()
+    await expect(assignment).toHaveCount(0)
+    await expect(vacancy).toHaveCount(0)
+    await expect(pending).toHaveValue(company)
+    await page.getByRole('button', { name: 'Matriz RACI', exact: true }).click()
+    await expect(filter).toHaveValue(activity)
+    await expect(rows).toHaveCount(1)
 
     await page.goto('/')
     await expect(page.getByRole('button', { name: /Riesgos/ })).toBeInViewport()
@@ -151,7 +171,7 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
     await expect(page.getByRole('button', { name: /Filtros del panel/ })).toContainText(company)
     await expect(page.getByRole('heading', { name: 'Panel ejecutivo' })).toBeVisible()
     const paths = await page.locator('aside nav a').evaluateAll(links => links.map(link => link.getAttribute('href')!))
-    expect(paths).toHaveLength(17)
+    expect(paths).toHaveLength(26)
     expect(new Set(paths).size).toBe(paths.length)
     expect(paths).toEqual(expect.arrayContaining(['/evidencias', '/evidencias?view=lecturas']))
     for (const path of paths) {
@@ -180,9 +200,9 @@ test('si el catálogo de cargos está vacío, el oficial puede abrir Organizaci�
     }, { times: 1 })
     const menu = page.getByRole('button', { name: 'Abrir menú' })
     if (await menu.isVisible()) await menu.click()
-    await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Inventario' }).click()
+    await openDestination(page, 'Activos y riesgos', 'Inventario')
     await page.getByRole('button', { name: 'Nuevo registro' }).click()
-    const form = page.locator('main form')
+    const form = page.getByRole('dialog')
     await expect(form.getByText('El catálogo de cargos está vacío.')).toBeVisible()
     await expect(form.getByLabel(/Propietario|Custodio/)).toHaveCount(0)
     await expect(form.getByRole('button', { name: 'Guardar registro' })).toBeDisabled()

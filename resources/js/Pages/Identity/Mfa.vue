@@ -5,7 +5,7 @@ import { QrCode, ShieldCheck } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
 import TStatus from '../../Design/TStatus.vue'
-import SessionShell from './SessionShell.vue'
+import SessionShell from './Shared/SessionShell.vue'
 
 const props = defineProps<{ changePassword: boolean }>()
 const code = ref('')
@@ -13,6 +13,7 @@ const password = ref('')
 const confirmation = ref('')
 const enrollment = ref<{ key: string, qr: string }>()
 const codes = ref<string[]>([])
+const nextPage = ref('/')
 const busy = ref(false)
 const error = ref('')
 const confirmed = computed(() => codes.value.length > 0)
@@ -49,7 +50,9 @@ async function register() {
         } else if (action === 'activar') {
             enrollment.value = await response.json()
         } else {
-            codes.value = (await response.json()).codes
+            const result = await response.json()
+            codes.value = result.codes
+            nextPage.value = result.next ?? '/'
             enrollment.value = undefined
         }
     } catch {
@@ -73,7 +76,7 @@ async function register() {
             <ul class="grid gap-3 rounded-xl border border-line bg-soft p-4 text-center font-mono text-sm sm:grid-cols-2">
                 <li v-for="item in codes" :key="item">{{ item }}</li>
             </ul>
-            <TButton size="lg" @click="router.visit('/', { replace: true })">
+            <TButton size="lg" @click="router.visit(nextPage, { replace: true })">
                 <template #icon><ShieldCheck /></template>Ya los guardé. Continuar
             </TButton>
         </div>
@@ -86,7 +89,7 @@ async function register() {
                     <TField v-model="confirmation" label="Repetir contraseña" type="password" required autocomplete="new-password" minlength="14" maxlength="72" />
                 </template>
                 <p>Escanea el código QR y escribe los seis dígitos que muestra la aplicación.</p>
-                <img :src="'data:image/svg+xml;base64,' + enrollment.qr" alt="Código QR para vincular tu cuenta" width="192" height="192" class="mx-auto">
+                <img :src="'data:image/svg+xml;base64,' + enrollment.qr" alt="Código QR para vincular tu cuenta" width="192" height="192" class="mx-auto rounded-lg bg-[#fff] p-2">
                 <details>
                     <summary class="font-medium text-brand">Introducir la clave manualmente</summary>
                     <code class="mt-3 block break-all rounded-lg bg-soft p-3">{{ enrollment.key }}</code>

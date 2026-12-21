@@ -1,9 +1,10 @@
 <?php
 
-use App\Compliance\ProcessEvidence;
-use App\Diligence\Backing;
-use App\Diligence\Questionnaire;
+use App\Compliance\Actions\ProcessEvidence;
+use App\Diligence\Models\Questionnaire;
+use App\Diligence\Services\Backing;
 use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\ReviewSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +14,42 @@ use Inertia\Testing\AssertableInertia as Page;
 beforeEach(function () {
     Storage::fake('private');
     $this->officer = User::factory()->create()->assignRole('oficial');
+});
+
+it('mantiene los ejemplos fuera de la carga predeterminada y permite cargarlos explícitamente', function () {
+    $this->artisan('db:seed', ['--no-interaction' => true])->assertSuccessful();
+    $this->assertDatabaseCount('companies', 0);
+    $this->assertDatabaseCount('control_decisions', 0);
+    $this->assertDatabaseMissing('audit_events', ['event' => 'review.seeded']);
+
+    $this->artisan('db:seed', ['--class' => ReviewSeeder::class, '--no-interaction' => true])->assertSuccessful();
+    $this->assertDatabaseCount('companies', 2);
+    $this->assertDatabaseCount('control_decisions', 10);
+    $this->assertDatabaseHas('audit_events', ['event' => 'review.seeded']);
+    expect($this->officer->fresh()->hasRole('oficial'))->toBeTrue();
+});
+
+it('restaura roles base de manera idempotente y rechaza una fuente ISO configurada ausente', function () {
+    DB::table('roles')->where('name', 'comite')->delete();
+    $this->artisan('db:seed', ['--no-interaction' => true])->assertSuccessful();
+    $this->artisan('db:seed', ['--no-interaction' => true])->assertSuccessful();
+    expect(DB::table('roles')->where('name', 'comite')->where('guard_name', 'web')->count())->toBe(1);
+    config(['tayka.iso_seed_path' => '/ruta-inexistente/catalogo.json']);
+    expect(fn () => $this->seed(DatabaseSeeder::class))->toThrow(RuntimeException::class);
+});
+
+it('revierte los roles base cuando la fuente ISO configurada es inválida', function () {
+    $path = tempnam(sys_get_temp_dir(), 'tayka-iso-');
+    file_put_contents($path, '{}');
+    try {
+        DB::table('roles')->where('name', 'comite')->delete();
+        config(['tayka.iso_seed_path' => $path]);
+        expect(fn () => $this->seed(DatabaseSeeder::class))->toThrow(DomainException::class);
+        $this->assertDatabaseMissing('roles', ['name' => 'comite', 'guard_name' => 'web']);
+        $this->assertDatabaseMissing('audit_events', ['event' => 'review.seeded']);
+    } finally {
+        unlink($path);
+    }
 });
 
 it('carga escenarios relacionados y permite al oficial recorrer los módulos', function () {

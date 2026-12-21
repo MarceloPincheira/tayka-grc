@@ -1,12 +1,14 @@
 <?php
 
-use App\Compliance\IsoCatalog;
+use App\Compliance\Services\IsoCatalog;
+use App\Mcp\Services\Connector;
 use App\Models\User;
 use Database\Seeders\ReviewSeeder;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use Laravel\Passport\ClientRepository;
 use Tests\Support\IsoExamples;
 
 if (PHP_SAPI !== 'cli' || getenv('APP_ENV') !== 'testing' || getenv('DB_DATABASE') !== 'tayka_test_browser' || getenv('DB_HOST') !== 'test-postgres') {
@@ -21,11 +23,21 @@ if (! $app->environment('testing') || DB::connection()->getConfig('host') !== 't
     throw new RuntimeException('La base para las pruebas de navegador no está aislada.');
 }
 
+// Una ejecución interrumpida puede dejar el logo de prueba activo para toda la biblioteca.
+DB::table('group_logos')->whereNotNull('image')->update([
+    'image' => null, 'pixel_width' => null, 'pixel_height' => null,
+    'width' => 160, 'alignment' => 'left', 'revision' => 0,
+]);
+
 umask(0077);
 $directory = storage_path('framework/testing/browser-identities');
 File::ensureDirectoryExists($directory, 0700);
 File::cleanDirectory($directory);
-foreach (range(0, 15) as $slot) {
+$slots = range(0, 23);
+// El revisor independiente (14) y el titular (15) no participan en los accesos generales.
+$officers = array_values(array_diff($slots, [14, 15]));
+File::put("$directory/officers.json", json_encode($officers, JSON_THROW_ON_ERROR));
+foreach ($slots as $slot) {
     $email = "oficial-$slot@tayka.invalid";
     $password = Str::random(32);
     $account = User::factory()->make(['name' => "Oficial de pruebas $slot", 'email' => $email, 'password' => $password]);
@@ -41,8 +53,27 @@ foreach (range(0, 15) as $slot) {
     }
 }
 
-// Cuentas exclusivas para cambiar la contraseña sin invalidar las sesiones de otras pruebas.
+$client = app(ClientRepository::class)->createAuthorizationCodeGrantClient('ChatGPT', ['https://chatgpt.com/connector/oauth/example']);
+File::put("$directory/mcp.json", json_encode([
+    'client_id' => $client->id, 'client_secret' => $client->plainSecret,
+    'redirect_uri' => $client->redirect_uris[0], 'resource' => Connector::resource(),
+], JSON_THROW_ON_ERROR));
+
+// Cuentas exclusivas para cambiar credenciales sin invalidar las sesiones de otras pruebas.
 foreach (['desktop', 'mobile'] as $device) {
+    $email = 'mcp-'.$device.'-'.Str::lower(Str::random(8)).'@tayka.invalid';
+    $password = Str::random(32);
+    $account = User::factory()->create(['name' => 'Consultas de prueba', 'email' => $email, 'password' => $password]);
+    $secret = decrypt($account->two_factor_secret);
+    File::put("$directory/mcp-$device.json", json_encode(compact('email', 'password', 'secret'), JSON_THROW_ON_ERROR));
+
+    // Una cuenta nueva por dispositivo para probar la preferencia inicial y los accesos posteriores.
+    $email = 'apariencia-'.$device.'-'.Str::lower(Str::random(8)).'@tayka.invalid';
+    $password = Str::random(32);
+    $account = User::factory()->create(['name' => 'Apariencia de prueba', 'email' => $email, 'password' => $password]);
+    $recovery = $account->recoveryCodes();
+    File::put("$directory/appearance-$device.json", json_encode(compact('email', 'password', 'recovery'), JSON_THROW_ON_ERROR));
+
     $email = "perfil-$device@tayka.invalid";
     $password = Str::random(32);
     $account = User::factory()->make(['name' => 'Cuenta personal', 'email' => $email, 'password' => $password]);
@@ -75,7 +106,7 @@ File::put("$directory/authenticator.json", json_encode(compact('email', 'passwor
 // El perfil de consulta usa una segunda reserva de códigos y nunca recibe el rol de oficial.
 $email = 'lectura@tayka.invalid';
 $password = Str::random(32);
-$account = User::factory()->make(['name' => 'Revisión por activo', 'email' => $email, 'password' => $password]);
+$account = User::factory()->make(['name' => 'Revisión por activo', 'email' => $email, 'password' => $password, 'theme' => 'system']);
 $reader = User::where('email', $email)->first() ?? new User;
 $reader->forceFill($account->getAttributes())->save();
 $reader->syncRoles([]);

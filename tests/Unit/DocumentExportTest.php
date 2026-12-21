@@ -1,6 +1,6 @@
 <?php
 
-use App\Compliance\DocumentExport;
+use App\Compliance\Services\DocumentExport;
 use PHPUnit\Framework\Assert;
 
 function exportExample(): object
@@ -12,6 +12,7 @@ function exportExample(): object
     ];
 }
 
+/** @return array<string, string> */
 function exportedWordParts(string $markdown): array
 {
     $file = tempnam(sys_get_temp_dir(), 'prueba-');

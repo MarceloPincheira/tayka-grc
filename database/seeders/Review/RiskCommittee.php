@@ -2,8 +2,8 @@
 
 namespace Database\Seeders\Review;
 
-use App\Risk\RiskQuery;
-use App\Risk\Topic;
+use App\Risk\Models\Topic;
+use App\Risk\Queries\RiskQuery;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -43,6 +43,11 @@ final class RiskCommittee
         return $topic;
     }
 
+    /**
+     * @param  list<int>  $voters
+     * @param  array{origin_type:string, origin_id:int, title:string, details:string, status:string, urgent?:bool, snapshot?:string}  $topic
+     * @param  list<'si'|'no'|'abstencion'>  $votes
+     */
     private function vote(int $meeting, array $voters, CarbonImmutable $start, array $topic, array $votes): int
     {
         $id = DB::table('committee_topics')->insertGetId($topic + [
@@ -60,6 +65,7 @@ final class RiskCommittee
         return $id;
     }
 
+    /** @param list<int> $voters */
     private function minutes(ReviewContext $c, int $meeting, array $voters, CarbonImmutable $start): void
     {
         $agreements = Topic::where('meeting_id', $meeting)->orderBy('id')->get()->each(function (Topic $topic) {

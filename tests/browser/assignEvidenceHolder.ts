@@ -3,7 +3,7 @@ import { expect, type Page } from '@playwright/test'
 export async function assignEvidenceHolder(page: Page, company: string) {
     await page.goto('/organizacion?tab=asignaciones')
     await page.getByRole('button', { name: 'Asignar titular', exact: true }).click()
-    const form = page.locator('form').filter({ hasText: 'Asignar titular' })
+    const form = page.getByRole('dialog', { name: 'Asignar titular', exact: true })
     for (const [name, label] of Object.entries({
         Empresa: company, Área: 'Área de pruebas', Cargo: 'OSI',
         Función: 'Función de pruebas', Persona: 'Titular de pruebas',

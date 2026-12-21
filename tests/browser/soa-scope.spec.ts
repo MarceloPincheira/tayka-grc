@@ -1,3 +1,4 @@
+import { openDestination } from './navigation'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { loginOfficer } from './auth'
@@ -13,8 +14,7 @@ async function openControls(page: Page, empty: ('scopes' | 'matrix' | 'companies
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     const menu = page.getByRole('button', { name: 'Abrir menú' })
     if (await menu.isVisible()) await menu.click()
-    const nav = page.getByRole('navigation', { name: 'Secciones' })
-    await nav.getByRole('link', { name: 'Controles', exact: true }).click()
+    await openDestination(page, 'Cumplimiento', 'Controles')
     await expect(page).toHaveURL('/controles')
 }
 
@@ -83,9 +83,13 @@ test('crea el primer alcance desde Aplicabilidad y lo selecciona antes de confir
     await expect(decision).toBeHidden()
     expect(posts).toEqual(['/controles/alcances', '/controles/decisiones'])
     await button('Aplicabilidad').click()
-    const row = page.getByRole('row').filter({ hasText: service })
-    await expect(row).toContainText('A.5.1 · Política de prueba')
-    await expect(row).toContainText('Proteger las solicitudes del portal')
+    const row = page.getByRole('row').filter({ hasText: 'A.5.1' })
+    await row.getByRole('button', { name: /Ver detalle de A.5.1/ }).click()
+    const overview = page.getByRole('dialog')
+    await overview.getByText('Detalle por empresa y servicio').click()
+    await overview.getByRole('button', { name: new RegExp(service) }).click()
+    await page.getByRole('dialog').getByRole('tab', { name: 'Vínculos' }).click()
+    await expect(page.getByRole('dialog')).toContainText('Proteger las solicitudes del portal')
 })
 
 test('crea el primer cargo desde Aplicabilidad y espera la confirmación para guardar la decisión', async ({ page }) => {
@@ -116,7 +120,11 @@ test('crea el primer cargo desde Aplicabilidad y espera la confirmación para gu
     await decision.getByRole('button', { name: 'Guardar decisión' }).click()
     await expect(decision).toBeHidden()
     expect(posts).toEqual(['/organizacion/catalogos', '/controles/decisiones'])
-    await expect(page.getByRole('row').filter({ hasText: service })).toContainText(position)
+    await page.getByRole('row').filter({ hasText: 'A.5.1' }).getByRole('button', { name: /Ver detalle de A.5.1/ }).click()
+    const overview = page.getByRole('dialog')
+    await overview.getByText('Detalle por empresa y servicio').click()
+    await overview.getByRole('button', { name: new RegExp(service) }).click()
+    await expect(page.getByRole('dialog')).toContainText(position)
 })
 
 test('sin empresas, Crear alcance ofrece ir al registro de empresas', async ({ page }) => {

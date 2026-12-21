@@ -76,7 +76,7 @@ function clearSearch() {
             <fieldset class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
                 <legend class="sr-only">Tamaño del icono en píxeles</legend>
                 <span class="ds-label" aria-hidden="true">Tamaño en px</span>
-                <div class="flex grow rounded-lg bg-[#f0f4f6] p-1">
+                <div class="flex grow rounded-lg bg-track p-1">
                     <label v-for="value in tokens.icons.size" :key="value" class="grow cursor-pointer">
                         <input v-model="size" type="radio" name="icon-size" :value="value" :aria-label="value + ' px'" class="peer sr-only" />
                         <span class="block min-w-10 rounded-md py-2 text-center text-[13px] font-medium text-muted tabular-nums peer-checked:bg-white peer-checked:text-brand peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-brand">
