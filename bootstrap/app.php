@@ -14,10 +14,14 @@ return Application::configure(basePath: dirname(__DIR__))
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        then: function () {
+            require base_path('routes/oauth.php');
+            require base_path('routes/mcp.php');
+        },
     )
     ->withCommands([IsoImportCommand::class])
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->trimStrings(except: ['markdown']);
+        $middleware->trimStrings(except: ['markdown', fn (Request $request) => $request->is('oauth/*')]);
         $middleware->append(ProtectTransport::class);
         $middleware->web(append: [HandleInertiaRequests::class]);
     })
@@ -29,6 +33,6 @@ return Application::configure(basePath: dirname(__DIR__))
             }
         });
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
+            fn (Request $request) => $request->is('api/*', 'mcp', 'oauth/token') || $request->expectsJson(),
         );
     })->create();

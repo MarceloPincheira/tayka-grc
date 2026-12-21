@@ -94,6 +94,31 @@ final class Coverage
         return $user->allows('view', 'control', $control, $company) || $user->allows('update', 'control', $control, $company);
     }
 
+    private static function support(Collection $ids, string $date): Builder
+    {
+        return self::valid($date)->join('control_support as cs', 'cs.version_id', 'v.id')
+            ->whereIn('cs.decision_id', $ids)->whereDate('cs.created_at', '<=', $date);
+    }
+
+    /** Calcula el estado de las decisiones seleccionadas sin cargar historiales ni referencias a archivos. */
+    public static function states(Builder $decisions, string $date): Collection
+    {
+        $latest = DB::table('control_assessments')->whereColumn('decision_id', 'd.id')
+            ->whereDate('created_at', '<=', $date)->orderByDesc('id')->limit(1)
+            ->select('implemented', 'current_level', 'projected_level', 'target_level');
+        $cells = $decisions->leftJoinLateral($latest, 'a')
+            ->select('d.id', 's.company_id', 'd.control_id', 'd.scope_id', 'k.code', 'k.name', 'e.framework', 'e.edition',
+                's.period_from', 's.period_until', 'd.applicable', 'a.implemented', 'a.current_level', 'a.projected_level', 'a.target_level')
+            ->get();
+        $support = self::support($cells->where('implemented', true)->pluck('id'), $date)
+            ->get(['cs.decision_id', 'r.period_from', 'r.period_until'])->groupBy('decision_id');
+
+        return $cells->each(function ($cell) use ($support, $date) {
+            $cell->implemented ??= false;
+            $cell->verified = $cell->implemented && self::supports($cell, $support->get($cell->id, collect()), $date);
+        });
+    }
+
     private static function cells(string $date, ?int $controlId = null, ?int $companyId = null): Collection
     {
         $decisions = self::onDate($date)
@@ -102,8 +127,7 @@ final class Coverage
             ->when($controlId, fn ($q) => $q->where('d.control_id', $controlId))
             ->when($companyId, fn ($q) => $q->where('s.company_id', $companyId))->get();
         $ids = $decisions->pluck('id');
-        $support = self::valid($date)->join('control_support as cs', 'cs.version_id', 'v.id')
-            ->whereIn('cs.decision_id', $ids)->whereDate('cs.created_at', '<=', $date)
+        $support = self::support($ids, $date)
             ->get(['cs.decision_id', 'v.id', 'v.title', 'v.number', 'r.period_from', 'r.period_until', 'r.id as request_id',
                 'r.company_id', 'r.owner_position_id', 'r.owner_id'])->groupBy('decision_id');
         $assessments = DB::table('control_assessments as a')->leftJoin('positions as p', 'p.id', 'a.owner_position_id')
@@ -146,6 +170,13 @@ final class Coverage
     public static function dashboard(User $user, string $date): array
     {
         $groups = self::cells($date)->groupBy('control_id');
+
+        return [self::project($user, $groups, null, [], $date), self::verificationByCompany($groups)];
+    }
+
+    /** Para uso interno de la evaluación del riesgo, sin publicar los controles vinculados. */
+    public static function verificationByCompany(Collection $groups): array
+    {
         $verified = [];
         foreach ($groups as $control => $cells) {
             foreach ($cells->where('applicable', true)->groupBy('company_id') as $company => $applicable) {
@@ -153,7 +184,7 @@ final class Coverage
             }
         }
 
-        return [self::project($user, $groups, null, [], $date), $verified];
+        return $verified;
     }
 
     private static function project(User $user, Collection $groups, ?int $companyId, array $filters, string $date): array

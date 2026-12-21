@@ -4,7 +4,7 @@
 
 Tayka GRC se construirá como un **monolito modular en Laravel y PHP**. Cada instalación atenderá a una organización con una o varias empresas y un solo sistema de gestión de seguridad de la información (SGSI). La organización que despliegue el código operará su propia instalación.
 
-Este diseño cubre las **28 funciones** del [alcance funcional](./GRC-alcance-funcional.md) y sus procesos transversales. La integración con inteligencia artificial, identificada como función 29, es una evolución prevista. El orden de construcción responde a dependencias técnicas y conserva el alcance completo.
+Este diseño cubre las **28 funciones** del [alcance funcional](./GRC-alcance-funcional.md), sus procesos transversales y las consultas delegadas de la función 29. El orden de construcción responde a dependencias técnicas y conserva el alcance completo.
 
 > **Criterio central.** Los roles se asignan para toda la organización. La empresa que contrata a una persona y la filial que aporta una evidencia son datos del negocio. Ninguno de esos vínculos cambia por sí solo el rol del usuario.
 
@@ -88,7 +88,7 @@ Para compartir contratos con Vue se prevé generar tipos de TypeScript a partir 
 4. Después de confirmar la transacción, se despachan los avisos. Un fallo de notificación permite reintentar el envío sin repetir la aprobación.
 5. La matriz vuelve a consultar implementación y verificación por separado. El sistema conserva la evaluación de riesgo hasta que se realice una nueva.
 
-La interfaz web, los comandos y las tareas programadas reutilizan los mismos casos de uso y controles. Un futuro servidor MCP invocará esas mismas operaciones.
+La interfaz web, los comandos y las tareas programadas reutilizan los mismos casos de uso y controles. El servidor MCP reutiliza las políticas y consultas del dominio para devolver proyecciones de lectura.
 
 ## 4. Identidad y accesos
 
@@ -151,7 +151,7 @@ Las condiciones de acceso temporal se comprueban en cada operación, aunque se r
 
 ## 7. Calidad y entrega
 
-GitHub Actions coordinará las verificaciones del repositorio. La revisión de seguridad asistida por IA se ejecutará bajo demanda y se mantendrá separada de la futura integración de IA para consultar el GRC.
+GitHub Actions coordinará las verificaciones del repositorio. La revisión de seguridad asistida por IA se ejecutará bajo demanda y se mantendrá separada del conector de consultas.
 
 | Área | Herramientas acordadas | Casos representativos |
 | --- | --- | --- |
@@ -186,7 +186,7 @@ GitHub Actions coordinará las verificaciones del repositorio. La revisión de s
 | Desarrollo | Fijar versiones compatibles, plasmar las convenciones acordadas en `AGENTS.md` y configurar el pipeline. |
 | Alcance funcional | Detallar campos de la declaración de aplicabilidad y la matriz legal, separar catálogos de áreas, cargos y funciones y resolver el voto del candidato a suplente cuando se presente el caso. |
 
-**Evolución prevista.** Para la función 29 se contempla Laravel MCP. La primera modalidad propuesta es de consulta, con herramientas explícitas, autorización por usuario, registro de accesos y revisión de los datos que saldrían de la instalación. Quedan para esa etapa la selección de proveedores de IA, la incorporación de evidencias mediante MCP y las políticas de consumo. El funcionamiento ordinario de Tayka GRC se mantiene independiente de esos servicios.
+**Función 29.** El [conector de consultas](docs/conector-mcp.md) usa Laravel MCP sobre HTTP y Laravel Passport con clientes confidenciales preinscritos, código de autorización y PKCE S256. Fortify protege la sesión de consentimiento. Cada petición de ChatGPT o Claude requiere un token Bearer y una conexión vigente para el mismo usuario, cliente y recurso. Los permisos se resuelven en las políticas del dominio. La integración viene desactivada y Tayka GRC funciona sin los asistentes. Quedan pendientes la política de tratamiento de datos por proveedor, el seguimiento de costos y la revisión previa a cualquier envío de contenido o incorporación de evidencias.
 
 ---
 

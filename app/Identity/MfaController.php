@@ -63,7 +63,10 @@ final class MfaController
                 $request->session()->regenerate();
                 Audit::record('mfa.confirmed', 'user', $user->id);
 
-                return response()->json(['codes' => $user->recoveryCodes()])->header('Cache-Control', 'no-store');
+                return response()->json([
+                    'codes' => $user->recoveryCodes(),
+                    'next' => $request->session()->pull('identity.after_enrollment') ?? '/',
+                ])->header('Cache-Control', 'no-store');
             });
         } catch (ValidationException $exception) {
             Audit::record('mfa.failed', 'user', $request->user()->id);

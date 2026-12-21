@@ -1,12 +1,14 @@
 <?php
 
 use App\Compliance\IsoCatalog;
+use App\Mcp\Connector;
 use App\Models\User;
 use Database\Seeders\ReviewSeeder;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use Laravel\Passport\ClientRepository;
 use Tests\Support\IsoExamples;
 
 if (PHP_SAPI !== 'cli' || getenv('APP_ENV') !== 'testing' || getenv('DB_DATABASE') !== 'tayka_test_browser' || getenv('DB_HOST') !== 'test-postgres') {
@@ -41,8 +43,20 @@ foreach (range(0, 15) as $slot) {
     }
 }
 
-// Cuentas exclusivas para cambiar la contraseña sin invalidar las sesiones de otras pruebas.
+$client = app(ClientRepository::class)->createAuthorizationCodeGrantClient('ChatGPT', ['https://chatgpt.com/connector/oauth/example']);
+File::put("$directory/mcp.json", json_encode([
+    'client_id' => $client->id, 'client_secret' => $client->plainSecret,
+    'redirect_uri' => $client->redirect_uris[0], 'resource' => Connector::resource(),
+], JSON_THROW_ON_ERROR));
+
+// Cuentas exclusivas para cambiar credenciales sin invalidar las sesiones de otras pruebas.
 foreach (['desktop', 'mobile'] as $device) {
+    $email = 'mcp-'.$device.'-'.Str::lower(Str::random(8)).'@tayka.invalid';
+    $password = Str::random(32);
+    $account = User::factory()->create(['name' => 'Consultas de prueba', 'email' => $email, 'password' => $password]);
+    $secret = decrypt($account->two_factor_secret);
+    File::put("$directory/mcp-$device.json", json_encode(compact('email', 'password', 'secret'), JSON_THROW_ON_ERROR));
+
     // Una cuenta nueva por dispositivo para probar la preferencia inicial y los accesos posteriores.
     $email = 'apariencia-'.$device.'-'.Str::lower(Str::random(8)).'@tayka.invalid';
     $password = Str::random(32);

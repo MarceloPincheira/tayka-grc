@@ -4,6 +4,8 @@ Aplicación de gobierno, riesgo y cumplimiento para una organización con una o 
 
 Consulta la [guía de la biblioteca documental](docs/gestion-documental.md) para consolidar originales, redactar sin escribir Markdown, revisar versiones y distribuir políticas o anexos al grupo.
 
+La [guía del conector MCP](docs/conector-mcp.md) explica cómo habilitar consultas de solo lectura desde ChatGPT y Claude, delimitar el acceso y revocarlo desde el perfil. La integración es opcional y viene desactivada.
+
 ## Primer arranque local
 
 Necesitas Git, Docker con Compose, una terminal POSIX y OpenSSL. Desde la raíz del repositorio, ejecuta en orden los siguientes comandos.

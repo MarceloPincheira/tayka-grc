@@ -2,6 +2,8 @@
 
 namespace App\Identity;
 
+use App\Mcp\Connection;
+use App\Mcp\Connector;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,7 +14,18 @@ final class ProfileController
 {
     public function show(Request $request): Response
     {
-        return Inertia::render('Identity/Profile', ['profile' => $request->user()->only('name', 'email')]);
+        return Inertia::render('Identity/Profile', [
+            'profile' => $request->user()->only('name', 'email'),
+            'connections' => Connection::where('user_id', $request->user()->id)->latest('id')->get()
+                ->map->only('id', 'client', 'categories', 'created_at', 'last_used_at'),
+        ]);
+    }
+
+    public function revokeConnection(Request $request, int $id): RedirectResponse
+    {
+        Connector::revoke(ProfilePolicy::actor($request), $id);
+
+        return redirect('/perfil?tab=conexiones')->with('success', 'Acceso revocado.');
     }
 
     public function name(Request $request, UpdateProfile $action): RedirectResponse

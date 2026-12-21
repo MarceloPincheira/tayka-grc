@@ -1,27 +1,37 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
 import { Head, router, useForm, usePage } from '@inertiajs/vue3'
-import { KeyRound, Mail, Save } from 'lucide-vue-next'
+import { KeyRound, Mail, Plug, Save } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
 import AppearanceOptions from '../../Design/AppearanceOptions.vue'
 import ProfilePhoto from './ProfilePhoto.vue'
 import ProfileAuthenticator from './ProfileAuthenticator.vue'
+import ProfileConnections from './ProfileConnections.vue'
+import type { Connection } from './mcp'
 
-const props = defineProps<{ profile: { name: string, email: string } }>()
+const props = defineProps<{ profile: { name: string, email: string }, connections: Connection[] }>()
 const display = useForm({ name: props.profile.name })
 const credentials = useForm({ current_password: '', password: '', password_confirmation: '' })
     .dontRemember('current_password', 'password', 'password_confirmation')
 const attempt = ref(0)
-const security = ref(new URL(usePage().url, window.location.origin).searchParams.get('tab') === 'seguridad')
-function selectTab(showSecurity: boolean) {
-    if (security.value === showSecurity) return
-    if (!showSecurity) {
+const tabs = [
+    { key: 'datos', label: 'Datos y foto', icon: Mail },
+    { key: 'seguridad', label: 'Seguridad', icon: KeyRound },
+    { key: 'conexiones', label: 'Conexiones', icon: Plug },
+] as const
+type Tab = typeof tabs[number]['key']
+const requested = new URL(usePage().url, window.location.origin).searchParams.get('tab')
+const tab = ref<Tab>(tabs.find(item => item.key === requested)?.key ?? 'datos')
+
+function selectTab(next: Tab) {
+    if (tab.value === next) return
+    if (tab.value === 'seguridad') {
         attempt.value++
         credentials.resetAndClearErrors()
     }
-    security.value = showSecurity
-    router.replace({ url: showSecurity ? '/perfil?tab=seguridad' : '/perfil', preserveState:true, preserveScroll:true })
+    tab.value = next
+    router.replace({ url: next === 'datos' ? '/perfil' : '/perfil?tab=' + next, preserveState: true, preserveScroll: true })
 }
 
 function saveName() {
@@ -58,19 +68,16 @@ function changePassword() {
             <h1 class="text-[32px] leading-10 font-extrabold">Mi perfil</h1>
             <p class="ds-description">Personaliza cómo apareces en Tayka GRC y administra el acceso a tu cuenta.</p>
         </header>
-        <nav class="mb-5 flex flex-wrap gap-x-5 border-b border-line" aria-label="Mi perfil">
-            <button class="flex items-center gap-2 border-b-2 py-3 font-semibold" :aria-current="!security ? 'page' : undefined"
-                :class="!security ? 'border-brand text-brand' : 'border-transparent text-muted'" :disabled="credentials.processing"
-                @click="selectTab(false)">
-                <Mail :size="16" aria-hidden="true" />Datos y foto
-            </button>
-            <button class="flex items-center gap-2 border-b-2 py-3 font-semibold" :aria-current="security ? 'page' : undefined"
-                :class="security ? 'border-brand text-brand' : 'border-transparent text-muted'" :disabled="display.processing" @click="selectTab(true)">
-                <KeyRound :size="16" aria-hidden="true" />Seguridad
+        <nav class="mb-5 flex flex-wrap gap-x-4 border-b border-line sm:gap-x-5" aria-label="Mi perfil">
+            <button v-for="item in tabs" :key="item.key" type="button" class="flex items-center gap-2 border-b-2 py-3 font-semibold"
+                :aria-current="tab === item.key ? 'page' : undefined"
+                :class="tab === item.key ? 'border-brand text-brand' : 'border-transparent text-muted'"
+                :disabled="credentials.processing || display.processing" @click="selectTab(item.key)">
+                <component :is="item.icon" :size="16" aria-hidden="true" class="hidden sm:block" />{{ item.label }}
             </button>
         </nav>
         <div>
-            <div v-show="!security" class="grid grid-cols-1 items-start gap-5 @4xl:grid-cols-2">
+            <div v-show="tab === 'datos'" class="grid grid-cols-1 items-start gap-5 @4xl:grid-cols-2">
                 <div class="grid min-w-0 gap-5">
                     <ProfilePhoto />
                     <section class="ds-panel @container" aria-labelledby="appearance-title">
@@ -95,7 +102,7 @@ function changePassword() {
                     </TButton>
                 </form>
             </div>
-            <div v-if="security" class="ds-panel grid grid-cols-1 items-start gap-6 @4xl:grid-cols-[3fr_2fr]">
+            <div v-if="tab === 'seguridad'" class="ds-panel grid grid-cols-1 items-start gap-6 @4xl:grid-cols-[3fr_2fr]">
                 <form class="grid gap-5" aria-labelledby="password-title" @submit.prevent="changePassword">
                     <div>
                         <h2 id="password-title" class="ds-title">Contraseña</h2>
@@ -119,6 +126,7 @@ function changePassword() {
                 </form>
                 <ProfileAuthenticator :disabled="credentials.processing || display.processing" />
             </div>
+            <ProfileConnections v-if="tab === 'conexiones'" :connections="connections" />
         </div>
     </div>
 </template>

@@ -27,6 +27,8 @@ Se usa la selección de [CIS Controls v8.1](https://www.cisecurity.org/controls/
 
 ## Perfil e interacción con avisos
 
+La [validación del conector MCP](../../openspec/changes/conector-mcp-consultas/validacion.md) recoge por separado los controles y riesgos de las autorizaciones de lectura gestionadas desde Mi perfil.
+
 | Referencias de la matriz | Evidencia local |
 | --- | --- |
 | OWASP A01 y A07, MITRE ATT&CK T1078, CIS 5 y 6 | [Cuenta](../../tests/Feature/Identity/ProfileTest.php) comprueba identidad de sesión, límites de intentos, revocación de las demás sesiones y continuidad del segundo factor. [Perfil y avisos](../../tests/browser/personal.spec.ts) vuelve a iniciar sesión en móvil y escritorio con una cuenta aislada. |

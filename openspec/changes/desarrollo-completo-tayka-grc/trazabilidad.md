@@ -61,7 +61,7 @@ El [recorrido integrado](../../../tests/Feature/Compliance/IntegratedTest.php) r
 
 - Los recorridos de [autenticación](../../../tests/browser/login.spec.ts), [cumplimiento][navegador-cumplimiento], [riesgos y diligencia](../../../tests/browser/risk.spec.ts), [Excel](../../../tests/browser/exchange.spec.ts) y [espacio de trabajo](../../../tests/browser/workspace.spec.ts) se ejecutan sobre una red aislada. Las pruebas de la guía visual `/diseno` solo ejercitan sus ejemplos.
 - El ensayo local cubre una restauración aislada y el reintento de la entrega. Siguen pendientes los objetivos de operación, el despliegue y la recuperación sobre la infraestructura elegida. Los resultados locales de aplicación no acreditan esas pruebas sobre infraestructura de destino.
-- La integración futura con IA y MCP queda fuera de las funciones 01–28 según el alcance acordado.
+- La lectura delegada de la función 29 se verifica en el [cambio del conector MCP](../conector-mcp-consultas/validacion.md) y conserva el alcance de las funciones 01–28.
 
 [org]: specs/organizacion-accesos/spec.md
 [inventario]: specs/inventarios-dependencias/spec.md

@@ -13,6 +13,7 @@ const password = ref('')
 const confirmation = ref('')
 const enrollment = ref<{ key: string, qr: string }>()
 const codes = ref<string[]>([])
+const nextPage = ref('/')
 const busy = ref(false)
 const error = ref('')
 const confirmed = computed(() => codes.value.length > 0)
@@ -49,7 +50,9 @@ async function register() {
         } else if (action === 'activar') {
             enrollment.value = await response.json()
         } else {
-            codes.value = (await response.json()).codes
+            const result = await response.json()
+            codes.value = result.codes
+            nextPage.value = result.next ?? '/'
             enrollment.value = undefined
         }
     } catch {
@@ -73,7 +76,7 @@ async function register() {
             <ul class="grid gap-3 rounded-xl border border-line bg-soft p-4 text-center font-mono text-sm sm:grid-cols-2">
                 <li v-for="item in codes" :key="item">{{ item }}</li>
             </ul>
-            <TButton size="lg" @click="router.visit('/', { replace: true })">
+            <TButton size="lg" @click="router.visit(nextPage, { replace: true })">
                 <template #icon><ShieldCheck /></template>Ya los guardé. Continuar
             </TButton>
         </div>
