@@ -4,6 +4,7 @@ namespace App\Mcp\OAuth\Data;
 
 use App\Mcp\Services\Connector;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\In;
 use Spatie\LaravelData\Data;
 
 final class AuthorizationData extends Data
@@ -19,6 +20,7 @@ final class AuthorizationData extends Data
         public ?string $state = null,
     ) {}
 
+    /** @return array<string, list<string|In>> */
     public static function rules(): array
     {
         return [

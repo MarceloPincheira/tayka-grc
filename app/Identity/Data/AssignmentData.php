@@ -17,6 +17,7 @@ final class AssignmentData extends Data
         public ?string $ends_at = null,
     ) {}
 
+    /** @return array<string, string> */
     public static function rules(): array
     {
         return [

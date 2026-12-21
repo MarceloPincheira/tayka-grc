@@ -32,6 +32,7 @@ final class ManageControlMeasures
         });
     }
 
+    /** @return Collection<int, \stdClass> */
     private function decisions(User $user, ControlMeasureData $data): Collection
     {
         abort_unless($user->allows('manage', 'control'), 403);

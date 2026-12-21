@@ -8,6 +8,7 @@ final class ConsentData extends Data
 {
     public function __construct(public string $nonce, public string $decision) {}
 
+    /** @return array<string, list<string>> */
     public static function rules(): array
     {
         return [

@@ -12,6 +12,7 @@ final class ConsultationData extends Data
         public int $limite = 20,
     ) {}
 
+    /** @return array<string, list<string>> */
     public static function rules(): array
     {
         return [

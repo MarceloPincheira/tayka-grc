@@ -48,16 +48,16 @@ it('ofrece cinco modelos iniciales, los valida y previsualiza sin persistir docu
 
 it('propone paginación neutra sin sobrescribir revisiones históricas ni pies personalizados', function () {
     $old = 'Uso interno · Página {{pagina.actual}} de {{pagina.total}}';
-    $models = $this->getJson($this->templates)->json('templates');
+    $models = $this->getJson($this->templates)->collect('templates');
     foreach ($models as $model) {
         $layout = ['footer' => $old] + $model['layout'];
         DB::table('document_template_revisions')->where('id', $model['revision_id'])
             ->update(['layout' => Crypt::encryptString(json_encode($layout, JSON_THROW_ON_ERROR))]);
     }
-    $previous = collect($models)->firstWhere('name', 'Acta de comité');
+    $previous = $models->firstWhere('name', 'Acta de comité');
     $this->post('/evidencias/documentos', $this->doc + ['template_revision_id' => $previous['revision_id']])->assertValid();
     $doc = DB::table('document_versions')->sole();
-    $edited = collect($models)->firstWhere('name', 'Manual');
+    $edited = $models->firstWhere('name', 'Manual');
     $this->postJson($this->templates, [
         'id' => $edited['id'], 'base_revision_id' => $edited['revision_id'], 'name' => $edited['name'],
         'layout' => ['footer' => 'Pie del grupo'] + $this->layout,
@@ -66,7 +66,7 @@ it('propone paginación neutra sin sobrescribir revisiones históricas ni pies p
     $migration->up();
     $migration->up();
 
-    $active = collect($this->getJson($this->templates)->assertJsonCount(5, 'templates')->json('templates'));
+    $active = $this->getJson($this->templates)->assertJsonCount(5, 'templates')->collect('templates');
     expect($active->firstWhere('name', 'Manual')['layout']['footer'])->toBe('Pie del grupo')
         ->and($active->firstWhere('name', 'Acta de comité')['layout']['footer'])->toBe('Página {{pagina.actual}} de {{pagina.total}}')
         ->and($active->pluck('revision')->all())->toBe([2, 2, 2, 2, 2]);
@@ -174,13 +174,13 @@ it('vincula una revisión al contenido cifrado y deriva una única fuente Markdo
 });
 
 it('rechaza mezclas de fuentes, cambios de zonas bloqueadas y árboles con recursos inseguros', function () {
-    $models = $this->getJson($this->templates)->assertOk()->json('templates');
-    $data = $this->doc + ['template_revision_id' => collect($models)->firstWhere('kind', 'procedure')['revision_id']];
+    $models = $this->getJson($this->templates)->assertOk()->collect('templates');
+    $data = $this->doc + ['template_revision_id' => $models->firstWhere('kind', 'procedure')['revision_id']];
     foreach ([
         ['markdown' => 'Otro contenido'], ['layout' => $this->layout], ['template' => $this->preset],
         ['author_id' => $this->reader->id],
         ['file' => UploadedFile::fake()->createWithContent('texto.txt', 'Texto')], ['editor_json' => '{}'],
-        ['template_revision_id' => collect($models)->firstWhere('kind', 'policy')['revision_id']],
+        ['template_revision_id' => $models->firstWhere('kind', 'policy')['revision_id']],
     ] as $invalid) {
         $this->postJson('/evidencias/documentos', $invalid + $data)->assertUnprocessable();
     }
@@ -283,6 +283,7 @@ it('permite heredar un diseño anterior solo al crear una versión de esa misma 
     $this->getJson("/evidencias/versiones/$id/vista")->assertOk()->assertJsonPath('template.revision', 1);
 });
 
+/** @return array{align: string, fontFamily: string, fontSize: int, color: string, bold: bool, italic: bool} */
 function documentSectionStyle(): array
 {
     return ['align' => 'center', 'fontFamily' => 'Courier New', 'fontSize' => 9, 'color' => '#8b4133', 'bold' => false, 'italic' => true];

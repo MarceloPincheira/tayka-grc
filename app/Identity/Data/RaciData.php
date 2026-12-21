@@ -3,6 +3,7 @@
 namespace App\Identity\Data;
 
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\In;
 use Spatie\LaravelData\Data;
 
 final class RaciData extends Data
@@ -19,6 +20,7 @@ final class RaciData extends Data
         public int $informed_position_id
     ) {}
 
+    /** @return array<string, string|list<string|In>> */
     public static function rules(): array
     {
         return [

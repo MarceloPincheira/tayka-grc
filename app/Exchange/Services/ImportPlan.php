@@ -10,6 +10,12 @@ use App\Risk\Policies\RiskPolicy;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
+/**
+ * @phpstan-type PlannedRow array{
+ *     number: int, fields: array<string, string>, choice?: string, done?: int,
+ *     key: string, before: array<string, int|string|null>|null, choices: array<string, string>, error: ?string
+ * }
+ */
 final class ImportPlan
 {
     public const VALUES = ['name', 'owner_position', 'due_on', 'progress'];
@@ -21,7 +27,11 @@ final class ImportPlan
         return $action->corporate_code ?? 'TAYKA-'.$action->id;
     }
 
-    /** Agrupa por identidad corporativa. Una coincidencia débil requiere una elección explícita. */
+    /**
+     * Agrupa por identidad corporativa. Una coincidencia débil requiere una elección explícita.
+     *
+     * @return array{rows: list<PlannedRow>, revision: string}
+     */
     public function build(User $actor, Batch $batch, bool $lock = false): array
     {
         $company = $batch->company_id;
@@ -149,6 +159,10 @@ final class ImportPlan
         return ['rows' => $rows, 'revision' => hash('sha256', json_encode([$rows, $resolved], JSON_THROW_ON_ERROR))];
     }
 
+    /**
+     * @param  array<string, string>  $fields
+     * @param  array<string, int>  $positions
+     */
     private function invalid(array $fields, array $positions): ?string
     {
         $check = Validator::make($fields, [

@@ -6,6 +6,7 @@ use Spatie\LaravelData\Data;
 
 final class RiskCycleData extends Data
 {
+    /** @param list<int|numeric-string> $risk_ids */
     public function __construct(
         public string $name,
         public int $company_id,
@@ -18,6 +19,7 @@ final class RiskCycleData extends Data
         public array $risk_ids,
     ) {}
 
+    /** @return array<string, string> */
     public static function rules(): array
     {
         return [

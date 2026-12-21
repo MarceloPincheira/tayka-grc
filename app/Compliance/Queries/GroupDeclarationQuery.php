@@ -7,6 +7,9 @@ use App\Models\User;
 
 final class GroupDeclarationQuery
 {
+    /**
+     * @return list<array{companies: list<array{id: int, name: string, country: string}>, current: bool, ...}>
+     */
     public static function history(User $user): array
     {
         if (! $user->allows('manage', 'control')) {

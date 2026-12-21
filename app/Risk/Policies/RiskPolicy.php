@@ -49,6 +49,7 @@ final class RiskPolicy
         abort_unless($user->allows('view', 'control', $id, $company) && DB::table('controls')->where('id', $id)->exists(), 403);
     }
 
+    /** @return array<int, string> */
     public function available(User $user, int $company): array
     {
         $versions = Coverage::available($company, today()->toDateString());
@@ -58,6 +59,7 @@ final class RiskPolicy
             ->mapWithKeys(fn ($version) => [$version->id => $version->title.' · v'.$version->number])->all();
     }
 
+    /** @param list<int|numeric-string> $versions */
     public function attach(User $user, int $company, array $versions, string $previous = '[]'): string
     {
         $ids = array_map('intval', $versions);

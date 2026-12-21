@@ -14,6 +14,7 @@ final class GroupLogoData extends Data
         public ?UploadedFile $logo = null,
     ) {}
 
+    /** @return array<string, string> */
     public static function revisionRules(): array
     {
         return [
@@ -23,6 +24,7 @@ final class GroupLogoData extends Data
         ];
     }
 
+    /** @return array<string, string|list<string>> */
     public static function rules(): array
     {
         return self::revisionRules() + [
@@ -35,6 +37,7 @@ final class GroupLogoData extends Data
         ];
     }
 
+    /** @return array<string, string> */
     public static function messages(): array
     {
         return [

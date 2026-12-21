@@ -3,10 +3,15 @@
 namespace App\Compliance\Services;
 
 use PhpOffice\PhpWord\Element\AbstractContainer;
+use PhpOffice\PhpWord\Element\Cell;
 use PhpOffice\PhpWord\Element\Section;
 use PhpOffice\PhpWord\Element\TextRun;
 use PhpOffice\PhpWord\PhpWord;
 
+/**
+ * @phpstan-import-type EditorNode from RichDocument
+ * @phpstan-import-type ImageAttributes from RichDocument
+ */
 final class TemplateWord
 {
     private PhpWord $word;
@@ -136,7 +141,11 @@ final class TemplateWord
         }
     }
 
-    /** Word conserva dos columnas editables. La leyenda puede ocupar más de una línea. */
+    /**
+     * Word conserva dos columnas editables. La leyenda puede ocupar más de una línea.
+     *
+     * @return array{Cell, Cell}
+     */
     private function logoCells(AbstractContainer $container, string $zone, float $column, bool $after): array
     {
         $width = (int) round($this->sheet->width * 20);
@@ -153,6 +162,7 @@ final class TemplateWord
         return $after ? [$second, $first] : [$first, $second];
     }
 
+    /** @param ImageAttributes $attrs */
     private function picture(AbstractContainer $container, array $attrs, ?float $height = null): void
     {
         [$bytes,$w,$h] = $this->sheet->image($attrs, $height);
@@ -160,6 +170,7 @@ final class TemplateWord
         $run->addImage($bytes, ['width' => $w, 'height' => $h]);
     }
 
+    /** @param EditorNode $parent */
     private function blocks(AbstractContainer $container, array $parent, int $depth = 0, ?string $list = null, bool $quote = false, bool $header = false): void
     {
         foreach ($parent['content'] ?? [] as $node) {
@@ -217,6 +228,10 @@ final class TemplateWord
         }
     }
 
+    /**
+     * @param  EditorNode  $node
+     * @param  array{name: string, size: int|float|numeric-string, bold?: bool, color?: string}  $defaults
+     */
     private function text(TextRun $run, array $node, array $defaults): void
     {
         foreach ($node['content'] ?? [] as $span) {
@@ -249,6 +264,7 @@ final class TemplateWord
         }
     }
 
+    /** @param EditorNode $node */
     private function table(array $node): void
     {
         $width = (int) round($this->sheet->width * 20);

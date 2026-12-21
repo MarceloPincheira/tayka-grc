@@ -116,7 +116,10 @@ services:
       timeout: 3s
       retries: 20
   browser:
-    image: mcr.microsoft.com/playwright:v1.66.1-noble
+    image: tayka-grc-browser
+    build:
+      context: .
+      dockerfile: docker/browser.Dockerfile
     profiles: ["tools"]
     working_dir: /app
     volumes:

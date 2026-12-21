@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\DB;
 
 final class Audit
 {
+    /** @param array<string, mixed> $changes */
     public static function record(string $event, string $type, int|string $id, array $changes = [], ?string $result = null): void
     {
         array_walk_recursive($changes, static function (&$value, $key) {

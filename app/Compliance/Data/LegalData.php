@@ -19,14 +19,20 @@ final class LegalData extends Data
         public bool $clear_version = false,
     ) {}
 
+    /** @return array<string, string> */
     public static function rules(): array
     {
         return [
-            'decision_id' => 'required|integer|exists:control_decisions,id', 'regulation' => 'required|string|max:255',
-            'article' => 'required|string|max:255', 'duty' => 'required|string|max:4000',
-            'owner_position_id' => 'required|integer|min:1', 'owner_id' => 'missing',
-            'valid_from' => 'required|date_format:Y-m-d', 'valid_until' => 'required|date_format:Y-m-d|after_or_equal:valid_from',
-            'version_id' => 'nullable|integer|prohibited_if:clear_version,true,1', 'clear_version' => 'sometimes|boolean',
+            'decision_id' => 'required|integer|exists:control_decisions,id',
+            'regulation' => 'required|string|max:255',
+            'article' => 'required|string|max:255',
+            'duty' => 'required|string|max:4000',
+            'owner_position_id' => 'required|integer|min:1',
+            'owner_id' => 'missing',
+            'valid_from' => 'required|date_format:Y-m-d',
+            'valid_until' => 'required|date_format:Y-m-d|after_or_equal:valid_from',
+            'version_id' => 'nullable|integer|prohibited_if:clear_version,true,1',
+            'clear_version' => 'sometimes|boolean',
             'status' => 'required|in:pending,compliant,partial,non_compliant',
         ];
     }

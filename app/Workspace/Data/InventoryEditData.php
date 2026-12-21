@@ -6,8 +6,10 @@ use App\Workspace\Policies\InventoryPolicy;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Support\Validation\ValidationContext;
 
+/** @phpstan-import-type FieldRules from InventoryRecordData */
 final class InventoryEditData extends Data
 {
+    /** @param array<string, string> $fields */
     public function __construct(
         public string $type,
         public int $id,
@@ -16,6 +18,7 @@ final class InventoryEditData extends Data
         public array $fields,
     ) {}
 
+    /** @return FieldRules */
     public static function rules(ValidationContext $context): array
     {
         $type = $context->payload['type'];
@@ -35,6 +38,7 @@ final class InventoryEditData extends Data
         return $validation;
     }
 
+    /** @return array<string, string> */
     public static function messages(): array
     {
         return [

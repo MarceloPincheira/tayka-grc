@@ -81,13 +81,13 @@ Para repetir el grupo PHP con una base de pruebas vacía y exclusiva llamada `ta
 docker compose exec -T -e DB_DATABASE=tayka_test_risk -e TEST_TOKEN=risk web vendor/bin/pest tests/Feature/Risk tests/Feature/Diligence --colors=never
 docker compose exec -T web vendor/bin/pint --test app/Risk app/Diligence tests/Feature/Risk tests/Feature/Diligence
 docker compose exec -T web vendor/bin/phpstan analyse --memory-limit=1G app/Risk app/Diligence tests/Feature/Risk tests/Feature/Diligence
-docker compose run --rm -T --no-deps node npm test -- tests/frontend/risk.test.ts
+docker compose run --rm -T --no-deps node node --run test -- tests/frontend/risk.test.ts
 ```
 
 Prepara el servidor aislado y la compilación vigente según las [comprobaciones locales](../../README.md#comprobaciones-locales) antes de ejecutar el recorrido
 
 ```sh
-docker compose run --rm -T browser npm run e2e -- tests/browser/audit-risk.spec.ts
+docker compose run --rm -T browser node --run e2e -- tests/browser/audit-risk.spec.ts
 ```
 
 ### Seguridad y pendientes

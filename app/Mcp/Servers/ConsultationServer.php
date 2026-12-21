@@ -24,6 +24,7 @@ final class ConsultationServer extends Server
         'evidence' => ['consultar_evidencias', 'Solicitudes de evidencia con estado, período y vencimiento. Excluye archivos y notas.'],
     ];
 
+    /** @return list<string> */
     public static function namesFor(Connection $connection): array
     {
         return array_map(fn ($key) => self::TOOLS[$key][0], $connection->allowedCategories());

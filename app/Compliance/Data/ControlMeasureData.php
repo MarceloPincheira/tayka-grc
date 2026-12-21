@@ -6,6 +6,10 @@ use Spatie\LaravelData\Data;
 
 final class ControlMeasureData extends Data
 {
+    /**
+     * @param  list<string>  $steps
+     * @param  list<int|numeric-string>  $decision_ids
+     */
     public function __construct(
         public string $name,
         public string $procedure,
@@ -16,6 +20,7 @@ final class ControlMeasureData extends Data
         public array $decision_ids,
     ) {}
 
+    /** @return array<string, string> */
     public static function rules(): array
     {
         return [

@@ -13,6 +13,7 @@ final class GroupCertificateData extends Data
         public string $valid_until,
     ) {}
 
+    /** @return array<string, string> */
     public static function rules(): array
     {
         return [

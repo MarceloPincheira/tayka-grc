@@ -103,7 +103,10 @@ final class ComplianceSeeder extends Seeder
         return (int) $id;
     }
 
-    /** @param array{previous:int, current:int} $policy */
+    /**
+     * @param  array<string, int>  $decisions
+     * @param  array{previous:int, current:int}  $policy
+     */
     private function assessments(ReviewContext $c, CarbonImmutable $today, array $decisions, array $policy, int $access, int $procedure, ?int $recovery): void
     {
         $base = ['author_id' => $c->author];
@@ -136,6 +139,7 @@ final class ComplianceSeeder extends Seeder
         }
     }
 
+    /** @param array<string, int> $decisions */
     private function obligations(ReviewContext $c, CarbonImmutable $today, array $decisions, int $access, ?int $recovery): void
     {
         $base = [

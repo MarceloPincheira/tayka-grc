@@ -1,6 +1,7 @@
 <?php
 
 use App\Compliance\Policies\DocumentPolicy;
+use App\Compliance\Queries\DocumentLibraryQuery;
 use App\Compliance\Services\VersionVault;
 use App\Models\User;
 use App\Support\Services\Inbox;
@@ -27,6 +28,11 @@ beforeEach(function () {
     $this->actingAs($this->officer);
 });
 
+/**
+ * @param  array<string, scalar|list<int>|UploadedFile|null>  $changes
+ * @param  list<string>  $actions
+ * @return stdClass&object{id: int, document_id: int, organization_wide: bool}
+ */
 function libraryVersion(array $changes = [], array $actions = ['review', 'approve', 'publish']): object
 {
     test()->actingAs(test()->officer)->post('/evidencias/documentos', $changes + test()->base)->assertRedirect()->assertValid();
@@ -485,7 +491,7 @@ it('mantiene permisos y plazos individuales al calcular por lotes las lecturas p
     libraryGrant('document', 'view', $v6->document_id, $this->other);
     $this->actingAs($this->reader)->post("/evidencias/versiones/$v1->id/lectura")->assertValid();
     $pending = function () {
-        $actual = DocumentPolicy::page($this->officer)['pending'];
+        $actual = (new DocumentLibraryQuery)->forUser($this->officer)['pending'];
 
         return collect($actual)->map(fn ($rows) => collect($rows)->firstWhere('id', $this->reader->id)['due_on'] ?? null)
             ->filter()->sortKeys()->all();
@@ -509,7 +515,12 @@ it('mantiene permisos y plazos individuales al calcular por lotes las lecturas p
         }
     }
     expect($result)->toBe($individual);
-    $readings = collect(DocumentPolicy::page($this->reader)['readings'])->whereNull('read_on')->pluck('due_on', 'id')->sortKeys()->all();
+    $library = (new DocumentLibraryQuery)->forUser($this->reader);
+    $readings = collect($library['readings'])
+        ->whereNull('read_on')
+        ->pluck('due_on', 'id')
+        ->sortKeys()
+        ->all();
     expect($readings)->toBe($individual);
     DB::table('privilege_requests')->where('id', $grant)->update(['ends_at' => now()]);
     DB::table('document_readers')->where('document_id', $v4->document_id)->update(['revoked_at' => now()]);

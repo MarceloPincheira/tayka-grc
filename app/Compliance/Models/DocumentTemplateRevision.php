@@ -8,8 +8,16 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * @property array<string,mixed> $layout
- * @property array<string,mixed> $body
+ * @phpstan-import-type Layout from \App\Compliance\Services\DocumentSections
+ * @phpstan-import-type EditorNode from \App\Compliance\Services\RichDocument
+ *
+ * @phpstan-type Template array{
+ *     id: int, revision_id: int, revision: int, name: string, kind: string,
+ *     layout: Layout, body: EditorNode, author: ?string, created_at: string
+ * }
+ *
+ * @property Layout $layout
+ * @property EditorNode $body
  */
 final class DocumentTemplateRevision extends Model
 {
@@ -37,6 +45,7 @@ final class DocumentTemplateRevision extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** @return Template */
     public function present(): array
     {
         return [

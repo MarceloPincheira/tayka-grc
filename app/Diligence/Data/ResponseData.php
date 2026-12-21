@@ -6,6 +6,10 @@ use Spatie\LaravelData\Data;
 
 final class ResponseData extends Data
 {
+    /**
+     * @param  list<int|numeric-string>  $versions
+     * @param  list<int|numeric-string>  $controls
+     */
     public function __construct(
         public string $answer,
         public ?string $metric = null,
@@ -14,6 +18,7 @@ final class ResponseData extends Data
         public array $controls = [],
     ) {}
 
+    /** @return array<string, string> */
     public static function rules(): array
     {
         return [

@@ -250,7 +250,7 @@ it('adjunta respaldos contractuales posteriores y filtra por empresa, vigencia y
         ->has('rows.contracts.0.evidence_ids', 3)->missing('versions.0.object_key')->missing('versions.0.sha256'));
     DB::table('document_versions')->where('id', $next)->update(['obsolete_at' => now()]);
     $this->get('/inventario')->assertInertia(fn (Page $p) => $p->has('versions', 2)->where('rows.contracts.0.evidence_ids',
-        fn ($ids) => collect($ids)->sort()->values()->all() === [$initial, $later]));
+        fn ($ids) => $ids->sort()->values()->all() === [$initial, $later]));
     $this->travel(2)->minutes();
     $this->get('/inventario')->assertInertia(fn (Page $p) => $p->has('versions', 0)->where('rows.contracts.0.evidence_ids', []));
     $this->post($url, ['version_id' => $later])->assertForbidden();

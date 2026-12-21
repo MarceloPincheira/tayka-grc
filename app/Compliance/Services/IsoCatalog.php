@@ -5,6 +5,12 @@ namespace App\Compliance\Services;
 use DomainException;
 use stdClass;
 
+/**
+ * @phpstan-type Entry array{
+ *     code: string, name: string, framework: string, section: string, statement: string, page: int, end_page: int,
+ *     guide_title: ?string, guide_page: ?int, guide_end_page: ?int, purpose: ?string, guidance: ?string, additional: ?string
+ * }
+ */
 final class IsoCatalog
 {
     public const EDITION = 'NCh-ISO/IEC 27001:2023';
@@ -30,7 +36,7 @@ final class IsoCatalog
 
     public function __construct(private readonly string $expectedDigest = self::DIGEST) {}
 
-    /** @return array{entries: list<array>, digest: string} */
+    /** @return array{entries: list<Entry>, digest: string} */
     public function verify(string $json): array
     {
         $batch = (array) json_decode($json, false, 6, JSON_THROW_ON_ERROR);
@@ -73,6 +79,7 @@ final class IsoCatalog
         return ['entries' => $batch['entries'], 'digest' => $digest];
     }
 
+    /** @param array<string, mixed> $entry */
     private function verifyEntry(array $entry): void
     {
         $annex = $entry['framework'] === 'annex';

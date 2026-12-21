@@ -13,6 +13,7 @@ final class ProfilePasswordData extends Data
         #[Hidden] public string $password,
     ) {}
 
+    /** @return array<string, string|list<string>> */
     public static function rules(): array
     {
         return [
@@ -22,6 +23,7 @@ final class ProfilePasswordData extends Data
         ];
     }
 
+    /** @return array<string, string> */
     public static function messages(): array
     {
         return [

@@ -8,7 +8,11 @@ use Illuminate\Support\Facades\DB;
 
 final class PositionVacancies
 {
-    /** Pares de empresa y cargo en uso, sin duplicar por la cantidad de registros afectados. */
+    /**
+     * Pares de empresa y cargo en uso, sin duplicar por la cantidad de registros afectados.
+     *
+     * @return Collection<int, \stdClass>
+     */
     public static function get(): Collection
     {
         $roles = DB::table('assets')->select('company_id', 'custodian_position_id as position_id');

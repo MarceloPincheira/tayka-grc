@@ -8,6 +8,12 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Symfony\Component\Process\Process;
 
+/**
+ * @return array{
+ *     type: 'doc',
+ *     content: list<array{type: string, content: list<array{type: string, text: string}>}>
+ * }
+ */
 function versionExportBody(): array
 {
     return ['type' => 'doc', 'content' => [

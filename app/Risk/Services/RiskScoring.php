@@ -5,6 +5,10 @@ namespace App\Risk\Services;
 use App\Risk\Data\AssessmentData;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * @phpstan-type Factors array<string, int|string>
+ * @phpstan-type Score array{scale: int, likelihood: int, impact: int, score: int|float, factors: Factors|null}
+ */
 final class RiskScoring
 {
     private const DIMENSIONS = ['confidentiality', 'integrity', 'availability'];
@@ -18,6 +22,10 @@ final class RiskScoring
         'general' => [1 => 1, 0.95, 0.90, 0.85, 0.80],
     ];
 
+    /**
+     * @param  Factors  $base
+     * @return Score
+     */
     public static function calculate(string $method, AssessmentData $data, array $base): array
     {
         if ($method === 'simple') {
@@ -38,6 +46,10 @@ final class RiskScoring
         };
     }
 
+    /**
+     * @param  Factors  $base
+     * @return Score
+     */
     private static function asset(AssessmentData $data, array $base): array
     {
         $rules = $base ? [] : array_fill_keys(self::DIMENSIONS, 'numeric|integer|between:1,5');
@@ -51,6 +63,10 @@ final class RiskScoring
         ];
     }
 
+    /**
+     * @param  Factors  $base
+     * @return Score
+     */
     private static function process(AssessmentData $data, array $base): array
     {
         $multiplier = 1;
@@ -81,6 +97,10 @@ final class RiskScoring
         ];
     }
 
+    /**
+     * @param  array<string, string>  $fields
+     * @return Factors
+     */
     private static function validateFactors(AssessmentData $data, array $fields): array
     {
         $rules = ['factors' => 'required|array:'.implode(',', array_keys($fields))];

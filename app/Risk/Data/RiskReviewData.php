@@ -13,6 +13,7 @@ final class RiskReviewData extends Data
         public int $residual_id,
     ) {}
 
+    /** @return array<string, string> */
     public static function rules(): array
     {
         return [

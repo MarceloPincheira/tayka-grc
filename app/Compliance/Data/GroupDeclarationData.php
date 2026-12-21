@@ -6,6 +6,7 @@ use Spatie\LaravelData\Data;
 
 final class GroupDeclarationData extends Data
 {
+    /** @param list<int|numeric-string> $company_ids */
     public function __construct(
         public string $group_name,
         public string $statement,
@@ -13,6 +14,7 @@ final class GroupDeclarationData extends Data
         public ?int $previous_id = null,
     ) {}
 
+    /** @return array<string, string> */
     public static function rules(): array
     {
         return [

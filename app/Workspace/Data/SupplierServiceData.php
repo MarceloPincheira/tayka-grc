@@ -7,6 +7,7 @@ use Spatie\LaravelData\Optional;
 
 final class SupplierServiceData extends Data
 {
+    /** @param list<int|numeric-string>|null $company_ids */
     public function __construct(
         public string $service,
         public int $owner_position_id,
@@ -19,6 +20,7 @@ final class SupplierServiceData extends Data
         public string|Optional|null $evaluation = new Optional,
     ) {}
 
+    /** @return array<string, string> */
     public static function rules(): array
     {
         return [

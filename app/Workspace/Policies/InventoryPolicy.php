@@ -61,7 +61,11 @@ final class InventoryPolicy
         return $row;
     }
 
-    /** Campos del cargo y su referencia personal anterior, que se retira al reasignar. */
+    /**
+     * Campos del cargo y su referencia personal anterior, que se retira al reasignar.
+     *
+     * @return array<string, string>
+     */
     public static function positionFields(string $type): array
     {
         if (! in_array($type, self::OWNED, true)) {

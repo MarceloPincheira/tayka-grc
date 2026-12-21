@@ -15,6 +15,7 @@ final class DeliverNotice implements ShouldQueue
 
     public int $tries = 4;
 
+    /** @var list<int> */
     public array $backoff = [10, 60, 180];
 
     public function __construct(public int $noticeId) {}

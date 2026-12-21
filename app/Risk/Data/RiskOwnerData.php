@@ -11,6 +11,7 @@ final class RiskOwnerData extends Data
         public ?int $previous_owner_position_id,
     ) {}
 
+    /** @return array<string, string> */
     public static function rules(): array
     {
         return [

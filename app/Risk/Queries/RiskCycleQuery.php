@@ -7,12 +7,25 @@ use App\Models\User;
 use App\Risk\Models\Risk;
 use App\Risk\Models\RiskCycle;
 use App\Workspace\Queries\Scope;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * @phpstan-import-type CycleSnapshot from RiskCycle
+ * @phpstan-import-type CycleRow from RiskCycle
+ */
 final class RiskCycleQuery
 {
     private const FIELDS = ['id', 'company_id', 'method', 'name', 'starts_on', 'ends_on', 'review_on', 'threshold', 'criteria', 'created_by', 'closed_by', 'closed_at'];
 
+    /**
+     * @return array{
+     *     cycles: Collection<int, covariant array{id: int, name: string, company: string, method: string, ...}>,
+     *     options: Collection<int, covariant array{id: int, name: string, company: string, company_id: int, method: string}>,
+     *     template: array{company_id: int, method: string, threshold: int, criteria: string, risk_ids: Collection<int, int>}|null,
+     *     today: string
+     * }
+     */
     public function index(User $actor, ?int $repeat): array
     {
         $companies = Scope::restrict(DB::table('companies'), $actor, 'risks', null, 'companies.id')->orderBy('name')->pluck('name', 'id');
@@ -54,6 +67,7 @@ final class RiskCycleQuery
         return $cycle;
     }
 
+    /** @return array{cycle: array{id: int, company: string, name: string, ...}, rows: list<CycleRow>, manage: bool} */
     public function detail(User $actor, int $id): array
     {
         $cycle = $this->authorized($actor, $id);
@@ -66,6 +80,7 @@ final class RiskCycleQuery
         ];
     }
 
+    /** @return CycleSnapshot */
     public function cut(RiskCycle $cycle): array
     {
         return [
@@ -74,6 +89,7 @@ final class RiskCycleQuery
         ];
     }
 
+    /** @return list<CycleRow> */
     public function rows(RiskCycle $cycle, ?int $risk = null): array
     {
         $today = today()->toDateString();

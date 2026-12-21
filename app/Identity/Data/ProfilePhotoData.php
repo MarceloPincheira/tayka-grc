@@ -9,6 +9,7 @@ final class ProfilePhotoData extends Data
 {
     public function __construct(public UploadedFile $photo) {}
 
+    /** @return array<string, list<string>> */
     public static function rules(): array
     {
         return [
@@ -19,6 +20,7 @@ final class ProfilePhotoData extends Data
         ];
     }
 
+    /** @return array<string, string> */
     public static function messages(): array
     {
         return [

@@ -3,6 +3,8 @@
 namespace App\Compliance\Actions;
 
 use App\Compliance\Data\DocumentVersionData;
+use App\Compliance\Data\ReaderAccessData;
+use App\Compliance\Models\Document;
 use App\Compliance\Policies\DocumentPolicy;
 use App\Compliance\Services\DocumentDesign;
 use App\Compliance\Services\Participants;
@@ -10,6 +12,7 @@ use App\Compliance\Services\RichMarkdown;
 use App\Compliance\Services\VersionVault;
 use App\Models\User;
 use App\Support\Services\Audit;
+use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -17,44 +20,128 @@ final class ManageDocument
 {
     public function create(User $user, DocumentVersionData $data): void
     {
-        if ($data->reader_ids && Participants::eligible()->whereIn('id', $data->reader_ids)->count() !== count($data->reader_ids)) {
-            throw ValidationException::withMessages(['reader_ids' => 'Selecciona únicamente lectores internos habilitados.']);
+        $this->validateReaders($data);
+        $document = [
+            'id' => $data->document_id,
+            'company_id' => $data->company_id,
+            'title' => $data->title,
+            'kind' => $data->kind,
+        ];
+        $design = $this->prepareDesign($data);
+        $source = $design ? RichMarkdown::render($design->body) : ($data->file ?? $data->markdown);
+
+        VersionVault::store(
+            $user,
+            $source,
+            $document,
+            $this->versionFields($data, $design),
+            fn (object $version) => $this->confirmDraft($user, $data, $version, $design),
+            $data->base_version_id,
+        );
+    }
+
+    private function validateReaders(DocumentVersionData $data): void
+    {
+        if (! $data->reader_ids) {
+            return;
         }
-        $doc = ['id' => $data->document_id, 'company_id' => $data->company_id, 'title' => $data->title, 'kind' => $data->kind];
-        $fields = ['valid_from' => $data->valid_from, 'valid_until' => $data->valid_until, 'source_note' => $data->source_note];
+
+        $eligible = Participants::eligible()->whereIn('id', $data->reader_ids)->count();
+        if ($eligible !== count($data->reader_ids)) {
+            throw ValidationException::withMessages([
+                'reader_ids' => 'Selecciona únicamente lectores internos habilitados.',
+            ]);
+        }
+    }
+
+    private function prepareDesign(DocumentVersionData $data): ?DocumentDesign
+    {
+        if (! $data->template_revision_id || $data->editor_json === null) {
+            return null;
+        }
+
+        return DocumentDesign::prepare(
+            $data->template_revision_id,
+            $data->kind,
+            $data->editor_json,
+            $data->base_version_id,
+            $data->page_sections,
+        );
+    }
+
+    /** @return array<string, scalar|null> */
+    private function versionFields(DocumentVersionData $data, ?DocumentDesign $design): array
+    {
+        $fields = [
+            'valid_from' => $data->valid_from,
+            'valid_until' => $data->valid_until,
+            'source_note' => $data->source_note,
+        ];
         if (in_array($data->kind, DocumentPolicy::READING_KINDS, true)) {
-            $fields += $data->only('confirmation', 'organization_wide', 'reading_days', 'target_company_id', 'area_id', 'position_id')->toArray();
+            $fields += $data->only(
+                'confirmation',
+                'organization_wide',
+                'reading_days',
+                'target_company_id',
+                'area_id',
+                'position_id',
+            )->toArray();
         } else {
             $fields['confirmation'] = false;
         }
-        $design = $data->template_revision_id && $data->editor_json !== null
-            ? DocumentDesign::prepare($data->template_revision_id, $data->kind, $data->editor_json, $data->base_version_id, $data->page_sections)
-            : null;
         if ($design) {
             $fields['classification'] = $data->classification;
         }
-        $source = $design ? RichMarkdown::render($design->body) : ($data->file ?? $data->markdown);
-        VersionVault::store($user, $source, $doc, $fields, function (object $version) use ($user, $data, $design) {
-            abort_unless(DocumentPolicy::manage($user->refresh(), $version)
-                && (! in_array($data->kind, DocumentPolicy::READING_KINDS, true) || $user->hasRole('oficial')), 403);
-            Participants::require($data->reader_ids, 'reader_ids');
-            $design?->save($version);
-            foreach ($data->reader_ids as $reader) {
-                $this->setReader($version->document_id, (int) $reader, true);
-            }
 
-            return 'draft';
-        }, $data->base_version_id);
+        return $fields;
     }
 
-    public function setReader(int $id, int $reader, bool $enabled): void
+    private function confirmDraft(
+        User $user,
+        DocumentVersionData $data,
+        object $version,
+        ?DocumentDesign $design,
+    ): string {
+        abort_unless(DocumentPolicy::manage($user->refresh(), $version), 403);
+        if (in_array($data->kind, DocumentPolicy::READING_KINDS, true)) {
+            abort_unless($user->hasRole('oficial'), 403);
+        }
+
+        Participants::require($data->reader_ids, 'reader_ids');
+        $design?->save($version);
+        foreach ($data->reader_ids as $reader) {
+            $this->setReader($version->document_id, (int) $reader, true);
+        }
+
+        return 'draft';
+    }
+
+    /** @param Closure(): ReaderAccessData $validate */
+    public function changeAccess(User $actor, int $id, Closure $validate): void
     {
-        $record = DB::table('document_readers')->where('document_id', $id)->where('user_id', $reader)->lockForUpdate()->first();
+        DB::transaction(function () use ($actor, $id, $validate) {
+            $document = Document::whereNull('request_id')->lockForUpdate()->findOrFail($id);
+            abort_unless($actor->allows('manage', 'document', $id, $document->company_id), 403);
+
+            $access = $validate();
+            if ($access->enabled) {
+                Participants::require($access->user_id, 'user_id');
+            }
+
+            $this->setReader($id, $access->user_id, $access->enabled);
+        });
+    }
+
+    private function setReader(int $id, int $reader, bool $enabled): void
+    {
+        $key = ['document_id' => $id, 'user_id' => $reader];
+        $record = DB::table('document_readers')->where($key)->lockForUpdate()->first();
         if (($record && ! $record->revoked_at) === $enabled) {
             return;
         }
-        DB::table('document_readers')->updateOrInsert(['document_id' => $id, 'user_id' => $reader], $enabled
-            ? ['granted_at' => now(), 'revoked_at' => null] : ['revoked_at' => now()]);
+
+        $changes = $enabled ? ['granted_at' => now(), 'revoked_at' => null] : ['revoked_at' => now()];
+        DB::table('document_readers')->updateOrInsert($key, $changes);
         Audit::record($enabled ? 'document.grant' : 'document.revoke', 'document', $id, ['user_id' => $reader]);
     }
 }

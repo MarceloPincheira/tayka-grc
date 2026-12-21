@@ -30,6 +30,10 @@ final class SupplierService extends Model
         return self::query()->whereIn('company_id', Scope::companies($actor, 'inventory')->pluck('id'));
     }
 
+    /**
+     * @param  Collection<int, int>  $allowed
+     * @return Collection<int, self>
+     */
     public static function listing(Collection $allowed): Collection
     {
         return self::query()->whereIn('company_id', $allowed)->orderBy('service')->orderBy('company_id')->latest('id')

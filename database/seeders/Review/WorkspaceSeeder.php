@@ -88,7 +88,10 @@ final class WorkspaceSeeder extends Seeder
         }
     }
 
-    /** @param list<int> $values */
+    /**
+     * @param  array{name:string, kind:string, unit:string, direction:string, threshold:int, objective?:string}  $indicator
+     * @param  list<int>  $values
+     */
     private function series(int $company, int $author, array $indicator, array $values): void
     {
         $today = CarbonImmutable::today();

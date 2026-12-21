@@ -4,17 +4,17 @@ namespace App\Identity\Http\Controllers;
 
 use App\Identity\Actions\ManageProfilePhoto;
 use App\Identity\Data\ProfilePhotoData;
-use App\Identity\Models\ProfilePhoto;
 use App\Identity\Policies\ProfilePolicy;
+use App\Identity\Queries\ProfileQuery;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 final class ProfilePhotoController
 {
-    public function show(Request $request): Response
+    public function show(Request $request, ProfileQuery $query): Response
     {
-        $photo = ProfilePhoto::findOrFail($request->user()->id);
+        $photo = $query->photo($request->user());
         abort_unless($request->query('v', $photo->version) === $photo->version, 404);
         $bytes = base64_decode($photo->jpeg, true);
         abort_if($bytes === false, 404);

@@ -4,8 +4,8 @@ namespace App\Identity\Http\Controllers;
 
 use App\Identity\Actions\ManageGroupLogo;
 use App\Identity\Data\GroupLogoData;
-use App\Identity\Models\GroupLogo;
 use App\Identity\Policies\AccessPolicy;
+use App\Identity\Queries\OrganizationQuery;
 use App\Models\User;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\RedirectResponse;
@@ -17,11 +17,10 @@ final class GroupLogoController
 {
     public function __construct(private AccessPolicy $policy) {}
 
-    public function show(Request $request): Response
+    public function show(Request $request, OrganizationQuery $query): Response
     {
-        $this->officer($request);
-        $logo = GroupLogo::current();
-        abort_unless($logo && $request->query('v', (string) $logo->revision) === (string) $logo->revision, 404);
+        $logo = $query->logo($request->user());
+        abort_unless($request->query('v', (string) $logo->revision) === (string) $logo->revision, 404);
         try {
             $png = $logo->png();
         } catch (DecryptException|UnexpectedValueException) {

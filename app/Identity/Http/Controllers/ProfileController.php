@@ -7,7 +7,7 @@ use App\Identity\Data\ProfileNameData;
 use App\Identity\Data\ProfilePasswordData;
 use App\Identity\Data\ProfileThemeData;
 use App\Identity\Policies\ProfilePolicy;
-use App\Mcp\Models\Connection;
+use App\Identity\Queries\ProfileQuery;
 use App\Mcp\Services\Connector;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -17,13 +17,9 @@ use Inertia\Response;
 
 final class ProfileController
 {
-    public function show(Request $request): Response
+    public function show(Request $request, ProfileQuery $query): Response
     {
-        return Inertia::render('Identity/Profile', [
-            'profile' => $request->user()->only('name', 'email'),
-            'connections' => Connection::where('user_id', $request->user()->id)->latest('id')->get()
-                ->map->only('id', 'client', 'categories', 'created_at', 'last_used_at'),
-        ]);
+        return Inertia::render('Identity/Profile', $query->forUser($request->user()));
     }
 
     public function revokeConnection(Request $request, int $id): RedirectResponse
@@ -47,7 +43,8 @@ final class ProfileController
         $actor = ProfilePolicy::actor($request);
         // Una pestaña antigua puede enviar las cookies de una sesión distinta.
         if ($request->hasHeader('X-Theme-Context')) {
-            abort_unless($request->header('X-Theme-Context') === $request->session()->get('identity.theme_context'), 409);
+            $context = $request->session()->get('identity.theme_context');
+            abort_unless($request->header('X-Theme-Context') === $context, 409);
         }
         $data = ProfileThemeData::validateAndCreate($request->only('theme'));
         $action->theme($actor, $request->session()->get('identity.version', 0), $data);
@@ -58,7 +55,8 @@ final class ProfileController
     public function password(Request $request, UpdateProfile $action): RedirectResponse
     {
         $actor = ProfilePolicy::actor($request);
-        $data = ProfilePasswordData::validateAndCreate($request->only('current_password', 'password', 'password_confirmation'));
+        $credentials = $request->only('current_password', 'password', 'password_confirmation');
+        $data = ProfilePasswordData::validateAndCreate($credentials);
         $version = $action->password($actor, $request->session()->get('identity.version', 0), $data);
         $request->session()->regenerate(true);
         $request->session()->put('identity.version', $version);

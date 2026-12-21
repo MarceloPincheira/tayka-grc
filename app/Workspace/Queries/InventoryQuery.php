@@ -12,6 +12,10 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * @phpstan-type InventoryRows array<string, Collection<int, \stdClass>>
+ * @phpstan-type InventoryNodes array<string, array{name: string, company_id: int|null, owner_position_id?: int|null, custodian_position_id?: int|null}>
+ */
 final class InventoryQuery
 {
     public const ENTITIES = ['assets', 'services', 'processes', 'suppliers', 'clients', 'contracts', 'integrations'];
@@ -30,6 +34,7 @@ final class InventoryQuery
         return $query->whereExists($grants->selectRaw('1'));
     }
 
+    /** @param Collection<int, int>|null $ids */
     public static function suppliers(User $user, ?Collection $ids = null): Builder
     {
         $query = DB::table('suppliers');
@@ -46,6 +51,10 @@ final class InventoryQuery
         return $query->where(fn ($q) => $q->whereIn('id', $contracts)->orWhereIn('id', $services));
     }
 
+    /**
+     * @param  Collection<int, int>|null  $ids
+     * @return InventoryRows
+     */
     public static function rows(User $user, ?Collection $ids = null): array
     {
         $rows = [];
@@ -75,7 +84,13 @@ final class InventoryQuery
         return $rows;
     }
 
-    /** Oculta cada referencia que ya no se puede descargar, sin eliminar su vínculo histórico. */
+    /**
+     * Oculta cada referencia que ya no se puede descargar, sin eliminar su vínculo histórico.
+     *
+     * @param  Collection<int, \stdClass>  $contracts
+     * @param  Collection<int, int>  $manageable
+     * @return Collection<int, covariant array{id: int, company_id: int, name: string, previewable: bool}>
+     */
     public static function contractVersions(User $user, Collection $contracts, Collection $manageable): Collection
     {
         $extra = DB::table('contract_evidence')->whereIn('contract_id', $contracts->pluck('id'))
@@ -102,6 +117,10 @@ final class InventoryQuery
         return $visible->values();
     }
 
+    /**
+     * @param  InventoryRows  $rows
+     * @return InventoryNodes
+     */
     public static function nodes(array $rows): array
     {
         $all = [];
@@ -118,6 +137,11 @@ final class InventoryQuery
         return $all;
     }
 
+    /**
+     * @param  InventoryRows  $rows
+     * @param  InventoryNodes  $nodes
+     * @return Collection<int, \stdClass>
+     */
     public static function edges(array $rows, array $nodes): Collection
     {
         $visible = DB::table('dependencies')->get(['id', 'source', 'target', 'reason'])->filter(fn ($edge) => isset($nodes[$edge->source],$nodes[$edge->target]))->values();
@@ -137,7 +161,14 @@ final class InventoryQuery
         return $visible->filter(fn ($edge) => isset($nodes[$edge->source],$nodes[$edge->target]))->values();
     }
 
-    /** Solo los registros editables llevan la revisión que vuelve a comprobarse al guardar. */
+    /**
+     * Solo los registros editables llevan la revisión que vuelve a comprobarse al guardar.
+     *
+     * @param  InventoryRows  $rows
+     * @param  Collection<int, \stdClass>  $edges
+     * @param  InventoryNodes  $nodes
+     * @param  Collection<int, int>  $manageable
+     */
     public static function prepareEditing(array $rows, Collection $edges, array $nodes, Collection $manageable, bool $global): void
     {
         $access = $manageable->flip();
@@ -166,7 +197,13 @@ final class InventoryQuery
         }
     }
 
-    /** Conserva el camino más corto, incluso en dependencias circulares. */
+    /**
+     * Conserva el camino más corto, incluso en dependencias circulares.
+     *
+     * @param  Collection<int, \stdClass>  $edges
+     * @param  InventoryNodes  $nodes
+     * @return list<array{key: string, name: string, path: list<string>}>
+     */
     public static function trace(string $origin, Collection $edges, array $nodes): array
     {
         abort_unless(isset($nodes[$origin]), 404);

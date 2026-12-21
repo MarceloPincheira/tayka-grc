@@ -27,7 +27,11 @@ final class Committee
         return $item;
     }
 
-    /** Se fijan los participantes y las condiciones antes de aceptar el primer voto. */
+    /**
+     * Se fijan los participantes y las condiciones antes de aceptar el primer voto.
+     *
+     * @param  array{deadline: string, meeting_id?: int|numeric-string|null, quorum?: int|numeric-string, majority?: int|numeric-string, ...}  $data
+     */
     public static function open(Topic $topic, array $data, ?object $substitution = null): void
     {
         abort_unless($topic->status === 'agenda', 409);

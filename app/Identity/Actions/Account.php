@@ -36,44 +36,67 @@ final class Account
 
     public static function terminate(int $personId, User $actor, string $reason): void
     {
-        self::activePerson($personId);
-        $user = User::where('person_id', $personId)->lockForUpdate()->first();
-        if ($user) {
-            abort_if($actor->is($user) || $user->hasRole('arranque') || ($user->hasRole('oficial') && ! $actor->hasRole('oficial')), 403);
-            $user->active = false;
-            $user->review_due_since = null;
-            self::invalidate($user);
-            $user->syncRoles([]);
-            $user->syncPermissions([]);
-            DB::table('privilege_requests')->where('user_id', $user->id)
-                ->whereIn('status', ['pending', 'committee', 'verification', 'granted'])
-                ->update(['status' => 'revoked', 'updated_at' => now()]);
-            DB::table('document_readers')->where('user_id', $user->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
-            DB::table('audit_readers')->where('user_id', $user->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
-            DB::table('substitutions')->whereNull('revoked_at')->where('ends_at', '>', now())
-                ->where(fn ($q) => $q->where('holder_id', $user->id)->orWhere('delegate_id', $user->id))
-                ->update(['revoked_at' => now()]);
-            Committee::informOfficers("person.terminated.$personId", "Se registró una baja. Revisa las tareas de {$user->name}.", '/organizacion');
+        DB::transaction(function () use ($personId, $actor, $reason) {
+            self::activePerson($personId);
+            $user = User::where('person_id', $personId)->lockForUpdate()->first();
+            if ($user) {
+                self::disableAccount($actor, $user, $personId);
+            }
+            DB::table('people')->where('id', $personId)->update(['terminated_at' => now()]);
+            DB::table('employments')->where('person_id', $personId)->whereNull('ends_at')->update(['ends_at' => now()]);
+            self::closeAssignments($personId);
+            Audit::record('person.terminated', 'person', $personId, ['reason' => $reason, 'user_id' => $user?->id]);
+        });
+    }
+
+    private static function disableAccount(User $actor, User $user, int $personId): void
+    {
+        abort_if($actor->is($user) || $user->hasRole('arranque'), 403);
+        abort_if($user->hasRole('oficial') && ! $actor->hasRole('oficial'), 403);
+
+        $user->active = false;
+        $user->review_due_since = null;
+        self::invalidate($user);
+        $user->syncRoles([]);
+        $user->syncPermissions([]);
+        DB::table('privilege_requests')->where('user_id', $user->id)
+            ->whereIn('status', ['pending', 'committee', 'verification', 'granted'])
+            ->update(['status' => 'revoked', 'updated_at' => now()]);
+        foreach (['document_readers', 'audit_readers'] as $table) {
+            DB::table($table)->where('user_id', $user->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
         }
-        DB::table('people')->where('id', $personId)->update(['terminated_at' => now()]);
-        DB::table('employments')->where('person_id', $personId)->whereNull('ends_at')->update(['ends_at' => now()]);
-        self::closeAssignments($personId);
-        Audit::record('person.terminated', 'person', $personId, ['reason' => $reason, 'user_id' => $user?->id]);
+        DB::table('substitutions')->whereNull('revoked_at')->where('ends_at', '>', now())
+            ->where(fn ($query) => $query->where('holder_id', $user->id)->orWhere('delegate_id', $user->id))
+            ->update(['revoked_at' => now()]);
+        Committee::informOfficers(
+            "person.terminated.$personId",
+            "Se registró una baja. Revisa las tareas de {$user->name}.",
+            '/organizacion',
+        );
     }
 
     public static function transfer(int $personId, int $companyId): void
     {
-        self::activePerson($personId);
-        $current = DB::table('employments')->where('person_id', $personId)->whereNull('ends_at');
-        $oldCompany = $current->value('company_id');
-        if ($oldCompany === $companyId) {
-            throw ValidationException::withMessages(['company_id' => 'Selecciona una empresa distinta.']);
-        }
-        $current->update(['ends_at' => now()]);
-        DB::table('employments')->insert(['person_id' => $personId, 'company_id' => $companyId, 'starts_at' => now()]);
-        // Cambiar la sociedad contratante no pone término a un cargo del grupo.
-        self::reviewAfterChange($personId);
-        Audit::record('person.transferred', 'person', $personId, ['company_id' => $companyId, 'previous_company_id' => $oldCompany]);
+        DB::transaction(function () use ($personId, $companyId) {
+            self::activePerson($personId);
+            $current = DB::table('employments')->where('person_id', $personId)->whereNull('ends_at');
+            $oldCompany = $current->value('company_id');
+            if ($oldCompany === $companyId) {
+                throw ValidationException::withMessages(['company_id' => 'Selecciona una empresa distinta.']);
+            }
+            $current->update(['ends_at' => now()]);
+            DB::table('employments')->insert([
+                'person_id' => $personId,
+                'company_id' => $companyId,
+                'starts_at' => now(),
+            ]);
+            // Cambiar la sociedad contratante no pone término a un cargo del grupo.
+            self::reviewAfterChange($personId);
+            Audit::record('person.transferred', 'person', $personId, [
+                'company_id' => $companyId,
+                'previous_company_id' => $oldCompany,
+            ]);
+        });
     }
 
     public static function reviewAfterChange(int $personId): void
@@ -81,14 +104,20 @@ final class Account
         $user = User::where('person_id', $personId)->lockForUpdate()->first();
         if ($user) {
             $user->forceFill(['review_due_since' => now()])->save();
-            Committee::informOfficers("person.review.$personId.".now()->timestamp, "Revisa las asignaciones y permisos de {$user->name} por el cambio de organización.", '/accesos');
+            Committee::informOfficers(
+                "person.review.$personId.".now()->timestamp,
+                "Revisa las asignaciones y permisos de {$user->name} por el cambio de organización.",
+                '/accesos',
+            );
         }
     }
 
     private static function closeAssignments(int $personId): void
     {
         DB::table('assignments')->where('person_id', $personId)
-            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))->where('starts_at', '<=', now())->update(['ends_at' => now()]);
+            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+            ->where('starts_at', '<=', now())
+            ->update(['ends_at' => now()]);
         DB::table('assignments')->where('person_id', $personId)
             ->where('starts_at', '>', now())->update(['ends_at' => DB::raw('starts_at')]);
     }

@@ -19,6 +19,7 @@ final class QuestionnaireData extends Data
         public ?int $package_id = null,
     ) {}
 
+    /** @return array<string, string> */
     public static function rules(): array
     {
         return [

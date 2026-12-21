@@ -5,6 +5,8 @@ namespace App\Diligence\Services;
 use App\Compliance\Policies\DocumentPolicy;
 use App\Compliance\Services\VersionVault;
 use App\Diligence\Models\Answer;
+use App\Diligence\Models\DeliveryPackage;
+use App\Diligence\Models\DeliveryProfile;
 use App\Diligence\Models\Questionnaire;
 use App\Models\User;
 use Illuminate\Support\Collection;
@@ -18,7 +20,11 @@ use ZipArchive;
 
 final class PackageArchive
 {
-    /** El índice y cada copia se generan desde una lista de campos permitidos. Se omiten nombres de archivo de origen. */
+    /**
+     * El índice y cada copia se generan desde una lista de campos permitidos. Se omiten nombres de archivo de origen.
+     *
+     * @return array{string, list<int>, list<int>}
+     */
     public function make(Questionnaire $item, object $profile, User $actor, User $sender): array
     {
         $fields = json_decode($profile->fields, true);
@@ -26,7 +32,7 @@ final class PackageArchive
         $excluded = json_decode($profile->exclude_codes, true);
         $terms = json_decode(Crypt::decryptString($profile->redactions), true);
         usort($terms, static fn (string $a, string $b) => strlen($b) <=> strlen($a));
-        $answers = Answer::where('questionnaire_id', $item->id)->whereNotIn('code', $excluded)->orderBy('id')->get();
+        $answers = $item->answers()->whereNotIn('code', $excluded)->orderBy('id')->get();
         if ($answers->isEmpty()) {
             throw ValidationException::withMessages(['profile_id' => 'El perfil excluye todas las preguntas.']);
         }
@@ -99,6 +105,7 @@ final class PackageArchive
         }
     }
 
+    /** @param list<string> $terms */
     private function mask(array $terms, string $text): string
     {
         if (! $terms) {
@@ -163,37 +170,58 @@ final class PackageArchive
             && $actor->allows('manage', 'diligence', null, $item->company_id);
     }
 
-    /** La copia conserva referencias históricas autorizadas sin habilitar la descarga de un ZIP obsoleto. */
+    /**
+     * La copia conserva referencias históricas autorizadas sin habilitar la descarga de un ZIP obsoleto.
+     *
+     * @return array{Collection<int, Answer>, list<int>, array<int, int>}
+     */
     private function source(User $actor, Questionnaire $item, object $package): array
     {
         abort_unless($item->id === $package->questionnaire_id, 403);
-        abort_unless($item->accessible($actor) && ($actor->hasRole('oficial') ||
-            ($package->sender_id === $actor->id && $item->accessible($actor, 'update'))), 403);
-        $profile = DB::table('diligence_profiles')->where(['id' => $package->profile_id, 'company_id' => $item->company_id,
-            'recipient' => $item->recipient])->first();
+        abort_unless($item->accessible($actor), 403);
+        if (! $actor->hasRole('oficial')) {
+            abort_unless($package->sender_id === $actor->id && $item->accessible($actor, 'update'), 403);
+        }
+
+        $profile = DeliveryProfile::forQuestionnaire($item)->find($package->profile_id);
         abort_unless($profile && $package->recipient === $item->recipient && $item->reviewed_at !== null, 403);
         $fields = json_decode($profile->fields, true);
         $ids = json_decode($package->answer_ids, true);
-        $answers = Answer::where('questionnaire_id', $item->id)->whereIn('id', $ids)->orderBy('id')->get();
+        $answers = $item->answers()->whereIn('id', $ids)->orderBy('id')->get();
         abort_unless($answers->isNotEmpty() && $answers->modelKeys() === $ids, 403);
         $controls = in_array('controls', $fields, true) ? $answers->pluck('controls')->flatten()->unique()->all() : [];
         $versions = json_decode($package->versions, true);
-        $expected = in_array('files', $fields, true)
-            ? $answers->pluck('versions')->flatten()->diff(json_decode($profile->exclude_versions, true))->unique()->values()->all() : [];
+        $expected = [];
+        if (in_array('files', $fields, true)) {
+            $expected = $answers->pluck('versions')
+                ->flatten()
+                ->diff(json_decode($profile->exclude_versions, true))
+                ->unique()
+                ->values()
+                ->all();
+        }
         abort_unless($versions === $expected, 403);
         if ($versions) {
-            $files = DocumentPolicy::versions()->whereIn('v.id', $versions)->where('v.company_id', $item->company_id)->get();
-            abort_unless($files->count() === count($versions) && $files->every(fn ($v) => DocumentPolicy::download($actor, $v)), 403);
+            $files = DocumentPolicy::versions()
+                ->whereIn('v.id', $versions)
+                ->where('v.company_id', $item->company_id)
+                ->get();
+            abort_unless($files->count() === count($versions), 403);
+            abort_unless($files->every(fn ($version) => DocumentPolicy::download($actor, $version)), 403);
         }
         Backing::validate($actor, $item->company_id, [], $controls);
 
         return [$answers, $versions, $controls];
     }
 
+    /** @return Collection<array-key, Answer> */
     public function draftAnswers(User $actor, Questionnaire $item, int $id): Collection
     {
-        $package = DB::table('diligence_packages')->where('questionnaire_id', $item->id)->lockForUpdate()->find($id);
-        abort_unless(is_object($package) && $this->repeatable($actor, $item, $package), 403);
+        $package = DeliveryPackage::query()
+            ->where('questionnaire_id', $item->id)
+            ->lockForUpdate()
+            ->find($id);
+        abort_unless($package && $this->repeatable($actor, $item, $package), 403);
         [$answers, $versions, $controls] = $this->source($actor, $item, $package);
         // Solo se lee el índice verificado. La respuesta entregada puede estar oculta
         // en parte o haberse excluido por completo, a diferencia del original interno.

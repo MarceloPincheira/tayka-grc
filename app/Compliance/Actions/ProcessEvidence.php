@@ -58,7 +58,11 @@ final class ProcessEvidence
         });
     }
 
-    /** Se autoriza el grupo completo antes de crear la primera solicitud del intervalo. */
+    /**
+     * Se autoriza el grupo completo antes de crear la primera solicitud del intervalo.
+     *
+     * @return Collection<int, \stdClass>
+     */
     private static function authorizedDecisions(EvidenceSchedule $schedule, bool $interactive): Collection
     {
         $decisions = Coverage::decisions()->whereIn('d.id', $schedule->decision_ids)->get();

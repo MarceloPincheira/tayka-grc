@@ -38,6 +38,12 @@ function diligencePermissions(User $user, User $officer, int $company): void
     }
 }
 
+/**
+ * @return array{
+ *     company_id: int, recipient: string, title: string, direction: string,
+ *     scope: string, period_from: string, period_until: string, questions: string
+ * }
+ */
 function questionnaireFixture(int $company): array
 {
     return ['company_id' => $company, 'recipient' => 'Banco', 'title' => 'Renovación', 'direction' => 'recibido',

@@ -16,6 +16,7 @@ final class ActionData extends Data
         public ?string $effect = null,
     ) {}
 
+    /** @return array<string, string> */
     public static function rules(): array
     {
         return [

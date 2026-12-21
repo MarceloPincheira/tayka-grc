@@ -3,6 +3,7 @@
 namespace App\Identity\Policies;
 
 use App\Identity\Models\Position;
+use App\Identity\Models\PrivilegeRequest;
 use App\Models\User;
 use App\Risk\Policies\RiskPolicy;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,6 +22,7 @@ final class AccessPolicy
 
     public const COMPANY_ONLY = ['dashboard', 'communication', 'exchange', 'audit_events'];
 
+    /** @return list<string> */
     public static function actionsFor(string $resource): array
     {
         return match ($resource) {
@@ -84,9 +86,11 @@ final class AccessPolicy
     /** @param  list<int>  $ids */
     public static function grantsForUsers(array $ids, string $action, string $resource): Query
     {
-        return DB::table('privilege_requests')->whereIn('user_id', $ids)->where('resource', $resource)
-            ->where('status', 'granted')->whereIn('action', [$action, 'manage'])
-            ->where('starts_at', '<=', now())->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()));
+        return PrivilegeRequest::query()
+            ->activeFor($ids)
+            ->where('resource', $resource)
+            ->whereIn('action', [$action, 'manage'])
+            ->toBase();
     }
 
     /** Los permisos antiguos por número sin tipo requieren una nueva aprobación. */

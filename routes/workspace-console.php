@@ -1,7 +1,7 @@
 <?php
 
 use App\Support\Services\Inbox;
-use App\Workspace\Http\Controllers\CommunicationController;
+use App\Workspace\Actions\ManageCommunications;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
@@ -10,6 +10,10 @@ Artisan::command('tayka:avisos', function () {
 })->purpose('Reencolar avisos pendientes de entrega');
 Schedule::command('tayka:avisos')->everyFiveMinutes()->withoutOverlapping(10)->onOneServer();
 
-Schedule::call(fn () => CommunicationController::remind())->name('tayka:recordatorios')->dailyAt('08:00')->withoutOverlapping(30)->onOneServer();
+Schedule::call(fn () => ManageCommunications::remind())
+    ->name('tayka:recordatorios')
+    ->dailyAt('08:00')
+    ->withoutOverlapping(30)
+    ->onOneServer();
 
 require __DIR__.'/diligence-console.php';

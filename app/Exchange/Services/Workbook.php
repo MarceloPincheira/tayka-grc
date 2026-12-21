@@ -18,7 +18,12 @@ final class Workbook
 {
     public const REJECTION = 'Motivo del rechazo';
 
-    /** Solo se admiten datos. Nunca evaluar fórmulas, referencias o vínculos del archivo. */
+    /**
+     * Solo se admiten datos. Nunca evaluar fórmulas, referencias o vínculos del archivo.
+     *
+     * @param  array<string, string>  $mapping
+     * @return list<array{number: int, fields: array<string, string>}>
+     */
     public function read(UploadedFile $file, array $mapping): array
     {
         $path = $file->getRealPath();
@@ -84,6 +89,10 @@ final class Workbook
         return $result;
     }
 
+    /**
+     * @param  array<string, string>  $mapping
+     * @param  iterable<array<string, scalar|null>>  $records
+     */
     public function download(string $name, array $mapping, iterable $records): StreamedResponse
     {
         $book = new Spreadsheet;

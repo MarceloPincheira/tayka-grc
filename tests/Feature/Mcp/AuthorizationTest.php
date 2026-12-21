@@ -11,6 +11,7 @@ beforeEach(function () {
     config(['connector.enabled' => true, 'connector.categories' => ['risks', 'documents']]);
 });
 
+/** @return array{array<string, string>, array<string, string>} */
 function mcpAuthorization(): array
 {
     $redirect = 'https://claude.ai/api/mcp/auth_callback';
@@ -28,6 +29,7 @@ function mcpAuthorization(): array
     ];
 }
 
+/** @param array<string, string> $params */
 function mcpApprovedCode(array $params): string
 {
     $nonce = test()->get('/oauth/authorize?'.http_build_query($params))->assertOk()->inertiaProps('nonce');

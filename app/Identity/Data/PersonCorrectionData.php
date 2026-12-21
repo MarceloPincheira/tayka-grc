@@ -8,6 +8,7 @@ final class PersonCorrectionData extends Data
 {
     public function __construct(public string $name, public ?string $contact, public string $revision) {}
 
+    /** @return array<string, string|list<string>> */
     public static function rules(): array
     {
         return [

@@ -3,6 +3,7 @@
 namespace App\Workspace\Queries;
 
 use App\Compliance\Policies\EvidencePolicy;
+use App\Identity\Models\Company;
 use App\Identity\Policies\AccessPolicy;
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
@@ -11,39 +12,47 @@ use Illuminate\Support\Facades\DB;
 
 final class Scope
 {
-    /** Permisos funcionales con alcance de empresa, independientes del vínculo laboral. */
+    /**
+     * Permisos funcionales con alcance de empresa, independientes del vínculo laboral.
+     *
+     * @return Collection<int, \stdClass>
+     */
     public static function companies(User $user, string $resource, string $action = 'view'): Collection
     {
         return self::companyQuery($user, $resource, $action)->orderBy('name')->get(['id', 'name', 'country']);
     }
 
-    public static function hasCompanies(User $user, string $resource): bool
+    public static function hasCompanies(User $user, string $resource, string $action = 'view'): bool
     {
-        return self::companyQuery($user, $resource, 'view')->exists();
+        return self::companyQuery($user, $resource, $action)->exists();
     }
 
     private static function companyQuery(User $user, string $resource, string $action): Builder
     {
-        $query = DB::table('companies');
+        $query = Company::query()->toBase();
         if (! $user->enabled()) {
             return $query->whereRaw('false');
         }
-        if (! $user->hasRole('oficial')) {
-            $grants = DB::table('privilege_requests')->where('user_id', $user->id)
-                ->where('resource', $resource)->whereNull('resource_id')->where('status', 'granted')
-                ->whereIn('action', [$action, 'manage'])->where('starts_at', '<=', now())
-                ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))->pluck('company_id');
-            if (! $grants->containsStrict(null)) {
-                $query->whereIn('id', $grants);
-            }
+        if ($user->hasRole('oficial')) {
+            return $query;
         }
 
-        return $query;
+        $grants = AccessPolicy::grants($user, $action, $resource)
+            ->whereNull('resource_id')
+            ->pluck('company_id');
+
+        // Una concesión sin empresa abarca todas las sociedades.
+        return $grants->containsStrict(null) ? $query : $query->whereIn('id', $grants);
     }
 
     /** Aplica el permiso antes del límite y del recuento. Las columnas proceden de la consulta del módulo. */
-    public static function restrict(Builder $query, User $actor, string $resource, ?string $record, string $company): Builder
-    {
+    public static function restrict(
+        Builder $query,
+        User $actor,
+        string $resource,
+        ?string $record,
+        string $company,
+    ): Builder {
         if (! $actor->enabled()) {
             return $query->whereRaw('false');
         }
@@ -52,18 +61,29 @@ final class Scope
             return $query;
         }
         $grants = fn (string $action) => AccessPolicy::grants($actor, $action, $resource)
-            ->where(fn ($q) => $q->whereNull('resource_id')->when($record, fn ($g) => $g->orWhereColumn('resource_id', $record)))
-            ->where(fn ($q) => $q->whereNull('company_id')->orWhereColumn('company_id', $company));
+            ->where(fn ($scope) => $scope->whereNull('resource_id')
+                ->when($record, fn ($grant) => $grant->orWhereColumn('resource_id', $record)))
+            ->where(fn ($scope) => $scope->whereNull('company_id')->orWhereColumn('company_id', $company))
+            ->selectRaw('1');
 
-        return $query->where(fn ($q) => $q->whereExists($grants('view')->selectRaw('1'))
-            ->when($resource === 'control', fn ($g) => $g->orWhereExists($grants('update')->selectRaw('1')))
-            ->when($resource === 'evidence' && $record !== null,
-                fn ($g) => $g->orWhereIn($record, EvidencePolicy::ownedBy($actor)->select('r.id'))));
+        return $query->where(function ($scope) use ($grants, $resource, $actor, $record) {
+            $scope->whereExists($grants('view'));
+            if ($resource === 'control') {
+                $scope->orWhereExists($grants('update'));
+            }
+            if ($resource === 'evidence' && $record !== null) {
+                $scope->orWhereIn($record, EvidencePolicy::ownedBy($actor)->select('r.id'));
+            }
+        });
     }
 
+    /** @return Collection<int, \stdClass> */
     public static function actors(): Collection
     {
-        return DB::table('users')->where('active', true)->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
-            ->orderBy('name')->get(['id', 'name']);
+        return DB::table('users')
+            ->where('active', true)
+            ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            ->orderBy('name')
+            ->get(['id', 'name']);
     }
 }

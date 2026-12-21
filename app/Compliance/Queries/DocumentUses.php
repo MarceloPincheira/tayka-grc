@@ -8,7 +8,12 @@ use Illuminate\Support\Facades\DB;
 
 final class DocumentUses
 {
-    /** Solo evaluaciones de versiones y controles que el usuario ya puede consultar. */
+    /**
+     * Solo evaluaciones de versiones y controles que el usuario ya puede consultar.
+     *
+     * @param  Collection<int, int>  $versionIds
+     * @return Collection<int, Collection<int, \stdClass>>
+     */
     public static function forVersions(User $user, Collection $versionIds): Collection
     {
         if ($versionIds->isEmpty()) {

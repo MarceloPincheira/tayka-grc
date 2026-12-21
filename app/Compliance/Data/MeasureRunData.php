@@ -6,6 +6,7 @@ use Spatie\LaravelData\Data;
 
 final class MeasureRunData extends Data
 {
+    /** @param list<'pass'|'fail'> $results */
     public function __construct(
         public int $decision_id,
         public int $version_id,
@@ -14,6 +15,7 @@ final class MeasureRunData extends Data
         public string $notes,
     ) {}
 
+    /** @return array<string, string> */
     public static function rules(): array
     {
         return [

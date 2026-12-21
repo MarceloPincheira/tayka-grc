@@ -183,7 +183,7 @@ Ejecuta `just` para ver las recetas disponibles en el [justfile](justfile).
 
 Consulta el [sistema de diseño](docs/sistema-diseno.md) y su [guía interactiva](http://localhost:8080/diseno), disponible en desarrollo y pruebas.
 
-Para **actualizar una instalación con datos**, sigue la [guía de operación](docs/operacion.md#operación-local). Respalda PostgreSQL, los archivos y la configuración. Reconstruye también la imagen de Node y ejecuta `npm ci` en su contenedor. Al actualizar desde las primeras versiones, revisa los permisos de inventario sin tipo y las programaciones de evidencia en pausa antes de reanudarlas.
+Para **actualizar una instalación con datos**, sigue la [guía de operación](docs/operacion.md#operación-local). Respalda PostgreSQL, los archivos y la configuración. Usa `just tools` para reconstruir las imágenes de Node y Playwright e instalar las dependencias de interfaz. Al actualizar desde las primeras versiones, revisa los permisos de inventario sin tipo y las programaciones de evidencia en pausa antes de reanudarlas.
 
 ## Comprobaciones locales
 
@@ -191,13 +191,15 @@ Con los servicios activos, ejecuta `just verify` para verificar el conjunto comp
 
 | Comando | Qué comprueba |
 | --- | --- |
+| `just analyse` | Larastan de nivel 6 sobre los archivos de trabajo, incluidos los cambios sin preparar. |
+| `just scan-images` | Trivy sobre las cinco imágenes locales. Falla ante alertas altas o críticas o si falta un informe. |
 | `just format-check` | Formato PHP con Pint. |
 | `just test` | Pruebas de servidor con Pest en la base separada `tayka_test`. |
 | `just frontend-test` | Tipos de TypeScript y pruebas de interfaz con Vitest. |
 | `just browser-test` | Recorridos de Playwright en escritorio y móvil sobre la última compilación. |
 | `just verify` | Larastan, integridad del código, Pint, Pest, TypeScript, Vitest, compilación, Playwright y restauración aislada. |
 
-El [hook de pre-commit](.githooks/pre-commit) ejecuta Larastan en el contenedor sobre el índice de Git. Prepara los cambios que quieras analizar antes de ejecutar la verificación completa. Playwright utiliza una red aislada con `test-web` y PostgreSQL de pruebas en memoria.
+El [hook de pre-commit](.githooks/pre-commit) y la CI ejecutan Larastan sobre el índice de Git con la [misma configuración de nivel 6](phpstan.neon.dist). Prepara los cambios que quieras analizar antes de ejecutar la verificación completa. Playwright utiliza una red aislada con `test-web` y PostgreSQL de pruebas en memoria.
 
 <details>
 <summary>Revisión visual, accesibilidad y carga</summary>
@@ -210,7 +212,7 @@ El [hook de pre-commit](.githooks/pre-commit) ejecuta Larastan en el contenedor 
 
 ## Integración continua
 
-[GitHub Actions](.github/workflows/calidad.yml) ejecuta las verificaciones del proyecto en cada envío de cambios y cada solicitud de integración. También analiza el historial con Gitleaks y revisa las dependencias de Composer y npm. [Dependabot](.github/dependabot.yml) busca actualizaciones semanales de Composer, npm, Docker y GitHub Actions.
+[GitHub Actions](.github/workflows/calidad.yml) ejecuta las verificaciones del proyecto en cada envío de cambios y cada solicitud de integración. También analiza el historial con Gitleaks, revisa las dependencias de Composer y npm y comprueba las [imágenes con Trivy](docs/auditoria/seguridad.md#actualización-del-21-de-diciembre-de-2026). [Dependabot](.github/dependabot.yml) busca actualizaciones semanales de Composer, npm, Docker y GitHub Actions.
 
 <details>
 <summary>Repetir los controles adicionales de CI en local</summary>
@@ -218,8 +220,11 @@ El [hook de pre-commit](.githooks/pre-commit) ejecuta Larastan en el contenedor 
 ```sh
 docker run --rm --network none -v "$PWD:/src:ro" zricethezav/gitleaks:v8.24.3 git --redact --no-banner --gitleaks-ignore-path /src/.gitleaksignore /src
 docker compose run --rm --no-deps -T web composer audit --locked
-docker compose run --rm -T node npm audit --audit-level=high
+docker compose run --rm -T node bun audit --audit-level=high
+just scan-images
 ```
+
+La CI usa el npm del ejecutor de GitHub para revisar el bloqueo completo con `npm audit --package-lock-only --ignore-scripts --audit-level=high`. La comprobación local con Bun cubre las dependencias que resuelve para la plataforma local.
 
 </details>
 

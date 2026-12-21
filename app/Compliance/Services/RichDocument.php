@@ -5,7 +5,18 @@ namespace App\Compliance\Services;
 use Illuminate\Validation\ValidationException;
 use JsonException;
 
-/** Solo admite el esquema del editor. Ningún destino, estilo CSS o HTML viene del cliente. */
+/**
+ * Solo admite el esquema del editor. Ningún destino, estilo CSS o HTML viene del cliente.
+ *
+ * El contenido de cada nodo se valida con el mismo esquema de forma recursiva.
+ *
+ * @phpstan-type ImageAttributes array{src: string, align: string, width: int, alt?: string}
+ * @phpstan-type Attributes array<string, string|int|float>
+ * @phpstan-type EditorNode array{
+ *     type: string, text?: string, attrs?: Attributes,
+ *     marks?: list<array{type: string, attrs?: Attributes, ...}>, content?: list<mixed>
+ * }
+ */
 final class RichDocument
 {
     private const MAX_BYTES = 4 * 1024 * 1024;
@@ -18,6 +29,7 @@ final class RichDocument
 
     private function __construct(private readonly string $field) {}
 
+    /** @return EditorNode */
     public static function decode(string $json): array
     {
         try {
@@ -29,6 +41,10 @@ final class RichDocument
         return self::validated(is_array($doc) ? $doc : []);
     }
 
+    /**
+     * @param  array<array-key, mixed>  $body
+     * @return EditorNode
+     */
     public static function validated(array $body, string $field = 'editor_json'): array
     {
         $validator = new self($field);
@@ -45,6 +61,10 @@ final class RichDocument
         }
     }
 
+    /**
+     * @param  array<int, string>  $allowed
+     * @return EditorNode
+     */
     private function node(mixed $input, array $allowed, int $depth): array
     {
         $this->require($depth <= 16 && ++$this->nodes <= 10000 && is_array($input));
@@ -113,6 +133,7 @@ final class RichDocument
         return ! preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x{9F}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', $text);
     }
 
+    /** @param array<array-key, mixed> $attrs */
     private function attributes(string $type, array $attrs): void
     {
         $accepted = match ($type) {
@@ -167,6 +188,7 @@ final class RichDocument
         return $size && $size[2] === IMAGETYPE_PNG && max($size[0], $size[1]) <= 2048 && @imagecreatefromstring($bytes) !== false;
     }
 
+    /** @param list<EditorNode> $rows */
     private function table(array $rows): void
     {
         $width = null;

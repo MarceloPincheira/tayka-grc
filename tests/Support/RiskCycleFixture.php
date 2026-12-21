@@ -18,8 +18,20 @@ final readonly class RiskCycleFixture
 
     public int $id;
 
+    /**
+     * @var array{
+     *     name: string, asset_id: int, owner_position_id: int,
+     *     company_id: int, threat: string, vulnerability: string
+     * }
+     */
     public array $scenario;
 
+    /**
+     * @var array{
+     *     name: string, company_id: int, method: string, starts_on: string, ends_on: string,
+     *     review_on: string, risk_ids: list<int>, threshold: int, criteria: string
+     * }
+     */
     public array $cycle;
 
     public function __construct()
@@ -43,6 +55,7 @@ final readonly class RiskCycleFixture
         ];
     }
 
+    /** @param array<string, int|string|list<int>> $overrides */
     public function start(array $overrides = []): string
     {
         post('/riesgos/ciclos', $overrides + $this->cycle + ['user_id' => 9999])->assertValid()->assertRedirect();
@@ -52,6 +65,7 @@ final readonly class RiskCycleFixture
         return '/riesgos/ciclos/'.$cycle->id;
     }
 
+    /** @param array<string, int|string|list<int>> $extra */
     public function assess(string $kind, array $extra = []): int
     {
         $rating = ['kind' => $kind, 'scale' => 5, 'impact' => 4, 'likelihood' => 3, 'assessed_on' => today()->toDateString(), 'justification' => 'Evaluación de la operación'];

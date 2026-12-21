@@ -79,7 +79,11 @@ El primer directorio bajo `app/` identifica el módulo de negocio. Dentro de él
 | `Queries` | Consultar varias relaciones o agregar resultados | Obtener el avance de una evaluación. |
 | `Console/Commands` | Exponer operaciones mediante Artisan | Importar el catálogo ISO. |
 
-Se usa Eloquent directamente, con filtros reutilizables en el modelo y sin una capa general de repositorios. Los eventos, escuchas y trabajos en cola ejecutan efectos derivados, como avisar al responsable después de confirmar una revisión.
+El controlador obtiene el actor de la sesión, valida la entrada y devuelve la respuesta. La lectura completa de una pantalla se delega en una consulta del módulo. Cuando se modifica un registro, una acción coordina la autorización, la transacción y la bitácora. Los eventos, escuchas y trabajos en cola ejecutan efectos derivados, como avisar al responsable después de confirmar una revisión.
+
+Para obtener registros de dominio se usan modelos, relaciones y filtros de Eloquent. Las consultas que agregan resultados o combinan tablas pueden usar Query Builder dentro de `Queries`. Los bloqueos y las escrituras atómicas se mantienen junto a la transacción que los necesita. El controlador recibe un resultado listo para entregar.
+
+La [prueba de arquitectura HTTP](tests/Unit/ControllerArchitectureTest.php) analiza el código de los controladores y middleware. Indica el archivo y la línea cuando detecta llamadas estáticas a `DB` o modelos Eloquent y operaciones de persistencia como `refresh` o `lockForUpdate`. Al revisar un cambio, comprueba también que el controlador recibe los datos ya seleccionados y que la consulta mantiene los filtros de autorización.
 
 El módulo `Mcp` conserva el submódulo `OAuth` y separa los servidores de las herramientas. Los proveedores de Laravel permanecen en `app/Providers`. Dos nombres completos se mantienen por compatibilidad con los datos persistidos. Las asignaciones de roles identifican al usuario por `App\Models\User` y los avisos pendientes de entrega llevan la clase serializada `App\Support\DeliverNotice`.
 
@@ -90,6 +94,26 @@ Para compartir contratos con Vue se prevé generar tipos de TypeScript a partir 
 En `resources/js/Pages`, Inertia resuelve las vistas de la raíz y las de primer nivel de cada módulo. Los componentes internos y las utilidades específicas se agrupan debajo por función. Por ejemplo, [Controls.vue](resources/js/Pages/Compliance/Controls.vue) sigue siendo la página `Compliance/Controls`. La vista delega la matriz en [Legal/LegalMatrix.vue](resources/js/Pages/Compliance/Legal/LegalMatrix.vue) y la consulta de madurez en [Maturity/Maturity.vue](resources/js/Pages/Compliance/Maturity/Maturity.vue). Los componentes comunes del sistema de diseño permanecen en `resources/js/Design`.
 
 Al añadir una página, actualiza el [inventario de entradas de Inertia](tests/frontend/inertia-pages.test.ts). Para las clases PHP, la [prueba de estructura](tests/Unit/ModuleStructureTest.php) comprueba la carga por PSR-4 y la ubicación de los tipos principales. Las pruebas de aceptación se agrupan en `tests/Feature/<Módulo>`. Las de diseño y preparación general de datos se mantienen en la raíz de esa carpeta.
+
+### Cómo seguir una petición de Controles
+
+En [routes/compliance.php](routes/compliance.php), `GET /controles` lleva a [ControlController::index](app/Compliance/Http/Controllers/ControlController.php). El método valida los [filtros](app/Compliance/Data/ControlFiltersData.php), pide los datos a [ControlPageQuery::read](app/Compliance/Queries/ControlPageQuery.php), registra la lectura y responde con Inertia. Para investigar un dato de la pantalla, conviene buscar la clave de la respuesta en esa consulta y seguir el método que la calcula.
+
+| Pregunta | Dónde mirar | Qué comprobar |
+|---|---|---|
+| ¿Por qué cambia la cobertura? | [Coverage](app/Compliance/Queries/Coverage.php) y [CoverageProjection](app/Compliance/Queries/CoverageProjection.php) | Una empresa cuenta una vez al completar todos los servicios aplicables. Filtrar el detalle conserva el total del grupo. |
+| ¿El usuario puede editar la celda? | [ControlMatrixQuery](app/Compliance/Queries/ControlMatrixQuery.php) y [AssessControl](app/Compliance/Actions/AssessControl.php) | La pantalla refleja el período y el permiso. La acción vuelve a comprobarlos al guardar. |
+| ¿De dónde vienen los acuerdos? | [ResolvedTopicQuery](app/Risk/Queries/ResolvedTopicQuery.php) | Se consultan juntos por control y se separan las acciones por empresa y permiso. |
+| ¿Por qué falta una referencia? | [ControlDocumentQuery](app/Compliance/Queries/ControlDocumentQuery.php) y [DocumentPolicy](app/Compliance/Policies/DocumentPolicy.php) | Una referencia histórica se oculta si el usuario perdió el acceso a la versión. |
+| ¿Qué impide editar una medida? | [ControlMeasureQuery](app/Compliance/Queries/ControlMeasureQuery.php) | Se comprueban todas las decisiones vinculadas, incluidas las que el filtro dejó fuera. |
+
+Las [pruebas de cumplimiento](tests/Feature/Compliance/ComplianceTest.php) cubren los filtros, la visibilidad de referencias y el número de consultas de acuerdos. Las [pruebas de medidas](tests/Feature/Compliance/ControlMeasuresTest.php) cubren las revisiones, los permisos por empresa y las fechas de corte.
+
+### Cómo seguir una petición compartida
+
+- **Sesión y segundo factor.** [SessionAccess](app/Identity/Services/SessionAccess.php) comprueba la versión y la vigencia de la sesión. La verificación de Fortify ocurre dentro de la transacción que bloquea la cuenta. Las [pruebas de autenticación](tests/Feature/Identity/AuthenticationTest.php) ejercitan estos límites.
+- **Navegación.** [HandleInertiaRequests](app/Http/Middleware/HandleInertiaRequests.php) comparte con Inertia el resultado de [NavigationQuery](app/Workspace/Queries/NavigationQuery.php). La navegación y [AccessPolicy](app/Identity/Policies/AccessPolicy.php) usan el mismo filtro de [permisos vigentes](app/Identity/Models/PrivilegeRequest.php). Cada destino comprueba sus permisos por separado, incluso con una URL directa. Véanse las [pruebas de acceso al inventario](tests/Feature/Workspace/InventoryAccessTest.php).
+- **Procesos programados.** El [comando de recordatorios](routes/workspace-console.php) llama directamente a [ManageCommunications](app/Workspace/Actions/ManageCommunications.php). Un proceso que necesite ejecutar la misma operación puede reutilizar la acción sin construir una petición HTTP.
 
 ### Flujo de referencia · Creación de un ciclo en `App\Risk`
 

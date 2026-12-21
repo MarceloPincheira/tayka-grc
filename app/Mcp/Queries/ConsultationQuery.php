@@ -15,6 +15,13 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
+/**
+ * @phpstan-type Score array{score: int|float, scale: int, assessed_on: string}
+ * @phpstan-type RiskSummary array{
+ *     id: int, company_id: int, name: string, method: string,
+ *     inherent: ?Score, residual: ?Score, pending: bool
+ * }
+ */
 final class ConsultationQuery
 {
     /** @return array{items: list<array<string, mixed>>, next_after: ?int} */
@@ -38,6 +45,7 @@ final class ConsultationQuery
         ];
     }
 
+    /** @return Collection<int, covariant array<string, scalar|null>> */
     private function controls(User $actor, ?int $company, int $after, int $count, bool $maturity): Collection
     {
         $date = today()->toDateString();
@@ -60,6 +68,7 @@ final class ConsultationQuery
         });
     }
 
+    /** @return Collection<int, covariant RiskSummary> */
     private function risks(User $actor, ?int $company, int $after, int $count): Collection
     {
         $risks = Scope::restrict(Risk::query()->toBase(), $actor, 'risks', 'risks.id', 'risks.company_id')
@@ -84,7 +93,7 @@ final class ConsultationQuery
 
         return $risks->map(function ($risk) use ($assessments, $support, $verified) {
             $scores = $assessments->get($risk->id, collect())->mapWithKeys(fn ($a) => [
-                $a->kind => Arr::only((array) $a, ['score', 'scale', 'assessed_on']),
+                $a->kind => ['score' => $a->score, 'scale' => $a->scale, 'assessed_on' => $a->assessed_on],
             ]);
 
             return [
@@ -95,6 +104,7 @@ final class ConsultationQuery
         });
     }
 
+    /** @return Collection<int, covariant array<string, int|string|null>> */
     private function documents(User $actor, ?int $company, int $after, int $count): Collection
     {
         $versions = DocumentPolicy::current()
@@ -113,6 +123,7 @@ final class ConsultationQuery
         ]))->values()->collect();
     }
 
+    /** @return Collection<int, covariant array<string, int|string|null>> */
     private function evidence(User $actor, ?int $company, int $after, int $count): Collection
     {
         $requests = DB::table('evidence_requests as r')

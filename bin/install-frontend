@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+
+# Bun importa el bloqueo de npm en memoria. Evitar que otro archivo tenga prioridad.
+if [ ! -s package-lock.json ] || [ -e bun.lock ] || [ -e bun.lockb ] || [ -e npm-shrinkwrap.json ]; then
+    echo 'La instalación requiere package-lock.json como único archivo de bloqueo.' >&2
+    exit 1
+fi
+exec bun install --frozen-lockfile --ignore-scripts

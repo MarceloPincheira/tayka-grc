@@ -91,8 +91,8 @@ Con los servicios de prueba preparados según el [README](../../README.md#compro
 ```sh
 docker compose exec -T -e DB_DATABASE=tayka_test_compliance -e TEST_TOKEN=compliance web vendor/bin/pest tests/Feature/Compliance --colors=never
 docker compose exec -T -e DB_DATABASE=tayka_test_compliance -e TEST_TOKEN=compliance web vendor/bin/pest tests/Feature/Risk tests/Feature/Diligence tests/Feature/Support/NoticeVisibilityTest.php tests/Feature/Workspace/WorkspaceTest.php --colors=never
-docker compose run --rm browser npm run e2e -- tests/browser/audit-compliance.spec.ts tests/browser/compliance.spec.ts
-docker compose run --rm -e WORKSPACE_A11Y=1 -e WORKSPACE_SNAPSHOTS=1 browser npm run e2e -- tests/browser/workspace.spec.ts
+docker compose run --rm browser node --run e2e -- tests/browser/audit-compliance.spec.ts tests/browser/compliance.spec.ts
+docker compose run --rm -e WORKSPACE_A11Y=1 -e WORKSPACE_SNAPSHOTS=1 browser node --run e2e -- tests/browser/workspace.spec.ts
 ```
 
 Pasaron **36 pruebas Pest de cumplimiento con 1.327 aserciones**, incluidas once regresiones nuevas. Las dos últimas reprodujeron los errores de fechas antes de aplicar las correcciones. La comprobación complementaria de riesgos, diligencia, bandeja y espacio de trabajo pasó 54 pruebas con 1.509 aserciones. Pint y Larastan pasaron en los archivos revisados. Los dos recorridos de cumplimiento pasaron en escritorio y móvil de 390 × 844.

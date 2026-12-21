@@ -4,6 +4,7 @@ namespace App\Identity\Data;
 
 use App\Identity\Models\CatalogEntry;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\In;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Optional;
 
@@ -17,6 +18,7 @@ final class CatalogEntryData extends Data
         public ?int $revision = null,
     ) {}
 
+    /** @return array<string, string|list<string|In>> */
     public static function rules(): array
     {
         return [
@@ -28,6 +30,7 @@ final class CatalogEntryData extends Data
         ];
     }
 
+    /** @return array<string, string> */
     public static function messages(): array
     {
         return [

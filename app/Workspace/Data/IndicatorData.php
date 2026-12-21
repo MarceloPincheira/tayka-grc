@@ -16,6 +16,7 @@ final class IndicatorData extends Data
         public ?string $threshold = null,
     ) {}
 
+    /** @return array<string, string> */
     public static function rules(): array
     {
         return [

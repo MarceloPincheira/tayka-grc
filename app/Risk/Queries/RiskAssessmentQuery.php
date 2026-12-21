@@ -5,6 +5,13 @@ namespace App\Risk\Queries;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * @phpstan-type Coordinates array{score: int|float, scale: int, likelihood: int, impact: int, date: string, maximum: int}
+ * @phpstan-type AssessmentPoint array{
+ *     id: int, date: string, score: int|float, scale: int, likelihood: int, impact: int, maximum: int,
+ *     support: array<int, list<int>>, baseline_id: int|null
+ * }
+ */
 final class RiskAssessmentQuery
 {
     /** Ambas fases usan el mismo corte y desempate que la ficha. Excluye las simulaciones privadas. */
@@ -22,7 +29,11 @@ final class RiskAssessmentQuery
             ->selectRaw('to_jsonb(initial_point) as initial, to_jsonb(final_point) as remaining');
     }
 
-    /** El respaldo y la referencia se usan internamente y nunca se publican en la matriz. */
+    /**
+     * El respaldo y la referencia se usan internamente y nunca se publican en la matriz.
+     *
+     * @return AssessmentPoint|null
+     */
     public static function point(?string $json, string $method): ?array
     {
         if ($json === null) {
@@ -38,6 +49,10 @@ final class RiskAssessmentQuery
         return $assessment;
     }
 
+    /**
+     * @param  AssessmentPoint|null  $point
+     * @return ($point is null ? null : Coordinates)
+     */
     public static function coordinates(?array $point): ?array
     {
         if (! $point) {

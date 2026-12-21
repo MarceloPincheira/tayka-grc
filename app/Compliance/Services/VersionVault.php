@@ -24,7 +24,13 @@ final class VersionVault
 
     public const MAX_TEXT_BYTES = 256 * 1024;
 
-    /** La carga pendiente se conserva para conciliación si falla el almacenamiento o la confirmación. */
+    /**
+     * La carga pendiente se conserva para conciliación si falla el almacenamiento o la confirmación.
+     *
+     * @param  array{company_id: int, kind: string, title: string, id?: int|null, request_id?: int}  $document
+     * @param  array<string, scalar|\DateTimeInterface|null>  $version
+     * @param  callable(object): string  $confirm
+     */
     public static function store(User $user, UploadedFile|string $file, array $document, array $version, callable $confirm, ?int $baseVersionId = null): void
     {
         $markdown = is_string($file);
@@ -162,6 +168,7 @@ final class VersionVault
         }
     }
 
+    /** @return list<string> */
     public static function reconcile(): array
     {
         $issues = [];

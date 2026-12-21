@@ -19,6 +19,7 @@ final class Connection extends Model
         ];
     }
 
+    /** @return list<string> */
     public function allowedCategories(): array
     {
         return array_values(array_intersect($this->categories, Connector::categories()));

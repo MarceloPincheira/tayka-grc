@@ -9,9 +9,19 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use JsonException;
 
-/** Una versión confirmada conserva siempre la misma revisión y su propio cuerpo editable. */
+/**
+ * Una versión confirmada conserva siempre la misma revisión y su propio cuerpo editable.
+ *
+ * @phpstan-import-type Template from DocumentTemplateRevision
+ * @phpstan-import-type PageSections from DocumentSections
+ * @phpstan-import-type EditorNode from RichDocument
+ */
 final readonly class DocumentDesign
 {
+    /**
+     * @param  EditorNode  $body
+     * @param  PageSections  $sections
+     */
     private function __construct(public int $revisionId, public array $body, private array $sections) {}
 
     public static function prepare(int $revisionId, string $kind, string $json, ?int $base, ?string $sections = null): self
@@ -42,7 +52,7 @@ final readonly class DocumentDesign
         ]);
     }
 
-    /** @return array{template:array,editor_json:array,page_sections?:array}|null */
+    /** @return array{template: Template, editor_json: EditorNode, page_sections?: PageSections}|null */
     public static function forVersion(int $versionId): ?array
     {
         $row = DB::table('document_designs as d')->join('document_versions as v', 'v.id', '=', 'd.version_id')

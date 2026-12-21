@@ -10,30 +10,45 @@ use Illuminate\Support\Facades\DB;
 use LengthException;
 use UnexpectedValueException;
 
-/** Una misma instantánea resuelta para vista previa, emisiones y Markdown portátil. */
+/**
+ * Una misma instantánea resuelta para vista previa, emisiones y Markdown portátil.
+ *
+ * @phpstan-import-type Layout from DocumentSections
+ * @phpstan-import-type EditorNode from RichDocument
+ * @phpstan-import-type ImageAttributes from RichDocument
+ */
 final readonly class TemplatePresentation
 {
     public const VERSION_HEADERS = ['Versión', 'Elaboró', 'Aprobó', 'Fecha de aprobación', 'Clasificación de la información'];
 
     public const VERSION_WIDTHS = [13, 21, 21, 20, 25];
 
+    /** @var Layout&array{header: string, footer: string, before: string, after: string, ...} */
     public array $layout;
 
+    /** @var EditorNode */
     public array $body;
 
+    /** @var ImageAttributes|null */
     public ?array $logo;
 
     public string $fingerprint;
 
     public string $title;
 
+    /** @var array{top: float, right: float, bottom: float, left: float} */
     public array $margins;
 
     public float $width;
 
     public float $height;
 
-    /** @param list<array{number:int,author:string,approver:string,approved_on:string,classification:string,published:bool}> $versionRows */
+    /**
+     * @param  list<array{number:int,author:string,approver:string,approved_on:string,classification:string,published:bool}>  $versionRows
+     * @param  Layout  $layout
+     * @param  EditorNode  $body
+     * @param  array<string, string>  $fields
+     */
     private function __construct(array $layout, array $body, array $fields, public array $versionRows, bool $lock = false)
     {
         $this->title = $fields['documento.titulo'];
@@ -65,6 +80,10 @@ final readonly class TemplatePresentation
         $this->height = ($landscape ? $w : $h) - $this->margins['top'] - $this->margins['bottom'];
     }
 
+    /**
+     * @param  Layout  $layout
+     * @param  EditorNode  $body
+     */
     public static function sample(array $layout, array $body, string $name, string $kind): string
     {
         $sample = new self($layout, $body, [
@@ -101,6 +120,10 @@ final readonly class TemplatePresentation
         ], $this->versionRows);
     }
 
+    /**
+     * @param  Layout  $layout
+     * @return ImageAttributes|null
+     */
     public static function logo(array $layout, bool $lock = false): ?array
     {
         $logo = $layout['logoPosition'] !== 'none' ? DocumentLogo::current($lock) : null;
@@ -111,6 +134,7 @@ final readonly class TemplatePresentation
         ] : null;
     }
 
+    /** @return array<string, string> */
     public static function fields(object $version): array
     {
         $version->current ??= DocumentPolicy::current()->where('v.id', $version->id)->exists();
@@ -137,6 +161,7 @@ final readonly class TemplatePresentation
         ];
     }
 
+    /** @return ImageAttributes|null */
     public function logoAt(string $zone): ?array
     {
         return $zone === $this->layout['logoPosition'] ? $this->logo : null;
@@ -225,6 +250,7 @@ final readonly class TemplatePresentation
         return RichMarkdown::render(['type' => 'doc', 'content' => $blocks], true);
     }
 
+    /** @return EditorNode */
     private function versionTable(): array
     {
         $rows = [];
@@ -239,7 +265,12 @@ final readonly class TemplatePresentation
         return ['type' => 'table', 'content' => $rows];
     }
 
-    /** Los dos formatos de impresión trabajan en puntos. La referencia del editor es de 96 px/pulgada. */
+    /**
+     * Los dos formatos de impresión trabajan en puntos. La referencia del editor es de 96 px/pulgada.
+     *
+     * @param  ImageAttributes  $attrs
+     * @return array{string, float, float}
+     */
     public function image(array $attrs, ?float $maxHeight = null): array
     {
         $source = $attrs['src'];

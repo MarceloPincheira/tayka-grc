@@ -1,7 +1,9 @@
 <?php
 
 use App\Models\User;
+use App\Risk\Models\Topic;
 use App\Support\Services\Audit;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 
@@ -18,6 +20,43 @@ beforeEach(function () {
     ];
     $this->voting = ['quorum' => 1, 'majority' => 51, 'deadline' => now()->addHour()->toDateTimeString()];
     $this->actingAs($this->officer);
+});
+
+it('carga los votos por lote sin revelar votaciones abiertas ni permitir votar dos veces', function () {
+    foreach (range(1, 5) as $number) {
+        $resolved = $number <= 3;
+        $topic = Topic::create([
+            'title' => "Asunto de prueba $number",
+            'origin_type' => 'control',
+            'origin_id' => $number,
+            'status' => $resolved ? 'aprobado' : 'votacion',
+            'resolved_at' => $resolved ? now() : null,
+            'deadline' => now()->addDay(),
+            'electorate' => [$this->member->id, $this->second->id],
+        ]);
+        DB::table('committee_votes')->insert([
+            'topic_id' => $topic->id,
+            'user_id' => $number === 5 ? $this->second->id : $this->member->id,
+            'vote' => 'si',
+            'created_at' => now(),
+        ]);
+    }
+
+    $voteQueries = 0;
+    DB::listen(function (QueryExecuted $query) use (&$voteQueries) {
+        if (str_contains($query->sql, 'from "committee_votes"')) {
+            $voteQueries++;
+        }
+    });
+
+    $this->actingAs($this->member)->get('/comite')->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('topics.0.can_vote', true)
+        ->missing('topics.0.votes')
+        ->where('topics.1.can_vote', false)
+        ->missing('topics.1.votes')
+        ->where('topics.2.votes.0.vote', 'si')
+        ->where('topics.4.votes.0.vote', 'si'));
+    expect($voteQueries)->toBeLessThanOrEqual(2);
 });
 
 it('permite solo lo delegado hasta el fin del período y entrega un informe único', function () {

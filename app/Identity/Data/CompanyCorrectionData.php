@@ -8,6 +8,7 @@ final class CompanyCorrectionData extends Data
 {
     public function __construct(public string $name, public string $country, public string $revision) {}
 
+    /** @return array<string, string|list<string>> */
     public static function rules(): array
     {
         return [

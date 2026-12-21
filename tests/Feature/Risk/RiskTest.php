@@ -166,6 +166,12 @@ it('limita la lectura de certificación al registro, al período y al auditor in
     $this->actingAs($auditor)->get('/auditorias')->assertForbidden();
 });
 
+/**
+ * @return array{
+ *     company_id: int, name: string, severity: string, service_id: int,
+ *     occurred_at: string, measures: string, duty_id: int, contacts: string
+ * }
+ */
 function legacyIncident(int $company): array
 {
     $service = DB::table('services')->insertGetId(['name' => 'Pagos', 'company_id' => $company]);

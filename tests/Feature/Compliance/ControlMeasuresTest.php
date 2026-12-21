@@ -95,7 +95,7 @@ it('muestra las vacantes de medidas una vez por sociedad y solo durante el alcan
     $context = measureContext();
     $position = DB::table('positions')->insertGetId(['name' => 'Encargado de pruebas']);
     $this->post('/controles/medidas', ['owner_position_id' => $position] + $context->measure)->assertValid()->assertRedirect();
-    $companies = fn ($rows) => collect($rows)->where('position_id', $position)->pluck('company_id')->all();
+    $companies = fn ($rows) => $rows->where('position_id', $position)->pluck('company_id')->all();
     $this->get('/organizacion')->assertInertia(fn (Page $p) => $p
         ->where('vacancies', fn ($rows) => $companies($rows) === [$context->north, $context->south]));
     DB::table('assignments')->insert([

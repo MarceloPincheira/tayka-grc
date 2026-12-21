@@ -14,6 +14,7 @@ final class CommitmentData extends Data
         public ?string $due_on = null,
     ) {}
 
+    /** @return array<string, string> */
     public static function rules(): array
     {
         return [

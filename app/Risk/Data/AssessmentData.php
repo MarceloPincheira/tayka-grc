@@ -8,6 +8,10 @@ use Spatie\LaravelData\Support\Validation\ValidationContext;
 
 final class AssessmentData extends Data
 {
+    /**
+     * @param  list<int|numeric-string>  $controls
+     * @param  array<array-key, mixed>|null  $factors  RiskScoring valida los valores según la metodología.
+     */
     public function __construct(
         public string $kind,
         public string $assessed_on,
@@ -20,6 +24,7 @@ final class AssessmentData extends Data
         public ?int $baseline_id = null,
     ) {}
 
+    /** @return array<string, string> */
     public static function rules(ValidationContext $context): array
     {
         $guided = array_key_exists('factors', $context->payload);
@@ -48,6 +53,7 @@ final class AssessmentData extends Data
         });
     }
 
+    /** @return array<string, string> */
     public static function messages(): array
     {
         return [

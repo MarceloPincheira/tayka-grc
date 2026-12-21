@@ -14,10 +14,18 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * @phpstan-type Record array<string, scalar|null>
+ * @phpstan-type Snapshot array{action: Record, links: list<Record>, codes: list<Record>, commitments: list<Record>}
+ */
 final class ApplyBatch
 {
     public function __construct(private ExchangePolicy $policy, private ImportPlan $plan, private RiskPolicy $risk, private Treatment $treatment) {}
 
+    /**
+     * @param  list<int>  $numbers
+     * @param  array<string, string|null>  $fields
+     */
     public function correct(User $actor, int $id, array $numbers, array $fields, ?string $choice, string $revision): void
     {
         DB::transaction(function () use ($actor, $id, $numbers, $fields, $choice, $revision) {
@@ -55,6 +63,10 @@ final class ApplyBatch
         });
     }
 
+    /**
+     * @param  list<int>  $numbers
+     * @param  list<string>  $changes
+     */
     public function execute(User $actor, int $id, array $numbers, array $changes, string $revision): int
     {
         return DB::transaction(function () use ($actor, $id, $numbers, $changes, $revision) {
@@ -182,7 +194,12 @@ final class ApplyBatch
         });
     }
 
-    /** JSONB reordena las claves. Conservar la distinción entre números y textos como «001». */
+    /**
+     * JSONB reordena las claves. Conservar la distinción entre números y textos como «001».
+     *
+     * @param  array<array-key, mixed>  $left
+     * @param  array<array-key, mixed>  $right
+     */
     private function sameValues(array $left, array $right): bool
     {
         if (count($left) !== count($right)) {
@@ -204,6 +221,7 @@ final class ApplyBatch
         return true;
     }
 
+    /** @param Snapshot|null $before */
     private function restore(int $id, ?array $before): void
     {
         DB::table('action_origins')->where('action_id', $id)->delete();
@@ -219,6 +237,7 @@ final class ApplyBatch
         Treatment::checkCommitments($id);
     }
 
+    /** @return Snapshot */
     private function snapshot(object $action): array
     {
         $related = static fn (string $table, string $order) => DB::table($table)->where('action_id', $action->id)
@@ -242,6 +261,7 @@ final class ApplyBatch
         return $batch;
     }
 
+    /** @param array{revision: string, ...} $current */
     private function checkRevision(string $revision, array $current): void
     {
         if ($revision !== $current['revision']) {

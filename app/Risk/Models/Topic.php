@@ -13,8 +13,8 @@ use Illuminate\Support\Collection;
  * @property array<string,mixed>|null $snapshot
  * @property array<string,mixed>|null $current
  * @property bool $can_vote
- * @property Collection $votes
- * @property Collection $actions
+ * @property Collection<int, \stdClass>|null $votes
+ * @property Collection<int, \stdClass>|null $actions
  */
 final class Topic extends Model
 {

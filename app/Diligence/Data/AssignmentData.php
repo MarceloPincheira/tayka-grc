@@ -8,6 +8,7 @@ final class AssignmentData extends Data
 {
     public function __construct(public int $owner_position_id, public int $area_id, public string $due_on) {}
 
+    /** @return array<string, string> */
     public static function rules(): array
     {
         return [

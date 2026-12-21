@@ -16,6 +16,7 @@ final class BenchmarkData extends Data
         public string $result,
     ) {}
 
+    /** @return array<string, string> */
     public static function rules(): array
     {
         return [

@@ -4,6 +4,7 @@ namespace App\Mcp\OAuth\Data;
 
 use App\Mcp\Services\Connector;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\In;
 use Spatie\LaravelData\Data;
 
 final class TokenData extends Data
@@ -16,6 +17,7 @@ final class TokenData extends Data
         public ?string $redirect_uri = null,
     ) {}
 
+    /** @return array<string, list<string|In>> */
     public static function rules(): array
     {
         return [

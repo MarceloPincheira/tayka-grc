@@ -11,6 +11,7 @@ final class MeasureReviewData extends Data
         public string $comment,
     ) {}
 
+    /** @return array<string, string> */
     public static function rules(): array
     {
         return [

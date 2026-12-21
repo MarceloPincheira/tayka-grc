@@ -10,6 +10,7 @@ use PhpOffice\PhpSpreadsheet\Reader\Xlsx as Reader;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx as Writer;
 
+/** @param list<list<scalar|null>> $rows */
 function exchangeFile(array $rows): UploadedFile
 {
     $book = new Spreadsheet;
@@ -20,6 +21,7 @@ function exchangeFile(array $rows): UploadedFile
     return UploadedFile::fake()->createWithContent('acciones.xlsx', (string) ob_get_clean());
 }
 
+/** @return list<list<scalar|null>> */
 function excelRows(string $bytes): array
 {
     $file = UploadedFile::fake()->createWithContent('export.xlsx', $bytes);
@@ -43,6 +45,7 @@ function exchangeTemplate(): int
     return DB::table('exchange_templates')->value('id');
 }
 
+/** @param list<list<scalar|null>> $rows */
 function loadActions(array $rows, int $template): int
 {
     $file = exchangeFile([['Actividad', 'Cargo', 'ID grupo', 'Código local', 'Fecha', 'Tipo', 'Registro', 'Avance'], ...$rows]);
@@ -51,6 +54,12 @@ function loadActions(array $rows, int $template): int
     return DB::table('exchange_batches')->max('id');
 }
 
+/**
+ * @return array{
+ *     rows: list<array{fields: array<string, scalar|null>, error: ?string, ...}>, revision: string,
+ *     id: int, template_id: int, reverted_at: ?string, protected: list<int>
+ * }
+ */
 function actionPreview(int $id): array
 {
     return test()->get('/intercambio?batch='.$id)->assertOk()->viewData('page')['props']['preview'];

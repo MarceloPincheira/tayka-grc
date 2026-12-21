@@ -19,7 +19,10 @@ final class Position extends Model
 {
     public $timestamps = false;
 
-    /** @return Collection<int, self> */
+    /**
+     * @param  array<int, int>|null  $ids
+     * @return Collection<int, self>
+     */
     public static function options(?array $ids = null): Collection
     {
         return self::query()->when($ids !== null, fn ($query) => $query->whereKey($ids))
@@ -96,6 +99,7 @@ final class Position extends Model
      * Cargos con al menos un titular vigente en cada empresa consultada.
      * El cargo puede tener varios titulares y no concede permisos en la aplicación.
      *
+     * @param  array<int, int>  $companyIds
      * @return array<int, list<int>>
      */
     public static function staffed(array $companyIds): array

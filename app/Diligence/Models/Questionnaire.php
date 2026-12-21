@@ -5,6 +5,7 @@ namespace App\Diligence\Models;
 use App\Identity\Models\Position;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /** @property Carbon|null $reviewed_at */
@@ -22,6 +23,12 @@ final class Questionnaire extends Model
     public function accessible(User $user, string $action = 'view'): bool
     {
         return $user->allows($action, 'diligence', $this->id, $this->company_id);
+    }
+
+    /** @return HasMany<Answer, $this> */
+    public function answers(): HasMany
+    {
+        return $this->hasMany(Answer::class);
     }
 
     public function canReceive(User $user, bool $forQuestion): bool

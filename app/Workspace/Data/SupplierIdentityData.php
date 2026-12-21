@@ -8,6 +8,7 @@ final class SupplierIdentityData extends Data
 {
     public function __construct(public int $revision, public ?string $legal_name = null, public ?string $trade_name = null) {}
 
+    /** @return array<string, string> */
     public static function rules(): array
     {
         return [

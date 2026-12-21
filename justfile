@@ -8,10 +8,10 @@ default:
 setup:
     sh bin/init-env
     git config --local core.hooksPath .githooks
-    docker compose build web postgres queue node
+    docker compose --profile tools build web postgres queue node browser
     docker compose run --rm --no-deps web composer install
-    docker compose run --rm node npm ci
-    docker compose run --rm node npm run build
+    docker compose run --rm node sh bin/install-frontend
+    docker compose run --rm node node --run build
     docker compose run --rm web php artisan migrate
     docker compose up -d --wait web horizon scheduler
 
@@ -41,7 +41,20 @@ examples:
 
 # Compilar los recursos de interfaz.
 build:
-    docker compose run --rm node npm run build
+    docker compose run --rm node node --run build
+
+# Actualizar las herramientas sin iniciar ni migrar la aplicación.
+tools:
+    docker compose --profile tools build --pull node browser
+    docker compose run --rm -T node sh bin/install-frontend
+
+# Comprobar avisos altos y críticos en las imágenes locales.
+scan-images:
+    sh bin/scan-images
+
+# Ejecutar el análisis estático con el nivel compartido por el hook y la CI.
+analyse:
+    docker compose run --rm --no-deps -T web vendor/bin/phpstan analyse -c phpstan.neon.dist --memory-limit=1G
 
 # Ejecutar la suite de PHP con base aislada.
 test:
@@ -53,13 +66,13 @@ format-check:
 
 # Ejecutar comprobación de tipos y pruebas de interfaz.
 frontend-test:
-    docker compose run --rm -T node npm run check
-    docker compose run --rm -T node npm test
+    docker compose run --rm -T node node --run check
+    docker compose run --rm -T node node --run test
 
 # Ejecutar los recorridos de navegador con base aislada.
 browser-test:
     docker compose up -d --wait --force-recreate test-web
-    docker compose run --rm -T browser npm run e2e -- --workers=3
+    docker compose run --rm -T browser node --run e2e -- --workers=3
 
 # Ejecutar todas las comprobaciones locales.
 verify:

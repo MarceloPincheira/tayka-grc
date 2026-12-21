@@ -31,7 +31,10 @@ final class ProfileMfaController
     {
         $actor = $this->actor($request);
         try {
-            $code = $request->validate(['code' => 'required|string|digits:6'], ['code.*' => 'Escribe los seis dígitos del nuevo autenticador.'])['code'];
+            $code = $request->validate(
+                ['code' => 'required|string|digits:6'],
+                ['code.*' => 'Escribe los seis dígitos del nuevo autenticador.'],
+            )['code'];
 
             return response()->json(['codes' => $action->confirm($actor, $request->session(), $code)]);
         } catch (ValidationException $error) {

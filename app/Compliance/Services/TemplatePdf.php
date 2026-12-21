@@ -9,7 +9,12 @@ use Dompdf\Options;
 use LengthException;
 use RuntimeException;
 
-/** Genera HTML solo desde los nodos validados, nunca desde HTML del navegador. */
+/**
+ * Genera HTML solo desde los nodos validados, nunca desde HTML del navegador.
+ *
+ * @phpstan-import-type EditorNode from RichDocument
+ * @phpstan-import-type ImageAttributes from RichDocument
+ */
 final readonly class TemplatePdf
 {
     public function __construct(private TemplatePresentation $sheet) {}
@@ -218,6 +223,7 @@ final readonly class TemplatePdf
         }
     }
 
+    /** @param ImageAttributes $attrs */
     private function picture(array $attrs, ?float $height = null): string
     {
         [, $w, $h] = $this->sheet->image($attrs, $height);
@@ -226,6 +232,7 @@ final readonly class TemplatePdf
             .'"><img alt="'.e($attrs['alt'] ?? '').'" src="'.e($attrs['src']).'" style="width:'.$w.'pt;height:'.$h.'pt"></div>';
     }
 
+    /** @param EditorNode $parent */
     private function nodes(array $parent): string
     {
         $html = '';
@@ -253,6 +260,7 @@ final readonly class TemplatePdf
         return $html;
     }
 
+    /** @param EditorNode $node */
     private function cell(array $node, string $inner): string
     {
         $tag = $node['type'] === 'tableHeader' ? 'th' : 'td';
@@ -261,6 +269,7 @@ final readonly class TemplatePdf
         return '<'.$tag.' colspan="'.($attrs['colspan'] ?? 1).'" rowspan="'.($attrs['rowspan'] ?? 1).'">'.$inner.'</'.$tag.'>';
     }
 
+    /** @param EditorNode $node */
     private function paragraph(array $node, string $inner): string
     {
         $attrs = $node['attrs'] ?? [];
@@ -270,6 +279,7 @@ final readonly class TemplatePdf
         return '<'.$tag.' style="'.$style.'">'.($inner !== '' ? $inner : '&nbsp;').'</'.$tag.'>';
     }
 
+    /** @param EditorNode $node */
     private function text(array $node): string
     {
         $html = nl2br(e($node['text']));

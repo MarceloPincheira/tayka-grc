@@ -9,6 +9,13 @@ use DomainException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * @phpstan-import-type Entry from IsoCatalog
+ *
+ * @phpstan-type Controls list<array{code: string, name: string}>
+ * @phpstan-type Editions array<string, array{framework: string, edition: string, guidance: ?string}>
+ * @phpstan-type References array<string, array<string, string|int|null>>
+ */
 final class IsoImport
 {
     public function __construct(private readonly IsoCatalog $catalog) {}
@@ -37,6 +44,10 @@ final class IsoImport
         });
     }
 
+    /**
+     * @param  list<Entry>  $entries
+     * @return array{Controls, Editions, References}
+     */
     private function plan(array $entries): array
     {
         $existing = Control::query()->toBase()
@@ -80,6 +91,11 @@ final class IsoImport
         return [$controls, $editions, $references];
     }
 
+    /**
+     * @param  Controls  $controls
+     * @param  Editions  $editions
+     * @param  References  $references
+     */
     private function insert(array $controls, array $editions, array $references): void
     {
         if ($controls) {

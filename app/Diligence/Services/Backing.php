@@ -36,6 +36,7 @@ final class Backing
         return $file;
     }
 
+    /** @return list<array{id: int, name: string}> */
     public static function versions(User $user, int $company): array
     {
         return self::candidates()->where('v.company_id', $company)->orderByDesc('v.number')->get()
@@ -43,6 +44,10 @@ final class Backing
             ->map(fn ($v) => ['id' => $v->id, 'name' => $v->title.' · v'.$v->number])->values()->all();
     }
 
+    /**
+     * @param  array<int, int|numeric-string>  $versions
+     * @param  array<int, int|numeric-string>  $controls
+     */
     public static function validate(User $user, int $company, array $versions, array $controls): void
     {
         foreach ($versions as $id) {
@@ -56,6 +61,10 @@ final class Backing
         }
     }
 
+    /**
+     * @param  array<int, int>  $versions
+     * @return list<int>
+     */
     public static function expired(array $versions): array
     {
         return array_values(array_filter($versions, fn ($id) => self::current((int) $id) === null));

@@ -21,6 +21,7 @@ final class AssessmentData extends Data
         public ?string $target_reason = null,
     ) {}
 
+    /** @return array<string, string> */
     public static function rules(ValidationContext $context): array
     {
         $input = $context->payload;
@@ -31,17 +32,23 @@ final class AssessmentData extends Data
         $level = 'numeric|integer|between:0,5';
 
         return [
-            'owner_position_id' => 'required|integer|min:1', 'owner_id' => 'missing',
+            'owner_position_id' => 'required|integer|min:1',
+            'owner_id' => 'missing',
             'implemented' => 'required|boolean',
-            'measure' => 'required|string|max:4000', 'justification' => 'required|string|max:4000',
+            'measure' => 'required|string|max:4000',
+            'justification' => 'required|string|max:4000',
             'detailed' => 'sometimes|boolean',
-            'current_level' => "$rating|$level", 'target_level' => "$rating|$level",
+            'current_level' => "$rating|$level",
+            'target_level' => "$rating|$level",
             'projected_level' => "$projection|$level",
-            'projected_reason' => "$projection|string|max:4000", 'target_reason' => "$projection|string|max:4000",
-            'document_version_id' => 'nullable|integer', 'version_id' => "$rating|integer",
+            'projected_reason' => "$projection|string|max:4000",
+            'target_reason' => "$projection|string|max:4000",
+            'document_version_id' => 'nullable|integer',
+            'version_id' => "$rating|integer",
         ];
     }
 
+    /** @return array<string, string> */
     public static function messages(): array
     {
         return [

@@ -10,9 +10,20 @@ use App\Risk\Models\Risk;
 use App\Risk\Policies\RiskPolicy;
 use App\Workspace\Queries\InventoryQuery;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * @phpstan-type AssessmentSnapshot array{
+ *     id: int, score: int|float, scale: int, likelihood: int, impact: int, assessed_on: string,
+ *     support: array<int, list<int>>, factors: array<string, int|string>|null, baseline_id: int|null
+ * }
+ * @phpstan-type RiskSnapshot array{
+ *     id: int, name: string, method: string, pending: bool, owner_position_id: int|null, owner: string,
+ *     inherent: AssessmentSnapshot|null, residual: AssessmentSnapshot|null
+ * }
+ */
 final class RiskQuery
 {
     private const SCORE = ['a.id', 'a.score', 'a.scale', 'a.likelihood', 'a.impact', 'a.assessed_on', 'a.support', 'a.factors', 'a.baseline_id'];
@@ -25,7 +36,11 @@ final class RiskQuery
         $row->factors = $row->factors === null ? null : json_decode($row->factors, true);
     }
 
-    /** El último residual se ordena por fecha evaluada. La vigencia de sus respaldos se consulta por separado. */
+    /**
+     * El último residual se ordena por fecha evaluada. La vigencia de sus respaldos se consulta por separado.
+     *
+     * @return RiskSnapshot
+     */
     public static function snapshot(int $riskId): array
     {
         $risk = Risk::with('ownerPosition:id,name')->findOrFail($riskId, ['id', 'name', 'method', 'company_id', 'owner_position_id']);
@@ -55,7 +70,12 @@ final class RiskQuery
         return $current;
     }
 
-    /** La comparación del comité conserva el cargo y la evaluación, sin referencias documentales. */
+    /**
+     * La comparación del comité conserva el cargo y la evaluación, sin referencias documentales.
+     *
+     * @param  array<string, mixed>  $snapshot
+     * @return array<string, mixed>
+     */
     public static function committeeSummary(array $snapshot): array
     {
         unset($snapshot['inherent']['support'], $snapshot['residual']['support'], $snapshot['owner_id']);
@@ -77,6 +97,7 @@ final class RiskQuery
             ->selectRaw("coalesce(p.name, 'Cargo pendiente') as owner");
     }
 
+    /** @return Collection<int, \stdClass> */
     private function linkedActions(User $user, string $type, int $id): Collection
     {
         return self::actions()->join('action_origins as o', 'o.action_id', 'actions.id')
@@ -84,40 +105,15 @@ final class RiskQuery
             ->filter(fn ($a) => $this->policy->view($user, 'actions', $a))->values();
     }
 
+    /** @return Collection<int, \stdClass> */
     public static function controlTopics(User $user, int $control, int $company): Collection
     {
-        if (! $user->allows('view', 'control', $control, $company)) {
-            return collect();
-        }
+        $topics = ResolvedTopicQuery::forControls($user, [$control => [$company]]);
 
-        return self::topics('control', $control, $user, $company);
+        return $topics[$control][$company] ?? collect();
     }
 
-    private static function topics(string $type, int $id, User $user, int $company): Collection
-    {
-        $topics = DB::table('committee_topics')->whereNotNull('resolved_at')
-            ->where(function ($q) use ($type, $id) {
-                $q->where(['origin_type' => $type, 'origin_id' => $id]);
-                if ($type === 'risk') {
-                    $q->orWhereIn('id', DB::table('risk_decisions')->where('risk_id', $id)->select('topic_id'));
-                }
-            })->get(['id', 'title', 'resolved_at', 'status', 'snapshot'])
-            ->each(function ($row) {
-                $row->snapshot = $row->snapshot ? self::committeeSummary(json_decode($row->snapshot, true)) : null;
-            });
-        if ($topics->isEmpty()) {
-            return $topics;
-        }
-        $tasks = self::actions()->join('action_origins as o', 'actions.id', 'o.action_id')
-            ->where(['o.origin_type' => 'topic', 'actions.company_id' => $company])->whereIn('o.origin_id', $topics->pluck('id'))
-            ->addSelect('o.origin_id')->get()
-            ->filter(fn ($task) => $user->allows('view', 'actions', $task->id, $company))->groupBy('origin_id');
-
-        return $topics->each(function ($row) use ($tasks) {
-            $row->actions = $tasks->get($row->id, collect());
-        });
-    }
-
+    /** @return array<string, mixed> */
     private function detail(User $user, string $resource, object $row): array
     {
         $id = $row->id;
@@ -158,7 +154,7 @@ final class RiskQuery
                     $item->status = 'vencida';
                 }
             });
-            $row->topics = self::topics('risk', $id, $user, $row->company_id);
+            $row->topics = ResolvedTopicQuery::forOrigin($user, 'risk', $id, $row->company_id);
             $row->actions = $this->linkedActions($user, 'risk', $id);
 
             // Los identificadores de respaldo se reponen desde el historial ya autorizado.
@@ -178,7 +174,7 @@ final class RiskQuery
             }
             $row->findings = DB::table('findings')->where('audit_id', $id)->orderBy('id')->get()->each(function ($finding) use ($user, $certification) {
                 $finding->actions = $certification ? [] : $this->linkedActions($user, 'finding', $finding->id);
-                $finding->topics = $certification ? [] : self::topics('finding', $finding->id, $user, $finding->company_id);
+                $finding->topics = $certification ? [] : ResolvedTopicQuery::forOrigin($user, 'finding', $finding->id, $finding->company_id);
                 $finding->versions = $certification ? [] : json_decode($finding->versions, true);
             });
             $row->certification = $certification;
@@ -205,12 +201,35 @@ final class RiskQuery
 
                 return $origin ? (array) $link + ['name' => $origin->name, 'audit_id' => $origin->audit_id ?? null] : null;
             })->filter()->values();
-            $row->topics = self::topics('action', $id, $user, $row->company_id);
+            $row->topics = ResolvedTopicQuery::forOrigin($user, 'action', $id, $row->company_id);
         }
 
         return (array) $row;
     }
 
+    /**
+     * @param  array{versions?: list<int>, findings?: Collection<int, \stdClass>, history?: Collection<int, \stdClass>, ...}  $record
+     * @return list<int>
+     */
+    private static function versionIds(array $record): array
+    {
+        $ids = $record['versions'] ?? [];
+        foreach ($record['findings'] ?? [] as $finding) {
+            $ids = array_merge($ids, $finding->versions);
+        }
+        foreach ($record['history'] ?? [] as $entry) {
+            $ids = array_merge($ids, Arr::flatten($entry->support));
+        }
+
+        return $ids;
+    }
+
+    /**
+     * @return array{
+     *     resource: string, records: Collection<int, array<string, mixed>>, companies: Collection<int, \stdClass>,
+     *     options: array<string, mixed>, officer: bool, files: Collection<array-key, covariant string>
+     * }
+     */
     public function page(User $user, string $resource, ?int $id, ?int $control): array
     {
         $entities = DB::table('companies')->orderBy('name')->get(['id', 'name']);
@@ -291,17 +310,7 @@ final class RiskQuery
                 }
             }
         }
-        $ids = $rows->flatMap(function (array $record) {
-            $files = collect($record['versions'] ?? []);
-            foreach ($record['findings'] ?? [] as $finding) {
-                $files = $files->merge($finding->versions);
-            }
-            foreach ($record['history'] ?? [] as $entry) {
-                $files = $files->merge(collect($entry->support)->flatten());
-            }
-
-            return $files;
-        })->unique();
+        $ids = $rows->flatMap(self::versionIds(...))->unique();
         $files = DocumentPolicy::versions()->whereIn('v.id', $ids)->get()
             ->filter(fn ($file) => DocumentPolicy::download($user, $file))
             ->mapWithKeys(fn ($file) => [$file->id => $file->title.' · v'.$file->number]);

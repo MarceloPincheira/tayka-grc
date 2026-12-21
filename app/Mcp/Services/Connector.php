@@ -27,6 +27,7 @@ final class Connector
         return self::issuer().'/mcp';
     }
 
+    /** @return list<string> */
     public static function categories(): array
     {
         return array_values(array_unique(array_intersect(config('connector.categories'), [
@@ -84,6 +85,7 @@ final class Connector
         return $connection && $connection->allowedCategories() ? $connection : null;
     }
 
+    /** @param list<string> $categories */
     public static function grant(User $user, string $clientId, array $categories): Connection
     {
         return DB::transaction(function () use ($user, $clientId, $categories) {

@@ -8,12 +8,17 @@ use App\Compliance\Policies\DocumentPolicy;
 use App\Compliance\Services\DocumentLogo;
 use App\Compliance\Services\ExtractDocumentText;
 use App\Compliance\Services\VersionVault;
+use App\Identity\Models\GroupLogo;
 use App\Models\User;
 use App\Support\Services\Audit;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
+/**
+ * @phpstan-type Revision array{revision: int, date: string, author: string, automatic: bool, ...}
+ */
 final class ManageTranscription
 {
     public function __construct(private ExtractDocumentText $converter) {}
@@ -77,6 +82,12 @@ final class ManageTranscription
         });
     }
 
+    /**
+     * @return array{name: string, markdown: string}|array{
+     *     current: (Revision&array{markdown: string, notice: ?string, ...})|null,
+     *     history: Collection<int, covariant Revision>|array{}, can_manage: bool, logo_available?: true
+     * }
+     */
     public function read(User $user, int $id, ?int $revision = null, bool $download = false, bool $withLogo = false): array
     {
         $version = $this->authorize($user, $id, false);
@@ -101,10 +112,23 @@ final class ManageTranscription
         $manage = DocumentPolicy::manage($user, $version);
         $history = $records->leftJoin('users', 'users.id', '=', 'document_transcriptions.author_id')
             ->get(['revision', 'document_transcriptions.created_at', 'users.name as author'])
-            ->map(fn ($row) => ['revision' => $row->revision, 'date' => $row->created_at, 'author' => $row->author ?? 'Cuenta eliminada', 'automatic' => $row->revision === 1]);
-        $current = $history->firstWhere('revision', $record->revision) + ['markdown' => $record->markdown, 'notice' => $record->notice];
+            ->map(fn ($row) => [
+                'revision' => $row->revision,
+                'date' => $row->created_at,
+                'author' => $row->author ?? 'Cuenta eliminada',
+                'automatic' => $row->revision === 1,
+            ]);
+        $current = $history->firstWhere('revision', $record->revision) + [
+            'markdown' => $record->markdown,
+            'notice' => $record->notice,
+        ];
         Audit::record('transcription.view', 'document_version', $id, ['revision' => $record->revision]);
 
-        return ['current' => $current, 'history' => $history, 'can_manage' => $manage];
+        return [
+            'current' => $current,
+            'history' => $history,
+            'can_manage' => $manage,
+            ...GroupLogo::configured() ? ['logo_available' => true] : [],
+        ];
     }
 }

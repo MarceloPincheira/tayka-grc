@@ -17,6 +17,7 @@ beforeEach(function () {
     $this->actingAs($this->officer);
 });
 
+/** @return array{certificate_reference: string, certifier: string, certified_on: string, valid_until: string} */
 function groupCertificate(string $reference = 'SGSI-01'): array
 {
     return ['certificate_reference' => $reference, 'certifier' => 'Entidad certificadora',

@@ -10,6 +10,7 @@ use App\Diligence\Services\PackageArchive;
 use App\Models\User;
 use App\Risk\Data\RiskTitleData;
 use App\Support\Services\Audit;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -78,6 +79,7 @@ final class PrepareQuestionnaire
         });
     }
 
+    /** @return array<array-key, string> */
     private function parse(string $questions): array
     {
         $items = [];
@@ -95,7 +97,11 @@ final class PrepareQuestionnaire
         return $items;
     }
 
-    /** Solo se comparan campos expresamente identificados en la misma empresa, alcance y período. */
+    /**
+     * Solo se comparan campos expresamente identificados en la misma empresa, alcance y período.
+     *
+     * @return list<Collection<int, \stdClass>>
+     */
     public static function discrepancies(Questionnaire $item): array
     {
         $rows = DB::table('diligence_answers as a')->join('diligence_questionnaires as q', 'a.questionnaire_id', 'q.id')

@@ -13,6 +13,7 @@ final class ProfileMfaData extends Data
         #[Hidden] public ?string $recovery_code = null,
     ) {}
 
+    /** @return array<string, string|list<string>> */
     public static function rules(): array
     {
         return [
@@ -22,6 +23,7 @@ final class ProfileMfaData extends Data
         ];
     }
 
+    /** @return array<string, string> */
     public static function messages(): array
     {
         return [

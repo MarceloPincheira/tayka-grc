@@ -100,7 +100,12 @@ final readonly class DocumentExport
         };
     }
 
-    /** Solo texto y formato local. De enlaces e imágenes se conserva la etiqueta, nunca el destino. */
+    /**
+     * Solo texto y formato local. De enlaces e imágenes se conserva la etiqueta, nunca el destino.
+     *
+     * @param  array<string, scalar>  $style
+     * @return Generator<int, array{string, array<string, scalar>}>
+     */
     public static function spans(Node $node, array $style = []): Generator
     {
         if ($node instanceof Newline) {
@@ -120,7 +125,11 @@ final readonly class DocumentExport
         }
     }
 
-    /** El ancho mínimo protege las columnas cortas y la raíz cuadrada modera los textos largos. */
+    /**
+     * El ancho mínimo protege las columnas cortas y la raíz cuadrada modera los textos largos.
+     *
+     * @return list<float>
+     */
     public static function widths(Table $table): array
     {
         $weights = [];

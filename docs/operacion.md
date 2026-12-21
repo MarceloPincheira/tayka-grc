@@ -22,12 +22,12 @@ El despliegue de producción debe entregar HTTPS al servidor de la aplicación o
 Antes de actualizar una instalación con datos, respaldar PostgreSQL, los objetos y la configuración de la revisión actual. Registrar la revisión de Git y los identificadores de imagen. Al pasar de la versión de desarrollo inicial a esta revisión, construir también las imágenes de PostgreSQL y Redis. No eliminar sus volúmenes.
 
 ```sh
-docker compose build --pull web postgres queue
+docker compose --profile tools build --pull web postgres queue node browser
 docker compose stop scheduler horizon
 docker compose up -d --wait postgres cache queue
 docker compose run --rm --no-deps web composer install
-docker compose run --rm node npm ci
-docker compose run --rm node npm run build
+docker compose run --rm -T node sh bin/install-frontend
+docker compose run --rm -T node node --run build
 docker compose run --rm --no-deps web php artisan migrate
 docker compose up -d --wait web horizon scheduler
 docker compose exec web php artisan migrate:status
@@ -88,9 +88,11 @@ Ejecutar `sh bin/verify-recovery` después de construir las tres imágenes. El [
 
 ## Imágenes
 
-La [segunda revisión de seguridad](auditoria/seguridad.md) contiene las imágenes actualizadas y su [inventario de hallazgos](auditoria/imagenes.csv). La tabla histórica de abajo describe la primera revisión.
+La [revisión de seguridad](auditoria/seguridad.md#actualización-del-21-de-diciembre-de-2026) contiene las imágenes verificadas. El [inventario de hallazgos](auditoria/imagenes.csv) y la tabla de abajo son históricos.
 
-Ejecutar `sh bin/scan-images` tras construir web, postgres, queue y node y descargar Playwright. El escáner obtiene su base de vulnerabilidades, guarda cada imagen por separado y analiza los archivos sin red ni acceso al socket de Docker. Los informes en `.codex/trivy/scan.*` no se versionan. Revisar cada hallazgo antes de promover una versión. Ver la [matriz de seguridad](../openspec/changes/desarrollo-completo-tayka-grc/seguridad-validacion.md).
+Para actualizar solo las herramientas, ejecutar `just tools`. El [instalador](../bin/install-frontend) utiliza [Bun con el bloqueo congelado](https://bun.com/docs/pm/cli/install) y omite los scripts de instalación de terceros. Conservar `package-lock.json` como único bloqueo de JavaScript y actualizarlo junto con `package.json` al cambiar dependencias. Node ejecuta los comandos del proyecto mediante `node --run`. Al actualizar Playwright, mantener la misma versión en [la imagen de navegador](../docker/browser.Dockerfile) y en el bloqueo.
+
+Ejecutar `just scan-images` tras construir web, postgres, queue, node y browser. El escáner actualiza su catálogo y comprueba cada imagen sin red ni acceso al socket de Docker. En `.codex/trivy/scan.*` se conservan la identidad, la plataforma y el informe JSON por servicio. Los resultados son locales. Un error operativo, una evidencia ausente o un aviso alto o crítico interrumpen la entrega. Repetir el análisis en la arquitectura del despliegue y revisar la [matriz de seguridad](../openspec/changes/desarrollo-completo-tayka-grc/seguridad-validacion.md).
 
 ### Primer registro del 20 de diciembre de 2026
 

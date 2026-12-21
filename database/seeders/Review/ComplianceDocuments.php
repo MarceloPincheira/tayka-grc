@@ -138,6 +138,7 @@ final readonly class ComplianceDocuments
         return $id;
     }
 
+    /** @param array<string, int|string|bool|CarbonImmutable> $attributes */
     private function version(int $document, string $title, int $number, string $text, string $status, int $daysAgo, array $attributes = []): int
     {
         $created = $this->today->subDays($daysAgo);

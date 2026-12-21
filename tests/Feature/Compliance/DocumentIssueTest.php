@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use League\CommonMark\GithubFlavoredMarkdownConverter;
+use Tests\Support\DocumentArchive;
 
 beforeEach(function () {
     $this->travelTo('2026-08-10 12:00');
@@ -30,25 +31,6 @@ function publishIssuedVersion(int $id): void
     }
 }
 
-function issuedArchive(string $bytes): array
-{
-    $path = tempnam(sys_get_temp_dir(), 'issued-');
-    try {
-        file_put_contents($path, $bytes);
-        $zip = new ZipArchive;
-        expect($zip->open($path))->toBeTrue();
-        $entries = [];
-        for ($index = 0; $index < $zip->numFiles; $index++) {
-            $entries[$zip->getNameIndex($index)] = $zip->getFromIndex($index);
-        }
-        $zip->close();
-
-        return $entries;
-    } finally {
-        unlink($path);
-    }
-}
-
 it('conserva una copia cifrada y entrega sus bytes exactos junto al original', function (string $format) {
     $v = DB::table('document_versions')->sole();
     $url = "/evidencias/versiones/$v->id/exportar/$format";
@@ -57,7 +39,7 @@ it('conserva una copia cifrada y entrega sus bytes exactos junto al original', f
     $this->travel(10)->minutes();
     $bundle = $this->get($url.'?markdown=1')->assertOk()->assertDownload("$prefix-$format.zip")
         ->assertHeader('Content-Type', 'application/zip')->assertHeader('X-Content-Type-Options', 'nosniff');
-    expect(issuedArchive($bundle->getContent()))->toBe(["$prefix.md" => $this->base['markdown'], "$prefix.$format" => $bytes]);
+    expect(DocumentArchive::entries($bundle->getContent()))->toBe(["$prefix.md" => $this->base['markdown'], "$prefix.$format" => $bytes]);
     $this->get($url)->assertContent($bytes);
     $issued = DB::table('document_issues')->sole();
     expect($issued->source_sha256)->toBe($v->sha256)
@@ -100,7 +82,7 @@ it('incrusta la misma imagen local en Word y Markdown sin cambiar la fuente ni e
     $png = base64_decode(explode(',', $image->getAttribute('src'))[1], true);
     expect(getimagesizefromstring($png)['mime'])->toBe('image/png');
     $word = $this->get("$url/exportar/docx")->assertOk()->getContent();
-    $parts = issuedArchive($word);
+    $parts = DocumentArchive::entries($word);
     $xml = new DOMDocument;
     expect($xml->loadXML($parts['word/document.xml'], LIBXML_NONET))->toBeTrue();
     $xpath = new DOMXPath($xml);
@@ -113,7 +95,7 @@ it('incrusta la misma imagen local en Word y Markdown sin cambiar la fuente ni e
     $target = (new DOMXPath($xml))->evaluate("string(//*[@Id='$rel']/@Target)");
     expect($target)->toStartWith('media/')->and($parts["word/$target"])->toBe($png);
     $bundle = $this->get("$url/exportar/docx?markdown=1")->assertOk()->getContent();
-    expect(issuedArchive($bundle))->toBe(["$prefix.md" => $source, "$prefix.docx" => $word]);
+    expect(DocumentArchive::entries($bundle))->toBe(["$prefix.md" => $source, "$prefix.docx" => $word]);
     $this->assertDatabaseCount('document_issues', 1);
     $this->assertDatabaseCount('document_versions', 1);
     $this->assertDatabaseCount('document_readings', 0);

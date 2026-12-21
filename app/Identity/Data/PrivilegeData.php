@@ -4,6 +4,8 @@ namespace App\Identity\Data;
 
 use App\Identity\Policies\AccessPolicy;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
+use Illuminate\Validation\Rules\In;
 use Spatie\LaravelData\Data;
 
 final class PrivilegeData extends Data
@@ -21,6 +23,7 @@ final class PrivilegeData extends Data
         public ?string $inventory_type = null,
     ) {}
 
+    /** @return array<string, string|list<string|Exists|In>> */
     public static function rules(): array
     {
         return [

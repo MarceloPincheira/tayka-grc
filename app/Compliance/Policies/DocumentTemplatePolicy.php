@@ -11,6 +11,7 @@ final class DocumentTemplatePolicy
         return $user->enabled() && $user->hasRole('oficial');
     }
 
+    /** @return list<'policy'|'procedure'|'annex'> */
     public static function types(User $user): array
     {
         if (self::manage($user)) {

@@ -2,11 +2,15 @@
 
 namespace App\Exchange\Data;
 
-use Illuminate\Support\Facades\DB;
+use App\Exchange\Models\ExchangeTemplate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\In;
 use Illuminate\Validation\ValidationException;
 use Spatie\LaravelData\Data;
 
+/**
+ * @phpstan-type Column array{field: string, header: string}
+ */
 final class TemplateData extends Data
 {
     public const FIELDS = [
@@ -15,9 +19,14 @@ final class TemplateData extends Data
         'origin_type' => 'Tipo de origen', 'origin_id' => 'Origen (ID)', 'effect' => 'Efecto en el riesgo',
     ];
 
+    /** @param list<Column> $columns */
     public function __construct(public string $name, public array $columns) {}
 
-    /** Una plantilla de cuentas no se puede usar como plantilla de cargos. */
+    /**
+     * Una plantilla de cuentas no se puede usar como plantilla de cargos.
+     *
+     * @param  list<Column>  $columns
+     */
     public static function compatible(array $columns): bool
     {
         $fields = array_column($columns, 'field');
@@ -26,6 +35,7 @@ final class TemplateData extends Data
             && ! array_diff($fields, array_keys(self::FIELDS));
     }
 
+    /** @return array<string, string|list<string|In>> */
     public static function rules(): array
     {
         return [
@@ -39,7 +49,7 @@ final class TemplateData extends Data
 
     public function check(int $company): void
     {
-        if (DB::table('exchange_templates')->where(['company_id' => $company, 'name' => $this->name])->exists()) {
+        if (ExchangeTemplate::forCompany($company)->where('name', $this->name)->exists()) {
             throw ValidationException::withMessages(['name' => 'Usa un nombre distinto para esta plantilla.']);
         }
         $fields = array_column($this->columns, 'field');
@@ -48,7 +58,9 @@ final class TemplateData extends Data
         }
         if (in_array('origin_type', $fields) !== in_array('origin_id', $fields)
             || (in_array('effect', $fields) && ! in_array('origin_id', $fields))) {
-            throw ValidationException::withMessages(['columns' => 'El vínculo requiere tipo e identificador de origen.']);
+            throw ValidationException::withMessages([
+                'columns' => 'El vínculo requiere tipo e identificador de origen.',
+            ]);
         }
     }
 }

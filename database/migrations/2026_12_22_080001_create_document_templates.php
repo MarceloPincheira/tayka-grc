@@ -61,11 +61,13 @@ return new class extends Migration
         }
     }
 
+    /** @return array{type:'paragraph', content:list<array{type:'text', text:string}>} */
     private function paragraph(string $text): array
     {
         return ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => $text]]];
     }
 
+    /** @return list<array{string, string, string, array<string, string>, list<string>}> */
     private function catalog(): array
     {
         return [

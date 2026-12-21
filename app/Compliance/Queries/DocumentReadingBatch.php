@@ -9,21 +9,35 @@ use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-/** Datos de lectura para una sola consulta de la biblioteca. Las operaciones individuales revalidan en la política. */
+/**
+ * Datos de lectura para una sola consulta de la biblioteca. Las operaciones individuales revalidan en la política.
+ *
+ * @phpstan-type GroupedRows Collection<int, Collection<int, \stdClass>>
+ */
 final readonly class DocumentReadingBatch
 {
+    /** @var Collection<string, \stdClass> */
     private Collection $direct;
 
+    /** @var GroupedRows */
     private Collection $permissions;
 
+    /** @var Collection<int, string> */
     private Collection $officers;
 
+    /** @var Collection<int, string|null> */
     private Collection $affiliations;
 
+    /** @var GroupedRows */
     private Collection $employments;
 
+    /** @var GroupedRows */
     private Collection $assignments;
 
+    /**
+     * @param  Collection<int, User>  $users
+     * @param  Collection<int, \stdClass>  $versions
+     */
     public function __construct(Collection $users, Collection $versions)
     {
         $ids = $users->pluck('id')->all();

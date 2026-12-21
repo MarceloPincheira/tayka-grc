@@ -16,7 +16,7 @@ it('omite la guía de diseño y protege el panel en producción', function () {
     Route::middleware('web')->group(base_path('routes/web.php'));
 
     Route::getRoutes()->refreshNameLookups();
-    $uris = collect(Route::getRoutes())->map(fn ($route) => $route->uri());
+    $uris = collect(Route::getRoutes()->getRoutes())->map(fn ($route) => $route->uri());
 
     Assert::assertNotContains('diseno', $uris);
     Assert::assertContains('/', $uris);

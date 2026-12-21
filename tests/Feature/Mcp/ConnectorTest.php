@@ -6,6 +6,13 @@ use Illuminate\Support\Facades\DB;
 use Laravel\Passport\Client;
 use Laravel\Passport\ClientRepository;
 
+/**
+ * @param  array<string, string|stdClass|array<string, scalar|null>>  $params
+ * @return array{
+ *     jsonrpc: '2.0', id: int, method: string,
+ *     params: array<string, string|stdClass|array<string, scalar|null>>|stdClass
+ * }
+ */
 function mcpMessage(string $method, array $params = []): array
 {
     return ['jsonrpc' => '2.0', 'id' => 7, 'method' => $method, 'params' => $params ?: (object) []];
@@ -18,7 +25,14 @@ function mcpClient(string $name = 'Claude'): Client
     return app(ClientRepository::class)->createAuthorizationCodeGrantClient($name, [$redirect]);
 }
 
-/** Realiza consentimiento y canje con el servidor de esta instalación. */
+/**
+ * Realiza consentimiento y canje con el servidor de esta instalación.
+ *
+ * @return array{
+ *     array{client_id: string, client_secret: string, resource: string},
+ *     array{access_token: string, refresh_token: string, token_type: string, expires_in: int}
+ * }
+ */
 function mcpGrant(User $actor, string $name = 'Claude'): array
 {
     $client = mcpClient($name);
@@ -113,6 +127,7 @@ it('solo permite al titular revocar y bloquea tanto el acceso como la renovació
     [$user, $other] = User::factory()->count(2)->create();
     [$credentials, $tokens] = mcpGrant($user);
     [, $retained] = mcpGrant($user, 'ChatGPT');
+    /** @var list<array{id: int, client: string}> $connections */
     $connections = $this->actingAs($user)->get('/perfil')->inertiaProps('connections');
     expect($connections)->toHaveCount(2);
     $id = collect($connections)->firstWhere('client', 'Claude')['id'];

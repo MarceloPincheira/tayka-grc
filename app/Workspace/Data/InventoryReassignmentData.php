@@ -8,6 +8,7 @@ final class InventoryReassignmentData extends Data
 {
     public function __construct(public string $field, public ?int $previous_id, public int $new_id) {}
 
+    /** @return array<string, string> */
     public static function rules(): array
     {
         return [

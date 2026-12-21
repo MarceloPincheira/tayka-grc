@@ -19,7 +19,11 @@ final class Participants
                 ->whereNull('ar.revoked_at')->where('a.ends_on', '>=', today()->toDateString())->select('ar.user_id'));
     }
 
-    /** Evita que el relevo o el alta de un lector externo se intercalen con la asignación. */
+    /**
+     * Evita que el relevo o el alta de un lector externo se intercalen con la asignación.
+     *
+     * @param  array<int, int>  $companies
+     */
     public static function lockPositionHolders(?int $position, array $companies, ?int $requester = null): void
     {
         $people = Position::current()->whereIn('a.company_id', $companies)->where('a.position_id', $position)

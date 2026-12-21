@@ -4,7 +4,6 @@ namespace App\Compliance\Policies;
 
 use App\Compliance\Models\DocumentVersion;
 use App\Compliance\Queries\DocumentReadingBatch;
-use App\Compliance\Services\Participants;
 use App\Compliance\Services\VersionVault;
 use App\Identity\Models\Position;
 use App\Identity\Policies\AccessPolicy;
@@ -79,7 +78,9 @@ final class DocumentPolicy
         $organization = ($version->organization_wide ?? false) && in_array($version->kind, self::READING_KINDS, true)
             ? self::memberSince($user) : null;
 
-        return collect([$granted, $permission, $role, $organization])->filter()->min();
+        $dates = array_filter([$granted, $permission, $role, $organization]);
+
+        return $dates ? min($dates) : null;
     }
 
     /** La pertenencia al grupo se acredita por contratación o asignación interna vigente. */
@@ -139,7 +140,10 @@ final class DocumentPolicy
             && $version->bytes <= VersionVault::MAX_TEXT_BYTES;
     }
 
-    /** @return array<int, array{previewable: bool}> */
+    /**
+     * @param  Collection<int, covariant int|null>  $ids
+     * @return array<int, array{previewable: bool}>
+     */
     public static function permitted(User $user, Collection $ids): array
     {
         $versions = $ids->filter()->unique();
@@ -152,6 +156,7 @@ final class DocumentPolicy
             ->mapWithKeys(fn ($version) => [$version->id => ['previewable' => self::previewable($version)]])->all();
     }
 
+    /** @return array<string, string|int|bool|null> */
     public static function summary(object $version): array
     {
         return array_intersect_key((array) $version, array_flip([
@@ -185,62 +190,5 @@ final class DocumentPolicy
         }
 
         return CarbonImmutable::parse($start)->addDays($version->reading_days)->toDateString();
-    }
-
-    public static function page(User $user): array
-    {
-        $manage = $user->allows('manage', 'document');
-        $hasText = 'exists(select 1 from document_transcriptions t where t.version_id=v.id and t.source_sha256=v.sha256) as transcribed';
-        $active = self::current()->selectRaw($hasText)->orderByDesc('v.id')->get();
-        $readings = [];
-        $records = DB::table('document_readings')->where('user_id', $user->id)->pluck('read_on', 'version_id');
-        $access = $active->isNotEmpty() ? new DocumentReadingBatch(collect([$user]), $active) : null;
-        foreach ($active as $v) {
-            if ($grant = $access?->granted($user, $v)) {
-                $readings[] = [
-                    'id' => $v->id, 'document_id' => $v->document_id, 'number' => $v->number, 'title' => $v->title,
-                    'kind' => $v->kind, 'mime' => $v->mime, 'transcribed' => $v->transcribed, 'previewable' => self::previewable($v),
-                    'organization_wide' => $v->organization_wide,
-                    'valid_from' => $v->valid_from, 'valid_until' => $v->valid_until,
-                    'due_on' => self::deadline($user, $v, $grant, $access), 'read_on' => $records->get($v->id),
-                ];
-            }
-        }
-        $versions = self::versions()->selectRaw($hasText)->whereNull('doc.request_id')->whereNotNull('v.confirmed_at')
-            ->selectRaw('max(v.number) over (partition by v.document_id) as latest_number')->orderByDesc('v.id')->get()
-            ->filter(fn ($v) => self::manage($user, $v) || ($v->status === 'review' && self::approve($user, $v)))
-            ->map(fn ($v) => self::summary($v) + ['transcribed' => $v->transcribed, 'can_manage' => self::manage($user, $v), 'can_approve' => self::approve($user, $v),
-                'superseded' => self::superseded($v, $v->latest_number), 'previewable' => self::previewable($v),
-                'source_note' => $v->source_note, 'organization_wide' => $v->organization_wide, 'current' => $active->contains('id', $v->id)])->values();
-        $managed = $versions->where('can_manage', true);
-        $history = DB::table('document_readings as r')->leftJoin('people as p', 'r.person_id', 'p.id')
-            ->leftJoin('users as u', 'r.user_id', 'u.id')->whereIn('r.version_id', $managed->pluck('id'))
-            ->get(['r.*', 'p.name as person', 'u.name as reader'])->groupBy('version_id');
-        $readers = DB::table('document_readers')->whereIn('document_id', $managed->pluck('document_id'))->whereNull('revoked_at')
-            ->get(['user_id', 'document_id', 'granted_at'])->groupBy('document_id');
-        $pending = [];
-        $required = $active->whereIn('id', $managed->pluck('id'))->whereIn('kind', self::READING_KINDS)->where('confirmation', true);
-        if ($required->isNotEmpty()) {
-            $confirmed = $history->map(fn ($rows) => $rows->pluck('user_id')->filter()->flip());
-            Participants::eligible()->with('roles')->chunkById(250, function ($users) use ($required, $confirmed, &$pending) {
-                $batch = new DocumentReadingBatch($users, $required);
-                foreach ($users as $reader) {
-                    foreach ($required as $v) {
-                        if (! $confirmed->get($v->id)?->has($reader->id)
-                            && ($grant = $batch->granted($reader, $v)) && ($deadline = self::deadline($reader, $v, $grant, $batch))) {
-                            $pending[$v->id][] = ['id' => $reader->id, 'name' => $reader->name, 'due_on' => $deadline];
-                        }
-                    }
-                }
-            });
-        }
-        $people = DB::table('people as p')->leftJoin('users as u', 'u.person_id', 'p.id')->whereNull('u.id')
-            ->whereNull('p.terminated_at')->orderBy('p.name');
-
-        return [
-            'readings' => $readings, 'versions' => $versions, 'pending' => $pending, 'history' => $history, 'readers' => $readers,
-            'areas' => $manage ? DB::table('areas')->get(['id', 'name']) : [],
-            'people' => $managed->isNotEmpty() ? $people->get(['p.id', 'p.name']) : [],
-        ];
     }
 }

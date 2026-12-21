@@ -38,7 +38,7 @@ final class ManageRiskCycle
         DB::transaction(function () use ($actor, $id, $risk, $data) {
             $cycle = $this->open($actor, $id);
             $row = $this->query->rows($cycle, $risk)[0] ?? null;
-            abort_unless($row, 403);
+            abort_if($row === null, 403);
             if (! $row['ready'] || $row['inherent']['id'] !== $data->inherent_id || $row['residual']['id'] !== $data->residual_id) {
                 throw ValidationException::withMessages(['review' => 'Comprueba las evaluaciones del período y sus respaldos antes de revisar el tratamiento.']);
             }

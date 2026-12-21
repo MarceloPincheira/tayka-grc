@@ -2,16 +2,23 @@
 
 namespace App\Compliance\Services;
 
-/** La fuente contiene el texto alternativo. Solo la descarga compuesta incrusta los PNG. */
+/**
+ * La fuente contiene el texto alternativo. Solo la descarga compuesta incrusta los PNG.
+ *
+ * @phpstan-import-type EditorNode from RichDocument
+ * @phpstan-import-type ImageAttributes from RichDocument
+ */
 final readonly class RichMarkdown
 {
     private function __construct(private bool $images) {}
 
+    /** @param EditorNode $body */
     public static function render(array $body, bool $images = false): string
     {
         return (new self($images))->block($body);
     }
 
+    /** @param EditorNode $node */
     private function block(array $node): string
     {
         $attrs = $node['attrs'] ?? [];
@@ -30,11 +37,13 @@ final readonly class RichMarkdown
         };
     }
 
+    /** @param list<EditorNode> $children */
     private function blocks(array $children): string
     {
         return implode("\n\n", array_map($this->block(...), $children));
     }
 
+    /** @param list<EditorNode> $children */
     private function inline(array $children): string
     {
         $line = '';
@@ -71,6 +80,7 @@ final readonly class RichMarkdown
         return addcslashes(htmlspecialchars($value, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8'), '\\*_~[]|`');
     }
 
+    /** @param list<EditorNode> $items */
     private function items(array $items, ?int $start): string
     {
         $lines = [];
@@ -82,6 +92,7 @@ final readonly class RichMarkdown
         return implode("\n", $lines);
     }
 
+    /** @param ImageAttributes $attrs */
     private function image(array $attrs): string
     {
         $alt = ($attrs['alt'] ?? '') ?: 'Imagen';
@@ -92,6 +103,7 @@ final readonly class RichMarkdown
         return sprintf('<p align="%s"><img src="%s" alt="%s" width="%d"></p>', e($attrs['align']), e($attrs['src']), e($alt), $attrs['width']);
     }
 
+    /** @param list<EditorNode> $rows */
     private function table(array $rows): string
     {
         // Markdown no tiene celdas combinadas. Las posiciones cubiertas quedan vacías.

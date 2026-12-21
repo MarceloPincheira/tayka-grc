@@ -5,9 +5,12 @@ namespace App\Workspace\Data;
 use App\Workspace\Policies\InventoryPolicy;
 use App\Workspace\Queries\InventoryQuery;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
+use Illuminate\Validation\Rules\Unique;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Support\Validation\ValidationContext;
 
+/** @phpstan-type FieldRules array<string, string|list<string|Unique|Exists>> */
 final class InventoryRecordData extends Data
 {
     public function __construct(
@@ -36,11 +39,13 @@ final class InventoryRecordData extends Data
         public ?string $operations = null,
     ) {}
 
+    /** @return FieldRules */
     public static function rules(ValidationContext $context): array
     {
         return self::fields($context->payload['type'], (int) ($context->payload['company_id'] ?? 0));
     }
 
+    /** @return FieldRules */
     public static function fields(string $type, int $company, ?int $exceptId = null): array
     {
         abort_unless(in_array($type, InventoryQuery::ENTITIES, true), 404);
@@ -74,6 +79,7 @@ final class InventoryRecordData extends Data
         };
     }
 
+    /** @return array<string, int|string|null> */
     public function recordFields(): array
     {
         return $this->only(...array_keys(self::fields($this->type, (int) $this->company_id)))->toArray();

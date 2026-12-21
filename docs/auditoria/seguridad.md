@@ -10,7 +10,7 @@ La clasificación sigue [OWASP Top 10 de 2025](https://owasp.org/Top10/2025/). C
 | --- | --- | --- |
 | A01 Acceso | [Inventario](../../tests/Feature/Workspace/InventoryAccessTest.php) distingue tipo, empresa y registro. [Bandeja](../../tests/Feature/Support/NoticeVisibilityTest.php) retira preguntas al vencer el área. [Descargas](../../tests/Feature/Exchange/ExchangeTest.php) comprueban derechos al servir. | Recertificar permisos antiguos sin tipo antes de concederlos de nuevo. |
 | A02 Configuración | [Seguridad](../../tests/Feature/Compliance/SecurityTest.php) comprueba almacenamiento, depuración y cookies en configuración simulada. El servidor local se publica en loopback. | Verificar red, proxy, TLS, secretos e IAM del destino. |
-| A03 Suministro | Composer y npm sin avisos en los proyectos bloqueados. Gitleaks sin detecciones no exceptuadas en el historial examinado. Trivy y mitigaciones abajo. | Repetir sobre el artefacto de entrega, resolver los avisos de herramientas y ejecutar el flujo en CI. |
+| A03 Suministro | Composer y npm sin avisos en los proyectos bloqueados. Gitleaks sin detecciones no exceptuadas en el historial examinado. Trivy y mitigaciones abajo. | Repetir sobre el artefacto de entrega y comprobar el resultado de CI en su arquitectura. |
 | A04 Protección de información | [Pruebas de documentos](../../tests/Feature/Compliance/ComplianceTest.php) cubren lectura autorizada y versiones dañadas. [Paquetes](../../tests/Feature/Diligence/QuestionnaireTest.php) comprueban integridad y ocultación. | Custodia y rotación de claves en el destino. |
 | A05 Inyección | [Excel](../../tests/Feature/Exchange/ExchangeTest.php) protege las salidas y rechaza fórmulas. La carga directa de Benchmarks ya comparte el lector. [Entradas](../../tests/Feature/Compliance/SecurityTest.php) incluyen texto con marcado. | Repetir con formatos aprobados por el propietario. |
 | A06 Diseño | [Decisiones](../../tests/Feature/Risk/CommitteeTest.php) revalidan elegibilidad. [Recurrencias](../../tests/Feature/Compliance/ComplianceTest.php) se pausan si se pierde autorización. | Definir voto del candidato integrante del comité. |
@@ -24,6 +24,12 @@ La clasificación sigue [OWASP Top 10 de 2025](https://owasp.org/Top10/2025/). C
 Ampliación de los escenarios de la matriz del primer cambio. La revisión de [T1098, manipulación de cuentas](https://attack.mitre.org/techniques/T1098/) incluye el cambio de elegibilidad durante una suplencia y la caducidad de una asignación. La [prueba de privilegios](../../tests/Feature/Identity/PrivilegeTest.php) comprueba denegación y la [prueba de alertas](../../tests/Feature/Support/SecurityAlertsTest.php) comprueba señales de cambios de acceso. Para [T1565, manipulación de datos](https://attack.mitre.org/techniques/T1565/) se comprueban copias de referencias, paquetes y conservación de evidencia tras cambios de permisos. Falta correlacionar las señales con el monitoreo y las identidades externas que se elijan.
 
 Se usa la selección de [CIS Controls v8.1](https://www.cisecurity.org/controls/v8-1) para [seguridad del software de aplicación](https://www.cisecurity.org/controls/application-software-security). Para 16.1 y 16.14 se registran requisitos, escenarios, revisión y regresiones. Para 16.2 y 16.4 se conservan los resultados de dependencias e imágenes. Para 16.8 y 16.12 se usan redes y bases de prueba separadas y Larastan antes de cada commit. La propuesta asigna revisión de código a desarrollo, parcheo a operación y aceptación residual al propietario con el oficial. Estos roles de seguimiento necesitan confirmación operativa.
+
+## Límites de acceso en las consultas de pantalla
+
+Para OWASP A01, MITRE ATT&CK T1078 y CIS 6 y 16 se comprueba la separación de datos cuando una cuenta válida consulta más de una empresa. Las [pruebas de controles](../../tests/Feature/Compliance/ComplianceTest.php) verifican la separación de las acciones de cada acuerdo y la ocultación de archivos sin permiso. Las [pruebas de comité](../../tests/Feature/Risk/CommitteeTest.php) comprueban que la lectura agrupada conserva la privacidad de votos abiertos y el rechazo del voto repetido.
+
+La [prueba de arquitectura](../../tests/Unit/ControllerArchitectureTest.php) detecta llamadas estáticas directas a la fachada de base de datos y a los modelos en controladores y middleware, además de métodos de persistencia como `refresh` y `lockForUpdate`. Las pruebas funcionales siguen siendo necesarias para comprobar los permisos dentro de cada consulta, acción y descarga. Este alcance se limita al código y a pruebas con datos sintéticos en entornos aislados.
 
 ## Perfil e interacción con avisos
 
@@ -95,16 +101,43 @@ Se ejecutó `sh bin/scan-images` antes y después de actualizar. Trivy usó la b
 
 Se reconstruyeron web y PostgreSQL sin caché, con BusyBox 1.38.0-r13 y SQLite 3.54.1-r1 en web. Se comprobó el arranque, la cuenta de oficial, migraciones y Horizon. Node 24 se construye en Alpine 3.25 con actualización de paquetes. Se repitieron la instalación bloqueada y las pruebas. Al actualizar un entorno con la imagen anterior hay que reinstalar los binarios de las herramientas en el nuevo contenedor.
 
-**Riesgo abierto.** Las dos imágenes de herramientas incluyen tar 7.5.22 dentro de npm. Trivy señala correcciones en 7.5.24, 8.0.0 y 8.0.2 según el aviso. Playwright incluye además una alerta de GStreamer en dos paquetes sin versión corregida indicada por el escáner. No se modificaron manualmente las dependencias internas de npm ni se excluyeron resultados del informe. Mantener ambas herramientas fuera del servicio web, limitar su uso a fuentes controladas y reconstruir con versiones compatibles corregidas. Repetir el escaneo antes de promover una entrega. El resultado de npm audit sobre el proyecto no cubre el npm instalado en la imagen.
+### Actualización del 21 de diciembre de 2026
+
+El [control de imágenes](../../bin/scan-images) usó la base de Trivy del 21 de diciembre a las 13:07 UTC, antes y después de la corrección. Se compararon imágenes locales de Linux arm64. Cada columna de alertas cuenta identificadores distintos por imagen. Las dos imágenes de herramientas compartían 22 de los 23 avisos altos.
+
+| Imagen | ID inicial | Altas iniciales | ID verificado | Altas finales | Críticas finales |
+| --- | --- | ---: | --- | ---: | ---: |
+| Web, Horizon y planificador | `d2ac1ad168fd` | 0 | `d2ac1ad168fd` | 0 | 0 |
+| PostgreSQL | `18c1bcc7cac5` | 0 | `18c1bcc7cac5` | 0 | 0 |
+| Redis de caché y cola | `e6587645e81c` | 0 | `e6587645e81c` | 0 | 0 |
+| Node | `d84bf05491ad` | 22 | `c4df1e097aa5` | 0 | 0 |
+| Chromium para Playwright | `6e51ecafc37c` | 23 | `f1742ea4ff65` | 0 | 0 |
+
+- **Compilación.** Se comprobó que npm 11.21.3 y 12.2.3 empaquetaban tar 7.5.22. La [imagen de herramientas](../../docker/node.Dockerfile) copia Node 24.24.0 y Bun 1.5.0 desde sus imágenes de origen. Bun instala con `package-lock.json` congelado y sin scripts de instalación. Dos instalaciones conservaron el bloqueo. La ausencia del archivo y una versión incompatible se rechazaron. Se comprobaron los nombres y versiones instalados contra el bloqueo. Los scripts siguen ejecutándose en Node.
+- **Navegador.** Se mantuvo [Playwright](https://playwright.dev/docs/docker) 1.66.1 en la [imagen de pruebas](../../docker/browser.Dockerfile). Se desinstalaron npm y los dos paquetes afectados de GStreamer que Chromium no requiere en estos recorridos. Validar las dependencias por separado si se incorpora otro navegador.
+- **Control de entrega.** Con la imagen anterior de Playwright el comando mostró los avisos y devolvió un error. Una simulación sin informe también falló. Con las cinco imágenes actualizadas se obtuvieron los cinco informes y el comando terminó correctamente. Se mantuvieron los avisos sin corrección disponible dentro del alcance. La CI comprueba los paquetes del proyecto con Composer y npm por separado.
+- **Límites.** El resultado cubre paquetes reconocidos en el sistema de archivos final y severidades alta y crítica. Trivy identificó Alpine 3.25.1 y analizó sus paquetes, pero advirtió que la versión faltaba en su lista de fin de soporte. Los binarios copiados sin metadatos de paquetes requieren seguimiento de versiones independiente. Siguen pendientes la ejecución en GitHub Actions y la revisión del artefacto de despliegue.
+
+Esta medida contribuye a [OWASP A03](https://top10.owasp.org/2025/A03_2025-Software_Supply_Chain_Failures/), [CIS 7](https://www.cisecurity.org/controls/continuous-vulnerability-management) y [CIS 16](https://www.cisecurity.org/controls/application-software-security). Frente a [MITRE ATT&CK T1195.001](https://attack.mitre.org/techniques/T1195/001/), la comprobación cubre dependencias y herramientas con avisos conocidos. La integridad de la cadena de distribución requiere controles adicionales de procedencia y firma.
+
+### Análisis estático de PHP
+
+Se reprodujeron 453 diagnósticos del nivel 6 en 162 archivos sobre la revisión `3f8e221`. Se declararon tipos de las relaciones, colecciones, entradas y respuestas, se compartieron estructuras de datos y se separaron transformaciones de las consultas. La [configuración común](../../phpstan.neon.dist) analiza aplicación, rutas, configuración, base de datos y pruebas. El análisis final de 383 archivos terminó con cero errores, sin línea base, exclusiones nuevas ni supresiones adicionales. Las pruebas de comportamiento siguen siendo necesarias para verificar las reglas de negocio y los permisos.
+
+### Regresión del 21 de diciembre
+
+Se verificaron el árbol de trabajo y el hook de pre-commit sobre un índice temporal. Pasaron Pint, TypeScript, la compilación, 536 pruebas de Pest, 225 de Vitest y la recuperación aislada. En el primer recorrido de Playwright, dos pruebas de escritorio agotaron la espera mientras también se ejecutaban comprobaciones de servidor. Pasaron por separado y en una nueva ejecución completa con tres trabajadores, sin modificar los límites. El resultado final fue de 191 pruebas correctas y tres omisiones previstas por plataforma o por requerir datos de ejemplo.
+
+La revisión adicional con ejemplos requiere una base nueva para vincular los datos al primer oficial. Con el entorno aislado se repitieron los ocho recorridos de cobertura, panel, madurez y riesgos después de que un ciclo agotara la espera. Los ocho pasaron.
 
 ## Reproducción y límites
 
 Usar los [comandos de calidad](../../README.md#comprobaciones-locales). Para reconstruir y medir sin usar una instalación de producción
 
 ```sh
-docker compose build --pull --no-cache web postgres queue node
-docker compose pull browser
-docker compose run --rm -T node npm ci
+docker compose --profile tools build --pull --no-cache web postgres queue node browser
+docker compose run --rm -T node sh bin/install-frontend
+just analyse
 sh bin/scan-images
 sh bin/verify-load
 ```

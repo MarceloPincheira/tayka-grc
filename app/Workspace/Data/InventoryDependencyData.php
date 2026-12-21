@@ -8,6 +8,7 @@ final class InventoryDependencyData extends Data
 {
     public function __construct(public string $source, public string $target, public string $reason) {}
 
+    /** @return array<string, string> */
     public static function rules(): array
     {
         return [

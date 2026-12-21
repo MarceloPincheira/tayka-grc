@@ -6,6 +6,7 @@ use Spatie\LaravelData\Data;
 
 final class ScheduleData extends Data
 {
+    /** @param list<int|numeric-string> $decision_ids */
     public function __construct(
         public int $owner_position_id,
         public string $title,
@@ -16,6 +17,7 @@ final class ScheduleData extends Data
         public int $interval_days,
     ) {}
 
+    /** @return array<string, string> */
     public static function rules(): array
     {
         return [

@@ -9,14 +9,19 @@ use App\Diligence\Models\Questionnaire;
 use App\Diligence\Services\PackageArchive;
 use App\Identity\Models\Position;
 use App\Models\User;
-use App\Workspace\Http\Controllers\CommunicationController;
+use App\Workspace\Queries\CommunicationQuery;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 final class NoticeVisibility
 {
-    /** Conserva los índices originales. La clave del evento identifica su origen, nunca el enlace ni el texto. */
+    /**
+     * Conserva los índices originales. La clave del evento identifica su origen, nunca el enlace ni el texto.
+     *
+     * @param  Collection<int, covariant string>  $keys
+     * @return Collection<int, covariant string>
+     */
     public static function filter(User $user, Collection $keys): Collection
     {
         if (! $user->enabled()) {
@@ -62,14 +67,20 @@ final class NoticeVisibility
                     continue;
                 }
                 // Un cambio de responsable o fecha invalida la asignación anterior.
-                $visible[$index] = $type !== 'pregunta' || $keys[$index] === "pregunta.$id.$user->id.".$allowed[$id]->due_on;
+                $visible[$index] = $type !== 'pregunta'
+                    || (is_object($allowed[$id]) && $keys[$index] === "pregunta.$id.$user->id.".$allowed[$id]->due_on);
             }
         }
 
         return $keys->filter(fn ($key, $index) => $visible[$index] ?? false);
     }
 
-    /** Una consulta por conjunto de orígenes, además de las políticas específicas por registro. */
+    /**
+     * Una consulta por conjunto de orígenes, además de las políticas específicas por registro.
+     *
+     * @param  array<int, int>  $ids
+     * @return Collection<int|string, covariant int|object>
+     */
     private static function resources(User $user, string $type, array $ids): Collection
     {
         $officer = $user->hasRole('oficial');
@@ -100,7 +111,8 @@ final class NoticeVisibility
             'slack' => DB::table('discussion_entries')->whereIntegerInRaw('id', $ids)->where('user_id', $user->id)->where('kind', 'slack')
                 ->get(['id', 'company_id', 'resource', 'object_id'])
                 ->filter(fn ($row) => $user->allows('view', 'communication', null, $row->company_id)
-                    && CommunicationController::topics($user, $row->company_id, $row->resource, $row->object_id) !== [])->keyBy('id'),
+                    && CommunicationQuery::hasTopic($user, $row->company_id, $row->resource, $row->object_id))
+                ->keyBy('id'),
             'pregunta', 'biblioteca' => self::diligence($user, $type, $ids),
             'paquete' => DB::table('diligence_packages')->whereIntegerInRaw('id', $ids)->where('sender_id', $user->id)
                 ->whereNull('sent_at')->get()->filter(function ($package) use ($user) {
@@ -120,7 +132,11 @@ final class NoticeVisibility
         };
     }
 
-    /** @param 'pregunta'|'biblioteca' $type */
+    /**
+     * @param  'pregunta'|'biblioteca'  $type
+     * @param  array<int, int>  $ids
+     * @return Collection<int|string, \stdClass>
+     */
     private static function diligence(User $user, string $type, array $ids): Collection
     {
         $source = match ($type) {

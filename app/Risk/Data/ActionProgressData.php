@@ -6,6 +6,7 @@ use Spatie\LaravelData\Data;
 
 final class ActionProgressData extends Data
 {
+    /** @param list<int|numeric-string> $versions */
     public function __construct(
         public int $progress,
         public int $owner_position_id,
@@ -14,6 +15,7 @@ final class ActionProgressData extends Data
         public array $versions = [],
     ) {}
 
+    /** @return array<string, string> */
     public static function rules(): array
     {
         return [

@@ -2,7 +2,7 @@
 
 use App\Models\User;
 use App\Support\Services\Audit;
-use App\Workspace\Http\Controllers\CommunicationController;
+use App\Workspace\Actions\ManageCommunications;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Page;
 use Spatie\Permission\Models\Role;
@@ -118,8 +118,8 @@ it('aísla las notas del oficial, comprueba el dominio de Slack y entrega el rec
     $slack = $item + ['kind' => 'slack', 'body' => 'Revisar el plazo', 'remind_on' => today()->toDateString()];
     $this->post($url, $slack + ['slack_url' => 'https://filial.slack.com.example.com/archives/T1/p3'])->assertInvalid('slack_url');
     $this->post($url, $slack + ['slack_url' => 'https://filial.slack.com/archives/T1/p3'])->assertValid()->assertRedirect();
-    CommunicationController::remind();
-    CommunicationController::remind();
+    ManageCommunications::remind();
+    ManageCommunications::remind();
     $this->assertDatabaseCount('inbox_messages', 1);
     $entry = DB::table('discussion_entries')->where('kind', 'slack')->sole()->id;
     $notice = DB::table('inbox_messages')->sole();

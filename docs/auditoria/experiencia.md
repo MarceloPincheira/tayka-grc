@@ -54,9 +54,9 @@ Abre `storage/framework/testing/ux-review/index.html` en el navegador. Cada vist
 Para probar también las operaciones con cuentas de distintos perfiles, ejecuta desde la raíz
 
 ```sh
-docker compose run --rm -T node npm run build
+docker compose run --rm -T node node --run build
 docker compose up -d --wait --force-recreate test-web
-docker compose run --rm -T -e WORKSPACE_A11Y=1 -e WORKSPACE_SNAPSHOTS=1 browser npm run e2e -- workspace.spec audit- --workers=3
+docker compose run --rm -T -e WORKSPACE_A11Y=1 -e WORKSPACE_SNAPSHOTS=1 browser node --run e2e -- workspace.spec audit- --workers=3
 ```
 
 Las capturas se generan en `test-results`, fuera de Git. El servidor de prueba genera cuentas y códigos de recuperación aislados. Los datos y claves de ese servidor no sirven para entrar a localhost:8080.

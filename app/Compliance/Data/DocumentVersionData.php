@@ -10,6 +10,7 @@ use Spatie\LaravelData\Support\Validation\ValidationContext;
 
 final class DocumentVersionData extends Data
 {
+    /** @param array<array-key, int|numeric-string> $reader_ids */
     public function __construct(
         public int $company_id,
         public string $title,
@@ -34,6 +35,7 @@ final class DocumentVersionData extends Data
         public ?string $classification = null,
     ) {}
 
+    /** @return array<string, string|list<string>> */
     public static function rules(ValidationContext $context): array
     {
         $markdown = isset($context->payload['markdown']);
@@ -68,6 +70,7 @@ final class DocumentVersionData extends Data
         return $rules;
     }
 
+    /** @return array<string, string> */
     public static function messages(): array
     {
         return [

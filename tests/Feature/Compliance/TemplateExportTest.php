@@ -6,6 +6,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\Process\Process;
+use Tests\Support\DocumentArchive;
 
 beforeEach(function () {
     $this->travelTo('2026-12-21 09:00:00');
@@ -30,6 +31,12 @@ beforeEach(function () {
     $this->template = ['name' => 'Manual de ejemplo', 'kind' => 'procedure', 'layout' => $this->layout, 'body' => templateExportBody()];
 });
 
+/**
+ * @return array{
+ *     type: 'doc',
+ *     content: list<array{type: string, attrs?: array<string, scalar>, content?: list<array{type: string, ...}>}>
+ * }
+ */
 function templateExportBody(): array
 {
     $p = fn (string $text) => ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => $text]]];
@@ -58,26 +65,6 @@ function templatePdfText(string $bytes): string
     $pdf->setInput($bytes)->mustRun();
 
     return preg_replace('/\s+/u', ' ', $pdf->getOutput());
-}
-
-function templateWordParts(string $bytes): array
-{
-    $path = tempnam(sys_get_temp_dir(), 'documento-');
-    file_put_contents($path, $bytes);
-    try {
-        $zip = new ZipArchive;
-        expect($zip->open($path))->toBeTrue();
-        $result = [];
-        for ($i = 0; $i < $zip->numFiles; $i++) {
-            $entry = $zip->getNameIndex($i);
-            $result[$entry] = $zip->getFromIndex($i);
-        }
-        $zip->close();
-
-        return $result;
-    } finally {
-        unlink($path);
-    }
 }
 
 it('compone el PDF de diseño con datos de ejemplo y dos páginas sin grabar una emisión', function () {
@@ -158,12 +145,12 @@ it('aplica la revisión elegida a Word, PDF y Markdown y conserva el original y 
     expect($designed)->not->toContain('Nota privada de la carga', '{{');
     expect(substr_count($designed, 'data:image/png;base64,'))->toBe(2);
     $docx = $this->get("$url/exportar/docx")->assertOk()->getContent();
-    $parts = templateWordParts($docx);
+    $parts = DocumentArchive::entries($docx);
     expect($parts['word/header1.xml'])->toContain('Grupo de ejemplo', 'imagedata');
     expect($parts['word/footer1.xml'])->toContain('PAGE', 'NUMPAGES');
     expect($parts['word/document.xml'])->toContain('w:orient="landscape"', 'Ámbito obligatorio de Vigencia y alcance', 'Times New Roman', 'w:gridSpan', 'w:vMerge', 'Cierre', 'w:type="page"', 'imagedata', '006644');
     expect($parts['word/document.xml'])->not->toContain('Nota privada de la carga', '{{');
-    expect(templateWordParts($this->get("$url/exportar/docx?markdown=1")->assertOk()->getContent()))
+    expect(DocumentArchive::entries($this->get("$url/exportar/docx?markdown=1")->assertOk()->getContent()))
         ->toContain($raw, $docx);
     $this->postJson('/evidencias/plantillas', array_replace($this->template, [
         'id' => $template['id'], 'base_revision_id' => $template['revision_id'], 'layout' => ['before' => 'Nueva leyenda'] + $this->layout,
@@ -202,7 +189,7 @@ it('conserva el título de la ficha, la leyenda del pie y los valores públicos 
         'documento.codigo' => "DOC-$version->document_id", 'documento.vigencia' => '21/12/2026 al 20/12/2027',
     ]);
     $url = "/evidencias/versiones/$version->id/exportar";
-    $parts = templateWordParts($this->get("$url/docx")->assertOk()->getContent());
+    $parts = DocumentArchive::entries($this->get("$url/docx")->assertOk()->getContent());
     expect($parts['word/document.xml'])->toContain('Vigencia y alcance');
     expect($parts['word/footer1.xml'])->toContain('imagedata', 'NUMPAGES');
     $pdf = $this->get("$url/pdf")->assertOk()->getContent();
@@ -233,11 +220,12 @@ it('acomoda un encabezado de dos líneas con logo y conserva listas, citas y tex
     $this->post('/evidencias/documentos', $this->base + ['template_revision_id' => $template['revision_id'], 'editor_json' => json_encode($template['body'], JSON_THROW_ON_ERROR)])->assertValid();
     $version = DB::table('document_versions')->sole();
     $url = "/evidencias/versiones/$version->id/exportar/docx";
-    $word = templateWordParts($this->get($url)->assertOk()->getContent());
+    $word = DocumentArchive::entries($this->get($url)->assertOk()->getContent());
     expect($word['word/document.xml'])->toContain('w:strike', 'w:numPr', 'Resumen &amp; notas', '&lt;b&gt;Formato literal&lt;/b&gt;');
     expect($word['word/numbering.xml'])->toContain('w:start w:val="3"');
 });
 
+/** @return array{align: string, fontFamily: string, fontSize: int, color: string, bold: bool, italic: bool} */
 function sectionExportStyle(string $align = 'center'): array
 {
     return [
@@ -296,7 +284,7 @@ it('exporta los cambios de franja de la versión sin cambiar el modelo, el logo 
     $sheet = TemplatePresentation::forVersion($v);
     expect($sheet->layout['header'])->toBe('Uso restringido · Vigencia y alcance');
     $this->getJson("$url/vista")->assertJsonPath('template.layout.header', 'Cabecera del modelo');
-    $parts = templateWordParts($this->get("$url/exportar/docx")->assertOk()->getContent());
+    $parts = DocumentArchive::entries($this->get("$url/exportar/docx")->assertOk()->getContent());
     expect($parts['word/header1.xml'])->toContain('Uso restringido · Vigencia y alcance', 'w:jc w:val="right"', 'Courier New', 'w:sz w:val="28"', 'cc0000', 'w:i', 'imagedata');
     expect($parts['word/footer1.xml'])->toContain('Referencia', 'w:jc w:val="center"', 'w:sz w:val="20"', '009933', 'PAGE', 'NUMPAGES');
     expect(substr_count($parts['word/footer1.xml'], '009933'))->toBeGreaterThanOrEqual(4);
@@ -319,7 +307,7 @@ it('mantiene la franja que se hereda y respeta una franja vacía en los tres for
         'editor_json' => json_encode($template['body'], JSON_THROW_ON_ERROR), 'page_sections' => '{"footer":""}'])->assertValid();
     $v = DB::table('document_versions')->sole();
     $url = "/evidencias/versiones/$v->id";
-    $parts = templateWordParts($this->get("$url/exportar/docx")->assertOk()->getContent());
+    $parts = DocumentArchive::entries($this->get("$url/exportar/docx")->assertOk()->getContent());
     expect($parts['word/header1.xml'])->toContain('Cabecera heredada', 'w:jc w:val="center"', 'cc0000');
     expect($parts['word/footer1.xml'] ?? '')->not->toContain('Texto suprimido');
     $pdf = $this->get("$url/exportar/pdf")->assertOk()->getContent();
@@ -344,6 +332,11 @@ function installTemplateLogo(): void
     ])->assertValid();
 }
 
+/**
+ * Límites del logo y del texto en el orden izquierda, arriba, derecha y abajo.
+ *
+ * @return array{array{int, int, int, int}, array{int, int, int, int}}
+ */
 function logoExportPositions(string $bytes, string $zone): array
 {
     $xml = new DOMDocument;
@@ -425,7 +418,7 @@ it('conserva posición y orden del logo por versión en Word y Markdown', functi
     ])->assertValid();
     $v = DB::table('document_versions')->sole();
     $url = "/evidencias/versiones/$v->id";
-    $parts = templateWordParts($this->get("$url/exportar/docx")->assertOk()->getContent());
+    $parts = DocumentArchive::entries($this->get("$url/exportar/docx")->assertOk()->getContent());
     $section = $parts["word/{$zone}1.xml"];
     expect($section)->toContain('Paginado', 'imagedata', 'PAGE', 'NUMPAGES');
     expect(substr_count($section, 'imagedata'))->toBe(1);

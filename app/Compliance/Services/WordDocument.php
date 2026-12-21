@@ -117,6 +117,7 @@ final class WordDocument
         }
     }
 
+    /** @param array<string, scalar> $style */
     private function text(TextRun $run, Node $node, array $style = []): void
     {
         foreach (DocumentExport::spans($node, $style) as [$text, $font]) {

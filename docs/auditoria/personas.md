@@ -41,8 +41,8 @@ Desde la raíz del proyecto, utiliza las [comprobaciones locales](../../README.m
 
 ```sh
 docker compose exec -T -e DB_DATABASE=tayka_test_identity -e TEST_TOKEN=identity web vendor/bin/pest --colors=never --compact tests/Feature/Identity tests/Feature/Workspace/InventoryAccessTest.php tests/Feature/Workspace/WorkspaceTest.php tests/Feature/Risk tests/Feature/Support/SecurityAlertsTest.php
-docker compose run --rm --no-deps -T node npm test -- tests/frontend/audit-identity.test.ts
-docker compose run --rm -T browser npm run e2e -- tests/browser/audit-identity.spec.ts
+docker compose run --rm --no-deps -T node node --run test -- tests/frontend/audit-identity.test.ts
+docker compose run --rm -T browser node --run e2e -- tests/browser/audit-identity.spec.ts
 ```
 
 La [matriz de seguridad](../../openspec/changes/desarrollo-completo-tayka-grc/seguridad-validacion.md) aporta las referencias. Para OWASP A01 y A07 y ATT&CK T1078 y T1098 se verificaron permisos por registro, caducidad, baja, segundo factor, ausencia de autoelevación y nueva comprobación de la suplencia. Para A09 se revisaron los eventos de decisión, relevo y alta sin duplicar el contenido de integraciones. La separación de las bases y la revisión de código aportan evidencia parcial a CIS Controls 16.8 y 16.12. Seguridad y Operación deben validar retención, umbrales de alerta, recuperación de emergencia y revocación entre nodos.

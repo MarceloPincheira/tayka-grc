@@ -6,7 +6,11 @@ use Tests\TestCase;
 
 pest()->extend(TestCase::class)->use(RefreshDatabase::class)->in('Feature');
 
-// Pest vuelve a enlazar cada cierre al caso de prueba. Conservar el par solo en este proceso.
+/**
+ * Pest vuelve a enlazar cada cierre al caso de prueba. Conservar el par solo en este proceso.
+ *
+ * @return array{'passport.private_key': string, 'passport.public_key': string}
+ */
 function mcpTestKeys(): array
 {
     static $keys;

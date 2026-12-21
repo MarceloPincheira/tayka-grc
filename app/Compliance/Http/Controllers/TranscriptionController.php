@@ -4,7 +4,6 @@ namespace App\Compliance\Http\Controllers;
 
 use App\Compliance\Actions\ManageTranscription;
 use App\Compliance\Data\TranscriptionCorrectionData;
-use App\Identity\Models\GroupLogo;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -36,9 +35,6 @@ final class TranscriptionController
     private function result(Request $request, int $id, ?int $revision, int $status): JsonResponse
     {
         $data = $this->transcriptions->read($request->user(), $id, $revision);
-        if ($data['current'] !== null && GroupLogo::configured()) {
-            $data['logo_available'] = true;
-        }
 
         return response()->json($data, $status, ['Cache-Control' => 'private, no-store']);
     }
@@ -46,7 +42,13 @@ final class TranscriptionController
     public function download(Request $request, int $id, int $revision): Response
     {
         $request->validate(['logo' => 'sometimes|boolean']);
-        $data = $this->transcriptions->read($request->user(), $id, $revision, download: true, withLogo: $request->boolean('logo'));
+        $data = $this->transcriptions->read(
+            $request->user(),
+            $id,
+            $revision,
+            download: true,
+            withLogo: $request->boolean('logo'),
+        );
 
         return response($data['markdown'], 200, [
             'Content-Type' => 'application/octet-stream',

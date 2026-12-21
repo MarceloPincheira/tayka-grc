@@ -1,7 +1,17 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+
+/** @return Collection<int, stdClass> */
+function inventoryEdges(): Collection
+{
+    /** @var list<stdClass> $edges */
+    $edges = test()->get('/inventario')->viewData('page')['props']['edges'];
+
+    return collect($edges);
+}
 
 beforeEach(function () {
     $this->officer = User::factory()->create()->assignRole('oficial');
@@ -95,9 +105,9 @@ it('limita la gestión a la empresa real, deniega identidades globales y revalid
 });
 
 it('permite corregir solo motivos manuales con permiso en ambos extremos', function () {
-    $edges = $this->get('/inventario')->viewData('page')['props']['edges'];
-    $manual = collect($edges)->firstWhere('reason', 'Alojamiento');
-    expect(collect($edges)->whereNotNull('edit_version'))->toHaveCount(1);
+    $edges = inventoryEdges();
+    $manual = $edges->firstWhere('reason', 'Alojamiento');
+    expect($edges->whereNotNull('edit_version'))->toHaveCount(1);
     $url = '/inventario/dependencias/'.$this->base['dependencias'];
     $input = ['edit_version' => $manual->edit_version, 'fields' => ['reason' => 'Ejecución del servicio']];
     $this->patchJson($url, $input)->assertRedirect()->assertValid();
@@ -119,14 +129,13 @@ it('protege contratos finalizados aunque se haya abierto el formulario antes del
 });
 
 it('no entrega identificadores de edición de las dependencias en consulta ni admite alterar los extremos', function () {
-    $data = $this->get('/inventario')->viewData('page')['props'];
-    $manual = collect($data['edges'])->firstWhere('reason', 'Alojamiento');
+    $manual = inventoryEdges()->firstWhere('reason', 'Alojamiento');
     $url = '/inventario/dependencias/'.$manual->id;
     $input = ['edit_version' => $manual->edit_version, 'fields' => ['reason' => 'Nuevo motivo']];
     $this->patchJson($url, ['fields' => ['target' => 'clients:'.$this->base['clients']]] + $input)->assertInvalid('fields');
     DB::table('privilege_requests')->insert(['action' => 'view'] + $this->request);
-    $visible = $this->actingAs($this->reader)->get('/inventario')->viewData('page')['props'];
-    $manual = collect($visible['edges'])->firstWhere('reason', 'Alojamiento');
+    $this->actingAs($this->reader);
+    $manual = inventoryEdges()->firstWhere('reason', 'Alojamiento');
     expect($manual)->not->toBeNull();
     expect((array) $manual)->not->toHaveKeys(['edit_version', 'id']);
     $this->patchJson($url, $input)->assertForbidden();

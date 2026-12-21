@@ -9,6 +9,10 @@ use Spatie\LaravelData\Support\Validation\ValidationContext;
 
 final class DocumentTemplateData extends Data
 {
+    /**
+     * @param  array<string, mixed>  $layout
+     * @param  array<array-key, mixed>  $body
+     */
     public function __construct(
         public string $name,
         public string $kind,
@@ -22,6 +26,7 @@ final class DocumentTemplateData extends Data
         $this->body = RichDocument::validated($body, 'body');
     }
 
+    /** @return array<string, string|list<string>> */
     public static function rules(ValidationContext $context): array
     {
         return [

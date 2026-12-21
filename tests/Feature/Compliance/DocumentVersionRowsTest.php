@@ -12,7 +12,7 @@ beforeEach(function () {
     $this->second = User::factory()->create(['name' => 'Revisión | "Equipo"'])->assignRole('oficial');
     $this->reader = User::factory()->create();
     $this->actingAs($this->officer);
-    $template = collect($this->getJson('/evidencias/plantillas')->assertOk()->json('templates'))->firstWhere('kind', 'procedure');
+    $template = $this->getJson('/evidencias/plantillas')->assertOk()->collect('templates')->firstWhere('kind', 'procedure');
     $this->doc = [
         'company_id' => DB::table('companies')->insertGetId(['name' => 'Organización de prueba', 'country' => 'CL']),
         'title' => 'Gestión de documentos', 'kind' => 'procedure', 'valid_from' => '2027-01-01', 'valid_until' => '2027-12-31',

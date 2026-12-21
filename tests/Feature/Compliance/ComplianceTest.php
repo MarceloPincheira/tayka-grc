@@ -4,6 +4,7 @@ use App\Compliance\Data\BenchmarkData;
 use App\Compliance\Queries\Coverage;
 use App\Compliance\Services\VersionVault;
 use App\Models\User;
+use App\Risk\Queries\ResolvedTopicQuery;
 use App\Support\Queries\NoticeVisibility;
 use App\Support\Services\Inbox;
 use Illuminate\Database\Events\QueryExecuted;
@@ -79,6 +80,7 @@ function measureControl(int $decision, int $position, ?int $version = null): voi
     ])->assertRedirect()->assertSessionHasNoErrors();
 }
 
+/** @param list<int> $decisions */
 function requestSupport(int $position, array $decisions, int $interval = 0): int
 {
     test()->post('/evidencias/solicitudes', [
@@ -585,6 +587,7 @@ it('registra Benchmarks manuales e importa resultados válidos de Excel sin apli
     expect(DB::table('benchmarks')->orderBy('id')->pluck('result')->all())->toBe(['pass', 'fail', 'exception', 'untested']);
 });
 
+/** @param non-empty-list<int> $readers */
 function publishPolicy(int $company, array $readers, ?int $document = null, bool $required = true): int
 {
     test()->post('/evidencias/documentos', [
@@ -1197,7 +1200,7 @@ it('calcula el plazo de lectura desde el acceso efectivo al asumir como oficial 
             ->where('readings.0.id', $version)->where('readings.0.due_on', $deadlines[$name]));
     }
     $this->actingAs($this->officer)->get('/evidencias')->assertInertia(fn (Page $page) => $page
-        ->where("pending.$version", fn ($pending) => collect($pending)->pluck('due_on', 'id')->all() === [
+        ->where("pending.$version", fn ($pending) => $pending->pluck('due_on', 'id')->all() === [
             $readers['cargo']->id => '2026-06-30', $readers['individual']->id => '2026-06-13', $readers['permiso']->id => '2026-06-14',
         ]));
     $readers['cargo']->removeRole('oficial');
@@ -1232,4 +1235,79 @@ it('excluye respaldo de un período futuro de la madurez y las versiones del res
     expect(Coverage::versions($control, $this->company, '2026-06-01'))->toBe([$current])
         ->and(Coverage::versions($control, $this->company, '2026-06-02'))->toEqualCanonicalizing([$current, $future])
         ->and(Coverage::versions($control, $this->company, '2026-06-03'))->toBe([]);
+});
+
+it('agrupa los acuerdos de la matriz y separa las acciones por empresa', function () {
+    $secondCompany = DB::table('companies')->insertGetId(['name' => 'Filial de prueba', 'country' => 'CL']);
+    $firstScope = controlScope($this->company);
+    $secondScope = controlScope($secondCompany);
+    foreach (['A.1', 'A.2'] as $code) {
+        $edition = catalogEntry($code);
+        $decision = controlDecision($firstScope, $edition);
+        controlDecision($secondScope, $edition);
+        $origin = [
+            'origin_type' => 'control',
+            'origin_id' => DB::table('control_decisions')->where('id', $decision)->value('control_id'),
+        ];
+        DB::table('committee_topics')->insert($origin + ['title' => 'Pendiente']);
+        $topic = DB::table('committee_topics')->insertGetId($origin + [
+            'title' => "Acuerdo $code",
+            'resolved_at' => now(),
+            'status' => 'aprobado',
+        ]);
+        foreach ([$this->company, $secondCompany] as $company) {
+            $action = DB::table('actions')->insertGetId([
+                'name' => "Revisar $code",
+                'company_id' => $company,
+                'owner_position_id' => $this->position,
+                'due_on' => today()->addWeek(),
+            ]);
+            DB::table('action_origins')->insert([
+                'origin_type' => 'topic',
+                'origin_id' => $topic,
+                'action_id' => $action,
+            ]);
+        }
+    }
+
+    $this->travelTo('2026-10-01 10:00:00');
+    $topicQueries = 0;
+    DB::listen(function (QueryExecuted $query) use (&$topicQueries) {
+        if (str_contains($query->sql, 'from "committee_topics"')) {
+            $topicQueries++;
+        }
+    });
+
+    $this->get('/controles?date=2026-06-01&country=CL')->assertInertia(fn (Page $page) => $page
+        ->has('matrix', 2)
+        ->has('matrix.0.cells', 2)
+        ->where('matrix.0.cells.0.editable', false)
+        ->has('matrix.0.cells.0.topics', 1)
+        ->missing('matrix.0.cells.0.topics.0.origin_id')
+        ->has('matrix.0.cells.0.topics.0.actions', 1)
+        ->where('matrix.0.cells.0.topics.0.actions.0.company_id', $this->company)
+        ->where('matrix.0.cells.1.topics.0.actions.0.company_id', $secondCompany)
+        ->where('matrix.1.cells.0.topics.0.title', 'Acuerdo A.2'));
+    expect($topicQueries)->toBe(1);
+});
+
+it('omite consultas de permisos adicionales cuando no hay acuerdos resueltos', function () {
+    $scope = controlScope($this->company);
+    $decision = controlDecision($scope, catalogEntry());
+    $control = DB::table('control_decisions')->where('id', $decision)->value('control_id');
+    DB::table('committee_topics')->insert([
+        'origin_type' => 'control',
+        'origin_id' => $control,
+        'title' => 'Aún pendiente',
+    ]);
+
+    $permissionQueries = 0;
+    DB::listen(function (QueryExecuted $query) use (&$permissionQueries) {
+        if (str_contains($query->sql, 'from "privilege_requests"')) {
+            $permissionQueries++;
+        }
+    });
+
+    $topics = ResolvedTopicQuery::forControls($this->owner, [$control => [$this->company]]);
+    expect($topics)->toBe([])->and($permissionQueries)->toBe(0);
 });

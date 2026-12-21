@@ -12,6 +12,12 @@ use RuntimeException;
 use UnexpectedValueException;
 use ZipStream\ZipStream;
 
+/**
+ * @phpstan-type IssueKey array{
+ *     version_id: int, format: string, status: string, label: string,
+ *     valid_from: string, valid_until: string, logo_fingerprint: string
+ * }
+ */
 final class DocumentIssue extends Model
 {
     public $timestamps = false;
@@ -25,6 +31,7 @@ final class DocumentIssue extends Model
         return ['content' => 'encrypted'];
     }
 
+    /** @return IssueKey */
     public static function identity(object $version, string $format, ?DocumentLogo $logo, ?TemplatePresentation $sheet = null): array
     {
         return [
@@ -36,7 +43,11 @@ final class DocumentIssue extends Model
         ];
     }
 
-    /** Con la versión bloqueada, una segunda solicitud recoge el ejemplar de la primera. */
+    /**
+     * Con la versión bloqueada, una segunda solicitud recoge el ejemplar de la primera.
+     *
+     * @param  IssueKey  $identity
+     */
     public static function obtain(array $identity, string $sourceHash, ?string $candidate, int $actor): self
     {
         $existing = self::query()->where($identity)->first();

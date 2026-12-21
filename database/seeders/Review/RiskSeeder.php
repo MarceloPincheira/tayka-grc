@@ -60,6 +60,7 @@ final class RiskSeeder extends Seeder
         $committee->schedule($c);
     }
 
+    /** @param list<int> $controls */
     private function risk(ReviewContext $c, int $index, int $owner, string $name, string $threat, string $vulnerability, array $controls): int
     {
         $id = DB::table('risks')->insertGetId([
@@ -74,6 +75,7 @@ final class RiskSeeder extends Seeder
         return $id;
     }
 
+    /** @param array<int, list<int>> $support */
     private function assessment(ReviewContext $c, int $risk, string $kind, int $daysAgo, int $likelihood, int $impact, string $why, array $support = []): void
     {
         $date = now()->subDays($daysAgo);

@@ -57,7 +57,9 @@ final class ReviewDeadlines
             'risks' => ['risks', 'risk_decisions', 'risk_assessments'],
             'evidence' => ['evidence_request', 'evidence_event', 'document_version'],
         ];
-        $scope = collect(json_decode($sub->permissions, true))->flatMap(fn ($key) => $types[$key] ?? []);
+        /** @var list<string> $permissions */
+        $permissions = json_decode($sub->permissions, true);
+        $scope = collect($permissions)->flatMap(fn ($key) => $types[$key] ?? []);
         $events = DB::table('audit_events')->where('user_id', $sub->delegate_id)
             ->where('created_at', '>=', $start)->where('created_at', '<', $end)
             ->whereIn('object_type', $scope)->where('result', 'ok')

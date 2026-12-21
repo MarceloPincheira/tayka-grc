@@ -6,7 +6,21 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use JsonException;
 
-/** Las plantillas comparten validación con las copias. Solo el modelo puede definir las zonas protegidas. */
+/**
+ * Las plantillas comparten validación con las copias. Solo el modelo puede definir las zonas protegidas.
+ *
+ * @phpstan-type SectionStyle array{align: string, fontFamily: string, fontSize: int, color: string, bold: bool, italic: bool}
+ * @phpstan-type PageSections array{
+ *     header?: string, footer?: string, headerStyle?: SectionStyle, footerStyle?: SectionStyle,
+ *     logoPosition?: string, logoAlign?: string, logoWidth?: int, logoPlacement?: string
+ * }
+ * @phpstan-type Layout array{
+ *     paper: string, orientation: string, fontFamily: string, fontSize: int|numeric-string, color: string,
+ *     margins: array{top: int|numeric-string, right: int|numeric-string, bottom: int|numeric-string, left: int|numeric-string},
+ *     header?: string, footer?: string, before?: string, after?: string, headerStyle?: SectionStyle, footerStyle?: SectionStyle,
+ *     logoPosition: string, logoAlign: string, logoWidth: int, logoPlacement?: string
+ * }
+ */
 final class DocumentSections
 {
     private const EDITABLE = ['header', 'footer', 'headerStyle', 'footerStyle'];
@@ -18,6 +32,10 @@ final class DocumentSections
         '{{documento.aprobador}}', '{{documento.vigencia}}', '{{documento.historial}}',
     ];
 
+    /**
+     * @param  array<string, mixed>  $layout
+     * @return Layout
+     */
     public static function template(array $layout): array
     {
         self::validateLogo($layout, 'layout.logoPlacement');
@@ -34,6 +52,10 @@ final class DocumentSections
         return $layout;
     }
 
+    /**
+     * @param  Layout  $layout
+     * @return PageSections
+     */
     public static function differences(string $json, array $layout): array
     {
         try {
@@ -65,6 +87,7 @@ final class DocumentSections
         return $sections;
     }
 
+    /** @param array<string, mixed> $layout */
     private static function validateLogo(array $layout, string $error): void
     {
         $layout += ['logoPlacement' => 'above'];

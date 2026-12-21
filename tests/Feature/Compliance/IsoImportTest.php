@@ -10,6 +10,7 @@ use Tests\Support\IsoExamples;
 // Huella independiente calculada con json.dumps de Python sobre los datos ficticios de este archivo.
 const ISO_SYNTHETIC_SHA = '9f669e0beffb9482e69d6d7a436505efe6748215beab0e7962c5b1942ef9cae8';
 
+/** @return array{schema: int, sha27001: string, sha27002: string, entries: list<array<string, int|string|null>>} */
 function syntheticIsoBatch(): array
 {
     $entries = [];
@@ -30,6 +31,10 @@ function syntheticIsoBatch(): array
     return ['schema' => 1, 'sha27001' => IsoCatalog::SHA27001, 'sha27002' => IsoCatalog::SHA27002, 'entries' => $entries];
 }
 
+/**
+ * @param  array<string, int|string|list<array<string, scalar|null>>>|string  $input
+ * @param  array<string, bool>  $options
+ */
 function runIsoCommand(array|string $input, array $options = ['--apply' => true], int $expected = 0): string
 {
     $tester = new CommandTester(Artisan::all()['tayka:iso-import']);
