@@ -6,13 +6,15 @@ use App\Identity\Models\Position;
 use App\Models\User;
 use App\Support\Services\Audit;
 use App\Workspace\Data\InventoryDependencyData;
+use App\Workspace\Data\InventoryEditData;
 use App\Workspace\Data\InventoryEvidenceData;
 use App\Workspace\Data\InventoryReassignmentData;
 use App\Workspace\Data\InventoryRecordData;
 use App\Workspace\Data\InventoryTerminationData;
 use App\Workspace\Policies\InventoryPolicy;
 use App\Workspace\Queries\InventoryQuery;
-use App\Workspace\Queries\Scope;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -44,6 +46,33 @@ final class InventoryRegistration
             Audit::record('inventory.created', $item->type, $id, [
                 'company_id' => $item->company_id, 'fields' => array_keys($data),
                 ...$positions,
+            ]);
+        });
+    }
+
+    public function update(User $actor, InventoryEditData $edit): void
+    {
+        DB::transaction(function () use ($actor, $edit) {
+            $record = InventoryPolicy::correction($actor, $edit->type, $edit->id, true);
+            if (! hash_equals(InventoryPolicy::revision($edit->type, $record), $edit->edit_version)) {
+                throw ValidationException::withMessages(['edit_version' => 'El registro cambió. Actualiza la página y vuelve a abrir la ficha.']);
+            }
+            $table = $edit->type === 'dependencias' ? 'dependencies' : $edit->type;
+            $editable = Arr::only($edit->fields, InventoryPolicy::CORRECTIONS[$edit->type]);
+            $changes = array_diff_assoc($editable, (array) $record);
+            if (! $changes) {
+                return;
+            }
+            try {
+                DB::table($table)->where('id', $edit->id)->update($changes + ['updated_at' => now()]);
+            } catch (UniqueConstraintViolationException $error) {
+                if (! isset($changes['name'])) {
+                    throw $error;
+                }
+                throw ValidationException::withMessages(['fields.name' => InventoryEditData::messages()['fields.name.unique']]);
+            }
+            Audit::record('inventory.updated', $table, $edit->id, [
+                'company_id' => $record->company_id ?? null, 'fields' => array_keys($changes),
             ]);
         });
     }
@@ -96,12 +125,7 @@ final class InventoryRegistration
     public function link(User $actor, InventoryDependencyData $link): void
     {
         DB::transaction(function () use ($actor, $link) {
-            $manageable = Scope::companies($actor, 'inventory', 'manage')->pluck('id');
-            $nodes = InventoryQuery::nodes(InventoryQuery::rows($actor, $manageable));
-            foreach ([$link->source, $link->target] as $key) {
-                $node = $nodes[$key] ?? null;
-                abort_unless($node && $actor->allows('manage', 'inventory', null, $node['company_id']), 403);
-            }
+            InventoryPolicy::requireEndpoints($actor, $link->source, $link->target);
             $created = DB::table('dependencies')->insertOrIgnore($link->toArray() + ['created_at' => now(), 'updated_at' => now()]);
             if (! $created) {
                 throw ValidationException::withMessages(['source' => 'El vínculo ya existe.']);

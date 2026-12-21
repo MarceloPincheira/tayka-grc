@@ -4,7 +4,7 @@ import { BriefcaseBusiness, ListChecks, Network, Pencil, Plus, Search } from 'lu
 import TButton from '../../../Design/TButton.vue'
 import TField from '../../../Design/TField.vue'
 import CatalogEditor from './CatalogEditor.vue'
-import { catalogs, filterCatalog, type Catalog, type CatalogEntry, type Directory } from './organization'
+import { catalogs, filterCatalog, searchAfterRename, type Catalog, type CatalogEntry, type Directory } from './organization'
 
 const props = defineProps<{ data: Directory, kind: Catalog }>()
 const emit = defineEmits<{ select: [value: Catalog] }>()
@@ -13,6 +13,10 @@ const query = ref('')
 const editor = shallowRef<{ entry?: CatalogEntry }>()
 const meta = computed(() => catalogs[props.kind])
 const entries = computed(() => filterCatalog(props.data.catalogs[props.kind], query.value))
+function preserveSearch(id: number) {
+    const saved = props.data.catalogs[props.kind].find(item => item.id === id)
+    if (saved) query.value = searchAfterRename(query.value, saved.name, saved.description ?? '')
+}
 const usage = computed(() => {
     const counts = new Map<number, number>()
     for (const assignment of props.data.assignments) {
@@ -27,7 +31,7 @@ const usage = computed(() => {
     <section class="ds-panel grid min-w-0 gap-5" aria-label="Catálogos del grupo">
         <header class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="ds-title">Catálogos del grupo</h2>
-            <TButton @click="editor = {}"><template #icon><Plus /></template>{{ meta.create }}</TButton>
+            <TButton aria-haspopup="dialog" @click="editor = {}"><template #icon><Plus /></template>{{ meta.create }}</TButton>
         </header>
         <div class="flex min-w-0 flex-wrap items-end justify-between gap-4">
             <div class="flex flex-wrap gap-1 rounded-xl bg-soft p-1" role="group" aria-label="Tipo de catálogo">
@@ -66,13 +70,13 @@ const usage = computed(() => {
                         <p v-else class="whitespace-pre-line text-muted">{{ item.description || 'Sin descripción' }}</p>
                     </div>
                     <span class="text-sm tabular-nums text-muted"><span class="lg:sr-only">Asignaciones · </span>{{ usage.get(item.id) ?? 0 }}</span>
-                    <TButton variant="secondary" size="sm" :aria-label="'Editar ' + item.name"
+                    <TButton variant="secondary" size="sm" aria-haspopup="dialog" :aria-label="'Editar ' + item.name"
                         class="col-start-2 row-start-1 justify-self-end lg:col-auto lg:row-auto" @click="editor = { entry: item }">
                         <template #icon><Pencil /></template>Editar
                     </TButton>
                 </li>
             </ul>
         </div>
-        <CatalogEditor v-if="editor" :kind :entry="editor.entry" @saved="query = ''" @close="editor = undefined" />
+        <CatalogEditor v-if="editor" :kind :entry="editor.entry" @saved="preserveSearch" @close="editor = undefined" />
     </section>
 </template>

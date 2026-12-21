@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assignmentDraft, currentHolders, organizationTab, profileFromQuery } from '../../resources/js/Pages/Identity/Organization/organization'
+import { assignmentDraft, currentHolders, organizationTab, profileFromQuery, searchAfterRename } from '../../resources/js/Pages/Identity/Organization/organization'
 
 describe('Destinos de Organización', () => {
     it('preserva los dos contextos de Responsabilidades y el enlace antiguo a catálogos', () => {
@@ -17,6 +17,12 @@ describe('Destinos de Organización', () => {
         }
         expect(organizationTab(new URLSearchParams('tab=empresas'), false)).toBe('empresas')
         expect(organizationTab(new URLSearchParams('tab=guardias'), true)).toBe('personas')
+    })
+
+    it('mantiene la búsqueda al corregir el registro y la retira solo si ocultaría el resultado', () => {
+        expect(searchAfterRename('  nunez ', 'Ana Núñez')).toBe('  nunez ')
+        expect(searchAfterRename('Iván', 'Luis')).toBe('')
+        expect(searchAfterRename('sur', 'Sede Austral', 'Sudáfrica del Sur')).toBe('sur')
     })
 
     it('resuelve el regreso desde Accesos por la ficha vinculada a la cuenta', () => {

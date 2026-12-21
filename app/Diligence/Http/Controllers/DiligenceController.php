@@ -15,6 +15,7 @@ use App\Diligence\Queries\DiligenceQuery;
 use App\Diligence\Services\Backing;
 use App\Models\User;
 use App\Risk\Actions\Treatment;
+use App\Risk\Data\RiskTitleData;
 use App\Risk\Policies\RiskPolicy;
 use App\Support\Services\Audit;
 use Illuminate\Http\RedirectResponse;
@@ -40,6 +41,13 @@ final class DiligenceController
         $item = $action->create($request->user(), QuestionnaireData::validateAndCreate($request->all()));
 
         return redirect('/terceros?id='.$item->id);
+    }
+
+    public function rename(Request $request, int $id, PrepareQuestionnaire $action): RedirectResponse
+    {
+        $action->rename($request->user(), $id, RiskTitleData::validateAndCreate($request->all()));
+
+        return back();
     }
 
     private function locked(int $id, User $actor, bool $manage = true): array

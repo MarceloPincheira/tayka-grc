@@ -6,8 +6,8 @@ test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: page.viewportSize()!.width, height: 360 })
 })
 
-async function closeAfterScrolling(page: Page, lastAction: string) {
-    const dialog = page.getByRole('dialog')
+async function closeAfterScrolling(page: Page, lastAction: string, title?: string) {
+    const dialog = page.getByRole('dialog', { name: title })
     const body = dialog.locator('.ds-dialog-body')
     const close = dialog.getByRole('button', { name: 'Cerrar', exact: true })
     const end = dialog.getByRole('button', { name: lastAction, exact: true })
@@ -44,7 +44,7 @@ for (const [tab, name, submit] of [
         if (tab === 'asignaciones') await page.getByRole('button', { name: 'Asignar titular' }).click()
         const open = page.getByRole('button', { name, exact: true })
         await open.click()
-        await closeAfterScrolling(page, submit)
+        await closeAfterScrolling(page, submit, name)
         await expect(open).toBeFocused()
     })
 }

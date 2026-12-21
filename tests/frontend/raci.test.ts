@@ -20,8 +20,9 @@ function directory(...raci: Activity[]): Directory {
     return {
         raci, functional: true, bootstrap: false,
         users: [], employments: [], assignments: [], pending: [], vacancies: [],
-        people: [{ id: 8, name: 'Persona anterior', contact: null, terminated_at: null }],
-        companies: [{ id: 2, name: 'Filial ficticia del Pacífico', country: 'CL' }],
+        corporateGroup: { name: null, revision: 0 },
+        people: [{ id: 8, name: 'Persona anterior', contact: null, terminated_at: null, revision: 'v1' }],
+        companies: [{ id: 2, name: 'Filial ficticia del Pacífico', country: 'CL', revision: 'v1' }],
         resources: {
             assets: [{ id: 1, name: 'Repositorio técnico', company_id: 2 }],
             suppliers: [{ id: 1, name: 'Proveedor de prueba' }],

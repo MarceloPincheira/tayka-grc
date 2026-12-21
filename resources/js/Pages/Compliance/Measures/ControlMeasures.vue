@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Plus, Search } from 'lucide-vue-next'
+import { Pencil, Plus, Search } from 'lucide-vue-next'
 import TButton from '../../../Design/TButton.vue'
 import TField from '../../../Design/TField.vue'
 import TStatus from '../../../Design/TStatus.vue'
@@ -12,7 +12,7 @@ import { matches, type Cell, type Controls } from '../types'
 
 const props = defineProps<{ data: Controls }>()
 defineEmits<{ open: [id: number] }>()
-const creating = ref(false)
+const editing = ref<ControlMeasure | null>()
 const execution = ref<{ measure: ControlMeasure; cell: Cell }>()
 const search = ref('')
 const date = computed(() => props.data.filters.date || props.data.today)
@@ -36,7 +36,7 @@ const entries = computed(() => {
         <TField v-model="search" label="Buscar medida" type="search" placeholder="Medida, control, empresa o servicio" class="w-full sm:max-w-sm">
             <template #icon><Search/></template>
         </TField>
-        <TButton v-if="data.manage && current" :disabled="!cells.length || !data.positions.length" @click="creating=true">
+        <TButton v-if="data.manage && current" :disabled="!cells.length || !data.positions.length" @click="editing=null">
             <template #icon><Plus/></template>Nueva medida
         </TButton>
     </div>
@@ -47,9 +47,13 @@ const entries = computed(() => {
     <p v-else-if="!entries.length" class="empty">
         {{search ? 'No hay medidas para esta búsqueda.' : 'Todavía no hay medidas para los controles visibles.'}}
     </p>
-    <article v-for="{measure,links,pending,due} in entries" :key="measure.id" class="border-t border-line pt-4">
+    <article v-for="{measure,links,pending,due} in entries" :key="measure.id" class="relative border-t border-line pt-4">
+        <TButton v-if="measure.editable" size="sm" variant="secondary" class="absolute top-4 right-0"
+            :aria-label="'Editar medida ' + measure.name" aria-haspopup="dialog" @click="editing=measure">
+            <template #icon><Pencil/></template>Editar
+        </TButton>
         <details>
-            <summary class="cursor-pointer">
+            <summary class="min-h-8 cursor-pointer wrap-anywhere" :class="{'pr-24':measure.editable}">
                 {{measure.name}}
                 <span class="ml-2 font-normal text-muted">{{measure.owner}} · Cada {{measure.interval_days}} días</span>
                 <span class="mt-2 flex flex-wrap items-center gap-3 text-xs">
@@ -58,6 +62,9 @@ const entries = computed(() => {
                     <TStatus v-if="pending" tone="info">{{pending}} por revisar</TStatus>
                 </span>
             </summary>
+            <p v-if="current && data.manage && !measure.editable" class="my-3 text-sm text-muted">
+                {{links.some(link=>link.runs.length) ? 'Hay pruebas registradas. Para cambiar el procedimiento, crea una nueva medida.' : 'Solo se pueden editar medidas sin pruebas y con todas sus aplicaciones vigentes y visibles.'}}
+            </p>
             <div class="rounded-lg bg-soft p-4">
                 <h3>Procedimiento de prueba</h3>
                 <p class="mt-1 whitespace-pre-line">{{measure.procedure}}</p>
@@ -121,6 +128,6 @@ const entries = computed(() => {
             </div>
         </details>
     </article>
-    <MeasureForm v-if="creating" :cells :positions="data.positions" :today="data.today" @close="creating=false"/>
+    <MeasureForm v-if="editing!==undefined" :measure="editing" :cells :positions="data.positions" :today="data.today" @close="editing=undefined"/>
     <MeasureExecution v-if="execution" v-bind="execution" :today="data.today" @close="execution=undefined"/>
 </template>

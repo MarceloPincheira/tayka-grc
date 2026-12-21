@@ -226,3 +226,19 @@ it('al consultar el historial conserva la decisión de revisión conocida a esa 
         ->where('measures.0.applications.0.next_due_on', '2026-07-01')
         ->where('measures.0.applications.0.runs.0.reviewer', $context->reviewer->name));
 });
+
+it('permite editar la medida íntegra antes de su primera prueba y luego la conserva', function () {
+    $context = measureContext();
+    $execution = startMeasureTest($context);
+    $path = dirname($execution);
+    $this->get('/controles?tab=medidas')->assertInertia(fn (Page $page) => $page->where('measures.0.editable', true));
+    $this->get('/controles?tab=medidas&company_id='.$context->north)->assertInertia(fn (Page $page) => $page->where('measures.0.editable', false));
+    $this->actingAs($context->reader)->post($path, $context->measure)->assertForbidden();
+    $this->actingAs($context->lead)->post($path, ['decision_ids' => [$context->first]] + $context->measure)->assertInvalid('decision_ids');
+    $this->post($path, ['name' => 'Restaurar respaldos'] + $context->measure)->assertValid()->assertRedirect();
+    expect(DB::table('control_measures')->soleValue('name'))->toBe('Restaurar respaldos');
+    $this->post($execution, $context->execution)->assertValid();
+    $this->post($path, $context->measure)->assertInvalid('name');
+    $this->get('/controles?tab=medidas')->assertInertia(fn (Page $page) => $page->where('measures.0.editable', false));
+    expect(DB::table('audit_events')->where('event', 'measure.updated')->count())->toBe(1);
+});

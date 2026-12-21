@@ -90,16 +90,20 @@ function changePassword() {
                     <h2 id="account-title" class="ds-title">Datos de la cuenta</h2>
                     <TField v-model="display.name" label="Nombre visible" autocomplete="name" required maxlength="255"
                         :error="display.errors.name" :disabled="display.processing"
-                        hint="Tu ficha en Organización conservará su nombre original."
+                        hint="El cambio solo afecta a tu cuenta. El nombre de tu ficha en Organización se edita por separado."
                         @update:model-value="display.clearErrors('name')" />
                     <TField :model-value="profile.email" label="Correo electrónico" type="email" readonly autocomplete="username"
                         hint="Este es tu correo de inicio de sesión. Aquí solo puedes consultarlo.">
                         <template #icon><Mail /></template>
                     </TField>
-                    <TButton type="submit" class="justify-self-start" :loading="display.processing"
-                        :disabled="!display.name.trim() || display.name.trim() === profile.name || credentials.processing">
-                        <template #icon><Save /></template>Guardar nombre
-                    </TButton>
+                    <div class="flex flex-wrap gap-2">
+                        <TButton type="submit" :loading="display.processing"
+                            :disabled="!display.name.trim() || display.name.trim() === profile.name || credentials.processing">
+                            <template #icon><Save /></template>Guardar nombre
+                        </TButton>
+                        <TButton v-if="display.name !== profile.name" variant="secondary" :disabled="display.processing"
+                            @click="display.name = profile.name; display.clearErrors()">Descartar cambios</TButton>
+                    </div>
                 </form>
             </div>
             <div v-if="tab === 'seguridad'" class="ds-panel grid grid-cols-1 items-start gap-6 @4xl:grid-cols-[3fr_2fr]">

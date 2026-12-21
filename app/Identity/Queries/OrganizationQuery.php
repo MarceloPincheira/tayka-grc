@@ -6,6 +6,7 @@ use App\Identity\Data\RaciData;
 use App\Identity\Models\CatalogEntry;
 use App\Identity\Models\CorporateGroup;
 use App\Identity\Policies\AccessPolicy;
+use App\Identity\Services\DirectoryRevision;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -25,8 +26,10 @@ final class OrganizationQuery
         ]);
         $data = [
             'corporateGroup' => CorporateGroup::current(),
-            'people' => DB::table('people')->orderBy('name')->get(['id', 'name', 'contact', 'terminated_at']),
-            'companies' => DB::table('companies')->orderBy('name')->get(['id', 'name', 'country']),
+            'people' => DB::table('people')->orderBy('name')->get(['id', 'name', 'contact', 'terminated_at', 'updated_at'])
+                ->map(DirectoryRevision::present(...)),
+            'companies' => DB::table('companies')->orderBy('name')->get(['id', 'name', 'country', 'updated_at'])
+                ->map(DirectoryRevision::present(...)),
             'employments' => DB::table('employments')->latest('id')->get(),
             'users' => $users, 'functional' => $functional, 'bootstrap' => $actor->hasRole('arranque'),
             'catalogs' => [], 'assignments' => [], 'raci' => [], 'resources' => [], 'pending' => [], 'vacancies' => [],

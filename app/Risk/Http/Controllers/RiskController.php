@@ -62,9 +62,9 @@ final class RiskController
         return back();
     }
 
-    public function rename(Request $request, RiskRegistration $registration, int $id): RedirectResponse
+    public function rename(Request $request, RiskRegistration $registration, int $id, string $resource): RedirectResponse
     {
-        $registration->rename($request->user(), $id, RiskTitleData::validateAndCreate($request->all()));
+        $registration->rename($request->user(), $resource, $id, RiskTitleData::validateAndCreate($request->all()));
 
         return back();
     }

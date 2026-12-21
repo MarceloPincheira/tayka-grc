@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, CalendarRange, Plus, Search } from 'lucide-vue-n
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
 import TButton from '../../Design/TButton.vue'
+import PositionField from '../../Design/PositionField.vue'
 import TField from '../../Design/TField.vue'
 import TProgress from '../../Design/TProgress.vue'
 import TGuidedRiskMatrix from '../../Design/TGuidedRiskMatrix.vue'
@@ -16,8 +17,11 @@ import CreateRecord from './Cases/CreateRecord.vue'
 import RiskDetail from './Cases/RiskDetail.vue'
 import Cases from './Cases/Cases.vue'
 import ActionDetail from './Actions/ActionDetail.vue'
+import TaskForm from './Actions/TaskForm.vue'
+import TaskDialog from './Shared/TaskDialog.vue'
+import RenameTitle from './Shared/RenameTitle.vue'
 import Related from './Cases/Related.vue'
-import { date, descriptions, methods, modules, nextDeadline, normalizeSearch, recordState, severityRank, states, type Module, type Option, type Options, type Entry, type Score } from './models'
+import { canRenameRecord, date, descriptions, methods, modules, nextDeadline, normalizeSearch, recordState, severityRank, states, type Module, type Option, type Options, type Entry, type Score } from './models'
 
 const props = defineProps<{
     resource: Module; options: Options; companies: Option[]; records: Entry[]; officer: boolean
@@ -35,17 +39,18 @@ const entity = ref('')
 const state = ref('')
 const filtered = computed(() => !!(search.value || state.value || entity.value))
 const saved = ref(false)
+const originalOwner = ref<number | null>()
 const config = computed(() => modules[props.resource])
 const active = computed(() => props.filters.id ? props.records[0] : undefined)
 const controlQuery = computed(() => props.filters.control ? '?control=' + props.filters.control : '')
 function detailUrl(id: number) {
     return config.value.url + (controlQuery.value ? controlQuery.value + '&' : '?') + 'id=' + id
 }
-function clearFilters(focus = true) {
+function clearFilters() {
     search.value = ''
     entity.value = ''
     state.value = ''
-    if (focus) document.getElementById('buscar-registro')?.focus()
+    document.getElementById('buscar-registro')?.focus()
 }
 function openTask(anchor: string) {
     if (!active.value?.manage || active.value.certification) return
@@ -67,7 +72,6 @@ onMounted(() => {
 watch(() => props.filters.id, openFromUrl, { flush: 'post' })
 async function setCreating(show: boolean, success = false) {
     saved.value = success
-    if (success) clearFilters(false)
     if (!show && query.value.has('origin_type')) {
         router.replace({ url: config.value.url, preserveState: true, preserveScroll: true })
     }
@@ -119,15 +123,26 @@ const styles = {
             <div>
                 <p v-if="active" class="mb-1 font-semibold text-brand">{{ active.company }} · #{{ active.id }}</p>
                 <h1 class="text-[32px] leading-10 font-extrabold">{{ active?.name ?? config.title }}</h1>
-                <p v-if="!active && !creating" class="ds-description">{{ filters.control ? 'Impacto del control #' + filters.control : config.hint }}</p>
+                <p v-if="!active" class="ds-description">{{ filters.control ? 'Impacto del control #' + filters.control : config.hint }}</p>
             </div>
-            <div v-if="!active && !creating" class="flex flex-wrap items-center gap-3">
+            <div v-if="!active" class="flex flex-wrap items-center gap-3">
                 <Link v-if="resource === 'risks'" href="/riesgos/ciclos" class="inline-flex min-h-10 items-center gap-2 font-semibold text-brand hover:underline">
                     <CalendarRange :size="16" aria-hidden="true" /> Ciclos de evaluación
                 </Link>
-                <TButton v-if="companies.length && records.length" id="registrar-registro" @click="setCreating(true)">
+                <TButton v-if="companies.length && records.length && !creating" id="registrar-registro" aria-haspopup="dialog" @click="setCreating(true)">
                     <template #icon><Plus /></template>Registrar {{ config.singular }}
                 </TButton>
+            </div>
+            <div v-else-if="canRenameRecord(resource, active, today)" class="flex flex-wrap items-center gap-3" :key="active.id">
+                <RenameTitle :name="active.name" :action="config.url + '/' + active.id + '/titulo'" />
+                <TaskDialog v-if="resource === 'risks'" :title="active.owner_position_id ? 'Cambiar cargo propietario' : 'Asignar cargo propietario'"
+                    @open="originalOwner = active.owner_position_id" v-slot="{ saved: close }">
+                    <TaskForm :action="'/riesgos/' + active.id + '/propietario'" submit="Guardar propietario" :disabled="!options.positions?.length" @saved="close">
+                        <input type="hidden" name="previous_owner_position_id" :value="originalOwner ?? ''" />
+                        <PositionField class="sm:col-span-2" label="Propietario (cargo)" :positions="options.positions ?? []" :value="originalOwner"
+                            :staffed="options.staffed ?? {}" :company-id="active.company_id" />
+                    </TaskForm>
+                </TaskDialog>
             </div>
         </header>
 
@@ -139,8 +154,6 @@ const styles = {
             <Related v-if="resource !== 'audits'" :entry="active" :officer="officer" :kind="resource === 'actions' ? 'action' : resource === 'risks' ? 'risk' : 'incident'"
                 :company="active.company_id" :actionable="active.actionable" />
         </template>
-        <CreateRecord v-else-if="creating && companies.length" :resource="resource" :companies="companies" :officer="officer"
-            :options="options" :query="query" :entity="entity" :today="today" @close="setCreating(false, $event)" />
         <section v-else class="ds-panel @container">
             <p v-if="saved" role="status" class="mb-4 rounded-lg bg-success-soft p-3 text-success">Registro guardado.</p>
             <div v-if="records.length" class="grid min-w-0 grid-cols-1 items-end gap-4 @xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)]">
@@ -184,7 +197,7 @@ const styles = {
             <div v-if="!records.length">
                 <h2 class="ds-title">{{ filters.control ? 'Sin riesgos visibles para este control' : 'Sin registros visibles' }}</h2>
                 <p class="ds-description">{{ companies.length ? config.empty : 'Aquí aparecerán los registros que puedas consultar en tu alcance.' }}</p>
-                <TButton v-if="companies.length" id="registrar-registro" class="mt-4" @click="setCreating(true)">
+                <TButton v-if="companies.length && !creating" id="registrar-registro" class="mt-4" aria-haspopup="dialog" @click="setCreating(true)">
                     <template #icon><Plus /></template>Registrar {{ config.singular }}
                 </TButton>
             </div>
@@ -273,5 +286,7 @@ const styles = {
                 </Column>
             </DataTable>
         </section>
+        <CreateRecord v-if="creating && companies.length && !active" :resource="resource" :companies="companies" :officer="officer"
+            :options="options" :query="query" :entity="entity" :today="today" @close="setCreating(false, $event)" />
     </div>
 </template>

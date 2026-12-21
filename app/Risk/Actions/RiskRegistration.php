@@ -38,16 +38,32 @@ final class RiskRegistration
         });
     }
 
-    public function rename(User $actor, int $id, RiskTitleData $data): void
+    public function rename(User $actor, string $resource, int $id, RiskTitleData $data): void
     {
-        DB::transaction(function () use ($actor, $id, $data) {
-            $risk = $this->policy->manage($actor, 'risks', $id);
-            if ($risk->name !== $data->previous_name) {
+        $event = match ($resource) {
+            'risks' => 'riesgo.titulo',
+            'actions' => 'accion.titulo',
+            'incidents' => 'incidente.titulo',
+            'audits' => 'auditoria.titulo',
+            default => abort(404),
+        };
+        DB::transaction(function () use ($actor, $resource, $event, $id, $data) {
+            $record = $this->policy->manage($actor, $resource, $id);
+            if ($resource === 'audits') {
+                abort_unless($actor->allows('view', $resource, $id, $record->company_id), 403);
+            }
+            abort_if(match ($resource) {
+                'actions' => $record->progress >= 100,
+                'incidents' => $record->status === 'cerrado',
+                'audits' => $record->ends_on < today()->toDateString(),
+                default => false,
+            }, 409);
+            if ($record->name !== $data->previous_name) {
                 throw ValidationException::withMessages(['previous_name' => 'El título cambió. Actualiza la ficha antes de guardar.']);
             }
-            if ($risk->name !== $data->name) {
-                Risk::whereKey($id)->update(['name' => $data->name]);
-                Audit::record('riesgo.titulo', 'risks', $id, $data->toArray());
+            if ($record->name !== $data->name) {
+                DB::table($resource)->where('id', $id)->update(['name' => $data->name, 'updated_at' => now()]);
+                Audit::record($event, $resource, $id, $data->toArray());
             }
         });
     }

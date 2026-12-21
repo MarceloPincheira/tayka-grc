@@ -11,7 +11,6 @@ import { validPoint, validScale, type RiskPoint } from '../../../Design/riskMatr
 import TStatus from '../../../Design/TStatus.vue'
 import TaskForm from '../Actions/TaskForm.vue'
 import TaskEditor from '../Actions/TaskEditor.vue'
-import PositionField from '../../../Design/PositionField.vue'
 import Choices from '../Shared/Choices.vue'
 import Files from '../Shared/Files.vue'
 import { date, descriptions, scoped, type Entry, type Options } from '../models'
@@ -59,14 +58,6 @@ const selected = computed(() => Object.keys((kind.value === 'simulacion' ? props
 
 <template>
     <section class="ds-panel grid min-w-0 grid-cols-1 gap-4">
-        <TaskEditor v-if="entry.manage" :key="entry.name" secondary title="Corregir título">
-            <TaskForm :action="'/riesgos/' + entry.id + '/titulo'" submit="Guardar título" class="mt-4">
-                <input type="hidden" name="previous_name" :value="entry.name" />
-                <label class="grid gap-1.5 font-medium sm:col-span-2">Título del escenario
-                    <input class="ds-input" name="name" :value="entry.name" maxlength="255" required />
-                </label>
-            </TaskForm>
-        </TaskEditor>
         <GuidedAssessment v-if="entry.method && entry.method !== 'simple'" :key="entry.id" :method="entry.method" :entry="entry" :today="today" :options="options" />
         <template v-else>
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -133,15 +124,6 @@ const selected = computed(() => Object.keys((kind.value === 'simulacion' ? props
             <div><dt class="ds-label">Amenaza</dt><dd>{{ entry.threat }}</dd></div>
             <div><dt class="ds-label">Vulnerabilidad</dt><dd>{{ entry.vulnerability }}</dd></div>
         </dl>
-        <details name="editar-registro" v-if="entry.manage">
-            <summary class="font-semibold text-brand">{{ entry.owner_position_id ? 'Cambiar cargo propietario' : 'Asignar cargo propietario' }}</summary>
-            <TaskForm class="mt-4" :action="'/riesgos/' + entry.id + '/propietario'" submit="Guardar propietario"
-                :disabled="!options.positions?.length">
-                <input type="hidden" name="previous_owner_position_id" :value="entry.owner_position_id ?? ''" />
-                <PositionField :key="entry.owner_position_id ?? 'pending'" label="Propietario (cargo)" :positions="options.positions ?? []"
-                    :staffed="options.staffed ?? {}" :company-id="entry.company_id" />
-            </TaskForm>
-        </details>
         <div v-if="entry.controls.length" class="flex flex-wrap gap-3">
             <Link v-for="o in entry.controls" :key="o.id" :href="'/riesgos?control=' + o.id" class="text-brand hover:underline">Impacto de {{ o.name }}</Link>
         </div>

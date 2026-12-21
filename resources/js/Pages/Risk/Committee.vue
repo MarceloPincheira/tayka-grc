@@ -7,6 +7,7 @@ import TField from '../../Design/TField.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TProgress from '../../Design/TProgress.vue'
 import TaskForm from './Actions/TaskForm.vue'
+import TaskDialog from './Shared/TaskDialog.vue'
 import Session from './Committee/Session.vue'
 import Delegations from './Committee/Delegations.vue'
 import { date, descriptions, origins as labels, normalizeSearch, title } from './models'
@@ -205,9 +206,8 @@ onUnmounted(() => window.removeEventListener('hashchange', navigate))
                             </template>
                         </TaskForm>
                     </details>
-                    <details v-if="officer" class="min-w-0 open:w-full" name="editar-comite">
-                        <summary :class="t.status === 'postergado' ? primary : 'font-semibold text-brand'">Editar asunto o asignar sesión</summary>
-                        <TaskForm class="mt-3" :action="'/comite/asuntos/' + t.id + '/editar'" submit="Guardar en agenda">
+                    <TaskDialog v-if="officer" :primary="t.status === 'postergado'" title="Editar asunto o asignar sesión" v-slot="{ saved }">
+                        <TaskForm :action="'/comite/asuntos/' + t.id + '/editar'" submit="Guardar en agenda" @saved="saved">
                             <label class="grid gap-1.5 font-medium">Acuerdo
                                 <input name="title" class="ds-input" :value="t.title" maxlength="255" required />
                             </label>
@@ -218,7 +218,7 @@ onUnmounted(() => window.removeEventListener('hashchange', navigate))
                                 </select>
                             </label>
                         </TaskForm>
-                    </details>
+                    </TaskDialog>
                     <TaskForm v-if="officer && t.status === 'agenda'" class="sm:ml-auto" compact :action="'/comite/asuntos/' + t.id + '/postergar'" submit="Postergar" />
                 </div>
                 <details v-if="t.can_vote" name="editar-comite">

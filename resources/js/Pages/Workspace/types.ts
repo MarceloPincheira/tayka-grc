@@ -1,3 +1,9 @@
+export type Indicator = {
+    id: number; company_id: number; name: string; unit: string; kind: string
+    threshold: string | null; direction: string | null; objective: string | null
+    editable: boolean; has_measurements: boolean; history: { period: string; value: string }[]
+}
+
 export type Company = { id: number; name: string; country: string }
 export type Notice = { id: number; message: string; url: string | null; read_at: string | null; created_at: string }
 export type Pagination<T> = { data: T[]; prev_page_url: string | null; next_page_url: string | null; current_page: number }

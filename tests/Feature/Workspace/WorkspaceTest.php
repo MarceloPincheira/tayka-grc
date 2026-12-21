@@ -264,3 +264,23 @@ it('ofrece la edición de controles y omite accesos ambiguos o vencidos al naveg
     $this->get('/controles')->assertForbidden();
     $this->get('/buscar?q=Seguimiento')->assertInertia(fn (Page $page) => $page->has('results', 0));
 });
+
+it('edita indicadores sin trasladar sus mediciones ni reinterpretar su unidad', function () {
+    $data = ['name' => 'Tiempo', 'company_id' => $this->company, 'kind' => 'KPI', 'unit' => 'horas', 'direction' => 'max', 'threshold' => '4'];
+    $this->post('/indicadores', $data)->assertValid();
+    $id = DB::table('indicators')->soleValue('id');
+    $path = "/indicadores/$id";
+    $this->post("$path/mediciones", ['period' => '2023-02-01', 'value' => 5])->assertValid();
+    $this->get('/?view=indicadores&from=2024-01-01')->assertInertia(fn (Page $p) => $p
+        ->where('indicators.0.has_measurements', true)->has('indicators.0.history', 0));
+    $this->post('/indicadores', ['name' => 'Otra'] + $data)->assertValid();
+    $this->post($path, ['name' => 'Otra'] + $data)->assertInvalid('name');
+    $this->post($path, ['company_id' => 999999] + $data)->assertInvalid('company_id');
+    $this->post($path, ['unit' => 'días'] + $data)->assertInvalid('unit');
+    $this->post($path, ['kind' => 'KRI'] + $data)->assertInvalid('kind');
+    $this->post($path, ['name' => 'Restauración', 'threshold' => '6'] + $data)->assertValid()->assertRedirect();
+    $this->assertDatabaseHas('measurements', ['indicator_id' => $id, 'value' => 5]);
+    $this->assertDatabaseHas('indicators', ['id' => $id, 'name' => 'Restauración', 'unit' => 'horas', 'threshold' => 6]);
+    $this->actingAs(User::factory()->create())->post($path, $data)->assertForbidden();
+    expect(DB::table('audit_events')->where('event', 'indicator.updated')->count())->toBe(1);
+});

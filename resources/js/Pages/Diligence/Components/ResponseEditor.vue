@@ -8,6 +8,7 @@ import PositionField from '../../../Design/PositionField.vue'
 import PositionHint from '../../../Design/PositionHint.vue'
 import DocumentLink from '../../Compliance/Documents/DocumentLink.vue'
 import TaskForm from '../../Risk/Actions/TaskForm.vue'
+import TaskDialog from '../../Risk/Shared/TaskDialog.vue'
 import Choices from '../../Risk/Shared/Choices.vue'
 import { date } from '../../Risk/models'
 import type { Answer, PageData, Questionnaire, Suggestion } from '../types'
@@ -20,6 +21,9 @@ const suggested = ref<Suggestion>()
 const area = ref<number | ''>('')
 const areas = computed(() => Array.from(new Map(props.page.assignments.map(position => [position.area_id, position.area]))))
 const positions = computed(() => props.page.assignments.filter(position => position.area_id === area.value))
+function selectArea() {
+    area.value = areas.value.find(([id]) => id === props.item.area_id)?.[0] ?? ''
+}
 const action = ref<number | ''>('')
 const useSuggestion = (s: Suggestion) => {
     suggested.value = s
@@ -37,24 +41,25 @@ const useSuggestion = (s: Suggestion) => {
         <h2 class="ds-title">{{ item.question }}</h2>
         <p v-if="item.comparison === 'modificada' && item.previous_question" class="text-muted">Pregunta anterior · {{ item.previous_question }}</p>
         <p v-if="item.owner"><span v-if="item.area">{{ item.area }} · </span>Cargo responsable · {{ item.owner }} · Plazo {{ date(item.due_on) }}</p>
-        <details name="pregunta" v-if="page.manage && !record.reviewed_at">
-            <summary class="font-semibold text-brand">Asignar al área y fijar plazo</summary>
+        <TaskDialog v-if="page.manage && !record.reviewed_at" title="Asignar al área y fijar plazo" @open="selectArea" v-slot="{ saved }">
+            <p class="font-medium">{{ item.code }} · {{ item.question }}</p>
             <PositionHint v-if="!page.positions.length" :positions="page.positions" :staffed="page.staffed" />
             <div v-else-if="!areas.length" class="ds-description">
                 Se necesita un cargo con un titular vigente en el área y la empresa que pueda consultar y actualizar este cuestionario.
                 <Link v-if="page.officer" class="font-semibold text-brand underline" href="/organizacion?tab=asignaciones">Gestionar asignaciones</Link>
             </div>
-            <TaskForm v-else :action="url + '/asignar'" submit="Asignar y avisar" class="mt-4">
+            <TaskForm v-else :action="url + '/asignar'" submit="Asignar y avisar" class="mt-4" @saved="saved">
                 <label class="grid gap-1.5 font-medium">Área
                     <select class="ds-input min-w-0" name="area_id" v-model="area" required>
                         <option value="">Selecciona un área</option>
                         <option v-for="[id,name] in areas" :key="id" :value="id">{{ name }}</option>
                     </select>
                 </label>
-                <PositionField v-if="positions.length" :key="area" :positions="positions" :staffed="page.staffed" :company-id="record.company_id" />
-                <label class="grid gap-1.5 font-medium">Plazo<input class="ds-input min-w-0" type="date" name="due_on" required /></label>
+                <PositionField v-if="positions.length" :key="area" :positions="positions" :staffed="page.staffed" :company-id="record.company_id"
+                    :value="area === item.area_id && positions.some(p => p.id === item.owner_position_id) ? item.owner_position_id : null" />
+                <label class="grid gap-1.5 font-medium">Plazo<input class="ds-input min-w-0" type="date" name="due_on" :value="item.due_on" required /></label>
             </TaskForm>
-        </details>
+        </TaskDialog>
         <div v-if="item.answer" class="rounded-lg bg-soft p-4">
             <p class="whitespace-pre-wrap">{{ item.answer }}</p>
             <p class="mt-2 text-muted" v-if="item.metric">{{ item.metric }} · {{ item.value }}</p>

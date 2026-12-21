@@ -122,14 +122,14 @@ async function createRequest(page: Page, review: 'separada' | 'autoaprobación')
     await assignEvidenceHolder(page, company)
 
     await page.goto('/evidencias?view=reglas')
-    const rule = page.locator('details').filter({ hasText: company })
-    await expect(rule.locator('summary')).toContainText('Otro aprobador')
+    const rule = page.locator('article').filter({ hasText: company })
+    await expect(rule).toContainText('Otro aprobador')
     if (review === 'autoaprobación') {
         // Solo para la sociedad sintética que ejercita la excepción configurable.
-        await rule.locator('summary').click()
+        await rule.getByRole('button', { name: /Editar reglas/ }).click()
         await rule.getByLabel('Segregación').selectOption('0')
         await rule.getByRole('button', { name: 'Guardar reglas de empresa' }).click()
-        await expect(rule.locator('summary')).toContainText('Autoaprobación permitida')
+        await expect(rule).toContainText('Autoaprobación permitida')
     }
 
     await page.goto('/controles?tab=marcos')

@@ -102,6 +102,14 @@ export function nextDeadline(action: DeadlineFields) {
         (first, item) => item.due_on < first.due_on ? item : first, { due_on: action.due_on })
 }
 
+type TitleFields = Pick<Entry, 'manage' | 'certification' | 'progress' | 'status' | 'ends_on'>
+export function canRenameRecord(resource: Module, entry: TitleFields, today: string) {
+    if (!entry.manage || entry.certification) return false
+    if (resource === 'actions') return entry.progress < 100
+    if (resource === 'incidents') return entry.status !== 'cerrado'
+    return resource !== 'audits' || entry.ends_on >= today
+}
+
 type TaskFields = Pick<Entry, 'manage' | 'certification' | 'residual' | 'progress' | 'status' | 'findings'>
 export function recordTask(resource: Module, entry: TaskFields) {
     if (!entry.manage || entry.certification) return

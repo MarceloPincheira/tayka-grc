@@ -11,13 +11,13 @@ import GapOverview from './Dashboard/GapOverview.vue'
 import RiskDistribution from './Dashboard/RiskDistribution.vue'
 import { distribution, type DashboardRisk as Risk, type GapCell } from './Dashboard/overview'
 import { formatRisk } from '../../Design/guidedRisk'
-import { calendarDate, controlLink, type Company, type Notice } from './types'
+import { calendarDate, controlLink, type Indicator, type Company, type Notice } from './types'
 
 type Cell=GapCell & {implemented:boolean;verified:boolean;history:{date:string;level:number|null;implemented:boolean}[]}
 type Control={id:number;name:string;code:string;coverage:number|null;verified:boolean;cells:Cell[]}
 type Item={id:number;name:string;date:string;status:string;progress:number|null}
 type Due={id:number;action_id:number;name:string;recipient:string;due_on:string;internal:string;overdue:boolean}
-type Indicator={id:number;company_id:number;name:string;unit:string;kind:string;threshold:string|null;direction:string;objective:string;editable:boolean;history:{period:string;value:string}[]}
+
 
 const props=defineProps<{
     companies:Company[];inbox:Notice[];filter:Record<string,string>;controls?:Control[];risks?:Risk[];

@@ -112,17 +112,13 @@ async function saved() {
                         <tr v-for="{ item, resource, company, cells, pending } in matrix.rows" :key="item.id"
                             class="group bg-white hover:bg-soft focus-within:bg-soft">
                             <th scope="row" class="sticky left-0 z-10 border-line bg-inherit px-2.5 py-3 text-left align-middle font-normal wrap-anywhere group-not-last:border-b sm:px-4">
-                                <div class="flex items-start gap-1.5">
-                                    <div class="min-w-0 flex-1">
-                                        <p class="mb-1 text-xs font-medium text-muted" :class="{ 'pr-7 sm:pr-0': !item.ends_at }">#{{ item.id }} · {{ kinds[item.type] }}</p>
-                                        <p class="text-sm leading-5 font-semibold">{{ item.activity }}</p>
-                                    </div>
-                                    <TButton v-if="!item.ends_at" size="sm" variant="ghost" class="absolute top-0.5 right-0.5 size-9 shrink-0 px-0! sm:static"
-                                        :aria-label="'Cambiar responsables de ' + item.activity" title="Cambiar responsables" @click="editor = { item }">
-                                        <template #icon><Pencil /></template>
-                                    </TButton>
-                                </div>
+                                <p class="mb-1 text-xs font-medium text-muted">#{{ item.id }} · {{ kinds[item.type] }}</p>
+                                <p class="text-sm leading-5 font-semibold">{{ item.activity }}</p>
                                 <p class="mt-1 text-xs leading-5 text-muted">{{ resource }}<template v-if="company"> · {{ company }}</template></p>
+                                <TButton v-if="!item.ends_at" size="sm" variant="ghost" class="mt-1 px-1! text-left" aria-haspopup="dialog"
+                                    :aria-label="'Cambiar responsables de ' + item.activity" @click="editor = { item }">
+                                    <template #icon><Pencil /></template>Cambiar responsables
+                                </TButton>
                                 <div v-if="history" class="mt-1 text-xs leading-5 text-muted">
                                     <strong :class="item.ends_at ? 'text-muted' : 'text-brand'">{{ item.ends_at ? 'Anterior' : 'Vigente' }}</strong>
                                     · {{ interval(item) }}

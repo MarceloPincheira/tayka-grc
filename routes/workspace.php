@@ -16,6 +16,7 @@ Route::prefix('inventario/proveedores/{supplier}')->whereNumber(['supplier', 'se
     Route::patch('/servicios/{service}', 'service');
 });
 Route::post('/inventario/{type}', [InventoryController::class, 'store'])->whereIn('type', InventoryQuery::ENTITIES);
+Route::patch('/inventario/{type}/{id}', [InventoryController::class, 'update'])->whereIn('type', array_keys(InventoryPolicy::CORRECTIONS))->whereNumber('id');
 Route::post('/inventario/{type}/{id}/reasignar', [InventoryController::class, 'reassign'])->whereIn('type', InventoryPolicy::OWNED)->whereNumber('id');
 Route::post('/contratos/{id}/evidencias', [InventoryController::class, 'attach'])->whereNumber('id');
 Route::post('/contratos/{id}/terminar', [InventoryController::class, 'terminate'])->whereNumber('id');
@@ -28,6 +29,7 @@ Route::controller(CommunicationController::class)->group(function () {
 });
 
 Route::post('/indicadores', [IndicatorController::class, 'store']);
+Route::post('/indicadores/{id}', [IndicatorController::class, 'update'])->whereNumber('id');
 Route::post('/indicadores/{id}/mediciones', [IndicatorController::class, 'measure'])->whereNumber('id');
 
 require __DIR__.'/diligence.php';

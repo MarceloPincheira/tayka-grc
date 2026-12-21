@@ -47,7 +47,9 @@ Route::middleware(['auth', EnsureAccess::class])->group(function () {
         Route::get('/', 'index');
         Route::put('/grupo', 'group');
         Route::post('/empresas', 'company');
+        Route::patch('/empresas/{company}', 'updateCompany')->whereNumber('company');
         Route::post('/personas', 'person');
+        Route::patch('/personas/{person}', 'updatePerson');
         Route::post('/personas/{person}/cuenta', 'account');
         Route::post('/personas/{person}/trasladar', 'transfer');
         Route::post('/personas/{person}/baja', 'terminate');

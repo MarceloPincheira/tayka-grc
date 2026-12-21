@@ -8,6 +8,7 @@ import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TProgress from '../../Design/TProgress.vue'
 import TaskForm from '../Risk/Actions/TaskForm.vue'
+import RenameTitle from '../Risk/Shared/RenameTitle.vue'
 import { date, normalizeSearch } from '../Risk/models'
 import { directions, type PageData } from './types'
 import ResponseEditor from './Components/ResponseEditor.vue'
@@ -100,6 +101,7 @@ async function resetSearch() {
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <TStatus v-if="active && !creating" :tone="active.reviewed_at?'success':'info'">{{active.reviewed_at?'Revisado':'En preparación'}}</TStatus>
+                <RenameTitle v-if="active && !creating && manage && !active.reviewed_at" :key="active.id" :name="active.title" :action="'/terceros/' + active.id + '/titulo'" />
                 <TButton v-if="!creating && step && (tab!==step.tab || (tab==='respuestas' && filter!=='pendiente'))" @click="nextStep">{{ step.label }}</TButton>
                 <TButton id="crear-cuestionario" :variant="active?'secondary':'primary'" v-if="!creating && (active ? canRepeat : companies.length)" @click="toggleForm(true)">
                 <template #icon><Plus /></template>{{ active ? 'Preparar nueva versión' : 'Crear cuestionario' }}

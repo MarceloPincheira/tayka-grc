@@ -14,7 +14,7 @@ const props = defineProps<{ data: Directory, tab: 'raci' | 'reasignacion' }>()
 defineEmits<{ select: [tab: 'raci' | 'reasignacion'] }>()
 const views = [
     { key: 'raci', label: 'Matriz RACI', icon: ClipboardList },
-    { key: 'reasignacion', label: 'Vacantes y pendientes', icon: ListChecks },
+    { key: 'reasignacion', label: 'Reasignar responsabilidades', icon: ListChecks },
 ] as const
 const count = computed(() => props.data.pending.length + props.data.vacancies.length)
 const search = ref('')
@@ -40,7 +40,7 @@ async function returnToQueue() {
 
 <template>
     <Assignments v-if="vacancy" :data :vacancy @close="returnToQueue" />
-    <div v-show="!vacancy" class="grid min-w-0 gap-5">
+    <div class="grid min-w-0 gap-5">
         <nav aria-label="Responsabilidades" class="flex flex-wrap gap-x-5 border-b border-line">
             <button v-for="view in views" :key="view.key" :aria-current="tab === view.key ? 'page' : undefined"
                 class="flex items-center gap-1.5 border-b-2 py-3 text-sm font-semibold"
@@ -51,7 +51,14 @@ async function returnToQueue() {
             </button>
         </nav>
         <Activities v-show="tab === 'raci'" :data />
-        <section v-show="tab === 'reasignacion'" ref="queue" class="ds-panel min-w-0 scroll-mt-24" tabindex="-1" aria-label="Vacantes y pendientes">
+        <section v-show="tab === 'reasignacion'" ref="queue" class="ds-panel min-w-0 scroll-mt-24" tabindex="-1" aria-label="Reasignar responsabilidades">
+            <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+                <p class="max-w-3xl leading-6 text-muted">
+                    Si un cargo quedó sin titular, asigna a una persona para esa empresa.
+                    Si el registro aún depende de una persona, ábrelo en su módulo y elige el cargo responsable.
+                </p>
+                <Link href="/organizacion?tab=asignaciones" class="font-semibold text-brand hover:underline">Ver historial de asignaciones</Link>
+            </div>
             <div v-if="count || search" class="mb-5 flex flex-wrap items-end gap-3">
                 <div class="min-w-0 flex-auto sm:max-w-md">
                     <TField v-model="search" type="search" label="Buscar pendientes" placeholder="Cargo, empresa, tipo o registro"><template #icon><Search /></template></TField>
@@ -59,7 +66,10 @@ async function returnToQueue() {
                 <TButton v-if="search" variant="ghost" @click="search = ''">Limpiar búsqueda</TButton>
                 <p role="status" class="py-3 text-muted">{{ positions.length + tasks.length }} de {{ count }} pendientes</p>
             </div>
-            <TStatus v-if="!count" tone="success">Sin tareas pendientes de reasignación</TStatus>
+            <div v-if="!count" role="status" class="rounded-lg bg-soft p-4">
+                <TStatus tone="success">Sin tareas pendientes de reasignación</TStatus>
+                <p class="mt-2 text-sm text-muted">Aquí aparecerán los cargos en uso que queden vacantes al finalizar una asignación o dar de baja a una persona.</p>
+            </div>
             <p v-else-if="!tasks.length && !positions.length" class="text-muted">Sin coincidencias. Prueba otra búsqueda.</p>
             <div v-if="positions.length">
                 <h2 class="ds-title">Cargos sin titular</h2>
@@ -67,7 +77,7 @@ async function returnToQueue() {
                 <ul class="divide-y divide-line wrap-anywhere">
                     <li v-for="item in positions" :key="item.company_id + '-' + item.position_id" class="flex flex-wrap items-center justify-between gap-3 py-3">
                         <div><strong>{{ item.position }}</strong><p class="text-sm text-muted">{{ item.company ?? 'Grupo · RACI corporativa' }}</p></div>
-                        <TButton size="sm" variant="secondary" @click="assign(item, $event)">Asignar titular<span class="sr-only"> de {{ item.position }} en {{ item.company ?? 'el grupo' }}</span></TButton>
+                        <TButton size="sm" variant="secondary" aria-haspopup="dialog" @click="assign(item, $event)">Asignar titular<span class="sr-only"> de {{ item.position }} en {{ item.company ?? 'el grupo' }}</span></TButton>
                     </li>
                 </ul>
             </div>

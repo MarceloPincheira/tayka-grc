@@ -41,7 +41,7 @@ final class InventoryRecordData extends Data
         return self::fields($context->payload['type'], (int) ($context->payload['company_id'] ?? 0));
     }
 
-    public static function fields(string $type, int $company): array
+    public static function fields(string $type, int $company, ?int $exceptId = null): array
     {
         abort_unless(in_array($type, InventoryQuery::ENTITIES, true), 404);
         $base = ['company_id' => 'required|integer|exists:companies,id'];
@@ -51,6 +51,9 @@ final class InventoryRecordData extends Data
         }
         $text = 'required|string|max:255';
         $unique = Rule::unique($type, 'name');
+        if ($exceptId !== null) {
+            $unique->ignore($exceptId);
+        }
         if (in_array($type, ['assets', 'services', 'processes'], true)) {
             $unique->where('company_id', $company);
         }

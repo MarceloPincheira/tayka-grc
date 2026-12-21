@@ -94,6 +94,7 @@ export function selectedDestination(url: string) {
 }
 
 const aliases: Record<string, string> = {
+    '/organizacion?tab=reasignacion':'Vacantes pendientes sin titular',
     '/perfil?tab=seguridad':'Contraseña verificación en dos pasos 2FA',
     '/perfil?tab=conexiones':'MCP ChatGPT Claude asistentes',
     '/bandeja':'Avisos notificaciones',
@@ -109,7 +110,7 @@ export function findDestinations(access: NavigationAccess, term: string) {
     if (query.length < 2) return []
     const items = navigation(access).flatMap(group => group.items.map(item => ({ ...item, area:group.label })))
     if (items.some(item => item.href === '/organizacion?tab=raci')) {
-        items.push({ label:'Vacantes y pendientes', area:'Organización', href:'/organizacion?tab=reasignacion', icon:UserRoundCheck })
+        items.push({ label:'Reasignar responsabilidades', area:'Organización', href:'/organizacion?tab=reasignacion', icon:UserRoundCheck })
     }
     items.push({ label:'Seguridad de la cuenta', area:'Mi perfil', href:'/perfil?tab=seguridad', icon:KeyRound })
     items.push({ label:'Conexiones de IA', area:'Mi perfil', href:'/perfil?tab=conexiones', icon:Plug })

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { X } from 'lucide-vue-next'
+import WorkDialog from '../../Compliance/Shared/WorkDialog.vue'
 import TButton from '../../../Design/TButton.vue'
 import TField from '../../../Design/TField.vue'
 import TaskForm from '../Actions/TaskForm.vue'
@@ -21,19 +21,22 @@ const byProcess = computed(() => method.value === 'process')
 const inventory = computed(() => scoped(byProcess.value ? props.options.processes : props.options.assets, company.value))
 const needsInventory = computed(() => props.resource === 'risks' && !inventory.value.length
     || props.resource === 'incidents' && !scoped(props.options.services, company.value).length)
-const busy = ref(false)
+const dirty = ref(false)
+function cancel(event: MouseEvent) {
+    const dialog = (event.currentTarget as HTMLElement).closest('dialog')
+    dialog?.dispatchEvent(new Event('cancel', { cancelable: true }))
+}
 const name = ref('')
 const labels = { risks: 'Escenario', actions: 'Acción de tratamiento', incidents: 'Incidente', audits: 'Nombre de la auditoría' }
 </script>
 <template>
-    <section class="ds-panel" id="nuevo" @keydown.esc="!busy && $emit('close', false)">
-        <div class="mb-5 flex items-center justify-between">
-            <h2 class="ds-title">Registrar {{ modules[resource].singular }}</h2>
-            <TButton size="sm" variant="ghost" :disabled="busy" @click="$emit('close', false)"><template #icon><X /></template>Cancelar</TButton>
-        </div>
+    <WorkDialog id="nuevo" :title="'Registrar ' + modules[resource].singular" :dirty @input="dirty = true" @close="$emit('close', false)">
         <TaskForm :action="modules[resource].url" :submit="'Registrar ' + modules[resource].singular"
             :disabled="needsInventory || ((resource === 'risks' || resource === 'actions') && !options.positions?.length)"
-            @busy="busy = $event" @saved="$emit('close', true)">
+            @saved="$emit('close', true)">
+            <template #actions="{ processing }">
+                <TButton variant="ghost" :disabled="processing" @click="cancel">Cancelar</TButton>
+            </template>
             <TField id="nombre-registro" name="name" v-model="name" :label="labels[resource]" maxlength="255" required />
             <label class="grid min-w-0 content-start gap-1.5 font-medium">Empresa
                 <select v-model="company" name="company_id" class="ds-input min-w-0" required>
@@ -107,5 +110,5 @@ const labels = { risks: 'Escenario', actions: 'Acción de tratamiento', incident
             </template>
             <Choices v-if="resource === 'incidents' || resource === 'audits'" :key="'versions-' + company" name="versions" label="Evidencias verificadas" :options="scoped(options.versions, company)" />
         </TaskForm>
-    </section>
+    </WorkDialog>
 </template>

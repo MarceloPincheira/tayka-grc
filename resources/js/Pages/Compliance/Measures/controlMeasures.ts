@@ -8,7 +8,7 @@ export type MeasureRun = {
 }
 export type MeasureApplication = { decision_id: number; next_due_on: string; runs: MeasureRun[] }
 export type ControlMeasure = {
-    id: number; name: string; owner: string; procedure: string; steps: string[]
+    id: number; name: string; owner: string; owner_position_id: number | null; editable: boolean; procedure: string; steps: string[]
     interval_days: number; first_due_on: string; applications: MeasureApplication[]
 }
 

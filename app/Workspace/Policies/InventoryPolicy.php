@@ -5,12 +5,61 @@ namespace App\Workspace\Policies;
 use App\Compliance\Policies\DocumentPolicy;
 use App\Models\User;
 use App\Workspace\Queries\InventoryQuery;
+use App\Workspace\Queries\Scope;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 final class InventoryPolicy
 {
     public const OWNED = ['assets', 'services', 'processes', 'contracts'];
+
+    public const CORRECTIONS = [
+        'assets' => ['name', 'kind', 'sensitivity', 'criticality'],
+        'services' => ['name'],
+        'processes' => ['name'],
+        'clients' => ['name'],
+        'contracts' => ['service', 'criticality', 'evaluation'],
+        'integrations' => ['api', 'environment', 'data', 'operations', 'permissions'],
+        'dependencias' => ['reason'],
+    ];
+
+    public static function revision(string $type, object $row): string
+    {
+        $values = array_map(fn ($key) => $row->{$key}, self::CORRECTIONS[$type]);
+
+        return hash('sha256', json_encode([$type, $row->id, $row->company_id ?? null, $values], JSON_THROW_ON_ERROR));
+    }
+
+    public static function requireEndpoints(User $actor, string $source, string $target): void
+    {
+        $manageable = Scope::companies($actor, 'inventory', 'manage')->pluck('id');
+        $nodes = InventoryQuery::nodes(InventoryQuery::rows($actor, $manageable));
+        foreach ([$source, $target] as $key) {
+            $node = $nodes[$key] ?? null;
+            abort_unless($node && $actor->allows('manage', 'inventory', null, $node['company_id']), 403);
+        }
+    }
+
+    public static function correction(User $actor, string $type, int $id, bool $lock = false): object
+    {
+        abort_unless(isset(self::CORRECTIONS[$type]), 404);
+        $query = match ($type) {
+            'clients' => DB::table('clients'),
+            'dependencias' => DB::table('dependencies'),
+            default => InventoryQuery::visible($actor, $type),
+        };
+        $row = $query->where('id', $id)->when($lock, fn ($q) => $q->lockForUpdate())->first();
+        abort_unless($row !== null, 403);
+        if ($type === 'dependencias') {
+            self::requireEndpoints($actor, $row->source, $row->target);
+        } else {
+            abort_unless($actor->allows('manage', 'inventory', null, $row->company_id ?? null), 403);
+            self::requireOpen($type, $row);
+        }
+
+        return $row;
+    }
 
     /** Campos del cargo y su referencia personal anterior, que se retira al reasignar. */
     public static function positionFields(string $type): array
@@ -27,11 +76,16 @@ final class InventoryPolicy
         abort_unless(in_array($type, self::OWNED, true), 404);
         $row = InventoryQuery::visible($actor, $type)->where('id', $id)->lockForUpdate()->firstOrFail();
         abort_unless($actor->allows('manage', 'inventory', null, $row->company_id), 403);
+        self::requireOpen($type, $row);
+
+        return $row;
+    }
+
+    private static function requireOpen(string $type, object $row): void
+    {
         if ($type === 'contracts' && $row->ends_on && $row->ends_on < today()->toDateString()) {
             throw ValidationException::withMessages(['contract' => 'El contrato ya terminó. Se conserva su historial.']);
         }
-
-        return $row;
     }
 
     public static function versions(): Builder

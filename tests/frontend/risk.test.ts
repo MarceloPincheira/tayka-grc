@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { committeeSection, minuteTask } from '../../resources/js/Pages/Risk/Committee/committee'
-import { nextDeadline, normalizeSearch, recordState, recordTask, scoped, sourceLink } from '../../resources/js/Pages/Risk/models'
+import { canRenameRecord, nextDeadline, normalizeSearch, recordState, recordTask, scoped, sourceLink } from '../../resources/js/Pages/Risk/models'
 
 describe('Seguimiento de riesgos y compromisos', () => {
     it('encuentra etiquetas con acentos y espacios en la búsqueda', () => {
@@ -21,6 +21,18 @@ describe('Seguimiento de riesgos y compromisos', () => {
 describe('Estados de las listas y enlaces del comité', () => {
     const today = '2026-12-10'
     const entry = { starts_on: '2026-12-01', ends_on: today, due_on: today, progress: 50, status: 'en_proceso', pending: false }
+
+    it('ofrece corregir el título solo a gestores con un expediente editable', () => {
+        const current = { ...entry, manage: true }
+        for (const resource of ['risks', 'actions', 'incidents', 'audits'] as const) {
+            expect(canRenameRecord(resource, current, today)).toBe(true)
+            expect(canRenameRecord(resource, { ...current, manage: false }, today)).toBe(false)
+        }
+        expect(canRenameRecord('actions', { ...current, progress: 100 }, today)).toBe(false)
+        expect(canRenameRecord('incidents', { ...current, status: 'cerrado' }, today)).toBe(false)
+        expect(canRenameRecord('audits', { ...current, certification: true }, today)).toBe(false)
+        expect(canRenameRecord('audits', current, '2026-12-11')).toBe(false)
+    })
 
     it('mantiene vigente el último día del plazo y distingue el cierre de la acción', () => {
         expect(recordState('actions', entry, today)).toBe('En plazo')

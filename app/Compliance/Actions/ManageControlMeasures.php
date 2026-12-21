@@ -11,6 +11,7 @@ use App\Compliance\Queries\Coverage;
 use App\Identity\Models\Position;
 use App\Models\User;
 use App\Support\Services\Audit;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -19,13 +20,7 @@ final class ManageControlMeasures
     public function create(User $user, ControlMeasureData $data): void
     {
         DB::transaction(function () use ($user, $data) {
-            abort_unless($user->allows('manage', 'control'), 403);
-            Position::require($data->owner_position_id);
-            $decisions = Coverage::onDate(today()->toDateString())->where('d.applicable', true)
-                ->whereIn('d.id', $data->decision_ids)->lock('for share of d, s')->get();
-            if ($decisions->count() !== count($data->decision_ids)) {
-                throw ValidationException::withMessages(['decision_ids' => 'Elige decisiones aplicables y vigentes.']);
-            }
+            $decisions = $this->decisions($user, $data);
             $measure = ControlMeasure::query()->create($data->except('decision_ids')->toArray() + ['created_at' => now()]);
             DB::table('control_measure_decisions')->insert($decisions->map(fn ($decision) => [
                 'measure_id' => $measure->id, 'decision_id' => $decision->id,
@@ -37,11 +32,47 @@ final class ManageControlMeasures
         });
     }
 
+    private function decisions(User $user, ControlMeasureData $data): Collection
+    {
+        abort_unless($user->allows('manage', 'control'), 403);
+        Position::require($data->owner_position_id);
+        $decisions = Coverage::onDate(today()->toDateString())->where('d.applicable', true)
+            ->whereIn('d.id', $data->decision_ids)->lock('for share of d, s')->get();
+        if ($decisions->count() !== count($data->decision_ids)) {
+            throw ValidationException::withMessages(['decision_ids' => 'Elige decisiones aplicables y vigentes.']);
+        }
+        foreach ($decisions as $decision) {
+            abort_unless($user->allows('manage', 'control', $decision->control_id, $decision->company_id), 403);
+        }
+
+        return $decisions;
+    }
+
+    public function update(User $user, int $id, ControlMeasureData $data): void
+    {
+        DB::transaction(function () use ($user, $id, $data) {
+            $decisions = $this->decisions($user, $data);
+            $measure = ControlMeasure::query()->lockForUpdate()->findOrFail($id);
+            $linked = DB::table('control_measure_decisions')->where('measure_id', $id)->orderBy('decision_id')->pluck('decision_id');
+            if ($linked->all() !== $decisions->pluck('id')->sort()->values()->all()) {
+                throw ValidationException::withMessages(['decision_ids' => 'La medida debe conservar todas sus aplicaciones originales.']);
+            }
+            if ($measure->runs()->exists()) {
+                throw ValidationException::withMessages(['name' => 'La medida ya tiene pruebas registradas. Crea otra medida para cambiar el procedimiento.']);
+            }
+            $measure->update($data->except('decision_ids')->toArray());
+            Audit::record('measure.updated', 'control_measure', $id, [
+                'decision_ids' => $linked->all(), 'fields' => array_keys($measure->getChanges()),
+                'owner_position_id' => $measure->owner_position_id, 'interval_days' => $measure->interval_days,
+            ]);
+        });
+    }
+
     public function run(User $user, int $id, MeasureRunData $data): void
     {
         DB::transaction(function () use ($user, $id, $data) {
             $decision = $this->application($user, $id, $data->decision_id, 'update');
-            $measure = ControlMeasure::query()->findOrFail($id);
+            $measure = ControlMeasure::query()->lockForUpdate()->findOrFail($id);
             if (count($data->results) !== count($measure->steps)) {
                 throw ValidationException::withMessages(['results' => 'Registra el resultado de cada paso.']);
             }

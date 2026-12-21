@@ -6,7 +6,7 @@ El registro conserva el cargo y la empresa del recurso. Si cambia el titular del
 
 1. En **Organización → Áreas y cargos** registra las áreas, cargos y funciones que falten. Un mismo cargo puede utilizarse en varias empresas.
 2. En **Organización → Asignaciones → Asignar titular** elige empresa, área, cargo, función, persona y vigencia. Para un relevo selecciona la sustitución desde el historial y confirma la fecha de inicio en UTC. El inicio cuenta y el instante de término queda fuera de la asignación.
-3. Revisa **Organización → Responsabilidades → Vacantes y pendientes**. El oficial puede ver los cargos en uso sin titular vigente, agrupados por empresa. Para la RACI de clientes y proveedores se comprueba el ámbito corporativo. La misma vista identifica responsabilidades anteriores que requieren revisión.
+3. Revisa **Organización → Responsabilidades → Reasignar responsabilidades**. El oficial puede ver los cargos en uso sin titular vigente, agrupados por empresa. Para la RACI de clientes y proveedores se comprueba el ámbito corporativo. La misma vista identifica responsabilidades anteriores que requieren revisión.
 4. Revisa los permisos de ambas cuentas. La asignación mantiene las responsabilidades institucionales y las concesiones de acceso se controlan por separado. Si el cargo tiene varios titulares, comprueba que todos deban recibir los pendientes.
 
 ## Leer y modificar la matriz RACI

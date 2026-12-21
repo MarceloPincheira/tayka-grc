@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { Link, useForm } from '@inertiajs/vue3'
-import { ArrowUpRight, Search } from 'lucide-vue-next'
+import { ArrowUpRight, Pencil, Search } from 'lucide-vue-next'
 import RecordSummary from '../../../Design/RecordSummary.vue'
 import TButton from '../../../Design/TButton.vue'
 import TField from '../../../Design/TField.vue'
 import TStatus from '../../../Design/TStatus.vue'
 import IdentityDialog from '../Shared/IdentityDialog.vue'
 import SelectEntry from '../Shared/SelectEntry.vue'
-import { dateTime, interval, nameOf, normalize, roles, type Company, type Employment, type Entry, type HeldPosition, type Person, type User } from './organization'
+import { dateTime, interval, nameOf, normalize, roles, searchAfterRename, type Company, type Employment, type Entry, type HeldPosition, type Person, type User } from './organization'
 
 const props = defineProps<{
     selectedPerson?: number, people: Person[], companies: Company[], users: User[], employments: Employment[],
@@ -30,6 +30,27 @@ watch(() => props.selectedPerson, id => {
     if (id) void select(id)
 })
 const action = ref('')
+const editingId = ref<number>()
+const correction = useForm({ name: '', contact: '', revision: '' })
+function edit(person: Person) {
+    editingId.value = person.id
+    correction.clearErrors()
+    correction.name = person.name
+    correction.contact = person.contact ?? ''
+    correction.revision = person.revision
+}
+function save() {
+    const id = editingId.value
+    if (!id) return
+    correction.patch('/organizacion/personas/' + id, {
+        preserveScroll: true,
+        onSuccess() {
+            editingId.value = undefined
+            search.value = searchAfterRename(search.value, correction.name)
+            void select(id)
+        },
+    })
+}
 const account = useForm({ email: '', password: '' }).dontRemember('password')
 const transfer = useForm({ company_id: null as number | null })
 const decision = useForm({ reason: '' })
@@ -52,7 +73,7 @@ watch(action, () => { account.resetAndClearErrors(); transfer.resetAndClearError
 function complete() { action.value = '' }
 function apply() {
     const target = action.value === 'baja' ? url.value + '/baja' : '/organizacion/cuentas/' + user.value?.id + '/restablecer'
-    decision.post(target, { onSuccess: complete })
+    decision.post(target, { preserveScroll: true, onSuccess: complete })
 }
 </script>
 
@@ -78,10 +99,15 @@ function apply() {
             </ul>
         </section>
         <article v-if="profile" :key="profile.id" class="ds-panel grid min-w-0 gap-5">
-            <header>
-                <p class="ds-label">Ficha #{{ profile.id }}</p>
-                <h3 ref="detail" tabindex="-1" class="mt-1 scroll-mt-28 text-2xl font-bold">{{ profile.name }}</h3>
-                <p v-if="profile.contact" class="ds-description break-all">{{ profile.contact }}</p>
+            <header class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <p class="ds-label">Ficha #{{ profile.id }}</p>
+                    <h3 ref="detail" tabindex="-1" class="mt-1 scroll-mt-28 text-2xl font-bold">{{ profile.name }}</h3>
+                    <p v-if="profile.contact" class="ds-description break-all">{{ profile.contact }}</p>
+                </div>
+                <TButton v-if="!profile.terminated_at" variant="secondary" size="sm" aria-haspopup="dialog" @click="edit(profile)">
+                    <template #icon><Pencil /></template>Editar ficha
+                </TButton>
             </header>
             <RecordSummary :facts>
                 <template #status>
@@ -131,13 +157,13 @@ function apply() {
             </details>
             <IdentityDialog v-if="action === 'cuenta'" :title="'Crear cuenta de ' + profile.name" submit="Guardar cuenta"
                 :busy="account.processing" :errors="account.errors" @close="complete"
-                @save="account.post(url + '/cuenta', { onSuccess: complete, onFinish: () => account.reset('password') })">
+                @save="account.post(url + '/cuenta', { preserveScroll: true, onSuccess: complete, onFinish: () => account.reset('password') })">
                 <TField v-model="account.email" type="email" label="Correo de acceso" required autocomplete="off" />
                 <TField v-model="account.password" type="password" label="Contraseña inicial" required minlength="14" maxlength="72"
                     hint="Usa al menos 14 caracteres y un máximo de 72 bytes. Entrégala por un canal seguro. La persona deberá cambiarla al entrar." autocomplete="new-password" />
             </IdentityDialog>
             <IdentityDialog v-else-if="action === 'trasladar'" :title="'Empresa contratante de ' + profile.name" submit="Confirmar empresa"
-                :busy="transfer.processing" :errors="transfer.errors" @close="complete" @save="transfer.post(url + '/trasladar', { onSuccess: complete })">
+                :busy="transfer.processing" :errors="transfer.errors" @close="complete" @save="transfer.post(url + '/trasladar', { preserveScroll: true, onSuccess: complete })">
                 <SelectEntry v-model="transfer.company_id" label="Nueva empresa contratante" :options="companies.filter(c => c.id !== current)" />
                 <p class="text-muted">
                     Se mantienen las asignaciones en todas las empresas del grupo.
@@ -153,5 +179,11 @@ function apply() {
                 <TField v-model="decision.reason" label="Motivo" required minlength="5" maxlength="1000" />
             </IdentityDialog>
         </article>
+        <IdentityDialog v-if="editingId" title="Editar ficha personal" submit="Guardar cambios" :busy="correction.processing"
+            :disabled="!!correction.errors.revision" :errors="correction.errors" @save="save" @close="editingId = undefined">
+            <TField v-model="correction.name" label="Nombre completo" required maxlength="255" />
+            <TField v-model="correction.contact" label="Contacto" maxlength="255" hint="Correo o teléfono de la persona." />
+            <p class="text-sm text-muted">Estos datos corresponden a la ficha personal. La cuenta conserva su nombre visible, correo de acceso y permisos.</p>
+        </IdentityDialog>
     </div>
 </template>

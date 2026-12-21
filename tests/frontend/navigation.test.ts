@@ -59,3 +59,11 @@ it('precarga solo la relación compatible con la tarea de alta', () => {
     expect(partyField('integrations')).toBe('client_id')
     expect(partyField('assets')).toBeUndefined()
 })
+
+it('explica la reasignación en la búsqueda y conserva el término anterior', () => {
+    for (const text of ['vacantes', 'reasignar', 'sin titular', 'pendientes']) {
+        expect(findDestinations(officer, text)).toContainEqual(expect.objectContaining({
+            label: 'Reasignar responsabilidades', href: '/organizacion?tab=reasignacion',
+        }))
+    }
+})

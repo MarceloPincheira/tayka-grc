@@ -120,7 +120,7 @@ final class InventoryQuery
 
     public static function edges(array $rows, array $nodes): Collection
     {
-        $visible = DB::table('dependencies')->get(['source', 'target', 'reason'])->filter(fn ($edge) => isset($nodes[$edge->source],$nodes[$edge->target]))->values();
+        $visible = DB::table('dependencies')->get(['id', 'source', 'target', 'reason'])->filter(fn ($edge) => isset($nodes[$edge->source],$nodes[$edge->target]))->values();
         foreach ($rows['contracts'] as $contract) {
             $today = today()->toDateString();
             $status = $contract->starts_on > $today ? 'programado' : ($contract->ends_on && $contract->ends_on < $today ? 'finalizado' : 'vigente');
@@ -135,6 +135,35 @@ final class InventoryQuery
         }
 
         return $visible->filter(fn ($edge) => isset($nodes[$edge->source],$nodes[$edge->target]))->values();
+    }
+
+    /** Solo los registros editables llevan la revisión que vuelve a comprobarse al guardar. */
+    public static function prepareEditing(array $rows, Collection $edges, array $nodes, Collection $manageable, bool $global): void
+    {
+        $access = $manageable->flip();
+        $today = today()->toDateString();
+        foreach ($rows as $type => $records) {
+            if (! isset(InventoryPolicy::CORRECTIONS[$type])) {
+                continue;
+            }
+            foreach ($records as $record) {
+                if ($type === 'clients' ? ! $global : ! $access->has($record->company_id)) {
+                    continue;
+                }
+                if ($type === 'contracts' && $record->ends_on && $record->ends_on < $today) {
+                    continue;
+                }
+                $record->edit_version = InventoryPolicy::revision($type, $record);
+            }
+        }
+        $canManage = static fn ($company) => $company === null ? $global : $access->has($company);
+        foreach ($edges as $edge) {
+            if (isset($edge->id) && $canManage($nodes[$edge->source]['company_id']) && $canManage($nodes[$edge->target]['company_id'])) {
+                $edge->edit_version = InventoryPolicy::revision('dependencias', $edge);
+            } else {
+                unset($edge->id);
+            }
+        }
     }
 
     /** Conserva el camino más corto, incluso en dependencias circulares. */

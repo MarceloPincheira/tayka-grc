@@ -83,7 +83,7 @@ function showRequests(id: number | null) {
 }
 function request() {
     const account = form.user_id
-    form.post('/accesos', { onSuccess() {
+    form.post('/accesos', { preserveScroll: true, onSuccess() {
         requesting.value = false
         showRequests(account)
         form.reset()
@@ -157,7 +157,7 @@ function available(item: Grant) {
             </div>
             <div class="flex flex-wrap gap-2">
                 <TButton variant="ghost" size="sm" @click="showRequests(user.id)">Ver solicitudes</TButton>
-                <TButton v-if="approver && !bootstrap" variant="secondary" size="sm" @click="review = user">Registrar revisión</TButton>
+                <TButton v-if="approver && !bootstrap" variant="secondary" size="sm" aria-haspopup="dialog" @click="review = user">Registrar revisión</TButton>
             </div>
         </article>
     </section>
@@ -210,7 +210,7 @@ function available(item: Grant) {
                 <TStatus :tone="status(item) === 'granted' ? 'success' : ['verification','pending','ambiguous'].includes(status(item)) ? 'warning' : 'neutral'">{{ names[status(item)] }}</TStatus>
                 <div v-if="available(item).length" class="flex flex-wrap gap-2 lg:justify-end">
                     <TButton v-for="action in available(item)" :key="action" size="sm" :variant="['rechazar','revocar'].includes(action) ? 'secondary' : 'primary'"
-                        @click="selected = { item, action }">{{ names[action] }}</TButton>
+                        aria-haspopup="dialog" @click="selected = { item, action }">{{ names[action] }}</TButton>
                 </div>
             </div>
         </article>

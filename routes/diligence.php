@@ -8,6 +8,7 @@ Route::prefix('terceros')->group(function () {
     Route::controller(DiligenceController::class)->group(function () {
         Route::get('/', 'index');
         Route::post('/', 'store');
+        Route::post('/{id}/titulo', 'rename')->whereNumber('id');
         Route::post('/{id}/revisar', 'review')->whereNumber('id');
         Route::post('/preguntas/{id}/asignar', 'assign')->whereNumber('id');
         Route::post('/preguntas/{id}/responder', 'answer')->whereNumber('id');

@@ -20,6 +20,7 @@ const failure = ref('')
             <TButton type="submit" :disabled="disabled" :loading="processing" :variant="danger ? 'danger' : compact ? 'secondary' : 'primary'" :size="compact ? 'sm' : 'md'">
                 {{ submit }}
             </TButton>
+            <slot name="actions" :processing />
             <span v-if="recentlySuccessful" role="status" class="text-sm text-success">Guardado</span>
             <span v-if="Object.keys(errors).length" role="alert" class="text-sm text-danger">{{ Object.values(errors).join(' · ') }}</span>
             <template v-if="failure"><span role="alert" class="text-danger">{{ failure }}</span>

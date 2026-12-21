@@ -113,7 +113,9 @@ final class DashboardQuery
         Scope::restrict($commitments, $actor, 'diligence', null, 'a.company_id');
         $commitments = $commitments->get(['c.id', 'c.action_id', 'c.recipient', 'c.due_on', 'a.name', 'a.due_on as internal', 'a.company_id'])
             ->map(fn ($r) => [...(array) $r, 'overdue' => $r->due_on < today()->toDateString()])->values();
-        $indicators = DB::table('indicators')->whereIn('company_id', $ids)->orderBy('name')->get();
+        $indicators = DB::table('indicators')->whereIn('company_id', $ids)->orderBy('name')
+            ->select(['id', 'company_id', 'name', 'kind', 'unit', 'objective', 'threshold', 'direction'])
+            ->selectRaw('exists (select 1 from measurements m where m.indicator_id = indicators.id) as has_measurements')->get();
         $measurements = DB::table('measurements')->whereIn('indicator_id', $indicators->pluck('id'))
             ->when($from, fn ($q) => $q->where('period', '>=', $from))->where('period', '<=', $until)
             ->orderByDesc('period')->get(['value', 'period', 'indicator_id'])->groupBy('indicator_id');

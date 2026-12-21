@@ -24,7 +24,10 @@ final class ControlMeasureQuery
 
         $measures = ControlMeasure::query()->whereKey($links->keys())->whereDate('control_measures.created_at', '<=', $date)
             ->join('positions as p', 'p.id', 'control_measures.owner_position_id')
-            ->orderByDesc('control_measures.id')->get(['control_measures.*', 'p.name as owner']);
+            ->select(['control_measures.*', 'p.name as owner'])->withExists('runs')
+            ->selectSub(DB::table('control_measure_decisions')->selectRaw('count(*)')
+                ->whereColumn('measure_id', 'control_measures.id'), 'total_links')
+            ->orderByDesc('control_measures.id')->get();
         $executions = ControlMeasureRun::query()->whereIn('decision_id', $visible->keys())
             ->whereIn('measure_id', $measures->modelKeys())->whereDate('control_measure_runs.created_at', '<=', $date)
             ->join('users as a', 'a.id', 'author_id')->leftJoin('users as r', 'r.id', 'reviewer_id')
@@ -50,10 +53,15 @@ final class ControlMeasureQuery
                     && $user->allows('manage', 'control', $cell['control_id'], $cell['company_id']),
             ];
         }
+        $canManage = $date === today()->toDateString() && $user->allows('manage', 'control');
         $rows = [];
         foreach ($measures as $measure) {
+            $editable = $canManage && ! $measure->getAttribute('runs_exists')
+                && $measure->getAttribute('total_links') === $links->get($measure->id)->count();
             $applications = [];
             foreach ($links->get($measure->id) as $link) {
+                $cell = $visible->get($link->decision_id);
+                $editable = $editable && $user->allows('manage', 'control', $cell['control_id'], $cell['company_id']);
                 $key = $measure->id.'.'.$link->decision_id;
                 $applications[] = [
                     'decision_id' => $link->decision_id, 'runs' => $history[$key] ?? [],
@@ -63,7 +71,7 @@ final class ControlMeasureQuery
                 ];
             }
             $rows[] = $measure->only(['id', 'name', 'owner', 'procedure', 'steps', 'interval_days', 'first_due_on'])
-                + ['applications' => $applications];
+                + ['applications' => $applications, 'editable' => $editable, 'owner_position_id' => $editable ? $measure->owner_position_id : null];
         }
 
         return $rows;

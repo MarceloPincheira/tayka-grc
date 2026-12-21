@@ -84,7 +84,7 @@ final class RiskPolicy
 
     public function manage(User $user, string $table, int $id): object
     {
-        $columns = $table === 'incidents' ? ['id', 'company_id', 'versions'] : ['*'];
+        $columns = $table === 'incidents' ? ['id', 'company_id', 'name', 'status', 'versions'] : ['*'];
         $row = DB::table($table)->lockForUpdate()->find($id, $columns);
         abort_unless(is_object($row) && $user->allows('manage', $table, $id, $row->company_id), 403);
 

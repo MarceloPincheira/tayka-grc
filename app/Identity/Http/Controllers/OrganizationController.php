@@ -4,11 +4,14 @@ namespace App\Identity\Http\Controllers;
 
 use App\Identity\Actions\Account;
 use App\Identity\Actions\Assignment;
+use App\Identity\Actions\EditDirectory;
 use App\Identity\Actions\Responsibilities;
 use App\Identity\Actions\SaveCatalogEntry;
 use App\Identity\Data\AssignmentData;
 use App\Identity\Data\CatalogEntryData;
+use App\Identity\Data\CompanyCorrectionData;
 use App\Identity\Data\CorporateGroupData;
+use App\Identity\Data\PersonCorrectionData;
 use App\Identity\Data\RaciData;
 use App\Identity\Http\Middleware\EnsureAccess;
 use App\Identity\Models\CorporateGroup;
@@ -72,6 +75,20 @@ final class OrganizationController
             }
             Audit::record('person.created', 'person', $id, ['company_id' => $fields['company_id'] ?? null]);
         }, 'Ficha creada. Puedes habilitar la cuenta por separado.');
+    }
+
+    public function updateCompany(Request $request, int $company, EditDirectory $action): RedirectResponse
+    {
+        $action->company($this->administrator($request), $company, CompanyCorrectionData::validateAndCreate($request->all()));
+
+        return back()->with('success', 'Empresa actualizada.');
+    }
+
+    public function updatePerson(Request $request, int $person, EditDirectory $action): RedirectResponse
+    {
+        $action->person($this->administrator($request), $person, PersonCorrectionData::validateAndCreate($request->all()));
+
+        return back()->with('success', 'Ficha actualizada.');
     }
 
     public function account(Request $request, int $person): RedirectResponse

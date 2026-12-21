@@ -1,35 +1,42 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import TButton from '../../../Design/TButton.vue'
 import TField from '../../../Design/TField.vue'
 import PostForm from '../Evidence/PostForm.vue'
 import WorkDialog from '../Shared/WorkDialog.vue'
-import { stepsFromText } from './controlMeasures'
+import { stepsFromText, type ControlMeasure } from './controlMeasures'
 import { matches, type Cell, type Name } from '../types'
 
-const props = defineProps<{ cells: Cell[]; positions: Name[]; today: string }>()
+const props = defineProps<{ cells: Cell[]; positions: Name[]; today: string; measure: ControlMeasure | null }>()
 defineEmits<{ close: [] }>()
-const name = ref('')
-const checklist = ref('')
+const name = ref(props.measure?.name ?? '')
+const dirty = ref(false)
+const owner = ref(props.measure?.owner_position_id ?? '')
+const due = ref(props.measure?.first_due_on ?? props.today)
+const interval = ref(props.measure?.interval_days ?? '')
+const procedure = ref(props.measure?.procedure ?? '')
+const checklist = ref(props.measure?.steps.join('\n') ?? '')
 const steps = computed(() => stepsFromText(checklist.value))
 const filter = ref('')
-const selected = ref<number[]>([])
-const options = computed(() => props.cells.filter(c => matches([c.code, c.name, c.company, c.service].join(' '), filter.value)))
+const selected = ref<number[]>(props.measure?.applications.map(item => item.decision_id) ?? [])
+const options = computed(() => props.cells.filter(c => (!props.measure || selected.value.includes(c.id)) && matches([c.code, c.name, c.company, c.service].join(' '), filter.value)))
 </script>
 
 <template>
-    <WorkDialog title="Nueva medida" @close="$emit('close')">
-        <PostForm action="/controles/medidas" submit="Guardar medida" @saved="$emit('close')">
+    <WorkDialog :title="measure ? 'Editar medida' : 'Nueva medida'" :dirty @close="$emit('close')">
+        <PostForm :action="measure ? '/controles/medidas/' + measure.id : '/controles/medidas'"
+            :submit="measure ? 'Guardar cambios' : 'Guardar medida'" @input="dirty=true" @saved="$emit('close')">
             <TField name="name" label="Nombre de la medida" v-model="name" required maxlength="255"/>
             <label>Cargo responsable
-                <select name="owner_position_id" required>
+                <select v-model="owner" name="owner_position_id" required>
                     <option value="">Selecciona un cargo</option>
                     <option v-for="position in positions" :key="position.id" :value="position.id">{{position.name}}</option>
                 </select>
             </label>
-            <label>Primera revisión<input type="date" name="first_due_on" :value="today" required></label>
-            <label>Periodicidad en días<input type="number" min="1" max="3650" name="interval_days" required></label>
+            <label>Primera revisión<input type="date" name="first_due_on" v-model="due" required></label>
+            <label>Periodicidad en días<input type="number" min="1" max="3650" name="interval_days" v-model="interval" required></label>
             <label class="col-span-full">Procedimiento de prueba
-                <textarea name="procedure" rows="2" maxlength="10000" required></textarea>
+                <textarea name="procedure" v-model="procedure" rows="2" maxlength="10000" required></textarea>
             </label>
             <label class="col-span-full">Pasos de comprobación
                 <textarea v-model="checklist" rows="3" placeholder="Escribe un paso por línea" required></textarea>
@@ -38,10 +45,11 @@ const options = computed(() => props.cells.filter(c => matches([c.code, c.name, 
             <input v-for="(step,i) in steps" :key="i" type="hidden" name="steps[]" :value="step">
             <fieldset class="col-span-full grid gap-2">
                 <legend class="mb-2 font-semibold">Aplicaciones de la medida · {{selected.length}} seleccionadas</legend>
-                <TField label="Buscar control, empresa o servicio" type="search" v-model="filter"/>
+                <p v-if="measure" class="text-sm text-muted">Se conservan los controles y alcances vinculados a esta medida.</p>
+                <TField v-else label="Buscar control, empresa o servicio" type="search" v-model="filter"/>
                 <div class="max-h-60 overflow-y-auto divide-y divide-line">
                     <label v-for="c in options" :key="c.id">
-                        <input type="checkbox" v-model="selected" :value="c.id">
+                        <input type="checkbox" :disabled="!!measure" v-model="selected" :value="c.id">
                         <span>{{c.code}} · {{c.name}}
                             <span class="block text-xs text-muted">{{c.company}} · {{c.service}} · {{c.period_from}} al {{c.period_until}}</span>
                         </span>
@@ -50,6 +58,7 @@ const options = computed(() => props.cells.filter(c => matches([c.code, c.name, 
                 </div>
                 <input v-for="id in selected" :key="id" type="hidden" name="decision_ids[]" :value="id">
             </fieldset>
+            <template #actions="{processing}"><TButton variant="ghost" :disabled="processing" @click="$emit('close')">Cancelar</TButton></template>
         </PostForm>
     </WorkDialog>
 </template>

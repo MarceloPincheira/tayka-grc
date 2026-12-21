@@ -1,6 +1,6 @@
 export type Entry = { id: number, name: string }
-export type Company = Entry & { country: string }
-export type Person = Entry & { contact: string | null, terminated_at: string | null }
+export type Company = Entry & { country: string, revision: string }
+export type Person = Entry & { contact: string | null, terminated_at: string | null, revision: string }
 export type Account = Entry & { roles: string[], review_due_since: string | null, active: boolean }
 export type User = Account & {
     person_id: number | null
@@ -33,6 +33,9 @@ export function catalogFromQuery(value: string | null): Catalog {
 }
 export function normalize(text: string) {
     return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+}
+export function searchAfterRename(query: string, ...fields: string[]) {
+    return normalize(fields.join(' ')).includes(normalize(query.trim())) ? query : ''
 }
 export function filterCatalog(entries: CatalogEntry[], query: string) {
     const search = normalize(query.trim())

@@ -32,6 +32,7 @@ const visible=computed(()=>props.schedules.filter(s=>(!paused.value || s.paused_
             <summary>
                 #{{s.id}} · {{s.title}} · Próximo período {{s.next_start}}
                 <TStatus :tone="s.paused_reason?'warning':'info'">{{s.paused_reason?'En pausa':'Activa'}}</TStatus>
+                <span class="ml-2 font-semibold text-brand">{{s.paused_reason?'Revisar y reanudar':'Revisar y pausar'}}</span>
             </summary>
             <div class="grid gap-3">
                 <p>Responsable · {{s.owner}}. Se repite cada {{s.interval_days}} días.</p>

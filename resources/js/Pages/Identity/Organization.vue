@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3'
-import { Plus, Search } from 'lucide-vue-next'
+import { Pencil, Plus, Search } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
 import SelectEntry from './Shared/SelectEntry.vue'
@@ -10,7 +10,7 @@ import Profiles from './Organization/Profiles.vue'
 import OrganizationCatalogs from './Organization/OrganizationCatalogs.vue'
 import Assignments from './Organization/Assignments.vue'
 import Responsibilities from './Organization/Responsibilities.vue'
-import { catalogFromQuery, currentHolders, normalize, organizationTab, organizationTitles, profileFromQuery, type Directory } from './Organization/organization'
+import { catalogFromQuery, currentHolders, normalize, organizationTab, organizationTitles, profileFromQuery, searchAfterRename, type Company, type Directory } from './Organization/organization'
 
 const data = defineProps<Directory>()
 const page = usePage()
@@ -40,7 +40,8 @@ function openSection(target: typeof tab.value, kind = catalog.value) {
 onMounted(() => {
     if (params.has('tab') && params.get('tab') !== tab.value) openSection(tab.value)
 })
-const company = useForm({ name: '', country: '' })
+const company = useForm({ name: '', country: '', revision: undefined as string | undefined })
+const companyId = ref<number>()
 const group = useForm({ name: '', revision: 0 })
 const naming = ref(false)
 function editGroup() {
@@ -57,19 +58,31 @@ const showForm = ref(false)
 const registering = ref(false)
 const query = ref('')
 const companiesFound = computed(() => data.companies.filter(item => normalize(item.name + ' ' + item.country).includes(normalize(query.value.trim()))))
-function registerCompany() {
-    company.post('/organizacion/empresas', { onSuccess() {
-        registering.value = false
-        company.reset()
-        query.value = ''
-    } })
+function openCompany(item?: Company) {
+    company.clearErrors()
+    companyId.value = item?.id
+    company.name = item?.name ?? ''
+    company.country = item?.country ?? ''
+    company.revision = item?.revision
+    registering.value = true
+}
+function saveCompany() {
+    const options = {
+        preserveScroll: true,
+        onSuccess() {
+            registering.value = false
+            query.value = searchAfterRename(query.value, company.name, company.country)
+        },
+    }
+    if (companyId.value) company.patch('/organizacion/empresas/' + companyId.value, options)
+    else company.post('/organizacion/empresas', options)
 }
 const finish = useForm({})
 const ready = computed(() => data.users.some(item => item.roles.includes('oficial') && item.active))
 
 function createPerson() {
     const existing = new Set(data.people.map(p => p.id))
-    person.post('/organizacion/personas', { onSuccess() {
+    person.post('/organizacion/personas', { preserveScroll: true, onSuccess() {
         const created = data.people.filter(p => !existing.has(p.id) && p.name === person.name.trim())
         if (created.length === 1) selectPerson(created[0].id)
         person.reset()
@@ -122,7 +135,7 @@ function createPerson() {
         </IdentityDialog>
         <header class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="ds-title">Empresas del grupo · {{ companies.length }}</h2>
-            <TButton aria-haspopup="dialog" @click="registering = true"><template #icon><Plus /></template>Registrar empresa</TButton>
+            <TButton aria-haspopup="dialog" @click="openCompany()"><template #icon><Plus /></template>Registrar empresa</TButton>
         </header>
         <p class="text-muted">La certificación corresponde al grupo. Registrar una razón social no otorga la certificación.
             <Link v-if="functional" href="/controles?tab=grupo" class="font-semibold text-brand underline">Gestionar la declaración de alcance del grupo</Link>
@@ -137,14 +150,18 @@ function createPerson() {
         </div>
         <ul v-else class="divide-y divide-line wrap-anywhere">
             <li v-for="item in companiesFound" :key="item.id" class="flex flex-wrap items-center justify-between gap-2 py-3">
-                <div><strong>{{ item.name }}</strong><p class="text-sm text-muted">{{ item.country }}</p></div>
+                <div class="min-w-0 flex-auto"><strong>{{ item.name }}</strong><p class="text-sm text-muted">{{ item.country }}</p></div>
                 <span v-if="holders" class="text-sm text-muted">Titulares vigentes · {{ holders.byCompany.get(item.id)?.size ?? 0 }}</span>
+                <TButton size="sm" variant="secondary" aria-haspopup="dialog" :aria-label="'Editar empresa ' + item.name" @click="openCompany(item)">
+                    <template #icon><Pencil /></template>Editar
+                </TButton>
             </li>
         </ul>
-        <IdentityDialog v-if="registering" title="Registrar empresa" submit="Guardar empresa" :busy="company.processing"
-            :errors="company.errors" @save="registerCompany" @close="company.resetAndClearErrors(); registering = false">
+        <IdentityDialog v-if="registering" :title="companyId ? 'Editar empresa' : 'Registrar empresa'" :submit="companyId ? 'Guardar cambios' : 'Guardar empresa'"
+            :busy="company.processing" :disabled="!!company.errors.revision" :errors="company.errors" @save="saveCompany" @close="registering = false">
             <TField v-model="company.name" label="Razón social" required maxlength="255" />
             <TField v-model="company.country" label="País" maxlength="255" required />
+            <p v-if="companyId" class="text-sm text-muted">La empresa conserva sus vínculos, titulares e historial. Los registros actuales mostrarán los datos corregidos.</p>
         </IdentityDialog>
     </section>
     <OrganizationCatalogs v-else-if="tab === 'catalogos'" :data :kind="catalog" @select="openSection('catalogos', $event)" />

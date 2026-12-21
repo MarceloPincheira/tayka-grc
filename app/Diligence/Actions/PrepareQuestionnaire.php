@@ -8,6 +8,7 @@ use App\Diligence\Models\Answer;
 use App\Diligence\Models\Questionnaire;
 use App\Diligence\Services\PackageArchive;
 use App\Models\User;
+use App\Risk\Data\RiskTitleData;
 use App\Support\Services\Audit;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -15,6 +16,22 @@ use Illuminate\Validation\ValidationException;
 final class PrepareQuestionnaire
 {
     public function __construct(private PackageArchive $archive) {}
+
+    public function rename(User $actor, int $id, RiskTitleData $data): void
+    {
+        DB::transaction(function () use ($actor, $id, $data) {
+            $item = Questionnaire::lockForUpdate()->findOrFail($id);
+            abort_unless($item->accessible($actor, 'manage'), 403);
+            abort_if($item->reviewed_at !== null, 409);
+            if ($item->title !== $data->previous_name) {
+                throw ValidationException::withMessages(['previous_name' => 'El título cambió. Actualiza la ficha antes de guardar.']);
+            }
+            if ($item->title !== $data->name) {
+                $item->update(['title' => $data->name]);
+                Audit::record('cuestionario.titulo', 'diligence_questionnaires', $id, $data->toArray());
+            }
+        });
+    }
 
     public function create(User $user, QuestionnaireData $data): Questionnaire
     {

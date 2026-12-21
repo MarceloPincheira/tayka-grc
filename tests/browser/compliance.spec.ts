@@ -105,8 +105,8 @@ test('registra el alcance, consulta la cobertura, solicita evidencia y publica u
     // La excepción se limita a la filial recién creada en la base efímera de navegador.
     await openDestination(page, 'Cumplimiento', 'Evidencias')
     await page.getByRole('button',{name:'Reglas de revisión'}).click()
-    const rules=page.locator('details').filter({hasText:company})
-    await rules.locator('summary').click()
+    const rules=page.locator('article').filter({hasText:company})
+    await rules.getByRole('button', { name: /Editar reglas/ }).click()
     await expect(rules.getByRole('button',{name:'Guardar rol del alcance'})).toBeHidden()
     await rules.getByLabel('Regla que quieres editar').selectOption({index:1})
     await expect(rules.getByRole('button',{name:'Guardar rol del alcance'})).toBeVisible()

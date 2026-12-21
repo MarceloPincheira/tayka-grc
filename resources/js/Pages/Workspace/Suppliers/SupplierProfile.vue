@@ -7,14 +7,12 @@ import TStatus from '../../../Design/TStatus.vue'
 import TField from '../../../Design/TField.vue'
 import PositionHint from '../../../Design/PositionHint.vue'
 import IdentityDialog from '../../Identity/Shared/IdentityDialog.vue'
-import SupplierLegalName from './SupplierLegalName.vue'
 import { calendarDate, lookup } from '../types'
 import { serviceStatus, supplierLabel, type Supplier, type SupplierService } from './supplierServices'
 
 type Entry = { id: number, name: string }
 const props = defineProps<{
     supplier: Supplier
-    suppliers: Supplier[]
     services: SupplierService[]
     companies: Entry[]
     manageable: number[]
@@ -23,21 +21,9 @@ const props = defineProps<{
     global: boolean
     today: string
 }>()
+defineEmits<{ edit: [] }>()
 const url = '/inventario/proveedores/' + props.supplier.id
 const allowed = computed(() => props.companies.filter(company => props.manageable.includes(company.id)))
-const identifying = ref(false)
-const identity = useForm({ legal_name: '', trade_name: '', revision: 0 })
-function editIdentity() {
-    identity.clearErrors()
-    identity.legal_name = props.supplier.legal_name ?? ''
-    identity.trade_name = props.supplier.trade_name ?? ''
-    identity.revision = props.supplier.revision ?? 1
-    identifying.value = true
-}
-function saveIdentity() {
-    identity.patch(url, { preserveScroll: true, onSuccess: () => { identifying.value = false } })
-}
-
 const editing = ref<SupplierService | null>()
 const form = useForm({
     company_ids: [] as number[], contracting_company_id: null as number | null,
@@ -76,7 +62,7 @@ const status = (service: SupplierService) => serviceStatus(service, props.today)
                     <dt class="ds-label">Nombre de origen</dt><dd>{{ supplier.name }}</dd>
                 </div>
             </dl>
-            <TButton v-if="global" size="sm" variant="secondary" aria-haspopup="dialog" @click="editIdentity">Editar identidad</TButton>
+            <TButton v-if="global" size="sm" variant="secondary" aria-haspopup="dialog" @click="$emit('edit')">Editar identidad</TButton>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="font-semibold">Servicios por empresa usuaria</h3>
@@ -106,13 +92,6 @@ const status = (service: SupplierService) => serviceStatus(service, props.today)
             </li>
         </ul>
     </div>
-
-    <IdentityDialog v-if="identifying" title="Identidad del proveedor" submit="Guardar identidad" :busy="identity.processing"
-        :disabled="!identity.legal_name.trim() && !identity.trade_name.trim()" :errors="identity.errors" @save="saveIdentity" @close="identifying = false">
-        <p class="text-muted">Los cambios se aplican a todas las empresas que comparten esta ficha.</p>
-        <SupplierLegalName v-model="identity.legal_name" :suppliers :current-id="supplier.id" />
-        <TField v-model="identity.trade_name" label="Nombre de fantasía" maxlength="180" />
-    </IdentityDialog>
 
     <IdentityDialog v-if="editing !== undefined" :title="editing ? 'Editar servicio' : 'Registrar servicio'" submit="Guardar servicio"
         :busy="form.processing" :disabled="!form.company_ids.length || !positions.length" :errors="form.errors"

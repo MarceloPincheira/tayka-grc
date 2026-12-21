@@ -9,6 +9,8 @@ import PositionHint from '../../Design/PositionHint.vue'
 import DocumentLink from '../Compliance/Documents/DocumentLink.vue'
 import { inventorySections, partyField, type NavigationAccess } from '../../navigation'
 import PageTitle from './Shared/PageTitle.vue'
+import IdentityDialog from '../Identity/Shared/IdentityDialog.vue'
+import { editDraft, editTitle } from './Inventory/inventoryEditor'
 import SupplierProfile from './Suppliers/SupplierProfile.vue'
 import SupplierLegalName from './Suppliers/SupplierLegalName.vue'
 import { supplierLabel, supplierOption, supplierMatches, serviceSummary, type SupplierService } from './Suppliers/supplierServices'
@@ -21,7 +23,7 @@ const props=defineProps<{
     companies:Company[];rows:Record<string, InventoryItem[]>; manageable:number[];global:boolean
     positions:Named[];staffed:Record<number,number[]>
     supplierServices:SupplierService[];today:string
-    nodes:Record<string,GraphNode>;edges:{source:string;target:string;reason:string}[];versions:(Named & {company_id:number;previewable:boolean})[]
+    nodes:Record<string,GraphNode>;edges:{id?:number;source:string;target:string;reason:string;edit_version?:string}[];versions:(Named & {company_id:number;previewable:boolean})[]
     origin?:string; impact:{key:string;name:string;path:string[]}[]
 }>()
 const types:Record<string,string>={assets:'Activos',services:'Servicios',processes:'Procesos',suppliers:'Proveedores',contracts:'Contratos',clients:'Clientes',integrations:'Integraciones',dependencias:'Dependencias'}
@@ -47,7 +49,7 @@ const addTitle: Record<string,string> = {
     assets:'Nuevo activo', services:'Nuevo servicio', processes:'Nuevo proceso', suppliers:'Nuevo proveedor',
     contracts:'Nuevo contrato', clients:'Nuevo cliente', integrations:'Nueva integración', dependencias:'Vincular registros',
 }
-const formTitle = ref<HTMLElement>()
+const editing = ref<{ id: number, version: number | string, context: string, draft: Record<string, string> }>()
 const listTitle = ref<HTMLElement>()
 const impactTitle=ref<HTMLElement>()
 const closing=ref<number>()
@@ -141,7 +143,7 @@ const form=useForm({ fields: Object.fromEntries([...Object.keys(names), 'legal_n
 const supplierChoices = computed(() => props.rows.suppliers.map(supplier => ({ id: supplier.id, name: supplierOption(supplier) })))
 const end=useForm({ends_on:''})
 const canCreate=computed(()=>['suppliers','clients'].includes(tab.value)?props.global:props.manageable.length>0)
-const missingPositions=computed(()=>fields[tab.value].includes('owner_position_id') && !props.positions.length)
+const missingPositions=computed(()=>!editing.value && fields[tab.value].includes('owner_position_id') && !props.positions.length)
 const options=computed<Record<string,Named[]>>(()=>({
     owner_position_id:props.positions,custodian_position_id:props.positions,company_id:props.companies,
     client_id:props.rows.clients,supplier_id:supplierChoices.value,
@@ -154,6 +156,7 @@ function available(field:string){
     return entries
 }
 const prerequisite = computed(() => {
+    if (editing.value) return ''
     if (tab.value === 'contracts' && !props.rows.suppliers.length) {
         return props.global ? 'Crea un proveedor en Proveedores antes de registrar el contrato.' : 'Solicita el alta de un proveedor al responsable del inventario del grupo.'
     }
@@ -172,43 +175,64 @@ function openCategory(key: string) {
         props: current => ({ ...current, origin: null, impact: [], success: null, errors: {} }),
     })
 }
-async function toggleForm() {
-    active.value = !active.value
-    closing.value = assigning.value = attaching.value = undefined
+function closeForm() {
+    active.value = false
+    editing.value = undefined
     form.resetAndClearErrors()
-    if (active.value && company.value && props.manageable.includes(Number(company.value))) {
-        form.fields.company_id = company.value
-    }
-    await nextTick()
-    const relation = partyField(tab.value)
-    if (active.value && relation && related.value) form.fields[relation] = String(linkedParty.value)
-    const target = active.value ? formTitle : listTitle
-    target.value?.focus()
 }
+function createRecord() {
+    closing.value = assigning.value = attaching.value = undefined
+    if (company.value && props.manageable.includes(Number(company.value))) form.fields.company_id = company.value
+    const relation = partyField(tab.value)
+    if (relation && related.value) form.fields[relation] = String(linkedParty.value)
+    active.value = true
+}
+function editRecord(row: Record<string, unknown>, context: string) {
+    closing.value = assigning.value = attaching.value = undefined
+    const supplier = tab.value === 'suppliers'
+    const draft = supplier
+        ? { legal_name: String(row.legal_name ?? ''), trade_name: String(row.trade_name ?? '') }
+        : editDraft(tab.value, row)
+    editing.value = {
+        id: Number(row.id), version: supplier ? Number(row.revision) : String(row.edit_version), context, draft,
+    }
+    Object.assign(form.fields, draft)
+    active.value = true
+}
+const formFields = computed(() => editing.value ? Object.keys(editing.value.draft)
+    : fields[tab.value].filter(key => !missingPositions.value || !isPosition(key)))
+const submitLabel = computed(() => !editing.value ? 'Guardar registro' : tab.value === 'suppliers' ? 'Guardar identidad' : 'Guardar cambios')
+const changes = computed(() => Object.fromEntries(formFields.value
+    .filter(key => editing.value?.draft[key] !== form.fields[key]).map(key => [key, form.fields[key] || null])))
+const disabled = computed(() => missingPositions.value || !!prerequisite.value || (!!editing.value &&
+    (!Object.keys(changes.value).length || (tab.value === 'suppliers' && !form.fields.legal_name.trim() && !form.fields.trade_name.trim()))))
 function switchTab(key:string){
     linkedParty.value = 0
     search.value = company.value = ''
     closing.value=assigning.value=attaching.value=undefined
     tab.value=key
-    active.value=false
-    form.reset()
-    form.clearErrors()
+    closeForm()
 }
-function save(){
-    form.transform(data=>Object.fromEntries(fields[tab.value].map(k=>[k,data.fields[k]||null]))).post('/inventario/'+tab.value,{
-        preserveScroll:true,onSuccess:async()=>{
-            const relation = partyField(tab.value)
-            const keepParty = relation && related.value && Number(form.fields[relation]) === linkedParty.value
-            if (related.value && !keepParty) clearRelated()
-            if (keepParty) {
-                active.value = false
-                form.resetAndClearErrors()
-                search.value = company.value = ''
-            } else switchTab(tab.value)
+function save() {
+    const options = {
+        preserveScroll: true,
+        onSuccess: async () => {
+            closeForm()
             await nextTick()
-            listTitle.value?.focus({preventScroll:true})
-        }
-    })
+            if (document.activeElement === document.body) listTitle.value?.focus({ preventScroll: true })
+        },
+    }
+    const row = editing.value
+    if (!row) {
+        form.transform(() => changes.value).post('/inventario/' + tab.value, options)
+    } else if (tab.value === 'suppliers') {
+        form.transform(({ fields }) => ({
+            legal_name: fields.legal_name, trade_name: fields.trade_name, revision: row.version,
+        })).patch('/inventario/proveedores/' + row.id, options)
+    } else {
+        form.transform(() => ({ edit_version: row.version, fields: changes.value }))
+            .patch('/inventario/' + tab.value + '/' + row.id, options)
+    }
 }
 function nodeName(key:string){
     const node=props.nodes[key]
@@ -247,6 +271,15 @@ function clearRelated() {
 }
 const term = computed(() => searchText(search.value))
 const entries = computed(() => props.rows[tab.value] ?? [])
+const editingItem = computed(() => editing.value && entries.value.find(row => row.id === editing.value?.id))
+const assigningItem = computed(() => assigning.value !== undefined ? entries.value.find(row => row.id === assigning.value && editable(row)) : undefined)
+function reassign() {
+    if (!assigning.value || !roleChange.new_id) return
+    roleChange.post('/inventario/'+tab.value+'/'+assigning.value+'/reasignar', {
+        preserveScroll: true,
+        onSuccess: () => { assigning.value = undefined },
+    })
+}
 const matchingRows = computed(() => entries.value.filter(row => {
     if (tab.value === 'suppliers') {
         const services = servicesOf(row.id)
@@ -263,6 +296,7 @@ const matchingEdges = computed(() => props.edges.filter(edge => !term.value ||
     searchText([nodeName(edge.source), nodeName(edge.target), edge.reason].join(' ')).includes(term.value)))
 const total = computed(() => tab.value === 'dependencias' ? props.edges.length : entries.value.length)
 const count = computed(() => tab.value === 'dependencias' ? matchingEdges.value.length : matchingRows.value.length)
+const contactHeading = computed(() => tab.value === 'assets' ? 'Propietario' : tab.value === 'integrations' ? 'Cliente' : 'Responsable')
 const dimension = computed(() => tab.value === 'contracts' ? 'Estado' : tab.value === 'integrations' ? 'Entorno' : tab.value === 'assets' ? 'Criticidad' : '')
 const columns = computed(() => !hasCompany.value ? '' : dimension.value
     ? 'md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,.8fr)]'
@@ -271,7 +305,7 @@ const columns = computed(() => !hasCompany.value ? '' : dimension.value
 <template>
 <PageTitle :title="thirdParty ? 'Terceros' : 'Inventario'"
     :description="thirdParty ? 'Relaciones comerciales, servicios contratados e integraciones.' : 'Activos, servicios, procesos y sus dependencias.'">
-    <TButton v-if="canCreate && !active" @click="toggleForm">
+    <TButton v-if="canCreate" aria-haspopup="dialog" @click="createRecord">
         <template #icon><CirclePlus/></template>Nuevo registro
     </TButton>
 </PageTitle>
@@ -286,18 +320,23 @@ const columns = computed(() => !hasCompany.value ? '' : dimension.value
         <strong>{{ related }}</strong>
         <TButton variant="ghost" size="sm" @click="clearRelated">Quitar filtro <X :size="14" aria-hidden="true"/></TButton>
     </div>
-    <form v-if="active && canCreate" class="ds-panel" @submit.prevent="save" @keydown.esc="!form.processing && toggleForm()">
-        <h2 ref="formTitle" tabindex="-1" class="ds-title mb-4 focus:outline-none">{{ addTitle[tab] }}</h2>
-        <p v-if="tab==='dependencias'" class="ds-description mb-4">Elige dos registros que puedas administrar y explica por qué están relacionados. El recorrido funciona en ambas direcciones.</p>
+    <IdentityDialog v-if="active" :title="editing ? editTitle[tab] : addTitle[tab]" :submit="submitLabel"
+        :busy="form.processing" :disabled :errors="form.errors" @save="save" @close="closeForm">
+        <div v-if="editing" class="grid gap-1 rounded-lg bg-soft p-3">
+            <p class="font-semibold">{{ editing.context }}</p>
+            <p v-if="['suppliers','clients'].includes(tab)" class="text-sm text-muted">Los cambios se aplican a todas las empresas que comparten esta ficha.</p>
+            <p v-else-if="tab==='contracts'" class="text-sm text-muted">Para vincular evidencia o registrar el término, abre la ficha del contrato.</p>
+        </div>
+        <p v-else-if="tab==='dependencias'" class="ds-description">Elige dos registros que puedas administrar y explica por qué están relacionados. El recorrido funciona en ambas direcciones.</p>
         <p v-if="prerequisite" role="status" class="mb-4 rounded-lg bg-warning-soft p-3 text-warning">{{ prerequisite }}</p>
         <PositionHint v-if="missingPositions" :positions :staffed/>
         <div v-if="tab === 'suppliers'" class="grid gap-4 sm:grid-cols-2">
             <p class="text-muted sm:col-span-full">Completa al menos uno de los dos nombres. Puedes confirmar el otro más adelante.</p>
-            <SupplierLegalName v-model="form.fields.legal_name" :suppliers="rows.suppliers" :required="!form.fields.trade_name.trim() && !form.fields.legal_name.trim()" />
+            <SupplierLegalName v-model="form.fields.legal_name" :suppliers="rows.suppliers" :current-id="editing?.id" :required="!form.fields.trade_name.trim() && !form.fields.legal_name.trim()" />
             <TField v-model="form.fields.trade_name" label="Nombre de fantasía" maxlength="180" />
         </div>
-        <div v-else class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            <template v-for="k in fields[tab].filter(key=>!missingPositions || !isPosition(key))" :key="k">
+        <div v-else class="grid gap-4" :class="{'sm:grid-cols-2':formFields.length>1}">
+            <template v-for="k in formFields" :key="k">
                 <div v-if="options[k]" class="grid min-w-0 gap-1.5 self-start">
                     <label class="grid min-w-0 gap-1.5 font-medium">{{ title(k) }}
                         <select v-model="form.fields[k]" :name="k" class="ds-input min-w-0" :disabled="(k==='service_id' || k==='document_version_id') && !form.fields.company_id" :required="!optional(k)" @change="k==='company_id' && (form.fields.service_id=form.fields.document_version_id='')">
@@ -308,22 +347,42 @@ const columns = computed(() => !hasCompany.value ? '' : dimension.value
                     </label>
                     <PositionHint v-if="isPosition(k)" :positions :staffed :company-id="form.fields.company_id" :position-id="form.fields[k]"/>
                 </div>
-                <label v-else-if="k==='kind'" class="grid gap-1.5 font-medium">Tipo<select v-model="form.fields.kind" class="ds-input" required><option value="">Seleccionar</option><option>Información</option><option>Sistema</option></select></label>
+                <label v-else-if="k==='kind'" class="grid gap-1.5 font-medium">Tipo<select v-model="form.fields.kind" class="ds-input" :required="!editing || !!editing.draft.kind"><option value="">Seleccionar</option><option>Información</option><option>Sistema</option></select></label>
                 <label v-else-if="['source','target'].includes(k)" class="grid min-w-0 gap-1.5 font-medium">{{ names[k] }}<select v-model="form.fields[k]" class="ds-input min-w-0" required @change="k==='source' && form.fields.target===form.fields.source && (form.fields.target='')"><option value="">Seleccionar</option><option v-for="key in linkable.filter(key=>k!=='target'||key!==form.fields.source)" :value="key" :key="key">{{ nodeName(key) }}</option></select></label>
                 <label v-else-if="k.endsWith('_on')" class="grid gap-1.5 font-medium">{{ k==='ends_on' ? 'Término (opcional)' : names[k] }}<input type="date" class="ds-input" v-model="form.fields[k]" :min="k==='ends_on'?form.fields.starts_on:undefined" :required="k==='starts_on'"/></label>
-                <label v-else-if="k==='evaluation'" class="grid gap-1.5 font-medium xl:col-span-2">Evaluación
+                <label v-else-if="k==='evaluation'" class="grid gap-1.5 font-medium sm:col-span-full">Evaluación
                     <textarea v-model="form.fields[k]" class="ds-input min-h-24 py-2" maxlength="4000" required></textarea>
                 </label>
-                <TField v-else v-model="form.fields[k]" :label="names[k]" :error="(form.errors as Record<string, string>)[k]" required/>
+                <TField v-else v-model="form.fields[k]" :label="names[k]" :required="!editing || !!editing.draft[k]"
+                    :maxlength="k==='name' ? 180 : k==='reason' ? 500 : 255" :error="(form.errors as Record<string, string>)[editing ? 'fields.'+k : k]" />
             </template>
         </div>
-        <p v-if="form.hasErrors" role="alert" class="mt-3 text-danger">{{ Object.values(form.errors).join(' · ') }}</p>
-        <div class="mt-5 flex gap-3">
-            <TButton type="submit" :disabled="missingPositions || !!prerequisite" :loading="form.processing">Guardar registro</TButton>
-            <TButton variant="ghost" :disabled="form.processing" @click="toggleForm">Cancelar</TButton>
+        <div v-if="editingItem && editable(editingItem)" class="grid gap-2 border-t border-line pt-3">
+            <p class="text-sm text-muted">Cada cambio de cargo se confirma por separado.</p>
+            <div v-for="field in fields[tab].filter(isPosition)" :key="field" class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-medium">{{ title(field) }} · {{ lookup(positions, editingItem[field]) }}</span>
+                <TButton size="sm" variant="secondary" aria-haspopup="dialog" :disabled="form.processing"
+                    @click="editingItem && assign(editingItem,field)">Cambiar {{ title(field).toLowerCase() }}</TButton>
+            </div>
         </div>
-    </form>
-    <section v-else-if="origin" class="ds-panel">
+    </IdentityDialog>
+    <IdentityDialog v-if="assigningItem" :title="'Cambiar '+title(roleChange.field).toLowerCase()" submit="Confirmar reasignación"
+        :busy="roleChange.processing" :disabled="!roleChange.new_id" :errors="roleChange.errors" @save="reassign" @close="assigning=undefined">
+        <div class="rounded-lg bg-soft p-3">
+            <p class="font-semibold">{{ heading(tab,assigningItem) }} · {{ lookup(companies,assigningItem.company_id) }}</p>
+            <p class="text-muted">Cargo actual · {{ lookup(positions,roleChange.previous_id ?? '') }}</p>
+        </div>
+        <label v-if="candidates.length" class="grid gap-1.5 font-medium">Nuevo cargo
+            <select v-model="roleChange.new_id" class="ds-input w-full min-w-0" required>
+                <option :value="null" disabled>Seleccionar</option>
+                <option v-for="candidate in candidates" :key="candidate.id" :value="candidate.id">{{ candidate.name }}</option>
+            </select>
+        </label>
+        <p v-else-if="positions.length" class="text-muted">Se necesita otro cargo en el catálogo para realizar el cambio.</p>
+        <PositionHint :positions :staffed :company-id="assigningItem.company_id" :position-id="roleChange.new_id"/>
+        <p class="text-sm text-muted" v-if="editing">Al confirmar, el cargo se actualiza aunque luego canceles la edición de los demás datos.</p>
+    </IdentityDialog>
+    <section v-if="origin" class="ds-panel">
         <div class="flex justify-between gap-2"><h2 ref="impactTitle" tabindex="-1" class="ds-title wrap-anywhere">Impacto y relaciones · {{ nodeName(origin) }}</h2><button type="button" class="flex size-10 shrink-0 items-center justify-center rounded-lg text-brand hover:bg-soft" aria-label="Cerrar recorrido" @click="openCategory(tab)"><X :size="18"/></button></div>
         <p v-if="owner(origin)" class="mt-2 text-muted wrap-anywhere">{{ owner(origin) }}</p>
         <p v-if="!impact.length" class="ds-description">Este registro aún no tiene relaciones visibles.</p>
@@ -332,7 +391,7 @@ const columns = computed(() => !hasCompany.value ? '' : dimension.value
             <span v-if="owner(item.key)" class="text-sm text-muted">{{ owner(item.key) }}</span>
         </button>
     </section>
-    <section v-if="!active" class="ds-panel">
+    <section class="ds-panel">
         <div class="mb-4 flex flex-wrap items-center gap-3">
             <h2 ref="listTitle" tabindex="-1" class="ds-title mr-auto focus:outline-none">{{ types[tab] }}
                 <span role="status" class="text-sm font-medium text-muted">· {{ count }}{{ count!==total ? ' de '+total : '' }}</span>
@@ -361,17 +420,25 @@ const columns = computed(() => !hasCompany.value ? '' : dimension.value
                 <button class="font-medium text-brand" @click="explore(edge.source)">{{ nodeName(edge.source) }}</button><ArrowRight :size="15"/>
                 <button class="font-medium text-brand" @click="explore(edge.target)">{{ nodeName(edge.target) }}</button>
                 <span class="text-muted">{{ edge.reason }}</span>
+                <TButton v-if="edge.edit_version" variant="secondary" size="sm" class="ml-auto" aria-haspopup="dialog"
+                    :aria-label="'Editar dependencia entre '+nodeName(edge.source)+' y '+nodeName(edge.target)"
+                    @click="editRecord(edge,nodeName(edge.source)+' → '+nodeName(edge.target))">Editar</TButton>
             </div>
         </template>
         <template v-else>
             <p v-if="!rows[tab].length" class="ds-description">Aún no hay registros visibles en esta categoría.</p>
-            <div v-if="count && hasCompany" aria-hidden="true" class="ds-label hidden gap-3 rounded-t-lg bg-soft px-3 py-3 md:grid" :class="columns">
+            <div v-if="count && hasCompany" aria-hidden="true" class="ds-label hidden gap-3 rounded-t-lg bg-soft py-3 pl-3 md:grid" :class="[columns,manageable.length?'pr-24':'pr-3']">
                 <span>Registro</span><span>Empresa</span>
-                <span>{{ tab==='assets'?'Propietario':tab==='integrations'?'Cliente':'Responsable' }}</span>
+                <span>{{ contactHeading }}</span>
                 <span v-if="dimension">{{ dimension }}</span>
             </div>
-            <details v-for="row in matchingRows" :key="tab+':'+row.id" class="group border-t border-line">
-                <summary class="flex flex-wrap items-center gap-3 px-3 py-3 hover:bg-soft group-open:bg-soft" :class="[columns,{'md:grid':hasCompany}]">
+            <article v-for="row in matchingRows" :key="tab+':'+row.id" class="relative border-t border-line">
+                <TButton v-if="row.edit_version || (tab==='suppliers' && global)" size="sm" variant="secondary" aria-haspopup="dialog"
+                    class="absolute top-2 right-2" :aria-label="'Editar '+heading(tab,row)+' · #'+row.id"
+                    @click="editRecord(row,[heading(tab,row),companyById.get(Number(row.company_id)),party(row)].filter(Boolean).join(' · '))">Editar</TButton>
+                <details class="group">
+                <summary class="flex min-h-12 flex-wrap items-center gap-3 py-3 pl-3 hover:bg-soft group-open:bg-soft"
+                    :class="[columns,{'md:grid':hasCompany},(hasCompany ? manageable.length : global) ? 'pr-24':'pr-3']">
                     <span class="flex items-center gap-2">
                         <ChevronRight class="shrink-0 text-brand group-open:rotate-90" :size="16" aria-hidden="true"/>
                         <span class="min-w-0 wrap-anywhere">
@@ -386,23 +453,27 @@ const columns = computed(() => !hasCompany.value ? '' : dimension.value
                         <TStatus v-if="!row.legal_name" tone="warning">Razón social pendiente</TStatus>
                     </template>
                     <span v-if="hasCompany" class="text-muted">{{ companyById.get(Number(row.company_id)) }}</span>
-                    <span v-if="tab==='integrations'">{{ lookup(rows.clients,row.client_id) }}</span>
-                    <span v-else-if="hasCompany"><span class="sr-only">{{ title('owner_position_id') }} · </span>
-                        <template v-if="row.owner_position_id">{{ positionsById.get(Number(row.owner_position_id)) ?? 'Sin asignar' }}</template>
+                    <span v-if="hasCompany" class="flex flex-wrap items-center gap-2 max-md:w-full">
+                        <span class="text-xs text-muted md:sr-only">{{ contactHeading }}</span>
+                        <template v-if="tab==='integrations'">{{ lookup(rows.clients,row.client_id) }}</template>
+                        <template v-else-if="row.owner_position_id">{{ positionsById.get(Number(row.owner_position_id)) ?? 'Sin asignar' }}</template>
                         <TStatus v-else tone="warning">Sin asignar</TStatus>
                     </span>
                     <span v-if="tab==='contracts'" class="grid justify-items-start gap-1">
                         <TStatus class="justify-self-start" :tone="contractStatus(row)==='Vigente'?'success':'neutral'">{{ contractStatus(row) }}</TStatus>
                         <span class="text-xs text-muted">{{ row.ends_on ? 'Término · ' + calendarDate(String(row.ends_on)) : 'Sin fecha de término' }}</span>
                     </span>
-                    <span v-else-if="dimension" class="font-medium">{{ row.criticality ?? row.environment ?? '—' }}</span>
+                    <span v-else-if="dimension" class="font-medium" :class="{'max-md:hidden': !row.criticality && !row.environment}">
+                        <span class="mr-2 text-xs text-muted md:sr-only">{{ dimension }}</span>{{ row.criticality ?? row.environment ?? '—' }}
+                    </span>
                 </summary>
                 <div class="flex flex-wrap items-center gap-3 px-3 py-2">
                     <TButton variant="ghost" size="sm" @click="explore(tab+':'+row.id)"><template #icon><GitFork/></template>Explorar dependencias</TButton>
                     <Link v-if="tab==='suppliers' || tab==='clients'" :href="'/inventario?tab='+(tab==='suppliers'?'contracts':'integrations')+'&party='+row.id"
                         class="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline">{{tab==='suppliers'?'Ver contratos':'Ver integraciones'}} <ArrowRight :size="15" aria-hidden="true"/></Link>
                 </div>
-                <SupplierProfile v-if="tab==='suppliers'" :supplier="row" :suppliers="rows.suppliers" :services="servicesOf(row.id)" :companies :manageable :positions :staffed :global :today />
+                <SupplierProfile v-if="tab==='suppliers'" :supplier="row" :services="servicesOf(row.id)" :companies :manageable :positions :staffed :global :today
+                    @edit="editRecord(row,supplierLabel(row))" />
                 <dl v-else class="grid gap-3 rounded-xl bg-soft p-4 sm:grid-cols-2 xl:grid-cols-3">
                     <div v-for="f in fields[tab]" :key="f">
                         <dt class="ds-label">{{ f==='document_version_id'?'Evidencias disponibles':title(f) }}</dt>
@@ -417,29 +488,12 @@ const columns = computed(() => !hasCompany.value ? '' : dimension.value
                                 <TStatus v-if="isPosition(f) && !row[f]" tone="warning" class="justify-self-start">Pendiente de asignar cargo</TStatus>
                                 <template v-else>{{ !row[f]?'—':options[f]?lookup(options[f],row[f]):f.endsWith('_on')?calendarDate(String(row[f])):row[f] }}</template>
                                 <template v-if="editable(row) && isPosition(f)">
-                                    <TButton size="sm" variant="secondary" class="justify-self-start" @click="assign(row,f)">Cambiar {{ title(f).toLowerCase() }}</TButton>
+                                    <TButton size="sm" variant="secondary" class="justify-self-start" aria-haspopup="dialog" @click="assign(row,f)">Cambiar {{ title(f).toLowerCase() }}</TButton>
                                 </template>
                             </template>
                         </dd>
                     </div>
                 </dl>
-                <form v-if="assigning===row.id && editable(row)" class="mt-3 grid gap-3 rounded-lg border border-line p-4"
-                    @submit.prevent="roleChange.post('/inventario/'+tab+'/'+row.id+'/reasignar',{preserveScroll:true,onSuccess:()=>{assigning=undefined}})">
-                    <h3 class="font-semibold">Cambiar {{ title(roleChange.field).toLowerCase() }} · {{ heading(tab,row) }}</h3>
-                    <label v-if="candidates.length" class="grid gap-1.5 font-medium">Nuevo cargo
-                        <select v-model="roleChange.new_id" class="ds-input w-full min-w-0" required>
-                            <option :value="null" disabled>Seleccionar</option>
-                            <option v-for="candidate in candidates" :key="candidate.id" :value="candidate.id">{{ candidate.name }}</option>
-                        </select>
-                    </label>
-                    <p v-else-if="positions.length" class="text-muted">Se necesita otro cargo en el catálogo para realizar el cambio.</p>
-                    <PositionHint :positions :staffed :company-id="row.company_id" :position-id="roleChange.new_id"/>
-                    <p v-if="roleChange.hasErrors" role="alert" class="text-danger">{{ Object.values(roleChange.errors).join(' · ') }}</p>
-                    <div class="flex flex-wrap gap-2">
-                        <TButton type="submit" :disabled="!roleChange.new_id" :loading="roleChange.processing">Confirmar reasignación</TButton>
-                        <TButton variant="secondary" @click="assigning=undefined">Cancelar</TButton>
-                    </div>
-                </form>
                 <form v-if="attaching===row.id && editable(row)" class="mt-3 grid gap-3 rounded-lg border border-line p-4"
                     @submit.prevent="evidence.post('/contratos/'+row.id+'/evidencias',{preserveScroll:true,onSuccess:()=>{attaching=undefined}})">
                     <label class="grid gap-1.5 font-medium">Evidencia de {{ heading(tab,row) }}
@@ -473,7 +527,8 @@ const columns = computed(() => !hasCompany.value ? '' : dimension.value
                     <p v-if="end.ends_on && end.ends_on < today" role="status" class="font-medium text-warning">El contrato quedará finalizado al confirmar.</p>
                     <p v-if="end.hasErrors" role="alert" class="text-danger">{{ Object.values(end.errors).join(' · ') }}</p>
                 </form>
-            </details>
+                </details>
+            </article>
         </template>
     </section>
 </div>

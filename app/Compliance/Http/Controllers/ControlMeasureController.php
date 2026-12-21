@@ -18,6 +18,13 @@ final class ControlMeasureController
         return back()->with('success', 'Medida registrada.');
     }
 
+    public function update(Request $request, int $id, ManageControlMeasures $action): RedirectResponse
+    {
+        $action->update($request->user(), $id, ControlMeasureData::validateAndCreate($request->all()));
+
+        return back()->with('success', 'Medida actualizada.');
+    }
+
     public function run(Request $request, int $id, ManageControlMeasures $action): RedirectResponse
     {
         $action->run($request->user(), $id, MeasureRunData::validateAndCreate($request->all()));

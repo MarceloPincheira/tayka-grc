@@ -110,6 +110,7 @@ final class DiligenceQuery
                 'previewable_versions' => array_values(array_filter($versions, fn ($id) => $readable[$id]['previewable'])),
                 'owner' => $ownerNames->get($a->owner_position_id) ?? ($a->owner_id ? 'Cargo pendiente' : null),
                 'area' => $a->area_id ? DB::table('areas')->where('id', $a->area_id)->value('name') : null,
+                'area_id' => $manage && ! $item->reviewed_at ? $a->area_id : null,
                 'editable' => ! $item->reviewed_at && ($manage || $item->canAnswer($user, $a)),
                 'suggestions' => $choices, 'stale' => $stale, 'actions' => $actions,
                 'previous_question' => $previous->get($a->previous_id),
