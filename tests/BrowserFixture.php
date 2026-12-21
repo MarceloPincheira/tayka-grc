@@ -33,7 +33,11 @@ umask(0077);
 $directory = storage_path('framework/testing/browser-identities');
 File::ensureDirectoryExists($directory, 0700);
 File::cleanDirectory($directory);
-foreach (range(0, 15) as $slot) {
+$slots = range(0, 23);
+// El revisor independiente (14) y el titular (15) no participan en los accesos generales.
+$officers = array_values(array_diff($slots, [14, 15]));
+File::put("$directory/officers.json", json_encode($officers, JSON_THROW_ON_ERROR));
+foreach ($slots as $slot) {
     $email = "oficial-$slot@tayka.invalid";
     $password = Str::random(32);
     $account = User::factory()->make(['name' => "Oficial de pruebas $slot", 'email' => $email, 'password' => $password]);

@@ -46,3 +46,7 @@ Tayka GRC SHALL resolver en el servidor la autoría y la aprobación de cada ver
 #### Scenario: Proteger la tabla
 - **WHEN** se envían clasificaciones inválidas o datos de autoría, historial o aprobación manipulados
 - **THEN** se rechaza la entrada sin reservar una versión, y el acceso a la lectura y exportación se mantiene limitado por la política del documento.
+
+#### Scenario: Validar la separación de responsabilidades en la suite completa
+- **WHEN** los recorridos de plantillas y versionado se ejecutan junto con el resto de las pruebas de escritorio y móvil y se superan los 112 accesos de oficial
+- **THEN** las pruebas continúan con códigos de un solo uso de otras cuentas de prueba, sin consumir los del revisor independiente ni los del titular reservado.

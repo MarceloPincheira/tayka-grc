@@ -15,3 +15,4 @@
 ## 3. Verificación
 
 - [x] 3.1 Validar pruebas, presentación, seguridad, migración y guía de uso.
+- [x] 3.2 Reproducir el agotamiento de los accesos de prueba y verificar el flujo de versionado después de los primeros 112 accesos de oficial sin usar las cuentas reservadas para otros roles.

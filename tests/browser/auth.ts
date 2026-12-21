@@ -18,11 +18,12 @@ export function currentOtp(base32: string) {
 /** Un archivo por código de recuperación. El cambio de nombre lo reserva entre procesos. */
 function takeCredential(profile: 'officer' | 'reader' | 'member' | 'reviewer'): { email: string, password: string, recovery: string } {
     const root = join(process.cwd(), 'storage/framework/testing/browser-identities')
-    // Los oficiales 14 y 15 se reservan para la revisión independiente y el titular de pruebas.
-    const pool = 14
+    const slots: (string | number)[] = profile === 'officer'
+        ? JSON.parse(readFileSync(join(root, 'officers.json'), 'utf8'))
+        : [profile === 'reviewer' ? 14 : profile]
     const worker = test.info().parallelIndex
-    for (let attempt = 0; attempt < (profile === 'officer' ? pool * 8 : 8); attempt++) {
-        const slot = profile === 'officer' ? (worker + Math.floor(attempt / 8)) % pool : profile === 'reviewer' ? 14 : profile
+    for (let attempt = 0; attempt < slots.length * 8; attempt++) {
+        const slot = slots[(worker + Math.floor(attempt / 8)) % slots.length]
         const index = attempt % 8
         const reserved = join(root, randomUUID())
         try {
