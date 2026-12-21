@@ -22,7 +22,7 @@ Antes de publicar, contrasta la aprobación, fecha de vigencia y contenido de ca
 - Registra en la nota qué original contrastaste y qué diferencias resolviste. Si dos copias difieren, acuerda el contenido con el responsable antes de enviarlo a revisión.
 - El sistema rechaza otra ficha con título equivalente, tipo y empresa de registro iguales. Los archivos con nombres distintos requieren revisión manual. La conversión de Word o PDF en texto editable, la fusión de copias y la verificación de aprobaciones externas se hacen de forma manual.
 
-Si otra persona guardó una versión mientras trabajabas, Tayka rechaza la edición desactualizada, incluso al adjuntar un archivo. Conserva tu texto antes de cerrar, abre la última versión y vuelve a integrar los cambios que correspondan.
+Si otra persona guardó una versión mientras trabajabas, Tayka GRC rechaza la edición desactualizada, incluso al adjuntar un archivo. Conserva tu texto antes de cerrar, abre la última versión y vuelve a integrar los cambios que correspondan.
 
 ## Revisar, publicar y retirar
 
@@ -43,6 +43,14 @@ Para compartir una política o un anexo con el grupo, selecciona **Acceso al pub
 El acceso restringido es la opción inicial. Comprueba el valor al preparar una versión nueva porque el formulario parte de la distribución anterior. Los permisos individuales se gestionan por documento y se revisan en **Accesos individuales al documento**. Los procedimientos conservan el acceso por permisos.
 
 La confirmación se configura por versión. Puedes delimitarla por empresa, área o cargo y establecer un plazo. Por ejemplo, toda la organización puede consultar una política y solo un área debe confirmar la lectura. Para dejar constancia, abre **Mis lecturas** y pulsa **Confirmar mi lectura**. Los gestores consultan pendientes y confirmaciones desde la versión.
+
+## Leer sin descargar
+
+En **Biblioteca → Documentos**, pulsa **Leer versión** junto al título. El número identifica la edición que se abrirá. Si hay una publicación vigente y un borrador más reciente, ese botón abre la vigente. Para consultar el borrador, elige **Ver versión** en **Ficha de la última versión**. En la ficha, **Historial y vínculos** permite abrir ediciones anteriores.
+
+En **Mis lecturas**, selecciona **Leer documento**. La confirmación de lectura es una acción aparte. Desde un control, un contrato o una respuesta de debida diligencia, el icono de libro abre la versión exacta vinculada. Al preparar una nueva versión, **Consultar original** permite volver al borrador con los cambios intactos.
+
+Tayka GRC presenta los documentos Markdown con formato y tablas. También muestra los documentos de texto plano UTF-8 de hasta 256 KiB tal como se guardaron. Los demás adjuntos se pueden descargar con los permisos correspondientes.
 
 ## Descargar una copia
 

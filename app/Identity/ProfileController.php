@@ -2,6 +2,7 @@
 
 namespace App\Identity;
 
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -21,6 +22,19 @@ final class ProfileController
         $action->name($actor, $request->session()->get('identity.version', 0), $data);
 
         return redirect('/perfil')->with('success', 'Nombre visible actualizado.');
+    }
+
+    public function theme(Request $request, UpdateProfile $action): JsonResponse
+    {
+        $actor = ProfilePolicy::actor($request);
+        // Una pestaña antigua puede enviar las cookies de una sesión distinta.
+        if ($request->hasHeader('X-Theme-Context')) {
+            abort_unless($request->header('X-Theme-Context') === $request->session()->get('identity.theme_context'), 409);
+        }
+        $data = ProfileThemeData::validateAndCreate($request->only('theme'));
+        $action->theme($actor, $request->session()->get('identity.version', 0), $data);
+
+        return response()->json(['theme' => $data->theme]);
     }
 
     public function password(Request $request, UpdateProfile $action): RedirectResponse

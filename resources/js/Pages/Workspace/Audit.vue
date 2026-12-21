@@ -30,7 +30,11 @@ function detail(changes: string) {
 }
 </script>
 <template>
-    <PageTitle title="Bitácora" description="Abre una operación para consultar sus datos o buscar eventos relacionados." />
+    <PageTitle title="Bitácora" :description="filters.type && filters.object
+        ? 'Historial de ' + filters.type + ' · ' + filters.object
+        : 'Consulta eventos por autor, operación u objeto.'">
+        <Link v-if="filters.type && filters.object" href="/bitacora" class="font-semibold text-brand">Ver todas las operaciones</Link>
+    </PageTitle>
     <section class="ds-panel">
         <form @submit.prevent="form.get('/bitacora')" class="mb-5 grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[1.4fr_1fr_1fr_1fr_auto]">
             <TField label="Evento" v-model="form.event" placeholder="Ej. inventory.view" maxlength="80" type="search" />
@@ -63,7 +67,7 @@ function detail(changes: string) {
                     <TButton size="sm" variant="ghost" @click="filterBy('event',row.event)">Filtrar por evento</TButton>
                     <TButton size="sm" variant="ghost" @click="history(row)">Ver historial del objeto</TButton>
                 </div>
-                <pre class="overflow-auto rounded-lg border border-line bg-white p-3 text-xs whitespace-pre-wrap wrap-anywhere">{{ detail(row.changes) }}</pre>
+                <pre class="max-h-64 overflow-auto rounded-lg border border-line bg-white p-3 text-xs whitespace-pre-wrap wrap-anywhere">{{ detail(row.changes) }}</pre>
             </div>
         </details>
         <Pager :page="rows"/>

@@ -65,7 +65,7 @@ El hook de Git del proyecto exige Larastan antes de cada commit, mediante el ser
 
 ### Validación de seguridad
 
-La [matriz de seguridad](seguridad-validacion.md) mapea las diez categorías de OWASP Top 10:2025 a controles y comprobaciones; usa MITRE ATT&CK para seleccionar amenazas pertinentes y escenarios defensivos; y documenta salvaguardas CIS Controls v8.1 aplicables al desarrollo y a la operación de Tayka. ASVS es referencia opcional de requisitos verificables, sin declarar un nivel de conformidad. La revisión de infraestructura depende de las decisiones de despliegue; cada resultado debe tener evidencia, versión y responsable. Las pruebas sin ejecutar permanecen pendientes. Esto es independiente del módulo de marcos que administran las organizaciones usuarias.
+La [matriz de seguridad](seguridad-validacion.md) mapea las diez categorías de OWASP Top 10:2025 a controles y comprobaciones; usa MITRE ATT&CK para seleccionar amenazas pertinentes y escenarios defensivos; y documenta salvaguardas CIS Controls v8.1 aplicables al desarrollo y a la operación de Tayka GRC. ASVS es referencia opcional de requisitos verificables, sin declarar un nivel de conformidad. La revisión de infraestructura depende de las decisiones de despliegue; cada resultado debe tener evidencia, versión y responsable. Las pruebas sin ejecutar permanecen pendientes. Esto es independiente del módulo de marcos que administran las organizaciones usuarias.
 
 ## Risks / Trade-offs
 

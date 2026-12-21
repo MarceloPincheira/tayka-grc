@@ -65,7 +65,8 @@ final class InventoryQuery
         $additional = $extra->groupBy('contract_id');
         $permitted = InventoryPolicy::versions()->where(fn ($q) => $q->whereIn('v.company_id', $manageable)
             ->orWhereIn('v.id', $linked))->get()->filter(fn ($v) => DocumentPolicy::download($user, $v))
-            ->map(fn ($v) => ['id' => $v->id, 'company_id' => $v->company_id, 'name' => $v->title.' · v'.$v->number])->keyBy('id');
+            ->map(fn ($v) => ['id' => $v->id, 'company_id' => $v->company_id, 'name' => $v->title.' · v'.$v->number,
+                'previewable' => DocumentPolicy::previewable($v)])->keyBy('id');
         $visible = $permitted->whereIn('company_id', $manageable);
         foreach ($contracts as $contract) {
             $ids = $additional->get($contract->id, collect())->pluck('version_id')->prepend($contract->document_version_id)->filter();

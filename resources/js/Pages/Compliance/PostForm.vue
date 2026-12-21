@@ -16,7 +16,9 @@ const failed=ref(false)
         <div class="col-span-full flex flex-wrap items-center gap-3" :class="{'sticky bottom-0 z-10 max-h-[32dvh] overflow-y-auto border-t border-line bg-white py-3':stickyActions}">
             <TButton type="submit" :variant="danger ? 'danger' : inline ? 'secondary' : 'primary'"
                 :size="inline ? 'sm' : 'md'" :disabled :loading="processing">{{failed?'Reintentar':submit}}</TButton>
-            <span v-if="stickyActions && !processing && !failed && !Object.keys(errors).length" class="text-xs text-muted">El borrador quedará pendiente de revisión.</span>
+            <slot name="actions" :processing>
+                <span v-if="stickyActions && !processing && !failed && !Object.keys(errors).length" class="text-xs text-muted">El borrador quedará pendiente de revisión.</span>
+            </slot>
             <span v-if="processing" role="status" class="text-muted">{{progress ? 'Cargando '+progress.percentage+' %' : 'Guardando…'}}</span>
             <span v-else-if="recentlySuccessful" role="status" class="text-success">Cambios guardados</span>
             <span v-if="failed" role="alert" class="text-danger">No se pudo completar la operación. Comprueba el estado antes de reintentar.</span>

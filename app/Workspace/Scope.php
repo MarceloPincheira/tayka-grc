@@ -14,10 +14,20 @@ final class Scope
     /** Permisos funcionales con alcance de empresa, independientes del vínculo laboral. */
     public static function companies(User $user, string $resource, string $action = 'view'): Collection
     {
+        return self::companyQuery($user, $resource, $action)->orderBy('name')->get(['id', 'name', 'country']);
+    }
+
+    public static function hasCompanies(User $user, string $resource): bool
+    {
+        return self::companyQuery($user, $resource, 'view')->exists();
+    }
+
+    private static function companyQuery(User $user, string $resource, string $action): Builder
+    {
+        $query = DB::table('companies');
         if (! $user->enabled()) {
-            return collect();
+            return $query->whereRaw('false');
         }
-        $query = DB::table('companies')->orderBy('name');
         if (! $user->hasRole('oficial')) {
             $grants = DB::table('privilege_requests')->where('user_id', $user->id)
                 ->where('resource', $resource)->whereNull('resource_id')->where('status', 'granted')
@@ -28,7 +38,7 @@ final class Scope
             }
         }
 
-        return $query->get(['id', 'name', 'country']);
+        return $query;
     }
 
     /** Aplica el permiso antes del límite y del recuento. Las columnas proceden de la consulta del módulo. */

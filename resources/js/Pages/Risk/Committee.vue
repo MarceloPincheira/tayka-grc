@@ -13,6 +13,7 @@ import { date, descriptions, origins as labels, normalizeSearch, title } from '.
 import { committeeSection, type Committee } from './committee'
 
 const props = defineProps<Committee>()
+const primary = 'inline-flex min-h-10 items-center rounded-lg bg-brand px-4 py-2 font-semibold text-on-brand hover:bg-brand-hover'
 const url = new URL(usePage().url, location.origin)
 const origin = url.searchParams.get('origin_type') || 'risk'
 const type = ref(Object.hasOwn(props.origins, origin) ? origin : 'risk')
@@ -96,7 +97,7 @@ onUnmounted(() => window.removeEventListener('hashchange', navigate))
         </header>
         <section v-if="tab === 'agenda' && (officer || member)" class="flex flex-wrap items-center gap-x-5 gap-y-3">
             <details v-if="officer" ref="proposal" class="group min-w-0 open:w-full" name="editar-comite" :open="!!initial">
-                <summary class="inline-flex min-h-10 list-none items-center gap-2 rounded-lg bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-hover">
+                <summary class="inline-flex min-h-10 list-none items-center gap-2 rounded-lg bg-brand px-4 py-2 font-semibold text-on-brand hover:bg-brand-hover">
                     <Plus :size="16" aria-hidden="true" class="group-open:rotate-45" />
                     <span class="group-open:hidden">Añadir asunto</span><span class="hidden group-open:inline">Cerrar formulario</span>
                 </summary>
@@ -175,28 +176,14 @@ onUnmounted(() => window.removeEventListener('hashchange', navigate))
                     <span v-if="t.meeting_id">{{ title(meetings,t.meeting_id) }}</span>
                 </div>
                 <h3 class="ds-title">{{ t.title }}</h3>
-                <p class="whitespace-pre-wrap text-muted">{{ t.details }}</p>
+                <p v-if="t.details" class="whitespace-pre-wrap text-muted">{{ t.details }}</p>
                 <p v-if="t.status === 'pendiente_criterio'" class="rounded-lg bg-warning-soft p-3 text-warning">La persona propuesta integra el comité. Queda pendiente decidir cómo computar su voto. Se mantiene la unanimidad y la suplencia sigue sin activarse.</p>
                 <p v-if="t.status === 'no_activada'" class="text-danger">Se conserva la votación. Al resolverla, la designación, las cuentas o el período ya no cumplían los requisitos de la suplencia.</p>
-                <p v-if="t.deadline" class="font-medium">Quórum {{ t.quorum }} de {{ t.electorate?.length }} · Mayoría {{ t.majority }} % · Plazo {{ date(t.deadline) }} UTC</p>
+                <p v-if="t.deadline && !t.resolved_at"><strong>Plazo {{ date(t.deadline) }} UTC</strong> · Quórum {{ t.quorum }} de {{ t.electorate?.length }} · Mayoría {{ t.majority }} %</p>
                 <div v-if="(officer && ['agenda', 'postergado'].includes(t.status)) || (t.status === 'agenda' && t.origin_type === 'privilege')"
                     class="flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-line pt-3">
-                    <details v-if="officer" class="min-w-0 open:w-full" name="editar-comite">
-                        <summary class="font-semibold text-brand">Editar asunto o asignar sesión</summary>
-                        <TaskForm class="mt-3" :action="'/comite/asuntos/' + t.id + '/editar'" submit="Guardar en agenda">
-                            <label class="grid gap-1.5 font-medium">Acuerdo
-                                <input name="title" class="ds-input" :value="t.title" maxlength="255" required />
-                            </label>
-                            <label class="grid gap-1.5 font-medium">Sesión
-                                <select class="ds-input min-w-0" name="meeting_id" :value="t.meeting_id ?? ''">
-                                    <option value="">Próxima agenda</option>
-                                    <option v-for="m in available" :key="m.id" :value="m.id">{{ m.name }}</option>
-                                </select>
-                            </label>
-                        </TaskForm>
-                    </details>
                     <details name="editar-comite" class="min-w-0 open:w-full" v-if="t.status === 'agenda'">
-                        <summary class="font-semibold text-brand">Preparar votación</summary>
+                        <summary :class="primary">Preparar votación</summary>
                         <TaskForm class="mt-3" :action="'/comite/asuntos/' + t.id + '/abrir'" submit="Abrir votación y avisar">
                             <label class="grid gap-1.5 font-medium">Sesión
                                 <select class="ds-input min-w-0" name="meeting_id" :value="t.meeting_id ?? ''">
@@ -218,10 +205,24 @@ onUnmounted(() => window.removeEventListener('hashchange', navigate))
                             </template>
                         </TaskForm>
                     </details>
+                    <details v-if="officer" class="min-w-0 open:w-full" name="editar-comite">
+                        <summary :class="t.status === 'postergado' ? primary : 'font-semibold text-brand'">Editar asunto o asignar sesión</summary>
+                        <TaskForm class="mt-3" :action="'/comite/asuntos/' + t.id + '/editar'" submit="Guardar en agenda">
+                            <label class="grid gap-1.5 font-medium">Acuerdo
+                                <input name="title" class="ds-input" :value="t.title" maxlength="255" required />
+                            </label>
+                            <label class="grid gap-1.5 font-medium">Sesión
+                                <select class="ds-input min-w-0" name="meeting_id" :value="t.meeting_id ?? ''">
+                                    <option value="">Próxima agenda</option>
+                                    <option v-for="m in available" :key="m.id" :value="m.id">{{ m.name }}</option>
+                                </select>
+                            </label>
+                        </TaskForm>
+                    </details>
                     <TaskForm v-if="officer && t.status === 'agenda'" class="sm:ml-auto" compact :action="'/comite/asuntos/' + t.id + '/postergar'" submit="Postergar" />
                 </div>
                 <details v-if="t.can_vote" name="editar-comite">
-                    <summary class="font-semibold text-brand">Emitir mi voto</summary>
+                    <summary :class="primary">Emitir mi voto</summary>
                     <TaskForm class="mt-3" :action="'/comite/asuntos/' + t.id + '/votar'" submit="Registrar voto definitivo" @busy="voting = $event ? t.id : undefined">
                         <label class="grid gap-1.5 font-medium">Mi voto
                             <select class="ds-input" name="vote" required>
@@ -235,16 +236,20 @@ onUnmounted(() => window.removeEventListener('hashchange', navigate))
                 </p>
                 <template v-if="t.resolved_at">
                     <p>Decisión del {{ date(t.resolved_at) }} UTC</p>
-                    <ul class="grid gap-1 rounded-lg bg-soft p-3">
-                        <li v-for="v in t.votes" :key="v.user_id">{{ title(users, v.user_id) }} · {{ descriptions[v.vote] }} · {{ date(v.created_at) }}</li>
-                        <li v-if="!t.votes?.length">Sin votos registrados.</li>
-                    </ul>
                     <p v-if="t.snapshot" class="tabular-nums">Residual al decidir · {{ t.snapshot.residual?.score ?? 'Sin evaluar' }} ({{ date(t.snapshot.residual?.assessed_on) }}) · Actual {{ t.current?.residual?.score ?? 'Sin evaluar' }} ({{ date(t.current?.residual?.assessed_on) }})</p>
                     <p v-if="t.current?.owner">Cargo propietario al decidir · {{ t.snapshot?.owner ?? 'Sin registro histórico' }} · Actual · {{ t.current.owner }}</p>
                     <div v-for="a in t.actions" :key="a.id" class="flex flex-wrap items-center gap-3">
                         <Link :href="'/acciones?id=' + a.id" class="font-semibold text-brand hover:underline">{{ a.name }}</Link> {{ a.owner }} · {{ date(a.due_on) }} <TProgress class="w-32" :value="a.progress" :label="a.name" />
                     </div>
-                    <Link v-if="officer && t.status === 'aprobado'" class="font-semibold text-brand" :href="'/acciones?origin_type=topic&origin_id=' + t.id">Crear acción del acuerdo</Link>
+                    <Link v-if="officer && t.status === 'aprobado'" :class="[primary, 'justify-self-start']" :href="'/acciones?origin_type=topic&origin_id=' + t.id">Crear acción del acuerdo</Link>
+                    <details class="border-t border-line pt-3">
+                        <summary class="font-semibold text-brand">Votos registrados · {{ t.votes?.length ?? 0 }}</summary>
+                        <p v-if="t.deadline" class="mt-3">Plazo {{ date(t.deadline) }} UTC · Quórum {{ t.quorum }} de {{ t.electorate?.length }} · Mayoría {{ t.majority }} %</p>
+                        <ul class="mt-3 grid gap-1 rounded-lg bg-soft p-3">
+                            <li v-for="v in t.votes" :key="v.user_id">{{ title(users, v.user_id) }} · {{ descriptions[v.vote] }} · {{ date(v.created_at) }}</li>
+                            <li v-if="!t.votes?.length">Sin votos registrados.</li>
+                        </ul>
+                    </details>
                 </template>
             </article>
         </template>

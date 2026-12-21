@@ -9,8 +9,8 @@ import { buildMatrix, kinds, roles, type RoleKey } from './raci'
 
 const props = defineProps<{ data: Directory }>()
 const colors: Record<RoleKey, string> = {
-    responsible_position_id: 'bg-brand text-white',
-    accountable_position_id: 'bg-ink text-white',
+    responsible_position_id: 'bg-brand text-on-brand',
+    accountable_position_id: 'bg-inverse text-on-inverse',
     consulted_position_id: 'bg-warning-soft text-warning',
     informed_position_id: 'bg-info-soft text-info',
 }

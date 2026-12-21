@@ -141,6 +141,10 @@ function send(){
                     <h2 class="ds-title">{{ selected ? topicName(selected) : privateView?'Notas del oficial':'Mensajes recientes' }}</h2>
                     <TButton v-if="selected && canWrite && !composing" size="sm" @click="compose"><template #icon><Plus/></template>{{ privateView?'Nueva nota':'Nuevo mensaje' }}</TButton>
                 </div>
+                <div v-if="selected" class="mt-2 flex flex-wrap items-center gap-3 text-sm text-muted">
+                    <button class="font-semibold text-brand hover:underline" :disabled="form.processing" @click="choose('')">Volver a todos los registros</button>
+                    <span>{{ privateView ? 'Notas privadas' : 'Hilo del registro' }}</span>
+                </div>
                 <p v-if="privateView" class="ds-description">Solo el oficial puede ver estas notas. Se conserva el autor de cada entrada.</p>
                 <p v-else-if="!settings.chat && !settings.slack" class="ds-description">Los canales están desactivados. Puedes consultar el historial.
                     <button v-if="officer" class="font-semibold text-brand" @click="choose(selected,'channels')">Configurar canales</button>

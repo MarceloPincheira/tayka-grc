@@ -5,8 +5,10 @@ namespace App\Http\Middleware;
 use App\Identity\AccessPolicy;
 use App\Support\Inbox;
 use App\Workspace\InventoryQuery;
+use App\Workspace\Scope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -24,13 +26,16 @@ class HandleInertiaRequests extends Middleware
                     return null;
                 }
                 $nav = ['/', '/bandeja', '/evidencias', '/accesos'];
+                if (Scope::hasCompanies($u, 'dashboard')) {
+                    $nav[] = '/?view=indicadores';
+                }
                 if ($u->hasAnyRole(['tecnico', 'oficial', 'arranque'])) {
                     $nav[] = '/organizacion';
                 }
                 if ($u->hasAnyRole(['comite', 'oficial'])) {
                     $nav[] = '/comite';
                 }
-                $grants = DB::table('privilege_requests')->where('user_id', $u->id)->where('status', 'granted')
+                $permissions = DB::table('privilege_requests')->where('user_id', $u->id)->where('status', 'granted')
                     ->where(fn ($q) => $q->whereIn('action', ['view', 'manage'])
                         ->orWhere(['resource' => 'control', 'action' => 'update']))
                     ->where('starts_at', '<=', now())
@@ -44,8 +49,12 @@ class HandleInertiaRequests extends Middleware
                             ->where(fn ($s) => $s->whereNull('privilege_requests.company_id')->orWhereColumn('a.company_id', 'privilege_requests.company_id'))))
                     ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))->distinct()->get(['resource', 'inventory_type'])
                     ->filter(fn ($grant) => $grant->resource !== 'inventory' || $grant->inventory_type === null
-                        || InventoryQuery::visible($u, $grant->inventory_type)->exists())
-                    ->pluck('resource')->all();
+                        || InventoryQuery::visible($u, $grant->inventory_type)->exists());
+                $grants = $permissions->pluck('resource')->all();
+                $categories = $permissions->where('resource', 'inventory')->pluck('inventory_type');
+                $inventoryTypes = $u->allows('view', 'inventory') || $categories->containsStrict(null)
+                    ? AccessPolicy::INVENTORY_TYPES
+                    : $categories->values()->all();
                 $day = today()->toDateString();
                 if ($u->allows('view', 'audits') || in_array('audits', $grants, true)
                     || DB::table('audit_readers as r')->join('audits as a', 'a.id', 'r.audit_id')
@@ -62,9 +71,11 @@ class HandleInertiaRequests extends Middleware
                 $version = DB::table('profile_photos')->where('user_id', $u->id)->value('version');
 
                 return [
-                    'nav' => $nav, 'id' => $u->id, 'name' => $u->name, 'roles' => $u->getRoleNames(),
+                    'nav' => $nav, 'inventoryTypes' => $inventoryTypes, 'id' => $u->id, 'name' => $u->name, 'roles' => $u->getRoleNames(),
                     'unread' => Inbox::visible($u, true)->count(),
                     'photo' => $version ? '/perfil/foto?v='.$version : null,
+                    'theme' => $u->theme,
+                    'themeContext' => $request->session()->remember('identity.theme_context', fn () => Str::random(32)),
                 ];
             },
             'success' => fn () => $request->session()->get('success')];

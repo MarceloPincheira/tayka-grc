@@ -34,3 +34,14 @@ export function committeeSection(hash: string, topics: Pick<Topic, 'id' | 'resol
     const topic = topics.find(item => hash === '#asunto-' + item.id)
     return topic?.resolved_at ? 'decisiones' : 'agenda'
 }
+
+export const signature = (minute: Pick<Minute, 'signatures'>, id: number) => minute.signatures.find(s => s.user_id === id)
+
+export function minuteTask(minute: Pick<Minute, 'official_at' | 'signers' | 'signatures'>, committee: Pick<Committee, 'member' | 'actor' | 'officer'>) {
+    if (minute.official_at) return
+    if (committee.member && minute.signers.includes(committee.actor)) {
+        const own = signature(minute, committee.actor)
+        if (!own?.signed_at) return own ? 'Firmar acta' : 'Revisar acta'
+    }
+    if (committee.officer && minute.signers.every(id => signature(minute, id)?.signed_at)) return 'Oficializar acta'
+}

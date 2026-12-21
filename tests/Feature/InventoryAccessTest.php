@@ -260,3 +260,21 @@ it('adjunta respaldos contractuales posteriores y filtra por empresa, vigencia y
     $this->postJson($url, ['version_id' => $later])->assertInvalid('contract');
     $this->postJson("/inventario/contracts/$contract/reasignar", ['field' => 'owner_position_id', 'previous_id' => $this->position, 'new_id' => $this->custodianPosition])->assertInvalid('contract');
 });
+
+it('limita las categorías de navegación y el acceso a indicadores al alcance vigente', function () {
+    $this->get('/')->assertInertia(fn (Page $p) => $p
+        ->where('auth.nav', fn ($nav) => $nav->contains('/?view=indicadores'))
+        ->where('auth.inventoryTypes', fn ($types) => $types->contains('contracts') && $types->contains('assets')));
+
+    $asset = DB::table('assets')->insertGetId($this->base + ['name' => 'Archivo de prueba']);
+    $this->post('/accesos', ['inventory_type' => 'assets', 'resource_id' => $asset] + $this->request)->assertValid();
+    $id = DB::table('privilege_requests')->sole()->id;
+    $this->post("/accesos/$id/aprobar")->assertValid();
+    $this->actingAs($this->reader)->get('/?view=indicadores')->assertInertia(fn (Page $p) => $p
+        ->missing('indicators')
+        ->where('auth.nav', fn ($nav) => ! $nav->contains('/?view=indicadores'))
+        ->where('auth.inventoryTypes', ['assets']));
+    $this->travel(61)->minutes();
+    $this->get('/')->assertInertia(fn (Page $p) => $p->where('auth.inventoryTypes', []));
+    $this->get('/inventario?tab=contracts')->assertForbidden();
+});

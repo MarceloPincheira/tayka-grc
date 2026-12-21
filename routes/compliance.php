@@ -45,5 +45,6 @@ Route::prefix('evidencias')->group(function () {
     Route::post('versiones/{id}/constancia', [DocumentController::class, 'external'])->whereNumber('id');
     Route::get('versiones/{id}/exportar/{format}', ExportDocumentController::class)
         ->whereNumber('id')->whereIn('format', ['docx', 'pdf'])->middleware('throttle:20,1');
+    Route::get('versiones/{id}/vista', [DocumentController::class, 'preview'])->whereNumber('id');
     Route::get('versiones/{id}', [DocumentController::class, 'download'])->whereNumber('id');
 });

@@ -4,6 +4,27 @@
 
 La [ruta `/diseno`](../routes/web.php) está disponible en desarrollo local y pruebas. En producción queda deshabilitada. Los ejemplos usan datos ficticios y las decisiones de revisión se simulan en el navegador. Usa información inventada al probarlos.
 
+## Apariencia de Tayka GRC
+
+En la cabecera, junto a la campana, y en **Mi perfil → Datos y foto → Apariencia** se puede elegir **Claro**, **Oscuro** o **Sistema**. Sistema es el valor inicial. Sigue los cambios del dispositivo en el momento. La selección se guarda en la cuenta y se recupera al iniciar sesión en otro equipo. El acceso y la configuración inicial del segundo factor siguen al dispositivo.
+
+Usa Tab para llegar al selector, Intro o Espacio para abrirlo, las flechas para cambiar de opción y Escape para cerrarlo. Al cambiar de tema se conservan los filtros, el contenido de los formularios y las series de los gráficos. Si falla el guardado, sigue activa la última selección confirmada.
+
+### Comparación en la guía
+
+Abre la [guía en modo oscuro](http://localhost:8080/diseno?tema=oscuro#inicio). Usa **Modo oscuro** en la cabecera para comparar la misma sección con la presentación clara. El selector admite Espacio e Intro. Los datos de los ejemplos se conservan al alternar. Puedes compartir la URL de la sección con el tema elegido.
+
+Para comprobar el contraste en escritorio, compara la [matriz de riesgos](http://localhost:8080/diseno?tema=oscuro#riesgos), los [estados y alertas](http://localhost:8080/diseno?tema=oscuro#estados), los [diálogos](http://localhost:8080/diseno?tema=oscuro#dialogos) y la [tabla de controles](http://localhost:8080/diseno?tema=oscuro#tablas). En [Colores](http://localhost:8080/diseno?tema=oscuro#colores) puedes comprobar pares de contraste y descargar la paleta activa como JSON.
+
+| Uso | Valor oscuro | Criterio |
+| --- | --- | --- |
+| Página y paneles | `#0B141E` y `#132430` | Separar las superficies de trabajo |
+| Texto principal y secundario | `#E8F2F6` y `#A2B8C5` | Mantener legibles las cifras, fechas y ayudas |
+| Acción principal | `#4DD9C1` con texto `#062C2B` | Usar el acento turquesa para la acción y el foco |
+| Campos y separadores | `#6A8799` y `#314553` | Reservar el borde más visible para los campos y diálogos |
+
+La [paleta oscura](../resources/css/design-theme.css) se comparte con todos los módulos. En la guía, `?tema=oscuro` permite probarla sin cambiar la cuenta. Usa `text-on-brand` en acciones de color, `text-on-inverse` en navegación y las parejas de fondo y texto de cada estado, como `bg-danger-soft text-danger`. El radar vuelve a leer los colores al cambiar el tema. El QR conserva su fondo blanco y los documentos exportados mantienen su formato de impresión.
+
 ## Trabajo en escritorio
 
 - A 1280 × 720, reserva la primera pantalla para datos y la acción principal del módulo. Usa el espacio adicional a 1440 × 900 para comparar columnas. Si hay muchos filtros, muestra los valores aplicados al plegarlos.
@@ -122,7 +143,15 @@ Prueba a buscar «gestion» sin tilde y filtrar por «Pendiente». Abre «Gesti�
 
 ### Navegación en escritorio
 
+Agrupa los destinos por tarea en [navigation.ts](../resources/js/navigation.ts). Deja a mano Resumen, Bandeja, Acciones y Comunicaciones. Reúne el trabajo de cada área en Cumplimiento, Activos y riesgos, Terceros, Organización y Gobierno. Mantén Excel al final. Muestra solo los destinos habilitados para la cuenta y omite grupos vacíos. La búsqueda de funciones utiliza los mismos permisos.
+
+Al entrar por un enlace, abre el grupo del destino y marca la opción con `aria-current`. La cabecera identifica dónde estás. Mantén la URL específica al cambiar de tarea, aunque varias compartan una misma página. Por ejemplo, las solicitudes se consultan en Evidencias y las políticas publicadas en Biblioteca.
+
 **Contraer barra lateral** deja 72 px para los iconos y devuelve el espacio al contenido. El nombre de cada opción aparece al pasar el puntero o enfocar con teclado. **Expandir barra lateral** recupera los 240 px. El navegador guarda la preferencia si admite almacenamiento local. En pantallas pequeñas el menú se abre completo.
+
+En modo compacto, alinea los iconos con el logotipo y el perfil. Reserva el mismo espacio a ambos lados cuando el sistema muestra la barra de desplazamiento. Mantén el indicador sobre el fondo oscuro y permite llegar al último destino con rueda o teclado. A 1920 px de ancho, deja 32 px entre el menú contraído y el contenido del panel.
+
+Mantén cada etiqueta centrada junto a su icono al desplazar la lista o cambiar el tamaño de la ventana, tanto con el puntero como con el teclado. Ocúltala cuando el icono salga del área visible.
 
 ### [Diálogos y avisos](http://localhost:8080/diseno#dialogos)
 
@@ -137,6 +166,13 @@ Explica el efecto de confirmar y nombra el objeto afectado. En una eliminación,
 Compara series con la misma escala, usa marcas y trazos distintos y ofrece una tabla con los datos. En la cobertura del grupo, indica el denominador y distingue la implementación de la verificación. Al cambiar de control deben cambiar juntos el gráfico, los indicadores y la tabla.
 
 ## Patrones
+
+### Fichas de consulta y edición
+
+- En la primera vista identifica el registro, su alcance, el estado y la próxima decisión. En [RecordSummary](../resources/js/Design/RecordSummary.vue), usa `status` para los estados, `facts` para los datos comparables y el espacio de acción para el paso principal autorizado. Mantén los valores cero y distingue los datos pendientes.
+- Abre la consulta junto al listado con la variante `panel` de [WorkDialog](../resources/js/Pages/Compliance/WorkDialog.vue). Conserva la búsqueda, los filtros y el foco de origen. En los expedientes con matrices o seguimiento extenso usa la página completa. Reserva el diálogo centrado para tareas breves.
+- En Controles, muestra la madurez y su justificación en Resumen. Distribuye el detalle en Evidencias, Historial y Vínculos. Abre el formulario al elegir una acción. Protege las modificaciones sin guardar al volver o cerrar la ficha.
+- Las decisiones sensibles deben explicar su efecto antes de confirmar. El historial se consulta por separado. Un enlace de consulta nunca debe iniciar una operación de escritura.
 
 ### Edición documental
 

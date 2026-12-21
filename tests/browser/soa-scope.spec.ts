@@ -1,3 +1,4 @@
+import { openDestination } from './navigation'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { loginOfficer } from './auth'
@@ -13,8 +14,7 @@ async function openControls(page: Page, empty: ('scopes' | 'matrix' | 'companies
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     const menu = page.getByRole('button', { name: 'Abrir menú' })
     if (await menu.isVisible()) await menu.click()
-    const nav = page.getByRole('navigation', { name: 'Secciones' })
-    await nav.getByRole('link', { name: 'Controles', exact: true }).click()
+    await openDestination(page, 'Cumplimiento', 'Controles')
     await expect(page).toHaveURL('/controles')
 }
 

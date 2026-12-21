@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import { Link } from '@inertiajs/vue3'
-import TProgress from '../../Design/TProgress.vue'
 import TStatus from '../../Design/TStatus.vue'
+import TaskEditor from './TaskEditor.vue'
 import TaskForm from './TaskForm.vue'
 import PositionField from '../../Design/PositionField.vue'
 import SourceFields from './SourceFields.vue'
@@ -15,35 +15,21 @@ const selected = ref<number[]>([])
 const evidence = computed(() => scoped(props.options.versions, props.entry.company_id).map(item =>
     props.entry.versions.includes(item.id) ? { ...item, name: item.name + ' · Ya vinculada' } : item))
 const missingEvidence = computed(() => progress.value === 100 && !evidence.value.some(v => selected.value.includes(v.id)))
-const progressForm = ref<HTMLDetailsElement>()
+const progressForm = ref<InstanceType<typeof TaskEditor>>()
 async function saved() {
     selected.value = []
-    if (props.entry.progress !== 100 || !progressForm.value) return
-    progressForm.value.open = false
+    if (props.entry.progress !== 100) return
+    progressForm.value?.close()
     await nextTick()
-    document.getElementById('accion-completada')?.focus()
+    document.getElementById('estado-registro')?.focus()
 }
 </script>
 
 <template>
     <section class="ds-panel grid gap-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 class="ds-title">Plazo interno · {{ date(entry.due_on) }}</h2>
-            <TProgress :value="entry.progress" label="Avance de la acción" class="w-52" />
-        </div>
-        <TStatus id="accion-completada" tabindex="-1" v-if="entry.progress === 100" class="justify-self-start" tone="success">Completada</TStatus>
-        <TStatus v-else-if="entry.due_on < today" class="justify-self-start" tone="danger">Plazo interno vencido</TStatus>
+        <h2 class="ds-title">Seguimiento de la acción</h2>
         <Files :versions="entry.versions" />
-        <div v-if="entry.commitments.length" class="grid gap-2">
-            <h3 class="font-bold">Compromisos con terceros</h3>
-            <div v-for="c in entry.commitments" :key="c.id" class="flex flex-wrap items-center gap-3 rounded-lg bg-soft p-3">
-                <strong>{{ c.recipient }}</strong> {{ date(c.due_on) }}
-                <TStatus v-if="entry.progress < 100 && c.due_on < today" tone="danger">Compromiso vencido</TStatus>
-                <TStatus v-else-if="c.due_on < entry.due_on" tone="warning">Anterior al plazo interno</TStatus>
-            </div>
-        </div>
-        <details ref="progressForm" id="avance" class="scroll-mt-4 target:rounded-lg target:bg-soft target:p-4" name="editar-registro" v-if="entry.manage">
-            <summary class="font-semibold text-brand">Actualizar avance, responsable o plazo</summary>
+        <TaskEditor ref="progressForm" id="avance" v-if="entry.manage" :secondary="entry.progress === 100" title="Editar avance, responsable o plazo">
             <TaskForm class="mt-4" :action="'/acciones/' + entry.id + '/avance'" submit="Guardar avance"
                 :disabled="!options.positions?.length || missingEvidence" @saved="saved">
                 <input type="hidden" name="previous_owner_position_id" :value="entry.owner_position_id ?? ''" />
@@ -63,7 +49,15 @@ async function saved() {
                         : 'Para cerrar al 100 %, necesitas una evidencia aprobada y vigente de esta empresa. Puedes guardar un avance inferior mientras se revisa.' }}
                 </p>
             </TaskForm>
-        </details>
+        </TaskEditor>
+        <div v-if="entry.commitments.length" class="grid gap-2">
+            <h3 class="font-bold">Compromisos con terceros</h3>
+            <div v-for="c in entry.commitments" :key="c.id" class="flex flex-wrap items-center gap-3 rounded-lg bg-soft p-3">
+                <strong>{{ c.recipient }}</strong> {{ date(c.due_on) }}
+                <TStatus v-if="entry.progress < 100 && c.due_on < today" tone="danger">Compromiso vencido</TStatus>
+                <TStatus v-else-if="c.due_on < entry.due_on" tone="warning">Anterior al plazo interno</TStatus>
+            </div>
+        </div>
     </section>
     <section class="ds-panel grid gap-4">
         <h2 class="ds-title">Orígenes y efectos</h2>

@@ -51,7 +51,7 @@ La huella SHA-256 del lote canónico de esta instalación es `bf9b20fee35c6c3e5d
 
 ## Seguridad y límites de la validación
 
-La [matriz de seguridad de Tayka](auditoria/seguridad.md) y las [referencias de validación](../openspec/changes/desarrollo-completo-tayka-grc/seguridad-validacion.md) se amplían para este catálogo con las siguientes comprobaciones locales.
+La [matriz de seguridad de Tayka GRC](auditoria/seguridad.md) y las [referencias de validación](../openspec/changes/desarrollo-completo-tayka-grc/seguridad-validacion.md) se amplían para este catálogo con las siguientes comprobaciones locales.
 
 | Riesgo y referencias | Evidencia | Límite |
 | --- | --- | --- |

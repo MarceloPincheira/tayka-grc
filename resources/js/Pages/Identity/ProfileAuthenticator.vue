@@ -139,7 +139,7 @@ async function send(action: 'iniciar' | 'confirmar' | 'cancelar') {
         </div>
     </section>
     <dialog v-if="opened" ref="dialog" aria-labelledby="change-factor-title" @cancel.prevent="cancel"
-            class="ds-dialog m-auto w-[min(94vw,32rem)] rounded-panel bg-white text-ink shadow-xl backdrop:bg-ink/45">
+            class="ds-dialog m-auto w-[min(94vw,32rem)] rounded-panel bg-white text-ink shadow-xl backdrop:bg-inverse/45">
         <div class="ds-dialog-header">
             <h2 id="change-factor-title" class="ds-title">
                 {{ codes.length ? 'Códigos de recuperación' : enrollment ? 'Vincular el nuevo autenticador' : 'Cambiar autenticador' }}
@@ -174,7 +174,7 @@ async function send(action: 'iniciar' | 'confirmar' | 'cancelar') {
             </template>
             <template v-else>
                 <p>Escanea el QR con la nueva aplicación. Tienes diez minutos para confirmar el cambio con el código de seis dígitos.</p>
-                <img :src="'data:image/svg+xml;base64,' + enrollment.qr" alt="Código QR del nuevo autenticador" width="192" height="192" class="mx-auto" />
+                <img :src="'data:image/svg+xml;base64,' + enrollment.qr" alt="Código QR del nuevo autenticador" width="192" height="192" class="mx-auto rounded-lg bg-[#fff] p-2" />
                 <details>
                     <summary class="font-medium text-brand">Introducir la clave manualmente</summary>
                     <code class="mt-2 block break-all rounded-lg bg-soft p-3">{{ enrollment.key }}</code>

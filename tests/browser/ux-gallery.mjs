@@ -4,17 +4,22 @@ import { compile } from 'tailwindcss'
 const flows = process.argv.includes('--flujos')
 const root = 'storage/framework/testing/' + (flows ? 'ux-flows' : 'ux-review')
 const views = {
-    panel: 'Resumen', bandeja: 'Bandeja', inventario: 'Inventario', controles: 'Controles',
-    evidencias: 'Evidencias', biblioteca: 'Biblioteca', riesgos: 'Riesgos', acciones: 'Acciones', incidentes: 'Incidentes',
-    auditorias: 'Auditorías', comite: 'Comité', terceros: 'Terceros', comunicaciones: 'Comunicaciones',
-    intercambio: 'Excel', organizacion: 'Organización', accesos: 'Accesos', bitacora: 'Bitácora',
+    panel: 'Resumen', bandeja: 'Bandeja', acciones: 'Acciones', comunicaciones: 'Comunicaciones',
+    controles: 'Controles', evidencias: 'Evidencias', biblioteca: 'Biblioteca', auditorias: 'Auditorías',
+    inventario: 'Inventario', riesgos: 'Riesgos', incidentes: 'Incidentes',
+    'inventario-suppliers': 'Proveedores', 'inventario-clients': 'Clientes',
+    'inventario-contracts': 'Contratos', 'inventario-integrations': 'Integraciones', terceros: 'Debida diligencia',
+    organizacion: 'Personas y cuentas', 'organizacion-empresas': 'Empresas',
+    'organizacion-catalogos': 'Áreas y cargos', 'organizacion-asignaciones': 'Asignaciones',
+    'organizacion-raci': 'Responsabilidades', accesos: 'Accesos',
+    comite: 'Comité', indicadores: 'Indicadores', bitacora: 'Bitácora', intercambio: 'Excel',
     perfil: 'Mi perfil', buscar: 'Búsqueda',
 }
 function capture(slug, device, wide = false) {
-    const folder = readdirSync(root).find(entry => entry.endsWith('-' + device))
-    const path = folder + (wide ? '/1440/' : '/') + slug + '.png'
-    if (!folder || !existsSync(root + '/' + path)) throw Error('Falta la captura ' + path)
-    return path.split('/').map(encodeURIComponent).join('/')
+    const file = (wide ? '/1440/' : '/') + slug + '.png'
+    const folder = readdirSync(root).find(entry => entry.endsWith('-' + device) && existsSync(root + '/' + entry + file))
+    if (!folder) throw Error('Falta la captura ' + device + file)
+    return (folder + file).split('/').map(encodeURIComponent).join('/')
 }
 
 // Solo se incluyen pantallas identificadas del entorno de pruebas. No se recorre el directorio de credenciales.
@@ -101,6 +106,8 @@ const cards = flows ? flowCards() : Object.entries(views).map(([slug, title]) =>
             <a href="${wide}">1440 × 900</a>
             <a href="${capture(slug, 'escritorio')}">1280 × 720</a>
             <a href="${capture(slug, 'móvil')}">Móvil</a>
+            ${slug === 'biblioteca' ? `<a href="${capture('versiones', 'escritorio')}">Versiones</a>
+            <a href="${capture('visor', 'escritorio')}">Visor</a>` : ''}
         </div>
     </article>`
 }).join('\n')

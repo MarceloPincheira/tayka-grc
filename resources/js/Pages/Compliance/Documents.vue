@@ -9,6 +9,7 @@ import WorkDialog from './WorkDialog.vue'
 import PostForm from './PostForm.vue'
 import DocumentForm from './DocumentForm.vue'
 import DocumentReader from './DocumentReader.vue'
+import DocumentLink from './DocumentLink.vue'
 
 const props = defineProps<{ data: Evidence }>()
 const creating = ref(false)
@@ -33,7 +34,8 @@ const records = computed(() => {
         const uses = versions.flatMap(v => props.data.documentUses[v.id] ?? [])
         const company = nameFor(props.data.companies, last.company_id)
         const terms = [last.title, documentKinds[last.kind], 'DOC-'+last.document_id, company, ...uses.map(u=>u.code)].join(' ')
-        return { last, current, versions, uses, terms, company }
+        const readable = current?.previewable ? current : last.previewable ? last : undefined
+        return { last, current, readable, versions, uses, terms, company }
     })
 })
 const series = computed(() => records.value.find(row => row.last.document_id===version.value?.document_id))
@@ -120,21 +122,28 @@ function state(v:DocumentVersion){
         <p v-if="!files.length" class="empty">{{records.length?'Sin coincidencias. Cambia la búsqueda o limpia los filtros.':'No hay documentos para tu cuenta. Aquí podrás consultar sus versiones y su vigencia.'}}</p>
         <div v-else>
             <div class="hidden grid-cols-[minmax(0,1.6fr)_1fr_1fr_8rem] gap-3 rounded-lg bg-soft px-3 py-3 text-xs font-semibold text-muted lg:grid">
-                <span>Documento</span><span>Vigente</span><span>Última versión</span><span class="text-right">Edición</span>
+                <span>Documento</span><span>Vigente</span><span>Ficha de la última versión</span><span class="text-right">Edición</span>
             </div>
             <ul class="divide-y divide-line">
-                <li v-for="{last,current,versions,company,uses} in files" :key="last.document_id"
+                <li v-for="{last,current,readable,versions,company,uses} in files" :key="last.document_id"
                     class="grid min-w-0 items-center gap-3 py-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.6fr)_1fr_1fr_8rem] lg:px-3">
                     <div class="min-w-0">
                         <h3>{{last.title}}</h3>
                         <p class="ds-description text-xs">DOC-{{last.document_id}} · {{documentKinds[last.kind]}}<template v-if="data.companies.length"> · {{company}}</template></p>
-                        <button v-if="versions.length>1 || uses.length" class="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline" @click="view(last.id)">
-                            <History :size="14" aria-hidden="true"/>Historial ({{versions.length}})<template v-if="uses.length"> · Ver controles</template>
-                        </button>
+                        <div class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+                            <DocumentLink v-if="readable" :id="readable.id" previewable
+                                :aria-label="'Leer versión '+readable.number+' de '+readable.title">
+                                Leer versión {{readable.number}}
+                            </DocumentLink>
+                            <button v-if="versions.length>1 || uses.length" class="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline" @click="view(last.id)">
+                                <History :size="14" aria-hidden="true"/>Historial ({{versions.length}})<template v-if="uses.length"> · Ver controles</template>
+                            </button>
+                        </div>
                     </div>
                     <div class="grid justify-items-start gap-1">
                         <template v-if="current">
-                            <button v-if="current.id!==last.id" class="font-semibold text-brand hover:underline" :aria-label="'Ver versión '+current.number+' de '+current.title" @click="view(current.id)">Vigente · v{{current.number}}</button>
+                            <button v-if="current.id!==last.id" class="font-semibold text-brand hover:underline" aria-haspopup="dialog"
+                                :aria-label="'Vigente · v'+current.number+' de '+current.title" @click="view(current.id)">Vigente · v{{current.number}}</button>
                             <TStatus v-else tone="success">Vigente · v{{current.number}}</TStatus>
                             <span class="ds-label">Hasta {{current.valid_until}}</span>
                             <span v-if="current.organization_wide" class="ds-label">Toda la organización</span>
@@ -156,34 +165,15 @@ function state(v:DocumentVersion){
         </div>
     </section>
     <DocumentForm v-if="creating" :data :prior @close="creating=false" @saved="saved"/>
-    <WorkDialog v-if="version" :key="version.id" :title="version.title+' · v'+version.number" @close="selected=undefined">
+    <WorkDialog panel v-if="version" :key="version.id" :title="version.title+' · v'+version.number" @close="selected=undefined">
         <article class="grid min-w-0 gap-5">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <strong>{{state(version)}} · {{documentKinds[version.kind]}}</strong>
                 <span class="ds-label">DOC-{{version.document_id}} · {{version.valid_from}} al {{version.valid_until}}</span>
-                <a v-if="!version.damaged_at && version.mime!=='text/markdown'" :href="'/evidencias/versiones/'+version.id"><Download :size="16" aria-hidden="true"/>Descargar versión</a>
+                <a v-if="!version.damaged_at && !version.previewable" :href="'/evidencias/versiones/'+version.id"><Download :size="16" aria-hidden="true"/>Descargar versión</a>
             </div>
-            <div class="grid gap-2 rounded-xl bg-soft p-4">
-                <p><strong>Acceso al publicar</strong> · {{version.organization_wide?'Toda la organización':'Cuentas autorizadas'}}</p>
-                <p v-if="version.source_note" class="whitespace-pre-line text-muted">{{version.source_note}}</p>
-                <div v-if="series && series.versions.length>1" class="flex flex-wrap items-center gap-2">
-                    <span class="text-sm font-semibold">Historial</span>
-                    <template v-for="other in series.versions" :key="other.id">
-                        <span v-if="version.id===other.id" class="text-sm font-bold">v{{other.number}} · {{state(other)}}</span>
-                        <TButton v-else variant="secondary" size="sm" :aria-label="'Ver versión '+other.number+' de '+other.title" @click="view(other.id)">v{{other.number}} · {{state(other)}}</TButton>
-                    </template>
-                </div>
-            </div>
-            <div v-if="series?.uses.length" class="grid gap-1">
-                <h3>Evaluaciones vinculadas por versión</h3>
-                <template v-for="v in series.versions" :key="v.id">
-                    <a v-for="link in data.documentUses[v.id]" :key="link.scope_id+'-'+link.control_id"
-                        :href="'/controles?control_id='+link.control_id+'&scope_id='+link.scope_id+'&date='+(link.assessed_on<link.period_from?link.period_from:link.assessed_on)">
-                        v{{v.number}} · {{link.code}} {{link.name}} · {{link.company}} · {{link.service}} <ArrowUpRight :size="14" aria-hidden="true"/>
-                    </a>
-                </template>
-            </div>
-            <DocumentReader v-if="version.mime==='text/markdown' && !version.damaged_at" :id="version.id"/>
+            <p class="text-muted"><strong>Acceso al publicar</strong> · {{version.organization_wide?'Toda la organización':'Cuentas autorizadas'}}</p>
+            <DocumentReader v-if="version.previewable" :id="version.id"/>
             <div v-if="version.status==='observed'" class="grid justify-items-start gap-3 rounded-lg bg-warning-soft p-4">
                 <h3>Cambios solicitados</h3>
                 <p class="whitespace-pre-line">{{version.comment}}</p>
@@ -254,6 +244,26 @@ function state(v:DocumentVersion){
                     </details>
                 </template>
             </template>
+            <details v-if="version.source_note || (series && (series.versions.length>1 || series.uses.length))" class="rounded-xl border border-line p-4">
+                <summary>Historial y vínculos</summary>
+                <p v-if="version.source_note" class="whitespace-pre-line text-muted">{{version.source_note}}</p>
+                <div v-if="series && series.versions.length>1" class="flex flex-wrap items-center gap-2">
+                    <span class="text-sm font-semibold">Historial</span>
+                    <template v-for="other in series.versions" :key="other.id">
+                        <span v-if="version.id===other.id" class="text-sm font-bold">v{{other.number}} · {{state(other)}}</span>
+                        <TButton v-else variant="secondary" size="sm" :aria-label="'Ver versión '+other.number+' de '+other.title" @click="view(other.id)">v{{other.number}} · {{state(other)}}</TButton>
+                    </template>
+                </div>
+                <div v-if="series?.uses.length" class="grid gap-1">
+                    <h3>Evaluaciones vinculadas por versión</h3>
+                    <template v-for="v in series.versions" :key="v.id">
+                        <a v-for="link in data.documentUses[v.id]" :key="link.scope_id+'-'+link.control_id"
+                            :href="'/controles?control_id='+link.control_id+'&scope_id='+link.scope_id+'&date='+(link.assessed_on<link.period_from?link.period_from:link.assessed_on)">
+                            v{{v.number}} · {{link.code}} {{link.name}} · {{link.company}} · {{link.service}} <ArrowUpRight :size="14" aria-hidden="true"/>
+                        </a>
+                    </template>
+                </div>
+            </details>
         </article>
     </WorkDialog>
 </template>

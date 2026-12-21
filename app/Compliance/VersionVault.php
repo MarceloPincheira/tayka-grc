@@ -20,6 +20,8 @@ final class VersionVault
 
     public const MARKDOWN = 'text/markdown';
 
+    public const MAX_TEXT_BYTES = 256 * 1024;
+
     /** La carga pendiente se conserva para conciliación si falla el almacenamiento o la confirmación. */
     public static function store(User $user, UploadedFile|string $file, array $document, array $version, callable $confirm, ?int $baseVersionId = null): void
     {
@@ -79,7 +81,7 @@ final class VersionVault
 
     private static function validateMarkdown(string $text): void
     {
-        if (strlen($text) > 256 * 1024) {
+        if (strlen($text) > self::MAX_TEXT_BYTES) {
             throw ValidationException::withMessages(['markdown' => 'El contenido Markdown admite hasta 256 KiB.']);
         }
         if (! mb_check_encoding($text, 'UTF-8') || ! preg_match('/[^\s\p{Cf}]/u', $text)

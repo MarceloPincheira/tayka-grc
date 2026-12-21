@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Link } from '@inertiajs/vue3'
+import { findDestinations, type NavigationAccess } from '../../navigation'
+import { Link, usePage } from '@inertiajs/vue3'
 import { ArrowUpRight, SearchX } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import PageTitle from './PageTitle.vue'
 
 const props = defineProps<{ q: string; results: {url: string; name: string; label: string; company: string | null}[] }>()
+const page = usePage<{auth: NavigationAccess}>()
+const destinations = computed(() => findDestinations(page.props.auth, props.q))
 const type = ref('')
 const company = ref('')
 const types = computed(() => [...new Set(props.results.map(r => r.label))].sort())
@@ -17,10 +20,18 @@ const rows = computed(() => props.results.filter(row =>
 
 <template>
     <PageTitle title="Búsqueda" :description="'Resultados para «' + q + '»'" />
+    <section v-if="destinations.length" aria-label="Ir a una sección" class="mb-4 flex flex-wrap items-center gap-3">
+        <h2 class="text-sm font-semibold text-muted">Ir a</h2>
+        <Link v-for="item in destinations" :key="item.href" :href="item.href"
+            class="flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 font-semibold text-brand hover:border-brand">
+            <component :is="item.icon" :size="16" aria-hidden="true"/>
+            <span v-if="item.area" class="font-normal text-muted">{{ item.area }} /</span> {{item.label}}
+        </Link>
+    </section>
     <section class="ds-panel">
         <div v-if="!results.length" class="grid justify-items-center gap-2 py-8 text-center">
             <SearchX aria-hidden="true" class="text-muted" />
-            <h2 class="ds-title">Sin coincidencias</h2>
+            <h2 class="ds-title">{{ destinations.length ? 'Sin registros coincidentes' : 'Sin coincidencias' }}</h2>
             <p class="text-muted">Prueba con una parte del nombre en el buscador de arriba.</p>
         </div>
         <template v-else>

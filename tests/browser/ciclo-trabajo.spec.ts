@@ -1,3 +1,4 @@
+import { openDestination } from './navigation'
 import { expect, test, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { loginOfficer } from './auth'
@@ -45,7 +46,7 @@ test('del indicador filtrado a su medición y a la trazabilidad del objeto', asy
     await button(page, 'Registrar medición').click()
     await expect(item.locator('summary')).toContainText('Fuera del umbral')
     await page.reload()
-    await page.getByRole('button', { name: /Indicadores/ }).click()
+    await expect(page.locator('aside nav [aria-current=page]')).toHaveText('Indicadores')
     await item.locator('summary').click()
     await expect(item).toContainText('13/11/2024 · 95 %')
     await expect(item).toContainText('12/11/2024 · 99,75 %')
@@ -72,10 +73,14 @@ test('del proveedor al cierre del contrato y la consulta de su historial', async
     await form.getByLabel('Nombre').fill(provider)
     await button(page, 'Guardar registro').click()
     await expect(page.locator('summary').filter({ hasText: provider })).toBeVisible()
-    await button(page, 'Contratos').click()
+    const supplier = page.locator('main details').filter({ hasText:provider })
+    await supplier.locator('summary').click()
+    await supplier.getByRole('link', { name:'Ver contratos' }).click()
+    await expect(page).toHaveURL(url => url.searchParams.get('tab') === 'contracts' && url.searchParams.has('party'))
     await button(page, 'Nuevo registro').click()
+    await expect(form.getByLabel('Proveedor').locator('option:checked')).toHaveText(provider)
     await form.getByRole('combobox', { name: 'Empresa', exact: true }).selectOption({ label: company })
-    await form.getByLabel('Proveedor').selectOption({ label: provider })
+    await expect(form.getByLabel('Proveedor').locator('option:checked')).toHaveText(provider)
     await form.getByLabel('Servicio contratado').fill(service)
     await form.getByLabel('Responsable (cargo)').selectOption({ label: 'CTO' })
     await form.getByLabel('Criticidad').fill('Alta')
@@ -204,6 +209,7 @@ test('alta de cliente e integración con servicio de la empresa y dependencia de
     await button(page, 'Nuevo registro').click()
     await form.getByLabel('Nombre').fill(client)
     await save(client)
+    await openDestination(page, 'Activos y riesgos', 'Inventario')
     for (const [tab, name] of [['Servicios', service], ['Procesos', process]]) {
         await button(page, tab).click()
         await button(page, 'Nuevo registro').click()
@@ -212,7 +218,11 @@ test('alta de cliente e integración con servicio de la empresa y dependencia de
         await form.getByLabel('Responsable (cargo)').selectOption({ label: 'OSI' })
         await save(name)
     }
-    await button(page, 'Integraciones').click()
+    await openDestination(page, 'Terceros', 'Clientes')
+    const customer = page.locator('main details').filter({ hasText: client })
+    await customer.locator('summary').click()
+    await customer.getByRole('link', { name: 'Ver integraciones' }).click()
+    await expect(page).toHaveURL(url => url.searchParams.get('tab') === 'integrations' && url.searchParams.has('party'))
     await button(page, 'Nuevo registro').click()
     const list = form.getByRole('combobox', { name: 'Servicio', exact: true })
     await expect(list).toBeDisabled()
@@ -223,13 +233,14 @@ test('alta de cliente e integración con servicio de la empresa y dependencia de
     await expect(list).not.toContainText(service)
     await selectCompany(company)
     await list.selectOption({ label: service })
-    await form.getByRole('combobox', { name: 'Cliente' }).selectOption({ label: client })
+    await expect(form.getByLabel('Cliente').locator('option:checked')).toHaveText(client)
     for (const [label, value] of Object.entries({
         API: api, Entorno: 'Pruebas', 'Datos expuestos': 'Totales', Operaciones: 'Consulta', Permisos: 'Lectura',
     })) await form.getByLabel(label).fill(value)
     await save(api)
     await page.getByRole('searchbox', { name: 'Buscar en Integraciones' }).fill(client)
     await expect(page.locator('main summary')).toContainText(api)
+    await openDestination(page, 'Activos y riesgos', 'Inventario')
     await button(page, 'Dependencias').click()
     await button(page, 'Nuevo registro').click()
     const source = form.getByRole('combobox', { name: 'Origen' })

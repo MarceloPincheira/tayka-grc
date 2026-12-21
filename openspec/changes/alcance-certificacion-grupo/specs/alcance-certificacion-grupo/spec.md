@@ -32,7 +32,7 @@ El sistema SHALL permitir una decisión de aplicabilidad para el perímetro de u
 
 ### Requirement: Sociedad contratante
 
-Tayka SHALL admitir una sociedad contratante opcional en la ficha de la persona y distinguirla de la asignación de cargos.
+Tayka GRC SHALL admitir una sociedad contratante opcional en la ficha de la persona y distinguirla de la asignación de cargos.
 
 #### Scenario: Traslado dentro del grupo
 

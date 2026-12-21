@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { committeeSection } from '../../resources/js/Pages/Risk/committee'
-import { normalizeSearch, recordState, scoped, sourceLink } from '../../resources/js/Pages/Risk/models'
+import { committeeSection, minuteTask } from '../../resources/js/Pages/Risk/committee'
+import { nextDeadline, normalizeSearch, recordState, recordTask, scoped, sourceLink } from '../../resources/js/Pages/Risk/models'
 
 describe('Seguimiento de riesgos y compromisos', () => {
     it('encuentra etiquetas con acentos y espacios en la búsqueda', () => {
@@ -45,5 +45,70 @@ describe('Estados de las listas y enlaces del comité', () => {
         expect(committeeSection('#asunto-9', topics)).toBe('decisiones')
         expect(committeeSection('#informes', topics)).toBe('suplencias')
         expect(committeeSection('#sesiones', topics)).toBe('sesiones')
+    })
+})
+
+describe('Prioridad en las fichas de riesgo y seguimiento', () => {
+    const entry = { manage: true, owner_position_id: 7, status: 'abierto', progress: 20, findings: [] }
+    const commitments = [
+        { id: 3, recipient: 'Empresa Delta', due_on: '2027-01-09' },
+        { id: 5, recipient: 'Empresa Prisma', due_on: '2026-12-05' },
+    ]
+    const action = { ...entry, due_on: '2026-12-10', commitments }
+
+    it('prioriza el compromiso más próximo sin alterar los plazos ni atribuirlo al cargo interno', () => {
+        expect(nextDeadline(action)).toMatchObject({ due_on: '2026-12-05', recipient: 'Empresa Prisma' })
+        expect(action.due_on).toBe('2026-12-10')
+        expect(commitments.map(c => c.id)).toEqual([3, 5])
+        expect(nextDeadline({ ...action, commitments: [] })).toEqual({ due_on: action.due_on })
+        expect(nextDeadline({ ...action, due_on: '2026-12-01' })).toEqual({ due_on: '2026-12-01' })
+        expect(nextDeadline({ ...action, progress: 100 })).toBeUndefined()
+    })
+
+    it('aplica el mismo vencimiento a la ficha y al filtro de acciones', () => {
+        const row = { ...action, starts_on: '', ends_on: '', pending: false }
+        expect(recordState('actions', row, '2026-12-05')).toBe('En plazo')
+        expect(recordState('actions', row, '2026-12-06')).toBe('Vencida')
+        expect(recordState('actions', { ...row, commitments: [] }, '2026-12-06')).toBe('En plazo')
+        expect(recordState('actions', { ...row, progress: 100 }, '2026-12-06')).toBe('Completada')
+    })
+
+    it('orienta la tarea según la evaluación, el avance y el seguimiento', () => {
+        const residual = { id: 1, score: 6, likelihood: 2, impact: 3, scale: 5, assessed_on: '2026-12-10', support: {} }
+        expect(recordTask('risks', entry)?.label).toBe('Evaluar riesgo o simular cambios')
+        expect(recordTask('risks', { ...entry, residual })?.label).toBe('Reevaluar o simular cambios')
+        expect(recordTask('actions', action)?.label).toBe('Actualizar avance')
+        expect(recordTask('actions', { ...action, progress: 100 })).toBeUndefined()
+        expect(recordTask('incidents', entry)?.label).toBe('Registrar seguimiento')
+        expect(recordTask('incidents', { ...entry, status: 'cerrado' })).toBeUndefined()
+    })
+
+    it('lleva al primer hallazgo pendiente antes de ofrecer el alta de otro', () => {
+        const closed = { id: 1, name: 'Informe revisado', kind: 'hallazgo', versions: [], status: 'cerrado' }
+        const open = { ...closed, id: 2, kind: 'no_conformidad', status: 'en_proceso' }
+        expect(recordTask('audits', { ...entry, findings: [closed, open] })?.anchor).toBe('hallazgo-2')
+        expect(recordTask('audits', { ...entry, findings: [closed] })?.anchor).toBe('nuevo-hallazgo')
+    })
+
+    it('mantiene la consulta sin ofrecer escritura a quien solo lee', () => {
+        for (const module of ['risks', 'actions', 'incidents', 'audits'] as const) {
+            expect(recordTask(module, { ...entry, manage: false })).toBeUndefined()
+        }
+        expect(recordTask('audits', { ...entry, certification: true })).toBeUndefined()
+    })
+
+    it('distingue la revisión, firma y oficialización de la misma versión del acta', () => {
+        const member = { actor: 8, member: true, officer: false }
+        const officer = { actor: 9, member: false, officer: true }
+        const signature = { user_id: 8, reviewed_at: '2026-12-10' }
+        const minute = { signers: [8], signatures: [signature] }
+        expect(minuteTask({ ...minute, signatures: [] }, member)).toBe('Revisar acta')
+        expect(minuteTask(minute, member)).toBe('Firmar acta')
+        expect(minuteTask(minute, officer)).toBeUndefined()
+        expect(minuteTask(minute, { ...member, actor: 10 })).toBeUndefined()
+        const signed = { ...minute, signatures: [{ ...signature, signed_at: '2026-12-11' }] }
+        expect(minuteTask(signed, member)).toBeUndefined()
+        expect(minuteTask(signed, officer)).toBe('Oficializar acta')
+        expect(minuteTask({ ...signed, official_at: '2026-12-12' }, officer)).toBeUndefined()
     })
 })

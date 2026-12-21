@@ -44,7 +44,7 @@ function measure() {
         <div ref="notice" :id="'medicion-' + id" role="status" class="scroll-mb-6 text-sm">
             <p v-if="duplicate" class="mt-3 text-danger">Ya hay una medición para esa fecha. Elige otro día.</p>
             <p v-else-if="record.errors.period" class="mt-3 text-danger">{{ record.errors.period }}</p>
-            <p v-else-if="outside" class="mt-3 text-amber-900">La fecha queda fuera del período del panel. La medición se guardará en el historial.</p>
+            <p v-else-if="outside" class="mt-3 text-warning">La fecha queda fuera del período del panel. La medición se guardará en el historial.</p>
             <p v-else-if="saved" class="mt-3 font-medium text-brand">{{ saved }}</p>
         </div>
     </form>

@@ -10,6 +10,7 @@ import TRiskMatrix from '../../Design/TRiskMatrix.vue'
 import { validPoint, validScale, type RiskPoint } from '../../Design/riskMatrix'
 import TStatus from '../../Design/TStatus.vue'
 import TaskForm from './TaskForm.vue'
+import TaskEditor from './TaskEditor.vue'
 import PositionField from '../../Design/PositionField.vue'
 import Choices from './Choices.vue'
 import Files from './Files.vue'
@@ -70,8 +71,7 @@ const selected = computed(() => Object.keys((kind.value === 'simulacion' ? props
         <TRiskMatrix :scale="validScale(scale) ? scale : initial?.scale ?? 5"
                      :inherent="entry.inherent" :residual="entry.residual" :projected="projected" :pending="entry.pending"
                      :editable="entry.manage && kind === 'simulacion' && validScale(scale)" :inert="saving" @select="select" />
-        <details id="evaluacion" class="scroll-mt-4 target:rounded-lg target:bg-soft target:p-4" name="editar-registro" v-if="entry.manage">
-            <summary class="font-semibold text-brand">Evaluar riesgo o simular cambios</summary>
+        <TaskEditor id="evaluacion" v-if="entry.manage" title="Evaluación y simulación">
             <TaskForm class="mt-4" :action="'/riesgos/' + entry.id + '/evaluaciones'" @saved="resetPoint" @busy="saving = $event" :submit="kind === 'simulacion' ? 'Guardar borrador privado' : 'Registrar evaluación'">
                 <label class="grid gap-1.5 font-medium">Tipo de evaluación
                     <select v-model="kind" name="kind" class="ds-input">
@@ -103,7 +103,7 @@ const selected = computed(() => Object.keys((kind.value === 'simulacion' ? props
                     <textarea class="ds-input h-auto py-2" name="justification" rows="3" maxlength="5000" required />
                 </label>
             </TaskForm>
-        </details>
+        </TaskEditor>
         </template>
         <details v-if="entry.history.length">
             <summary class="font-semibold text-brand">Historial de evaluaciones · {{ entry.history.length }}</summary>

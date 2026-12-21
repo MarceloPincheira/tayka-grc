@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { ChevronRight } from 'lucide-vue-next'
 import { useForm } from '@inertiajs/vue3'
 import MeasureIndicator from './MeasureIndicator.vue'
@@ -42,10 +42,16 @@ function create() {
 }
 const format=(n:string)=>Number(n).toLocaleString('es-CL',{maximumFractionDigits:4})
 const ok=(x:Indicator)=>x.direction==='max'?Number(x.history[0].value)<=Number(x.threshold):Number(x.history[0].value)>=Number(x.threshold)
+const unmeasured = computed(() => props.indicators.filter(row => !row.history.length).length)
+const warnings = computed(() => props.indicators.filter(row => row.history.length && row.threshold!==null && !ok(row)).length)
 </script>
 <template>
 <section class="ds-panel">
-    <h2 class="ds-title">Indicadores y objetivos</h2>
+    <div class="flex flex-wrap items-center gap-3">
+        <h2 class="ds-title mr-auto">Indicadores y objetivos</h2>
+        <TStatus v-if="warnings" tone="warning">{{warnings}} fuera del umbral</TStatus>
+        <span v-if="unmeasured" class="text-muted">{{unmeasured}} sin mediciones</span>
+    </div>
     <details ref="editor" v-if="editable.length" class="mt-4">
         <summary class="font-semibold text-brand">Nuevo indicador</summary>
         <form class="mt-4 grid items-end gap-4 sm:grid-cols-2 xl:grid-cols-3" @submit.prevent="create">

@@ -4,21 +4,75 @@ import { reviewPage } from './reviewPage'
 
 // bin/review-ux prepara su propia base y un oficial con contenido de ejemplo.
 if (process.env.WORKSPACE_UX === '1') {
+    test('conserva el borrador y la tabla del editor visual al cambiar de tema', async ({ page }, info) => {
+        test.skip(info.project.name !== 'escritorio')
+        await page.setViewportSize({ width: 1440, height: 900 })
+        await loginOfficer(page)
+        await page.goto('/evidencias?view=documentos')
+        await page.getByRole('button', { name: 'Crear documento' }).click()
+        const dialog = page.getByRole('dialog')
+        await dialog.locator('[name=kind]').selectOption('annex')
+        const visual = dialog.getByRole('textbox', { name: 'Contenido del documento' })
+        await expect(visual).toBeVisible()
+        await dialog.getByRole('button', { name: 'Tabla', exact: true }).click()
+        await dialog.getByRole('button', { name: 'Insertar tabla' }).click()
+        const cell = visual.locator('th').first()
+        await cell.click()
+        await page.keyboard.insertText('Responsable')
+        await page.emulateMedia({ colorScheme: 'dark' })
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+        await expect(cell).toHaveText('Responsable')
+        await reviewPage(page)
+        await page.screenshot({ path: info.outputPath('editor-oscuro.png') })
+        await page.emulateMedia({ colorScheme: 'light' })
+        await expect(cell).toHaveText('Responsable')
+    })
+
+    test('permite leer el procedimiento vigente y su borrador en la biblioteca de ejemplo', async ({ page }, info) => {
+        test.skip(info.project.name !== 'escritorio')
+        await page.setViewportSize({ width: 1440, height: 900 })
+        await loginOfficer(page)
+        await page.goto('/evidencias?view=documentos')
+        const row = page.getByRole('listitem').filter({ hasText: 'Recuperación del portal · Nexo Sur' })
+        const dialog = page.getByRole('dialog')
+        await expect(row).toContainText('Borrador')
+        await reviewPage(page)
+        await page.screenshot({ path: info.outputPath('versiones.png') })
+        await row.getByRole('button', { name: /Leer versión 1/ }).click()
+        await expect(dialog.locator('pre')).toContainText('Versión 1 ·')
+        await expect(dialog.getByRole('link', { name: 'Descargar original' })).toBeVisible()
+        await reviewPage(page)
+        await page.screenshot({ path: info.outputPath('visor.png') })
+        await page.keyboard.press('Escape')
+        await row.getByRole('button', { name: /Ver versión 2/ }).click()
+        await expect(dialog.locator('pre')).toContainText('Versión 2 ·')
+        await expect(dialog.locator('pre')).not.toContainText('Versión 1 ·')
+    })
+
     test('recupera la madurez del alcance al abrir el control y su formulario', async ({ page }, info) => {
         test.skip(info.project.name !== 'escritorio')
         await loginOfficer(page)
         await page.goto('/controles?tab=aplicabilidad')
         const dialog = page.getByRole('dialog')
         const summary = dialog.getByRole('region', { name: 'Madurez del control' })
-        const evidence = dialog.locator('details[open] select[name=version_id]')
+        const evidence = dialog.locator('select[name=version_id]')
         const document = dialog.locator('select[name=document_version_id]')
-        const openForm = () => dialog.getByText('Registrar evaluación y madurez').click()
+        const openForm = () => dialog.getByRole('button', { name: 'Nueva evaluación' }).click()
         const row = (company: string) => page.getByRole('row').filter({ hasText: 'NX-ACC' }).filter({ hasText: company })
         await row('Nexo Norte').getByRole('button', { name: /NX-ACC/ }).click()
         await expect(summary).toBeInViewport({ ratio: 1 })
         await expect(summary).toContainText('Cada permiso elevado cuenta con una justificación vigente.')
         await expect(summary.locator('dd')).toHaveText(['4 de 5', '5 de 5', '1'])
+        const files = await dialog.locator('a[href^="/evidencias/versiones/"], [data-preview-version]').evaluateAll(
+            links => links.map(link => link.getAttribute('data-preview-version') ?? link.getAttribute('href')?.split('/').pop()))
         if (process.env.WORKSPACE_SNAPSHOTS) await page.screenshot({ path: info.outputPath('madurez.png') })
+        const policy = dialog.locator('[data-preview-version]')
+        await policy.click()
+        const reader = page.getByRole('dialog', { name: /Política de acceso al portal.*Nexo Norte · v2/ })
+        await expect(reader.locator('pre')).toContainText('Datos ficticios para revisión local.')
+        await expect(reader.getByRole('button', { name: 'Exportar PDF' })).toHaveCount(0)
+        await page.keyboard.press('Escape')
+        await expect(policy).toBeFocused()
         await openForm()
         await expect(dialog.getByLabel('Nivel actual')).toHaveValue('4')
         await expect(dialog.getByLabel('Nivel objetivo')).toHaveValue('5')
@@ -26,15 +80,16 @@ if (process.env.WORKSPACE_UX === '1') {
         for (const select of [document, evidence]) {
             await expect(select).toHaveValue(/^\d+$/)
             const version = await select.inputValue()
-            await expect(summary.locator('a[href="/evidencias/versiones/' + version + '"]')).toContainText('#' + version)
+            expect(files).toContain(version)
         }
         if (process.env.WORKSPACE_SNAPSHOTS) {
             await page.setViewportSize({ width: 1440, height: 1000 })
-            await dialog.locator('details[open]').scrollIntoViewIfNeeded()
+            await dialog.locator('form').scrollIntoViewIfNeeded()
             await page.screenshot({ path: info.outputPath('evaluacion.png'), animations: 'disabled' })
         }
         const north = await evidence.inputValue()
         await dialog.getByLabel('Nivel actual').fill('1')
+        page.once('dialog', question => question.accept())
         await page.keyboard.press('Escape')
         await page.getByRole('button', { name: 'Madurez', exact: true }).click()
         await row('Nexo Sur').getByRole('button', { name: /NX-ACC/ }).click()
@@ -52,8 +107,12 @@ if (process.env.WORKSPACE_UX === '1') {
         page.on('pageerror', error => errors.push(page.url() + ' ' + error.message))
         await loginOfficer(page)
         const paths = await page.locator('aside nav a').evaluateAll(links => links.map(link => link.getAttribute('href')!))
-        expect(new Set(paths).size).toBe(17)
+        expect(new Set(paths).size).toBe(26)
         expect(paths).toContain('/evidencias?view=lecturas')
+        const names: Record<string, string> = {
+            '/': 'panel', '/?view=indicadores': 'indicadores', '/buscar?q=Ejemplo': 'buscar',
+            '/evidencias?view=lecturas': 'biblioteca', '/organizacion?tab=personas': 'organizacion',
+        }
         for (const path of [...paths, '/perfil', '/buscar?q=Ejemplo']) {
             await test.step(path, async () => {
                 if (info.project.name === 'escritorio') await page.setViewportSize({ width: 1280, height: 720 })
@@ -69,11 +128,14 @@ if (process.env.WORKSPACE_UX === '1') {
                 }
                 if (path === '/inventario') await expect(page.locator('main')).toContainText('[Ejemplo]')
                 await reviewPage(page)
-                const slug = path === '/evidencias?view=lecturas' ? 'biblioteca' : path.slice(1).split('?')[0] || 'panel'
+                const slug = names[path] ?? path.slice(1).replace('?tab=', '-')
                 await page.screenshot({ path: info.outputPath(slug + '.png'), animations: 'disabled' })
                 if (info.project.name === 'escritorio') {
-                    await expect(page.locator('aside nav a').last()).toBeInViewport({ ratio: 1 })
-                    await expect(page.locator('aside nav a').first()).toBeInViewport({ ratio: 1 })
+                    const nav = page.getByRole('navigation', { name: 'Secciones', exact: true })
+                    if (paths.includes(path)) await expect(nav.locator('[aria-current="page"]')).toBeInViewport({ ratio: 1 })
+                    await expect(nav.getByRole('link').first()).toBeInViewport({ ratio: 1 })
+                    await expect(nav.getByRole('link').last()).toBeInViewport({ ratio: 1 })
+                    await expect(page.getByRole('link', { name:'Tayka GRC' })).toBeInViewport({ratio:1})
                     await page.setViewportSize({ width: 1440, height: 900 })
                     await reviewPage(page, false)
                     await page.screenshot({ path: info.outputPath('1440', slug + '.png'), animations: 'disabled' })

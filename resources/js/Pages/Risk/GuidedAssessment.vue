@@ -4,6 +4,7 @@ import TGuidedRiskMatrix from '../../Design/TGuidedRiskMatrix.vue'
 import { calculateRisk, controlFactor, formatRisk, riskBand, type GuidedMethod, type RiskFactors } from '../../Design/guidedRisk'
 import Choices from './Choices.vue'
 import TaskForm from './TaskForm.vue'
+import TaskEditor from './TaskEditor.vue'
 import { dimensions, exposure, process, effectiveness, protectionTypes } from './factorFields'
 import { date, descriptions, methods, scoped, type Entry, type Options } from './models'
 
@@ -59,9 +60,8 @@ function saved() {
     <h2 class="ds-title">Matriz de riesgo · {{ methods[method] }}</h2>
     <TGuidedRiskMatrix :method="method" :inherent="entry.inherent" :residual="entry.residual"
         :projected="entry.projected" :pending="entry.pending" :preview="preview" :kind="kind" />
-    <details v-if="entry.manage" id="evaluacion" name="editar-registro" class="border-t border-line pt-4"
-        @toggle="expanded = ($event.target as HTMLDetailsElement).open">
-        <summary class="font-semibold text-brand">Evaluar riesgo o simular cambios</summary>
+    <TaskEditor v-if="entry.manage" id="evaluacion" title="Evaluación y simulación" class="border-t border-line pt-4"
+        @toggle="(event: Event) => expanded = (event.target as HTMLDetailsElement).open">
         <TaskForm class="mt-4" :action="'/riesgos/' + entry.id + '/evaluaciones'" :disabled="!calculation || !!needsControls"
             :submit="kind === 'simulacion' ? 'Guardar borrador privado' : 'Registrar evaluación'" @saved="saved">
             <label class="grid gap-1.5 font-medium">Tipo de evaluación
@@ -118,5 +118,5 @@ function saved() {
                 </label>
             </template>
         </TaskForm>
-    </details>
+    </TaskEditor>
 </template>

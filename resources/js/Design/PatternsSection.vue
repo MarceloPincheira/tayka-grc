@@ -151,7 +151,7 @@ function reset() {
         <TCode :code="example" />
 
         <dialog ref="dialog" aria-labelledby="evidence-title" @close="!dialog?.open && (selected = undefined)"
-                class="ds-dialog m-auto max-h-[90dvh] w-[min(32rem,100%_-_2rem)] rounded-2xl bg-white text-ink shadow-xl backdrop:bg-ink/45">
+                class="ds-dialog m-auto max-h-[90dvh] w-[min(32rem,100%_-_2rem)] rounded-2xl bg-white text-ink shadow-xl backdrop:bg-inverse/45">
             <template v-if="selected">
                 <div class="ds-dialog-header">
                     <div>

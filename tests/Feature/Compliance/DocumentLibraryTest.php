@@ -190,13 +190,116 @@ it('conserva el vínculo de evaluación con la versión exacta y exige permisos 
     $this->actingAs($this->reader)->get('/evidencias')->assertDontSee('Archivo interno')
         ->assertInertia(fn (Page $page) => $page->has('versions', 2)->has('documentUses', 0));
     libraryGrant('control', 'view', $decision->control_id, $this->company);
+    $this->get('/controles')->assertInertia(fn (Page $page) => $page->has('policies', 0)
+        ->where('matrix.0.cells.0.history.0.document_version_id', $v->id)
+        ->where('matrix.0.cells.0.history.0.document_previewable', true));
+    $this->getJson("/evidencias/versiones/$v->id/vista")->assertOk()->assertJsonPath('content', $this->base['markdown']);
     $this->get('/evidencias')->assertInertia(fn (Page $page) => $page->has("documentUses.$v->id", 1)
         ->where("documentUses.$v->id.0.control_id", $decision->control_id)->where("documentUses.$v->id.0.code", 'A.123')
         ->where("documentUses.$v->id.0.service", 'Archivo interno')->where("documentUses.$v->id.0.assessed_on", '2026-08-10')
         ->missing("documentUses.$replacement->id")->missing("documentUses.$v->id.0.justification"));
     DB::table('privilege_requests')->where('id', $access)->update(['ends_at' => now()]);
+    $this->get('/controles')->assertInertia(fn (Page $page) => $page
+        ->where('matrix.0.cells.0.history.0.document_version_id', null)
+        ->where('matrix.0.cells.0.history.0.document_previewable', false));
     $this->get('/evidencias')->assertDontSee('Archivo interno')->assertDontSee($v->title)
         ->assertInertia(fn (Page $page) => $page->has('versions', 0)->has('documentUses', 0));
+});
+
+it('abre la vista de la versión exacta sin descarga, constancia ni contenido privado en el listado', function (string $mime) {
+    $plain = $mime === 'text/plain';
+    $text = $plain ? str_repeat('á', 131072) : "## Accesos\r\n\n**Revisión** <script>texto()</script>\n";
+    $data = $plain ? ['markdown' => null, 'file' => UploadedFile::fake()->createWithContent('guia.txt', $text)] : ['markdown' => $text];
+    $v = libraryVersion($data + ['reader_ids' => [$this->reader->id]]);
+    $draft = libraryVersion(['document_id' => $v->document_id, 'base_version_id' => $v->id], []);
+    $this->get('/evidencias')->assertInertia(fn (Page $page) => $page->where('versions.0.id', $draft->id)
+        ->where('versions.0.previewable', true)->where('versions.1.previewable', true)->missing('versions.1.content'));
+    $this->actingAs($this->reader)->get('/evidencias')->assertInertia(fn (Page $page) => $page
+        ->where('readings.0.id', $v->id)->where('readings.0.previewable', true)->missing('readings.0.content'));
+    $this->getJson("/evidencias/versiones/$draft->id/vista")->assertForbidden();
+    $response = $this->getJson("/evidencias/versiones/$v->id/vista")->assertOk()->assertExactJson([
+        'id' => $v->id, 'title' => $v->title, 'number' => 1, 'mime' => $mime, 'content' => $text,
+    ])->assertHeaderMissing('Content-Disposition')->assertHeader('X-Content-Type-Options', 'nosniff');
+    expect($response->headers->get('Cache-Control'))->toContain('private', 'no-store');
+    $this->assertDatabaseCount('document_readings', 0);
+    $this->assertDatabaseMissing('audit_events', ['event' => 'version.download']);
+    $event = DB::table('audit_events')->where('event', 'version.preview')->sole();
+    expect($event->object_id)->toBe((string) $v->id)->and($event->user_id)->toBe($this->reader->id)
+        ->and($event->changes)->not->toContain($text, $v->source_note, $v->object_key, $v->sha256);
+    $this->get("/evidencias/versiones/$v->id")->assertDownload()->assertContent($text);
+})->with(['text/markdown', 'text/plain']);
+
+it('vuelve a autorizar la vista después de consultar el almacén privado', function () {
+    $v = libraryVersion(['reader_ids' => [$this->reader->id]]);
+    $revoked = false;
+    DB::listen(function (QueryExecuted $query) use ($v, &$revoked) {
+        if (! $revoked && str_starts_with($query->sql, 'select "granted_at" from "document_readers"')) {
+            $revoked = true;
+            DB::table('document_readers')->where('document_id', $v->document_id)->update(['revoked_at' => now()]);
+        }
+    });
+    $this->actingAs($this->reader)->getJson("/evidencias/versiones/$v->id/vista")->assertForbidden()->assertDontSee('Permisos');
+    expect($revoked)->toBeTrue();
+    $this->assertDatabaseHas('audit_events', ['event' => 'version.preview.denied', 'object_id' => $v->id]);
+    $this->assertDatabaseMissing('audit_events', ['event' => 'version.preview']);
+});
+
+it('comprueba el permiso antes de leer y bloquea la vista de un objeto adulterado', function () {
+    $v = libraryVersion();
+    $url = "/evidencias/versiones/$v->id/vista";
+    Storage::disk('private')->put($v->object_key, Crypt::encryptString(base64_encode('Otro contenido')));
+    $this->actingAs($this->reader)->getJson($url)->assertForbidden();
+    $this->assertDatabaseMissing('audit_events', ['event' => 'version.damaged']);
+    $this->actingAs($this->officer)->getJson($url)->assertStatus(409)->assertDontSee('Otro contenido')->assertDontSee($v->object_key);
+    $this->assertDatabaseHas('audit_events', ['event' => 'version.preview.failed', 'object_id' => $v->id]);
+    $this->assertDatabaseHas('audit_events', ['event' => 'version.damaged', 'object_id' => $v->id]);
+    $this->assertDatabaseMissing('audit_events', ['event' => 'version.preview']);
+    $this->getJson($url)->assertForbidden();
+    $this->get('/evidencias')->assertInertia(fn (Page $page) => $page->where('versions.0.previewable', false));
+});
+
+it('conserva la descarga sin ofrecer la vista de adjuntos binarios o demasiado grandes', function (string $format) {
+    $text = $format === 'pdf' ? "%PDF-1.4\n%%EOF\n" : str_repeat('a', 262145);
+    $v = libraryVersion(['markdown' => null, 'file' => UploadedFile::fake()->createWithContent("original.$format", $text)]);
+    $this->get('/evidencias')->assertInertia(fn (Page $page) => $page
+        ->where('versions.0.previewable', false)->where('readings.0.previewable', false));
+    $this->getJson("/evidencias/versiones/$v->id/vista")->assertStatus(415);
+    $this->get("/evidencias/versiones/$v->id")->assertDownload()->assertContent($text);
+    $this->assertDatabaseMissing('audit_events', ['event' => 'version.preview']);
+})->with(['pdf', 'txt']);
+
+it('no sirve texto de biblioteca con codificación incompatible en la vista', function () {
+    $v = libraryVersion(['markdown' => null, 'file' => UploadedFile::fake()->createWithContent('original.txt', "Revisi\xf3n")]);
+    $this->getJson("/evidencias/versiones/$v->id/vista")->assertStatus(415);
+    $this->assertDatabaseHas('audit_events', ['event' => 'version.preview.failed', 'object_id' => $v->id]);
+    $this->assertDatabaseMissing('audit_events', ['event' => 'version.damaged']);
+    $this->get("/evidencias/versiones/$v->id")->assertDownload()->assertContent("Revisi\xf3n");
+});
+
+it('indica en el inventario qué versiones admiten vista desde contratos', function () {
+    $v = libraryVersion();
+    $this->get('/inventario')->assertInertia(fn (Page $page) => $page->where('versions.0.id', $v->id)
+        ->where('versions.0.previewable', true)->missing('versions.0.content'));
+});
+
+it('permite la vista de respaldos históricos por respuesta aunque no se pueda editar el cuestionario', function () {
+    $v = libraryVersion();
+    $this->post('/terceros', [
+        'company_id' => $this->company, 'recipient' => 'Entidad de prueba', 'title' => 'Revisión', 'direction' => 'recibido',
+        'scope' => 'Servicio', 'period_from' => '2026-08-01', 'period_until' => '2026-08-31',
+        'questions' => "A01 | ¿Se revisan los permisos?\nA02 | ¿Se registran los cambios?",
+    ])->assertRedirect()->assertValid();
+    $id = DB::table('diligence_questionnaires')->sole()->id;
+    $answer = DB::table('diligence_answers')->min('id');
+    $this->post("/terceros/preguntas/$answer/responder", ['answer' => 'Sí', 'versions' => [$v->id]])->assertRedirect()->assertValid();
+    libraryVersion(['document_id' => $v->document_id, 'base_version_id' => $v->id, 'markdown' => 'Nueva versión']);
+    libraryGrant('diligence', 'view', $id, $this->company);
+    $access = libraryGrant('document', 'manage', $v->document_id, $this->company);
+    $this->actingAs($this->reader)->get("/terceros?id=$id")->assertInertia(fn (Page $page) => $page
+        ->has('versions', 0)->where('answers.0.previewable_versions', [$v->id])->where('answers.1.previewable_versions', []));
+    DB::table('privilege_requests')->where('id', $access)->update(['ends_at' => now()]);
+    $this->get("/terceros?id=$id")->assertInertia(fn (Page $page) => $page
+        ->where('answers.0.versions', [])->where('answers.0.previewable_versions', []));
 });
 
 it('entrega copias privadas de la versión autorizada y registra el formato sin el contenido ni la nota', function (string $format, string $mime, string $prefix) {

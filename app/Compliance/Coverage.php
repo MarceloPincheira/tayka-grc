@@ -205,6 +205,8 @@ final class Coverage
                     $rows[$index]['cells'][$i]['documents'][$j]['available_today'] = $validToday === null || $validToday->has($file['id']);
                 }
                 foreach ($cell['history'] as $j => $assessment) {
+                    $rows[$index]['cells'][$i]['history'][$j]['document_previewable'] =
+                        $visibleVersions[$assessment['document_version_id']]['previewable'] ?? false;
                     foreach (['version_id', 'document_version_id'] as $key) {
                         if (! isset($visibleVersions[$assessment[$key]])) {
                             $rows[$index]['cells'][$i]['history'][$j][$key] = null;

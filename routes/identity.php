@@ -33,6 +33,7 @@ Route::middleware(['auth', EnsureAccess::class.':enroll'])->group(function () {
 Route::middleware(['auth', EnsureAccess::class])->group(function () {
     Route::get('/perfil', [ProfileController::class, 'show']);
     Route::patch('/perfil/nombre', [ProfileController::class, 'name']);
+    Route::patch('/perfil/tema', [ProfileController::class, 'theme']);
     Route::put('/perfil/contrasena', [ProfileController::class, 'password'])->middleware('throttle:5,1,profile-password');
     Route::post('/perfil/2fa/iniciar', [ProfileMfaController::class, 'start'])->middleware('throttle:5,1,profile-mfa-start')->block();
     Route::post('/perfil/2fa/confirmar', [ProfileMfaController::class, 'confirm'])->middleware('throttle:5,1,profile-mfa-confirm')->block();

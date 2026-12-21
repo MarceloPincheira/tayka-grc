@@ -42,6 +42,8 @@ Las flechas muestran los principales flujos de datos. Los workers consultan Redi
 
 **Interfaz.** Vue 3, TypeScript e Inertia forman la base. PrimeVue Community aporta tablas, filtros y formularios. Chart.js genera los radares por control y los gráficos del panel ejecutivo. Cada organización que desarrolle una derivación deberá comprobar su elegibilidad para PrimeVue y gestionar su propia licencia. La clave de desarrollo queda fuera del repositorio.
 
+**Apariencia por cuenta.** La preferencia se guarda en `users.theme` y se comparte por Inertia con el titular. El valor inicial `system` sigue `prefers-color-scheme` en cada dispositivo. Blade resuelve la apariencia antes de cargar los estilos y Vue sincroniza la cabecera, el perfil y los gráficos sin remontar el módulo. La guía de diseño mantiene su propio selector de comparación.
+
 ## 2. Módulos y responsabilidades
 
 La tabla agrupa las funciones por los datos que mantienen. Los números remiten al documento funcional. Los módulos comparten el mismo despliegue y la misma base de datos.
@@ -65,7 +67,7 @@ La tabla agrupa las funciones por los datos que mantienen. Los números remiten 
 
 Se priorizan las convenciones y capacidades nativas de Laravel. Cada módulo incorpora las piezas que necesita. Se usa Eloquent directamente, con consultas reutilizables en el modelo y sin una capa general de repositorios.
 
-| Pieza | Responsabilidad | Ejemplo en Tayka |
+| Pieza | Responsabilidad | Ejemplo en Tayka GRC |
 | --- | --- | --- |
 | Controller | Recibir la solicitud y devolver la respuesta | Mostrar el formulario o responder a Inertia. |
 | DTO de Spatie Laravel Data | Tipar los datos, validar entradas y delimitar salidas | Recibir la decisión y el comentario de revisión. Derivar la identidad del revisor de la sesión. |
@@ -184,7 +186,7 @@ GitHub Actions coordinará las verificaciones del repositorio. La revisión de s
 | Desarrollo | Fijar versiones compatibles, plasmar las convenciones acordadas en `AGENTS.md` y configurar el pipeline. |
 | Alcance funcional | Detallar campos de la declaración de aplicabilidad y la matriz legal, separar catálogos de áreas, cargos y funciones y resolver el voto del candidato a suplente cuando se presente el caso. |
 
-**Evolución prevista.** Para la función 29 se contempla Laravel MCP. La primera modalidad propuesta es de consulta, con herramientas explícitas, autorización por usuario, registro de accesos y revisión de los datos que saldrían de la instalación. Quedan para esa etapa la selección de proveedores de IA, la incorporación de evidencias mediante MCP y las políticas de consumo. El funcionamiento ordinario de Tayka se mantiene independiente de esos servicios.
+**Evolución prevista.** Para la función 29 se contempla Laravel MCP. La primera modalidad propuesta es de consulta, con herramientas explícitas, autorización por usuario, registro de accesos y revisión de los datos que saldrían de la instalación. Quedan para esa etapa la selección de proveedores de IA, la incorporación de evidencias mediante MCP y las políticas de consumo. El funcionamiento ordinario de Tayka GRC se mantiene independiente de esos servicios.
 
 ---
 

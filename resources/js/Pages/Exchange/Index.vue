@@ -77,7 +77,11 @@ function importCis() {
     <header class="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
             <h1 class="text-[32px] leading-10 font-extrabold">Intercambio Excel</h1>
-            <p class="ds-description">Cada archivo corresponde a la empresa seleccionada.</p>
+            <p class="ds-description">{{ preview ? 'Revisa las diferencias y el estado de cada fila antes de confirmar.' :
+                tab==='acciones' ? 'Elige la plantilla y comprueba los cambios antes de importar.' :
+                tab==='cis' ? 'Usa la plantilla de pruebas para validar los resultados del archivo.' :
+                tab==='historial' ? 'Consulta las cargas anteriores y retoma las pendientes.' :
+                'Elige la empresa y el módulo que quieres descargar.' }}</p>
         </div>
         <label v-if="companies.length" class="grid w-full min-w-0 gap-1.5 font-medium sm:w-72">Empresa
             <select :value="company" class="ds-input w-full min-w-0 font-normal" :disabled="busy" @change="changeCompany">
@@ -130,7 +134,7 @@ function importCis() {
                         <a v-if="mapping" class="py-1 text-sm font-semibold text-brand hover:underline" :href="exportUrl + '&blank=1'">Descargar plantilla vacía</a>
                     </div>
                 </div>
-                <a :href="exportUrl" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-hover sm:justify-self-start">
+                <a :href="exportUrl" class="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2 font-semibold text-on-brand hover:bg-brand-hover sm:justify-self-start">
                     <Download :size="16" aria-hidden="true" />Descargar Excel
                 </a>
             </div>

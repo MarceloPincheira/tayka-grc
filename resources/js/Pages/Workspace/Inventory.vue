@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, nextTick } from 'vue'
-import { router, useForm, usePage } from '@inertiajs/vue3'
+import { Link, router, useForm, usePage } from '@inertiajs/vue3'
 import { CirclePlus, GitFork, ArrowRight, ChevronRight, Search, X } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TField from '../../Design/TField.vue'
 import PositionHint from '../../Design/PositionHint.vue'
+import DocumentLink from '../Compliance/DocumentLink.vue'
+import { inventorySections, partyField, type NavigationAccess } from '../../navigation'
 import PageTitle from './PageTitle.vue'
 import { calendarDate, lookup, searchText, type Company } from './types'
 
@@ -15,7 +17,7 @@ type GraphNode={company_id:number|null;owner_position_id?:number|null;custodian_
 const props=defineProps<{
     companies:Company[];rows:Record<string, InventoryItem[]>; manageable:number[];global:boolean
     positions:Named[];staffed:Record<number,number[]>
-    nodes:Record<string,GraphNode>;edges:{source:string;target:string;reason:string}[];versions:(Named & {company_id:number})[]
+    nodes:Record<string,GraphNode>;edges:{source:string;target:string;reason:string}[];versions:(Named & {company_id:number;previewable:boolean})[]
     origin?:string; impact:{key:string;name:string;path:string[]}[]
 }>()
 const types:Record<string,string>={assets:'Activos',services:'Servicios',processes:'Procesos',suppliers:'Proveedores',contracts:'Contratos',clients:'Clientes',integrations:'Integraciones',dependencias:'Dependencias'}
@@ -26,8 +28,14 @@ const fields:Record<string,string[]>={
     contracts:['company_id','supplier_id','service','service_id','owner_position_id','criticality','starts_on','ends_on','evaluation','document_version_id'],
     integrations:['company_id','client_id','service_id','api','environment','data','operations','permissions'],dependencias:['source','target','reason']
 }
-const initial = new URL(usePage().url, window.location.origin).searchParams.get('tab') ?? ''
-const tab = ref(props.origin?.split(':')[0] ?? (Object.hasOwn(types, initial) ? initial : 'assets'))
+const page = usePage<{auth: NavigationAccess}>()
+const initial = props.origin?.split(':')[0] ?? new URL(page.url, window.location.origin).searchParams.get('tab') ?? ''
+const allowedTypes = computed(() => page.props.auth.inventoryTypes)
+const inventory = computed(() => inventorySections('assets', allowedTypes.value))
+const partners = computed(() => inventorySections('contracts', allowedTypes.value))
+const tab = ref([...inventory.value, ...partners.value].includes(initial) ? initial : inventory.value[0])
+const thirdParty = computed(() => partners.value.includes(tab.value))
+const categories = computed(() => thirdParty.value ? partners.value : inventory.value)
 const search = ref('')
 const company = ref('')
 const hasCompany = computed(() => fields[tab.value].includes('company_id'))
@@ -150,10 +158,13 @@ async function toggleForm() {
         form.fields.company_id = company.value
     }
     await nextTick()
+    const relation = partyField(tab.value)
+    if (active.value && relation && related.value) form.fields[relation] = String(linkedParty.value)
     const target = active.value ? formTitle : listTitle
     target.value?.focus()
 }
 function switchTab(key:string){
+    linkedParty.value = 0
     search.value = company.value = ''
     closing.value=assigning.value=attaching.value=undefined
     tab.value=key
@@ -164,7 +175,14 @@ function switchTab(key:string){
 function save(){
     form.transform(data=>Object.fromEntries(fields[tab.value].map(k=>[k,data.fields[k]||null]))).post('/inventario/'+tab.value,{
         preserveScroll:true,onSuccess:async()=>{
-            switchTab(tab.value)
+            const relation = partyField(tab.value)
+            const keepParty = relation && related.value && Number(form.fields[relation]) === linkedParty.value
+            if (related.value && !keepParty) clearRelated()
+            if (keepParty) {
+                active.value = false
+                form.resetAndClearErrors()
+                search.value = company.value = ''
+            } else switchTab(tab.value)
             await nextTick()
             listTitle.value?.focus({preventScroll:true})
         }
@@ -199,9 +217,16 @@ const parties = computed(() => new Map(
     (tab.value === 'contracts' ? props.rows.suppliers : props.rows.clients).map(p => [p.id, p.name]),
 ))
 const party = (row: InventoryItem) => parties.value.get(Number(row.supplier_id ?? row.client_id))
+const linkedParty = ref(Number(new URL(page.url, window.location.origin).searchParams.get('party')))
+const related = computed(() => ['contracts','integrations'].includes(tab.value) && parties.value.get(linkedParty.value))
+function clearRelated() {
+    linkedParty.value = 0
+    router.replace({url:'/inventario?tab='+tab.value, preserveState:true, preserveScroll:true})
+}
 const term = computed(() => searchText(search.value))
 const entries = computed(() => props.rows[tab.value] ?? [])
 const matchingRows = computed(() => entries.value.filter(row => {
+    if (related.value && Number(row.supplier_id ?? row.client_id) !== linkedParty.value) return false
     if (company.value && Number(company.value) !== row.company_id) return false
     return !term.value || searchText([heading(tab.value,row), '#' + row.id, companyById.value.get(Number(row.company_id)),
         positionsById.value.get(Number(row.owner_position_id)), positionsById.value.get(Number(row.custodian_position_id)),
@@ -217,16 +242,23 @@ const columns = computed(() => !hasCompany.value ? '' : dimension.value
     : 'md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]')
 </script>
 <template>
-<PageTitle title="Inventario" description="Activos, relaciones comerciales y dependencias del grupo.">
+<PageTitle :title="thirdParty ? 'Terceros' : 'Inventario'"
+    :description="thirdParty ? 'Relaciones comerciales, servicios contratados e integraciones.' : 'Activos, servicios, procesos y sus dependencias.'">
     <TButton v-if="canCreate && !active" @click="toggleForm">
         <template #icon><CirclePlus/></template>Nuevo registro
     </TButton>
 </PageTitle>
-<nav aria-label="Categorías del inventario" class="mb-5 flex flex-wrap gap-x-5 border-b border-line">
-    <button v-for="(label,key) in types" :key="key" :disabled="form.processing" @click="openCategory(String(key))" :aria-pressed="tab===key"
-        class="border-b-2 border-transparent py-3 font-semibold text-muted hover:text-ink aria-pressed:border-brand aria-pressed:text-brand">{{ label }}</button>
+<nav :aria-label="thirdParty ? 'Registros de terceros' : 'Categorías del inventario'" class="mb-5 flex flex-wrap gap-x-5 border-b border-line">
+    <button v-for="key in categories" :key="key" :disabled="form.processing" @click="openCategory(key)" :aria-pressed="tab===key"
+        class="border-b-2 border-transparent py-3 font-semibold text-muted hover:text-ink aria-pressed:border-brand aria-pressed:text-brand">{{ types[key] }}</button>
+    <Link v-if="thirdParty && page.props.auth.nav.includes('/terceros')" href="/terceros"
+        class="ml-auto flex items-center gap-1 py-3 font-semibold text-brand hover:underline">Debida diligencia <ArrowRight :size="15" aria-hidden="true"/></Link>
 </nav>
 <div class="grid min-w-0 gap-5 wrap-anywhere">
+    <div v-if="related" class="flex flex-wrap items-center gap-3">
+        <strong>{{ related }}</strong>
+        <TButton variant="ghost" size="sm" @click="clearRelated">Quitar filtro <X :size="14" aria-hidden="true"/></TButton>
+    </div>
     <form v-if="active && canCreate" class="ds-panel" @submit.prevent="save" @keydown.esc="!form.processing && toggleForm()">
         <h2 ref="formTitle" tabindex="-1" class="ds-title mb-4 focus:outline-none">{{ addTitle[tab] }}</h2>
         <p v-if="tab==='dependencias'" class="ds-description mb-4">Elige dos registros que puedas administrar y explica por qué están relacionados. El recorrido funciona en ambas direcciones.</p>
@@ -318,19 +350,28 @@ const columns = computed(() => !hasCompany.value ? '' : dimension.value
                     </span>
                     <span v-if="hasCompany" class="text-muted">{{ companyById.get(Number(row.company_id)) }}</span>
                     <span v-if="tab==='integrations'">{{ lookup(rows.clients,row.client_id) }}</span>
-                    <span v-else-if="hasCompany"><span class="sr-only">{{ title('owner_position_id') }} · </span>{{ positionsById.get(Number(row.owner_position_id)) ?? 'Sin asignar' }}</span>
+                    <span v-else-if="hasCompany"><span class="sr-only">{{ title('owner_position_id') }} · </span>
+                        <template v-if="row.owner_position_id">{{ positionsById.get(Number(row.owner_position_id)) ?? 'Sin asignar' }}</template>
+                        <TStatus v-else tone="warning">Sin asignar</TStatus>
+                    </span>
                     <span v-if="tab==='contracts'" class="grid justify-items-start gap-1">
                         <TStatus class="justify-self-start" :tone="contractStatus(row)==='Vigente'?'success':'neutral'">{{ contractStatus(row) }}</TStatus>
                         <span class="text-xs text-muted">{{ row.ends_on ? 'Término · ' + calendarDate(String(row.ends_on)) : 'Sin fecha de término' }}</span>
                     </span>
                     <span v-else-if="dimension" class="font-medium">{{ row.criticality ?? row.environment ?? '—' }}</span>
                 </summary>
+                <div class="flex flex-wrap items-center gap-3 px-3 py-2">
+                    <TButton variant="ghost" size="sm" @click="explore(tab+':'+row.id)"><template #icon><GitFork/></template>Explorar dependencias</TButton>
+                    <Link v-if="tab==='suppliers' || tab==='clients'" :href="'/inventario?tab='+(tab==='suppliers'?'contracts':'integrations')+'&party='+row.id"
+                        class="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline">{{tab==='suppliers'?'Ver contratos':'Ver integraciones'}} <ArrowRight :size="15" aria-hidden="true"/></Link>
+                </div>
                 <dl class="grid gap-3 rounded-xl bg-soft p-4 sm:grid-cols-2 xl:grid-cols-3">
                     <div v-for="f in fields[tab]" :key="f">
                         <dt class="ds-label">{{ f==='document_version_id'?'Evidencias disponibles':title(f) }}</dt>
                         <dd class="mt-1 grid gap-2 wrap-anywhere">
                             <template v-if="f==='document_version_id'">
-                                <a v-for="version in row.evidence_ids" :key="version" :href="'/evidencias/versiones/'+version" class="text-brand underline">{{ lookup(versions,version) }}</a>
+                                <DocumentLink v-for="version in row.evidence_ids" :key="version" :id="version"
+                                    :previewable="!!versions.find(v=>v.id===version)?.previewable">{{ lookup(versions,version) }}</DocumentLink>
                                 <span v-if="!row.evidence_ids?.length">Sin evidencias visibles</span>
                                 <TButton v-if="editable(row)" class="justify-self-start" size="sm" variant="secondary" @click="attach(row)">Vincular evidencia</TButton>
                             </template>
@@ -376,7 +417,7 @@ const columns = computed(() => !hasCompany.value ? '' : dimension.value
                         <TButton variant="secondary" @click="attaching=undefined">Cancelar</TButton>
                     </div>
                 </form>
-                <TButton class="my-2" variant="ghost" @click="explore(tab+':'+row.id)"><template #icon><GitFork/></template>Explorar dependencias</TButton>
+
                 <TButton v-if="tab==='contracts' && closing!==row.id && editable(row) && row.ends_on!==row.starts_on" variant="secondary" data-term
                     @click="editEnd(row, $event)">{{ row.ends_on ? 'Anticipar término' : 'Registrar término' }}</TButton>
                 <form v-if="tab==='contracts' && closing===row.id && editable(row)" class="mb-4 grid gap-3 rounded-xl border border-line p-4"
@@ -391,7 +432,7 @@ const columns = computed(() => !hasCompany.value ? '' : dimension.value
                         <TButton type="submit" :disabled="!end.ends_on || end.ends_on===row.ends_on" :loading="end.processing">Confirmar término</TButton>
                         <TButton variant="ghost" :disabled="end.processing" @click="finishEnd(($event.currentTarget as HTMLElement).closest('details'), false)">Cancelar</TButton>
                     </div>
-                    <p v-if="end.ends_on && end.ends_on < today" role="status" class="font-medium text-amber-900">El contrato quedará finalizado al confirmar.</p>
+                    <p v-if="end.ends_on && end.ends_on < today" role="status" class="font-medium text-warning">El contrato quedará finalizado al confirmar.</p>
                     <p v-if="end.hasErrors" role="alert" class="text-danger">{{ Object.values(end.errors).join(' · ') }}</p>
                 </form>
             </details>

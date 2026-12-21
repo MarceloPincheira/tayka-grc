@@ -2,23 +2,46 @@
 import { computed } from 'vue'
 import Choices from './Choices.vue'
 import TaskForm from './TaskForm.vue'
+import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
+import RecordSummary from '../../Design/RecordSummary.vue'
 import { date, descriptions, title } from './models'
-import type { Committee, Meeting, Minute } from './committee'
+import { minuteTask, signature, type Committee, type Meeting, type Minute } from './committee'
 const props = defineProps<{ meeting: Meeting; minutes: Minute[]; committee: Committee }>()
 const current = computed(() => props.minutes[0])
 const items = computed(() => props.committee.topics.filter(t => t.meeting_id === props.meeting.id))
-const signature = (v: Minute, id: number) => v.signatures.find(s => s.user_id === id)
+const pending = computed(() => items.value.filter(t => !t.resolved_at))
+const task = computed(() => current.value && minuteTask(current.value, props.committee))
+const scheduled = computed(() => props.meeting.starts_at > props.committee.currentTime)
+const facts = computed(() => [
+    { label: 'Inicio', value: date(props.meeting.starts_at) + ' UTC' },
+    { label: 'Asuntos pendientes', value: pending.value.length + ' de ' + items.value.length },
+    ...(current.value ? [{ label: 'Firmas del acta', value: current.value.signatures.filter(s => s.signed_at).length + ' de ' + current.value.signers.length }] : []),
+])
+function openMinute() {
+    const minute = document.getElementById('acta-' + current.value.id)
+    if (!(minute instanceof HTMLDetailsElement)) return
+    minute.open = true
+    minute.querySelector('summary')?.focus()
+}
 </script>
 <template>
     <section class="ds-panel grid gap-3">
-        <h3 class="ds-title">{{ meeting.name }} · {{ date(meeting.starts_at) }} UTC</h3>
-        <a v-for="topic in items" :key="topic.id" :href="'#asunto-' + topic.id" class="text-brand">{{ topic.title }} · {{ descriptions[topic.status] }}</a>
-        <details v-for="(v, i) in minutes" :key="v.id" :name="'actas-' + meeting.id" class="border-t border-line pt-3">
+        <h3 class="ds-title">{{ meeting.name }}</h3>
+        <RecordSummary :facts="facts">
+            <template #status>
+                <TStatus v-if="current" :tone="current.official_at ? 'success' : 'info'">{{ current.official_at ? 'Acta oficializada' : 'Acta en revisión' }}</TStatus>
+                <TStatus v-else :tone="scheduled ? 'neutral' : 'warning'">{{ scheduled ? 'Programada' : pending.length ? 'Pendiente de decisión' : 'Sin acta' }}</TStatus>
+            </template>
+            <TButton v-if="task" :aria-controls="'acta-' + current.id" @click="openMinute">{{ task }}</TButton>
+        </RecordSummary>
+        <a v-for="topic in pending" :key="topic.id" :href="'#asunto-' + topic.id" class="font-semibold text-brand">{{ topic.title }} · {{ descriptions[topic.status] }}</a>
+        <details v-if="items.length > pending.length">
+            <summary class="font-semibold text-brand">Asuntos resueltos · {{ items.length - pending.length }}</summary>
+            <a v-for="topic in items.filter(t => t.resolved_at)" :key="topic.id" :href="'#asunto-' + topic.id" class="mt-2 block text-brand">{{ topic.title }} · {{ descriptions[topic.status] }}</a>
+        </details>
+        <details v-for="(v, i) in minutes" :key="v.id" :id="'acta-' + v.id" :name="'actas-' + meeting.id" class="border-t border-line pt-3">
             <summary class="font-semibold text-brand">Acta v{{ v.version }} · {{ v.official_at ? 'Oficializada' : i ? 'Histórica' : 'En revisión' }}
-                <span v-if="!i && !v.official_at && v.signers.includes(committee.actor) && committee.member && !signature(v,committee.actor)?.signed_at">
-                    · {{ signature(v,committee.actor) ? 'Pendiente de tu firma' : 'Pendiente de tu revisión' }}
-                </span>
             </summary>
             <div class="mt-4 grid gap-4">
                 <p><strong>Asistencia</strong> · {{ v.attendees.map(id => title(committee.users,id)).join(', ') }}</p>
@@ -50,10 +73,10 @@ const signature = (v: Minute, id: number) => v.signatures.find(s => s.user_id ==
             </div>
         </details>
         <template v-if="committee.officer && !current?.official_at">
-            <p v-if="meeting.starts_at > committee.currentTime" class="text-muted">El acta se habilita al iniciar la sesión.</p>
-            <p v-else-if="items.some(t => !t.resolved_at)" class="text-muted">Resuelve o posterga los asuntos pendientes antes de redactar el acta.</p>
+            <p v-if="scheduled" class="text-muted">El acta se habilita al iniciar la sesión.</p>
+            <p v-else-if="pending.length" class="text-muted">Resuelve o posterga los asuntos pendientes antes de redactar el acta.</p>
             <details v-else :key="current?.id" name="editar-comite">
-                <summary class="font-semibold text-brand">{{ current ? 'Preparar otra versión' : 'Redactar acta' }}</summary>
+                <summary class="font-semibold" :class="current ? 'text-brand' : 'inline-flex rounded-lg bg-brand px-4 py-2 text-on-brand hover:bg-brand-hover'">{{ current ? 'Preparar otra versión' : 'Redactar acta' }}</summary>
                 <p class="ds-description">Se incorporan los acuerdos, los votos y las resoluciones urgentes pendientes. Cada nueva versión requiere sus propias firmas.</p>
                 <TaskForm class="mt-4" :action="'/comite/sesiones/' + meeting.id + '/actas'" submit="Guardar versión para revisión">
                     <Choices name="attendees" label="Asistentes" :options="committee.users" :selected="current?.attendees" />

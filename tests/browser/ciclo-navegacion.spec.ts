@@ -1,6 +1,78 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 import { loginOfficer } from './auth'
 import { reviewPage } from './reviewPage'
+
+// Chromium sin interfaz oculta las barras nativas, incluso si restan espacio en el escritorio.
+test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } })
+
+async function expectLabelBesideIcon(link: Locator, name: string) {
+    const label = link.getByText(name, { exact: true })
+    await expect(label).toHaveCSS('opacity', '1')
+    await expect.poll(async () => {
+        const icon = (await link.locator('svg').boundingBox())!
+        const text = (await label.boundingBox())!
+        return Math.abs((icon.y + icon.height / 2) - (text.y + text.height / 2))
+    }, { message: 'La etiqueta de ' + name + ' debe quedar centrada junto al icono', timeout: 2000 }).toBeLessThanOrEqual(1)
+    await expect(label).toBeInViewport({ ratio: 1 })
+}
+
+test('la etiqueta de Personas y cuentas sigue al icono tras desplazar la barra compacta', async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 969 })
+    await loginOfficer(page)
+    await page.getByRole('button', { name: 'Contraer barra lateral' }).click()
+    const nav = page.getByRole('navigation', { name: 'Secciones' })
+    const people = nav.getByRole('link', { name: 'Personas y cuentas' })
+    await nav.hover()
+    await page.mouse.wheel(0, 1000)
+    await expect.poll(() => nav.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+    await people.hover()
+    await expectLabelBesideIcon(people, 'Personas y cuentas')
+    if (process.env.WORKSPACE_SNAPSHOTS) await page.screenshot({ path: test.info().outputPath('etiqueta-personas.png') })
+    await page.mouse.move(260, 150)
+    await expect(people.getByText('Personas y cuentas')).toHaveCSS('opacity', '0')
+    await nav.getByRole('link', { name: 'Debida diligencia' }).focus()
+    await page.keyboard.press('Tab')
+    await expect(people).toBeFocused()
+    await nav.evaluate(el => el.scrollBy(0, -60))
+    await expectLabelBesideIcon(people, 'Personas y cuentas')
+    await page.setViewportSize({ width: 1440, height: 840 })
+    await expectLabelBesideIcon(people, 'Personas y cuentas')
+})
+
+test('centra los iconos con desplazamiento nativo y devuelve el ancho al panel', async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 969 })
+    await loginOfficer(page)
+    await page.getByRole('button', { name: 'Contraer barra lateral' }).click()
+    const sidebar = page.locator('aside')
+    const nav = sidebar.getByRole('navigation', { name: 'Secciones' })
+    await expect(sidebar).toHaveCSS('width', '72px')
+    const heading = page.getByRole('heading', { name: 'Panel ejecutivo' })
+    await expect(heading).toBeVisible()
+    const edge = (await sidebar.boundingBox())!.width
+    expect.soft((await heading.boundingBox())!.x - edge).toBe(32)
+    for (const icon of [sidebar.locator('a[href="/"] img'), nav.getByRole('link').first().locator('svg'), sidebar.locator('a[href="/perfil"]')]) {
+        const box = (await icon.boundingBox())!
+        expect.soft(Math.abs(box.x + box.width / 2 - edge / 2)).toBeLessThanOrEqual(1)
+    }
+    if (process.env.WORKSPACE_SNAPSHOTS) await page.screenshot({ path: test.info().outputPath('resumen-compacto.png') })
+
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await nav.getByRole('link').first().hover()
+    await page.mouse.wheel(0, 300)
+    await expect.poll(() => nav.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+    const links = nav.getByRole('link')
+    await links.nth(-2).focus()
+    await page.keyboard.press('Tab')
+    const last = nav.getByRole('link', { name: 'Excel' })
+    await expect(last).toBeFocused()
+    await expect(last).toBeInViewport({ ratio: 1 })
+    await expectLabelBesideIcon(last, 'Excel')
+    await expect(sidebar.getByRole('link', { name: 'Mi perfil' })).toBeInViewport({ ratio: 1 })
+    await expect(sidebar.getByRole('button', { name: 'Cerrar sesión' })).toBeInViewport({ ratio: 1 })
+    expect(await nav.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+    await nav.evaluate(el => { el.scrollTop = 0 })
+    await expect(last.getByText('Excel')).toHaveCSS('opacity', '0')
+})
 
 test('contrae la barra en escritorio, mantiene el acceso y recuerda la elección', async ({ page }) => {
     await loginOfficer(page)

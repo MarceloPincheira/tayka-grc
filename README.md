@@ -47,7 +47,7 @@ Consulta la [guía de riesgos, comité y terceros](docs/riesgos-y-diligencia.md)
 
 ### Recorrer el sistema con datos ficticios
 
-En [Organización → Catálogos](http://localhost:8080/organizacion?tab=catalogos&catalog=functions) el oficial puede buscar y editar áreas, cargos y funciones con su descripción. En Asignaciones también puede crear una función al asignar un titular.
+En [Organización → Áreas y cargos](http://localhost:8080/organizacion?tab=catalogos&catalog=functions) el oficial puede buscar y editar áreas, cargos y funciones con su descripción. En Asignaciones también puede crear una función al asignar un titular.
 
 Tras el primer acceso, la carga opcional de [ejemplos de revisión](docs/datos-revision.md) requiere un único oficial activo y almacenamiento privado local. Agrega registros al entorno actual, incluidos los indicadores y, si el historial está vacío, la primera declaración de alcance ficticia del grupo.
 

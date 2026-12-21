@@ -3,31 +3,31 @@ import { computed, reactive } from 'vue'
 import { ArrowLeftRight, Check, ChevronDown, Copy } from 'lucide-vue-next'
 import TStatus from './TStatus.vue'
 import { textContrast } from './contrast'
-import { colors } from './tokens'
+import { guideColors as colors } from './tokens'
 import { useCopy } from './useCopy'
 
 const { copy, copied, failed } = useCopy()
 const brand = {
     title: 'Marca y acentos',
     items: [
-        { key: 'ink', name: 'Tinta', usage: 'Títulos y datos', dark: true },
-        { key: 'brand', name: 'Verde Tayka', usage: 'Acciones y enlaces', dark: true },
-        { key: 'mint', name: 'Menta', usage: 'Avance destacado' },
-        { key: 'sun', name: 'Sol', usage: 'Hitos' },
-        { key: 'coral', name: 'Coral', usage: 'Gráficos' },
+        { key: 'ink', name: 'Tinta', usage: 'Títulos y datos' },
+        { key: 'brand', name: 'Verde Tayka GRC', usage: 'Acciones y enlaces' },
+        { key: 'mint', name: 'Menta', usage: 'Avance destacado', accent: true },
+        { key: 'sun', name: 'Sol', usage: 'Hitos', accent: true },
+        { key: 'coral', name: 'Coral', usage: 'Gráficos', accent: true },
     ],
 }
 const groups = [
     {
         title: 'Neutros e interacción',
-        description: 'Combina los neutros para separar el contenido. Oscurece el botón principal al interactuar con él.',
+        description: 'Combina los neutros para separar el contenido. El botón principal cambia de tono al pasar el cursor y al pulsarlo.',
         layout: '@xl:grid-cols-3',
         items: [
             { key: 'muted', name: 'Texto secundario' },
             { key: 'line', name: 'Separadores' },
             { key: 'brand-hover', name: 'Al pasar el cursor' },
             { key: 'soft', name: 'Fondo de página' },
-            { key: 'white', name: 'Blanco de paneles' },
+            { key: 'white', name: 'Fondo de paneles' },
             { key: 'brand-active', name: 'Al pulsar' },
         ],
     },
@@ -69,12 +69,12 @@ function swapColors() {
             <p class="ds-description">Selecciona una muestra para copiar su valor hexadecimal.</p>
             <ul class="mt-5 grid grid-cols-6 gap-x-2 gap-y-4 @xs:gap-x-3 @xl:grid-cols-5 @3xl:gap-4">
                 <li v-for="color in brand.items" :key="color.key" class="@xl:col-span-1"
-                    :class="color.dark ? 'col-span-3' : 'col-span-2'">
+                    :class="color.accent ? 'col-span-2' : 'col-span-3'">
                     <button type="button" :aria-label="'Copiar ' + colors[color.key] + ', ' + color.name"
                             class="group block w-full rounded-xl text-left" @click="copy(colors[color.key])">
                         <span class="mb-3 flex h-20 items-end rounded-xl p-3 font-mono text-xs font-medium @xl:h-24"
                               :style="{ backgroundColor: colors[color.key] }"
-                              :class="color.dark ? 'text-white' : 'text-ink'">
+                              :class="color.accent ? 'text-inverse' : 'text-on-brand'">
                             {{ color.key }}
                         </span>
                         <span class="block font-semibold group-hover:text-brand">{{ color.name }}</span>

@@ -20,8 +20,7 @@ test('guarda una plantilla, descarga la matriz y valida el Excel generado', asyn
     const company = 'Filial ' + code
     const action = 'Validar respaldo ' + code
     await loginOfficer(page)
-    await page.goto('/organizacion')
-    await page.getByRole('button', { name: 'Empresas', exact: true }).click()
+    await page.goto('/organizacion?tab=empresas')
     await page.getByRole('button', { name: 'Registrar empresa', exact: true }).press('Enter')
     await page.getByLabel('Razón social').fill(company)
     await page.getByLabel('País').fill('CL')

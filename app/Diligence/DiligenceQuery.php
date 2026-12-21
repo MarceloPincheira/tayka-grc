@@ -76,7 +76,7 @@ final class DiligenceQuery
         $visibleFiles = fn (array $ids) => array_values(array_filter($ids, fn ($id) => isset($readable[$id])));
         $visibleControls = fn (array $ids) => array_values(array_intersect($ids, $controlIds));
         $previous = $visible->has($item->previous_id) ? Answer::where('questionnaire_id', $item->previous_id)->pluck('question', 'id') : collect();
-        $items = $answers->map(function (Answer $a) use ($item, $user, $manage, $suggestions, $library, $available, $previous, $visibleFiles, $visibleControls, $ownerNames) {
+        $items = $answers->map(function (Answer $a) use ($item, $user, $manage, $suggestions, $library, $available, $previous, $visibleFiles, $visibleControls, $ownerNames, $readable) {
             $actions = RiskQuery::actions()->join('action_origins as o', 'actions.id', 'o.action_id')
                 ->join('action_commitments as c', 'actions.id', 'c.action_id')
                 ->where(['o.origin_type' => 'answer', 'o.origin_id' => $a->id, 'c.recipient' => $item->recipient, 'actions.company_id' => $item->company_id])
@@ -102,6 +102,7 @@ final class DiligenceQuery
 
             return $a->only(['id', 'code', 'question', 'comparison', 'answer', 'metric', 'value', 'answered_at', 'owner_position_id', 'due_on']) + [
                 'versions' => $versions, 'controls' => $visibleControls($a->controls),
+                'previewable_versions' => array_values(array_filter($versions, fn ($id) => $readable[$id]['previewable'])),
                 'owner' => $ownerNames->get($a->owner_position_id) ?? ($a->owner_id ? 'Cargo pendiente' : null),
                 'area' => $a->area_id ? DB::table('areas')->where('id', $a->area_id)->value('name') : null,
                 'editable' => ! $item->reviewed_at && ($manage || $item->canAnswer($user, $a)),

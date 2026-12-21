@@ -26,7 +26,7 @@ export type Cell = Omit<Assessment, 'projected_level' | 'projected_reason' | 'ta
     scope_id:number; edition_id:number; country:string; company:string; applicable:boolean; verified:boolean; editable:boolean
     requestable:boolean; review_on:string; documents:(Attachment & Period & {available_today:boolean})[]
     topics:{id:number; title:string; resolved_at:string; status:string; actions:{id:number; name:string; progress:number; due_on:string}[]}[]
-    history:(Assessment & {id:number; version_id:number|null; document_version_id:number|null; created_at:string; edition:string})[]
+    history:(Assessment & {id:number; version_id:number|null; document_version_id:number|null; document_previewable:boolean; created_at:string; edition:string})[]
 }
 export type Row = Name & {
     code:string; cells:Cell[]; coverage:number|null; implemented_count:number; company_count:number; verified:boolean
@@ -72,7 +72,7 @@ export type DocumentUse = {
     assessed_on:string; period_from:string; period_until:string
 }
 export type DocumentVersion = Attachment & {
-    mime:string; source_note:string|null; organization_wide:boolean; superseded:boolean
+    mime:string; previewable:boolean; source_note:string|null; organization_wide:boolean; superseded:boolean
     document_id:number; kind:keyof typeof documentKinds; status:keyof typeof stateNames; current:boolean; can_manage:boolean; can_approve:boolean
     valid_from:string; valid_until:string; company_id:number; created_at:string; published_at:string|null; obsolete_at:string|null; damaged_at:string|null
     comment:string|null; target_company_id:number|null; position_id:number|null; area_id:number|null; reading_days:number|null; confirmation:boolean
@@ -91,7 +91,7 @@ export type Evidence = {
     items:EvidenceItem[]; decisions:RequestScope[]; versions:DocumentVersion[]
     readers:Record<number,{user_id:number; granted_at:string}[]>
     documentUses: Record<number,DocumentUse[]>
-    readings:(Attachment & {document_id:number; mime:string; organization_wide:boolean; kind:keyof typeof documentKinds; valid_from:string; valid_until:string; due_on:string|null; read_on:string|null})[]
+    readings:(Attachment & {document_id:number; mime:string; previewable:boolean; organization_wide:boolean; kind:keyof typeof documentKinds; valid_from:string; valid_until:string; due_on:string|null; read_on:string|null})[]
     pending:Record<number,(Name & {due_on:string})[]>
     history:Record<number,{id:number; person:string|null; reader:string|null; read_on:string; proof:string|null}[]>
 }

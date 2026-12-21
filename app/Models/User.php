@@ -15,7 +15,7 @@ use Spatie\Permission\Traits\HasRoles;
 
 /** @property Carbon|null $expires_at */
 #[Fillable(['name', 'email', 'password', 'active', 'person_id'])]
-#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'session_version'])]
+#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'session_version', 'theme'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */

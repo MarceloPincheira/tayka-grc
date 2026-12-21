@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3'
 import { computed, ref, watch } from 'vue'
+import RecordSummary from '../../Design/RecordSummary.vue'
 import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TField from '../../Design/TField.vue'
-import { ClipboardCheck, ListFilter, Plus } from 'lucide-vue-next'
+import { ArrowLeft, ClipboardCheck, ListFilter, Plus } from 'lucide-vue-next'
 import IdentityDialog from './IdentityDialog.vue'
 import SelectEntry from './SelectEntry.vue'
 import { dateTime, grantStatus, interval, nameOf, roles as roleNames, type Account, type Entry, type Period } from './organization'
@@ -47,8 +48,16 @@ const candidates = computed(() => props.users.filter(user => user.active && !use
 const reviews = computed(() => props.users.filter(user => user.review_due_since && user.active))
 const page = usePage()
 const params = new URL(page.url, 'https://tayka.local').searchParams
+const title = computed(() => props.admin ? 'Accesos' : 'Mis accesos')
 const filter = ref(props.admin ? props.users.find(u => u.id === Number(params.get('cuenta')))?.id ?? null : null)
+const origin = params.get('desde') === 'ficha' ? filter.value : null
+const account = computed(() => props.users.find(user => user.id === (props.admin ? filter.value : props.actorId)))
 const pendingReview = computed(() => reviews.value.find(user => user.id === filter.value))
+const facts = computed(() => [
+    { label: 'Cuenta', value: account.value?.name ?? '' },
+    { label: 'Roles de la cuenta', value: account.value?.roles.map(role => roleNames[role] ?? role).join(' · ') || 'Sin roles organizacionales' },
+    ...(pendingReview.value ? [{ label: 'Revisión pendiente desde', value: dateTime(pendingReview.value.review_due_since) + ' UTC' }] : []),
+])
 const reviewing = ref(params.get('tab') === 'revisiones' && !!reviews.value.length)
 const status = (item: Grant) => grantStatus(item)
 const states = computed(() => [...new Set(props.requests.map(status))])
@@ -59,6 +68,7 @@ watch([reviewing, filter], () => {
     const query = new URLSearchParams()
     if (reviewing.value) query.set('tab', 'revisiones')
     if (filter.value) query.set('cuenta', String(filter.value))
+    if (origin && filter.value === origin) query.set('desde', 'ficha')
     const url = '/accesos' + (query.size ? '?' + query : '')
     if (url !== page.url) router.replace({ url, preserveScroll: true, preserveState: true })
 })
@@ -110,11 +120,15 @@ function available(item: Grant) {
 </script>
 
 <template>
-    <Head title="Accesos" />
+    <Head :title />
     <header class="mb-5 flex flex-wrap items-center justify-between gap-4">
         <div>
-            <h1 class="text-[32px] leading-10 font-extrabold">Accesos</h1>
-            <p class="ds-description">{{ admin ? 'Consulta las solicitudes de roles y permisos del grupo.' : 'Consulta tus autorizaciones y su vigencia.' }}</p>
+            <Link v-if="origin && filter === origin" :href="'/organizacion?tab=personas&cuenta=' + origin"
+                class="mb-2 inline-flex items-center gap-1.5 text-sm font-semibold text-brand">
+                <ArrowLeft :size="16" aria-hidden="true" />Volver a la ficha
+            </Link>
+            <h1 class="text-[32px] leading-10 font-extrabold">{{ title }}</h1>
+            <p class="ds-description">{{ admin ? 'Asignar un cargo no concede permisos. Revisa la cuenta, el alcance y la vigencia de cada solicitud.' : 'Consulta tus roles, permisos y fechas de vigencia.' }}</p>
         </div>
         <TButton v-if="admin && candidates.length" aria-haspopup="dialog"
             @click="form.user_id = candidates.some(c => c.id === filter) ? filter : null; requesting = true">
@@ -148,6 +162,13 @@ function available(item: Grant) {
         </article>
     </section>
     <section v-else class="ds-panel wrap-anywhere">
+        <RecordSummary v-if="account" :facts class="mb-5">
+            <template #status>
+                <TStatus :tone="account.active ? 'success' : 'neutral'">{{ account.active ? 'Cuenta activa' : 'Cuenta inactiva' }}</TStatus>
+                <TStatus v-if="pendingReview" tone="warning">Revisar permisos por cambio de empresa o cargo</TStatus>
+            </template>
+            <TButton v-if="pendingReview && approver && !bootstrap" size="sm" aria-haspopup="dialog" @click="review = pendingReview">Registrar revisión</TButton>
+        </RecordSummary>
         <header class="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h2 class="ds-title">Solicitudes · {{ visible.length }}</h2>
             <TButton v-if="filter || state" variant="ghost" size="sm" @click="showRequests(null)">Limpiar filtros</TButton>
@@ -160,13 +181,6 @@ function available(item: Grant) {
                     <option v-for="key in states" :key="key" :value="key">{{ names[key] }}</option>
                 </select>
             </label>
-        </div>
-        <div v-if="pendingReview" class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warning-soft px-4 py-3">
-            <div>
-                <h3 class="font-semibold">Revisión pendiente · {{ pendingReview.name }}</h3>
-                <p class="text-sm">Comprueba los permisos tras el cambio de empresa o cargo del {{ dateTime(pendingReview.review_due_since) }} UTC.</p>
-            </div>
-            <TButton v-if="approver && !bootstrap" variant="secondary" size="sm" aria-haspopup="dialog" @click="review = pendingReview">Registrar revisión</TButton>
         </div>
         <p v-if="!visible.length" role="status" class="rounded-xl bg-soft p-4 text-muted">
             {{ filter || state ? 'No hay solicitudes para estos filtros.' : 'Aún no hay solicitudes registradas.' }}

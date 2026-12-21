@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Link, usePage, useForm } from '@inertiajs/vue3'
+import { Link, usePage, useForm, router } from '@inertiajs/vue3'
 import { ArrowUpRight, Inbox, ClipboardCheck, ShieldAlert, ListChecks, CircleAlert, Filter, Network, Target, ChevronRight, ChevronDown } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
@@ -38,7 +38,15 @@ const filterSummary = computed(() => [
     props.filter.until && 'Hasta ' + calendarDate(props.filter.until),
     props.filter.critical && 'Umbral ' + props.filter.critical + ' %'
 ].filter(Boolean).join(' · '))
-const active=ref('overview')
+const page = usePage()
+const active = ref(props.indicators && new URL(page.url, window.location.origin).searchParams.get('view') === 'indicadores' ? 'indicators' : 'overview')
+function selectCard(key:string) {
+    active.value = key
+    const url = new URL(page.url, window.location.origin)
+    if (key === 'indicators') url.searchParams.set('view','indicadores')
+    else url.searchParams.delete('view')
+    if (url.pathname + url.search !== page.url) router.replace({url:url.pathname+url.search, preserveState:true, preserveScroll:true})
+}
 const pending = computed(() => props.controls?.filter(control => control.cells.some(cell => cell.applicable && !cell.verified)) ?? [])
 const openIncidents = computed(() => props.records?.incidents.filter(item => item.status !== 'cerrado') ?? [])
 const deadlines = computed(() => [
@@ -67,7 +75,7 @@ const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias'
                 </span>
                 <ChevronDown :size="17" class="ml-auto shrink-0" :class="{'rotate-180':filtersOpen}" aria-hidden="true"/>
             </button>
-            <Link href="/bandeja" class="flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 font-semibold text-white"><Inbox :size="17"/>Ver bandeja</Link>
+            <Link href="/bandeja" class="flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 font-semibold text-on-brand"><Inbox :size="17"/>Ver bandeja</Link>
         </div>
     </PageTitle>
     <section v-if="!records" class="grid gap-5">
@@ -85,7 +93,7 @@ const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias'
         </div>
     </section>
     <div v-else class="grid min-w-0 gap-5">
-        <form id="filtros-panel" @submit.prevent="form.get('/', {preserveState:true, onSuccess: () => filtersOpen = false, onError: () => filtersOpen = true})"
+        <form id="filtros-panel" @submit.prevent="form.get(active==='indicators'?'/?view=indicadores':'/', {preserveState:true, onSuccess: () => filtersOpen = false, onError: () => filtersOpen = true})"
             class="ds-panel grid-cols-1 items-end gap-3 md:grid-cols-3 2xl:grid-cols-4" :class="filtersOpen ? 'grid' : 'hidden'">
             <label class="ds-label grid min-w-0 gap-2">País<select class="ds-input" v-model="form.country" @change="form.company='';form.scope=''"><option value="">Todos</option><option v-for="c in new Set(companies.map(c=>c.country))" :key="c">{{ c }}</option></select></label>
             <label class="ds-label grid min-w-0 grow gap-2">Empresa<select class="ds-input min-w-0" v-model="form.company" @change="form.scope=''"><option value="">Grupo</option><option v-for="c in allowedCompanies" :key="c.id" :value="c.id">{{ c.name }}</option></select></label>
@@ -93,17 +101,17 @@ const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias'
             <label class="ds-label grid min-w-0 gap-2">Desde<input type="date" v-model="form.from" class="ds-input"/></label>
             <label class="ds-label grid min-w-0 gap-2">Hasta<input type="date" :min="form.from" v-model="form.until" class="ds-input"/></label>
             <label class="ds-label grid min-w-0 gap-2">Umbral crítico residual (%)<input type="number" v-model="form.critical" min="1" max="100" placeholder="Sin definir" class="ds-input"/></label>
-            <div class="flex gap-3 items-center md:col-span-3 2xl:col-span-2 2xl:justify-end"><TButton type="submit" :loading="form.processing"><template #icon><Filter/></template>Aplicar</TButton><Link href="/" class="px-2 py-2.5 font-medium text-brand">Limpiar</Link></div>
+            <div class="flex gap-3 items-center md:col-span-3 2xl:col-span-2 2xl:justify-end"><TButton type="submit" :loading="form.processing"><template #icon><Filter/></template>Aplicar</TButton><Link :href="active==='indicators'?'/?view=indicadores':'/'" class="px-2 py-2.5 font-medium text-brand">Limpiar</Link></div>
         </form>
         <div class="grid grid-cols-2 gap-3 md:grid-cols-5">
             <button v-for="card in summaries" :key="card.key" class="min-w-0 rounded-panel border border-line bg-white p-4 text-left hover:border-brand aria-pressed:border-brand aria-pressed:ring-1 aria-pressed:ring-brand max-md:last:col-span-2 max-md:last:grid max-md:last:grid-cols-[1fr_auto] max-md:last:items-center max-md:last:gap-x-4"
-                :aria-pressed="active===card.key" @click="active=active===card.key?'overview':card.key">
+                :aria-pressed="active===card.key" @click="selectCard(active===card.key?'overview':card.key)">
                 <span class="flex items-center justify-between gap-1 text-[13px] font-medium text-muted">{{ card.name }} <component :is="card.icon" :size="18" class="text-brand"/></span>
                 <span class="my-1.5 block font-display text-3xl font-extrabold tabular-nums" :class="{'max-md:row-span-2 max-md:my-0':card.key==='indicators'}">{{ card.value }}</span>
                 <span class="text-xs text-muted">{{ card.note }}</span>
             </button>
         </div>
-        <button v-if="active!=='overview'" type="button" class="inline-flex items-center gap-1 justify-self-start font-semibold text-brand hover:underline" @click="active='overview'">
+        <button v-if="active!=='overview'" type="button" class="inline-flex items-center gap-1 justify-self-start font-semibold text-brand hover:underline" @click="selectCard('overview')">
             <ChevronRight class="rotate-180" :size="16" aria-hidden="true"/>Volver al resumen
         </button>
         <div v-if="active==='overview'" class="grid min-w-0 gap-5 lg:grid-cols-2">

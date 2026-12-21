@@ -1,6 +1,36 @@
-import { expect, test } from '@playwright/test'
+import { openDestination } from './navigation'
+import { expect, test, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { loginOfficer } from './auth'
+
+async function openOrganizationSection(page: Page, name: string) {
+    await expect(page.getByRole('main')).toBeVisible()
+    const menu = page.getByRole('button', { name: 'Abrir menú' })
+    if (await menu.isVisible()) await menu.press('Enter')
+    await page.locator('aside').getByRole('link', { name, exact: true }).press('Enter')
+}
+
+test('la ficha personal distingue cuenta, permisos e historial y permite regresar desde Accesos', async ({ page }) => {
+    await loginOfficer(page)
+    await page.goto('/organizacion?tab=personas')
+    const main = page.locator('main')
+    const profile = main.getByRole('article')
+    await expect(main.getByRole('heading', { level: 1 })).toHaveText('Personas y cuentas')
+    await main.getByRole('searchbox', { name: 'Buscar por nombre' }).fill('Titular de pruebas')
+    await main.getByRole('button', { name: /Titular de pruebas/ }).press('Enter')
+    await expect(profile.getByRole('heading', { name: 'Titular de pruebas' })).toBeFocused()
+    await expect(profile).toContainText('Persona activa')
+    await expect(profile).toContainText('Roles de la cuenta')
+    await expect(profile.locator('details').filter({ hasText: 'Historia laboral' })).toHaveJSProperty('open', false)
+    await expect(profile.getByRole('button', { name: 'Dar de baja' })).toBeHidden()
+    await profile.getByRole('link', { name: /solicitudes de acceso|permisos pendientes/ }).press('Enter')
+    await expect(page).toHaveURL(/accesos\?cuenta=\d+/)
+    await expect(main).toContainText('Asignar un cargo no concede permisos')
+    await main.getByRole('link', { name: 'Volver a la ficha' }).press('Enter')
+    await expect(profile.getByRole('heading', { name: 'Titular de pruebas' })).toBeVisible()
+    await page.reload()
+    await expect(profile.getByRole('heading', { name: 'Titular de pruebas' })).toBeVisible()
+})
 
 test('el acceso antiguo de guardias vuelve al directorio y mantiene las asignaciones del SGSI', async ({ page }) => {
     await loginOfficer(page)
@@ -10,7 +40,7 @@ test('el acceso antiguo de guardias vuelve al directorio y mantiene las asignaci
     await expect(main.getByRole('heading', { name: /^Directorio/ })).toBeVisible()
     await expect(main.getByText(/guardia/i)).toHaveCount(0)
     const request = main.getByRole('button', { name: 'Solicitar acceso', exact: true })
-    await main.getByRole('link', { name: 'Gestionar accesos' }).press('Enter')
+    await openOrganizationSection(page, 'Accesos')
     await request.press('Enter')
     const dialog = main.getByRole('dialog', { name: 'Solicitar acceso' })
     await expect(dialog.getByRole('combobox', { name: 'Cuenta' })).toBeFocused()
@@ -20,9 +50,10 @@ test('el acceso antiguo de guardias vuelve al directorio y mantiene las asignaci
     await page.keyboard.press('Escape')
     await expect(request).toBeFocused()
     await page.goto('/organizacion')
-    await main.getByRole('button', { name: 'Matriz RACI' }).click()
+    await openOrganizationSection(page, 'Responsabilidades')
     await expect(page).toHaveURL(/tab=raci/)
-    await main.getByRole('button', { name: /Reasignación/ }).click()
+    await main.getByRole('button', { name: /Vacantes y pendientes/ }).click()
+    await expect(page).toHaveURL(/tab=reasignacion/)
     await expect(main.getByText(/guardia/i)).toHaveCount(0)
 })
 
@@ -43,7 +74,7 @@ test('la empresa contratante es opcional y puede diferir de la empresa donde se 
         await button('Guardar empresa').click()
         await expect(main.getByText(name, { exact: true })).toBeVisible()
     }
-    await button('Personas').click()
+    await openOrganizationSection(page, 'Personas y cuentas')
     await button('Crear ficha').click()
     const employerField = main.getByRole('combobox', { name: 'Empresa contratante' })
     await expect(employerField.locator('option:checked')).toHaveText('Sin empresa contratante')
@@ -52,9 +83,9 @@ test('la empresa contratante es opcional y puede diferir de la empresa donde se 
     await button('Guardar ficha').click()
     await expect(button('Crear ficha')).toBeVisible()
     await main.getByLabel('Buscar por nombre').fill(person)
-    await expect(main.locator('article').getByText(employer, { exact: true })).toBeVisible()
+    await expect(main.locator('article dl').getByText(employer, { exact: true })).toBeVisible()
 
-    await button('Asignaciones').click()
+    await openOrganizationSection(page, 'Asignaciones')
     await page.getByRole('button', { name: 'Asignar titular', exact: true }).click()
     const form = main.locator('form').filter({ hasText: 'Asignar titular' })
     for (const [name, label] of Object.entries({
@@ -86,7 +117,7 @@ test('el oficial recorre con teclado el impacto de un proveedor hasta el servici
     }
     await loginOfficer(page)
     await page.goto('/organizacion')
-    await main.getByRole('button', { name: 'Empresas', exact: true }).press('Enter')
+    await openOrganizationSection(page, 'Empresas')
     await page.getByRole('button', { name: 'Registrar empresa', exact: true }).press('Enter')
     await main.getByLabel('Razón social').fill(company)
     await main.getByLabel('País').fill('Chile')
@@ -99,6 +130,7 @@ test('el oficial recorre con teclado el impacto de un proveedor hasta el servici
     await form.getByLabel('Nombre').fill(service)
     await form.getByLabel('Responsable (cargo)').selectOption({ label: 'OSI' })
     await save(service)
+    await openDestination(page, 'Terceros', 'Proveedores')
     await open('Proveedores')
     await form.getByLabel('Nombre').fill(supplier)
     await save(supplier)

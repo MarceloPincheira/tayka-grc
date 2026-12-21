@@ -1,0 +1,144 @@
+import { expect, test } from '@playwright/test'
+import { loginOfficer } from './auth'
+import { reviewPage } from './reviewPage'
+
+test('consulta el control por secciones, protege el borrador y vuelve al filtro', async ({ page }, info) => {
+    test.setTimeout(60_000)
+    await loginOfficer(page)
+    await page.goto('/controles?tab=aplicabilidad')
+    // Proyección sintética para probar la ficha sin depender de altas concurrentes ni guardar cambios.
+    await page.route('**/controles?**', async route => {
+        const response = await route.fetch()
+        const json = await response.json()
+        const period = { period_from: '2026-01-01', period_until: '2099-12-31' }
+        const assessment = {
+            id: 51, created_at: '2026-02-01', implemented: true, measure: 'Revisar permisos',
+            edition: '2022', owner: 'Responsable de seguridad', owner_position_id: 5,
+            current_level: 0, projected_level: null, target_level: 2, justification: 'Faltan revisiones',
+            version_id: 42, document_version_id: null,
+        }
+        const control = { id: 10, code: 'FC-10', name: 'Revisión de permisos' }
+        const cell = {
+            ...period, ...assessment, ...control, control_id: control.id, company_id: 6, company: 'Sur de prueba',
+            service: 'Portal', country: 'CL', framework: 'annex', guidance: 'Limitar el acceso',
+            applicable: true, justification: 'Acceso a registros', verified: true, review_on: '2099-04-05',
+            editable: true, requestable: true, topics: [], history: [assessment],
+            documents: [{ ...period, id: 42, title: 'Revisión mensual', number: 3, available_today: true }],
+        }
+        const readonly = {
+            ...cell, id: 11, service: 'Archivo', editable: false, requestable: false, owner: null,
+            owner_position_id: null, implemented: false, verified: false, measure: null, history: [], documents: [],
+        }
+        Object.assign(json.props, {
+            manage: false, can_committee: false, can_risk: false,
+            matrix: [{ ...control, cells: [cell, readonly] }], obligations: [], staffed: {}, positions: [{ id: 5, name: assessment.owner }],
+        })
+        await route.fulfill({ response, json })
+    }, { times: 2 })
+    const filters = page.getByRole('button', { name: 'Filtros', exact: true })
+    await filters.click()
+    await page.getByRole('button', { name: 'Filtrar', exact: true }).click()
+    const row = (service: string) => page.getByRole('row').filter({ hasText: service }).getByRole('button', { name: /FC-10/ })
+    const origin = row('Portal')
+    await expect(origin).toBeVisible()
+    const search = page.getByLabel('Buscar por código o nombre')
+    await search.fill('FC-10')
+    await origin.press('Enter')
+    const dialog = page.getByRole('dialog', { name: /FC-10/ })
+    const tab = (name: string) => dialog.getByRole('tab', { name })
+    const assess = dialog.getByRole('button', { name: 'Nueva evaluación' })
+    const summary = dialog.getByRole('region', { name: 'Madurez del control' })
+    await expect(tab('Resumen')).toHaveAttribute('aria-selected', 'true')
+    await expect(dialog.locator('form')).toHaveCount(0)
+    await expect(summary.locator('dd')).toHaveText(['0 de 5', '2 de 5', '2'])
+    await expect(summary).toContainText('Faltan revisiones')
+    await expect(summary).not.toContainText('Proyectado')
+    await expect(summary).toContainText('2026-02-01')
+    for (const text of ['Aplica', 'Implementado', 'Respaldo verificado', 'Responsable de seguridad', '2099-04-05']) {
+        await expect(dialog.getByText(text, { exact: true })).toBeVisible()
+    }
+    if (process.env.WORKSPACE_SNAPSHOTS) await page.screenshot({ path: info.outputPath('ficha.png') })
+    if (info.project.name === 'escritorio') {
+        for (const [width, height] of [[1280, 720], [1440, 900]]) {
+            await page.setViewportSize({ width, height })
+            const box = (await dialog.boundingBox())!
+            expect(box.x).toBeGreaterThan(0)
+            expect(box.x + box.width).toBeCloseTo(width, 0)
+            await expect(assess).toBeInViewport({ ratio: 1 })
+            await expect(summary).toBeInViewport({ ratio: 1 })
+        }
+    }
+    await reviewPage(page)
+    await tab('Resumen').press('ArrowRight')
+    await expect(tab('Evidencias')).toBeFocused()
+    await expect(dialog.getByRole('link', { name: /Revisión mensual/ })).toHaveAttribute('href', '/evidencias/versiones/42')
+    await tab('Historial').click()
+    await expect(dialog.getByRole('tabpanel')).toContainText('Faltan revisiones')
+    await tab('Vínculos').click()
+    await expect(dialog.getByRole('tabpanel')).toContainText('Acceso a registros')
+    await expect(dialog.getByText('Limitar el acceso')).not.toBeVisible()
+    await tab('Resumen').click()
+    await assess.click()
+    await expect(tab('Resumen')).toBeHidden()
+    await expect(dialog.getByRole('button', { name: 'Guardar evaluación' })).toBeInViewport({ ratio: 1 })
+    if (process.env.WORKSPACE_SNAPSHOTS) await page.screenshot({ path: info.outputPath('formulario.png') })
+    const field = dialog.getByLabel('Nivel actual')
+    await field.fill('1')
+    page.once('dialog', question => question.dismiss())
+    await page.keyboard.press('Escape')
+    await expect(field).toHaveValue('1')
+    let warning = ''
+    page.once('dialog', async question => {
+        warning = question.message()
+        await question.accept()
+    })
+    await dialog.getByRole('button', { name: 'Cancelar' }).click()
+    expect(warning).toContain('cambios sin guardar')
+    await expect(assess).toBeFocused()
+    await assess.click()
+    await expect(field).toHaveValue('0')
+    await page.keyboard.press('Escape')
+    await expect(origin).toBeFocused()
+    await expect(search).toHaveValue('FC-10')
+
+    await row('Archivo').click()
+    await expect(summary).toContainText('Sin evaluar')
+    await expect(summary.locator('dd')).toHaveCount(0)
+    await expect(dialog.getByRole('button', { name: /Nueva evaluación|Asignar cargo/ })).toHaveCount(0)
+    await tab('Evidencias').click()
+    await expect(dialog.getByRole('link', { name: 'Solicitar evidencia' })).toHaveCount(0)
+    await tab('Vínculos').click()
+    await expect(dialog.getByRole('link', { name: /riesgos|comité/ })).toHaveCount(0)
+    await page.keyboard.press('Escape')
+
+    // Durante una consulta lenta el resultado anterior no debe abrir un borrador de otro corte.
+    const response = Promise.withResolvers<void>()
+    await page.route('**/controles?**', async route => {
+        await response.promise
+        await route.fallback()
+    }, { times: 1 })
+    await filters.click()
+    await page.getByLabel('Fecha de consulta').fill('2026-02-01')
+    await page.getByRole('button', { name: 'Filtrar', exact: true }).click()
+    const progress = page.getByRole('status').filter({ hasText: 'Consultando' })
+    try {
+        await expect(progress).toBeVisible()
+        await expect.soft(origin).toBeDisabled()
+        await expect(search).toBeEditable()
+    } finally {
+        response.resolve()
+    }
+    await expect(progress).toBeHidden()
+    await origin.click()
+    await expect(dialog).toContainText('Consulta al 2026-02-01')
+    await assess.click()
+    await field.fill('2')
+    warning = ''
+    page.once('dialog', async question => {
+        warning = question.message()
+        await question.dismiss()
+    })
+    await dialog.getByRole('link', { name: 'Gestionar asignaciones' }).click()
+    expect(warning).toContain('cambios sin guardar')
+    await expect(field).toHaveValue('2')
+})

@@ -12,6 +12,15 @@ export type User = Account & {
 export type Period = { id: number, starts_at: string, ends_at: string | null }
 export type Employment = Period & { person_id: number, company_id: number }
 export type Assignment = Employment & { area_id: number, position_id: number, function_id: number }
+export type HeldPosition = Pick<Assignment, 'company_id' | 'position_id'>
+export type Vacancy = { company_id: number | null, company: string | null, position_id: number, position: string }
+export function assignmentDraft(vacancy?: Pick<Vacancy, 'position_id' | 'company_id'>) {
+    return {
+        company_id: vacancy?.company_id ?? null, position_id: vacancy?.position_id ?? null,
+        area_id: null as number | null, function_id: null as number | null,
+        person_id: null as number | null, replaces_id: null as number | null, starts_at: '', ends_at: '',
+    }
+}
 export type Catalog = 'areas' | 'positions' | 'functions'
 export type CatalogEntry = Entry & { description: string | null, revision: number }
 export const catalogs = {
@@ -57,7 +66,27 @@ export interface Directory {
     resources: Record<Kind, Resource[]>
     raci: Activity[]
     pending: Pending[]
-    vacancies: { company_id: number | null, company: string | null, position_id: number, position: string }[]
+    vacancies: Vacancy[]
+}
+
+export const organizationTitles = {
+    personas: 'Personas y cuentas', empresas: 'Empresas', catalogos: 'Áreas y cargos',
+    asignaciones: 'Asignaciones', raci: 'Responsabilidades', reasignacion: 'Responsabilidades',
+}
+export function organizationTab(params: URLSearchParams, functional: boolean): keyof typeof organizationTitles {
+    const tab = params.get('tab')
+    if (tab === 'empresas') return tab
+    if (functional) {
+        if (tab === 'asignaciones' && params.has('catalog')) return 'catalogos'
+        if (tab === 'catalogos' || tab === 'asignaciones' || tab === 'raci' || tab === 'reasignacion') return tab
+    }
+    return 'personas'
+}
+export function profileFromQuery(params: URLSearchParams, people: Pick<Person, 'id'>[], users: Pick<User, 'id' | 'person_id'>[]) {
+    const id = params.has('persona')
+        ? Number(params.get('persona'))
+        : users.find(user => user.id === Number(params.get('cuenta')))?.person_id
+    return people.find(person => person.id === id)?.id
 }
 
 export const roles: Record<string, string> = {
@@ -68,7 +97,7 @@ export function nameOf(entries: Entry[], id: number) {
     return entries.find(item => item.id === id)?.name ?? (id ? '#' + id : 'Sin empresa')
 }
 export function instant(value: string) {
-    return new Date(value.replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00')).valueOf()
+    return new Date(value.replace(' ', 'T').replace(/(T[\d:.]+[+-]\d\d)$/, '$1:00')).valueOf()
 }
 export function dateTime(value: string | null) {
     if (!value) return 'Sin término'
@@ -78,6 +107,23 @@ export function period(item: Period) {
     if (item.ends_at && instant(item.ends_at) <= instant(item.starts_at)) return 'Cancelada'
     if (item.ends_at && instant(item.ends_at) <= Date.now()) return 'Finalizada'
     return instant(item.starts_at) > Date.now() ? 'Programada' : 'Vigente'
+}
+export function currentHolders(assignments: Assignment[], people: Pick<Person, 'id' | 'terminated_at'>[]) {
+    const active = new Set(people.filter(p => !p.terminated_at || instant(p.terminated_at) > Date.now()).map(p => p.id))
+    const byCompany = new Map<number, Set<number>>()
+    const byPerson = new Map<number, HeldPosition[]>()
+    for (const assignment of assignments) {
+        const { company_id, position_id, person_id } = assignment
+        if (!company_id || !active.has(person_id) || period(assignment) !== 'Vigente') continue
+        const holders = byCompany.get(company_id) ?? new Set<number>()
+        holders.add(person_id)
+        byCompany.set(company_id, holders)
+        const positions = byPerson.get(person_id) ?? []
+        if (positions.some(item => item.company_id === company_id && item.position_id === position_id)) continue
+        positions.push({ company_id, position_id })
+        byPerson.set(person_id, positions)
+    }
+    return { byCompany, byPerson }
 }
 export function grantStatus(item: Period & {
     status: string, action: string, resource: string, resource_id: number | null,

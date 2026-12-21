@@ -131,11 +131,11 @@ Las tareas cubren la aplicación real y operable con sus 28 funciones y procesos
 - [x] 13.4 Preparar respaldo coordinado de PostgreSQL y objetos y documentar la recuperación; verificar con una restauración conjunta que versiones y referencias son consistentes.
 - [ ] 13.5 Probar recuperación ante una entrega fallida y tratamiento de trabajos pendientes según el procedimiento acordado; verificar que no se duplican efectos ya confirmados.
 
-## 14. Validación de seguridad de Tayka
+## 14. Validación de seguridad de Tayka GRC
 
 - [ ] 14.1 Completar el modelo de amenazas de autenticación, permisos, documentos, trabajos y conexiones externas; vincular técnicas MITRE ATT&CK aplicables con prevención, detección y pruebas, y verificar su revisión por los responsables.
 - [x] 14.2 Aplicar la matriz OWASP Top 10:2025 a las diez categorías; ejecutar y registrar pruebas de autorización, sesiones, validación de entradas, configuración, integridad, registros y fallos en los módulos correspondientes.
-- [ ] 14.3 Seleccionar salvaguardas CIS Controls v8.1 aplicables al desarrollo y operación de Tayka, distinguiéndolas del catálogo para sus usuarios; verificar responsables, evidencias y excepciones documentadas.
+- [ ] 14.3 Seleccionar salvaguardas CIS Controls v8.1 aplicables al desarrollo y operación de Tayka GRC, distinguiéndolas del catálogo para sus usuarios; verificar responsables, evidencias y excepciones documentadas.
 - [ ] 14.4 Revisar dependencias, secretos, imágenes y configuración de servicios; verificar que las alertas aplicables se evalúan, corrigen o aceptan con decisión y seguimiento documentados.
 - [ ] 14.5 Ejecutar las comprobaciones defensivas aplicables de ATT&CK y revisar configuraciones de infraestructura según el entorno elegido; registrar versión, entorno, fecha, resultado y evidencia en la matriz de seguridad.
 - [ ] 14.6 Revisar resultados y pendientes antes de una entrega; verificar que no se declara una prueba no ejecutada como cumplida y que los riesgos residuales tienen responsable y decisión registrada.

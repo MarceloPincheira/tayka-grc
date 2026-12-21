@@ -5,6 +5,7 @@ import PrimeVue from 'primevue/config'
 import Aura from '@primeuix/themes/aura'
 import Layout from './Layout.vue'
 import { enableDialogBackdrop } from './dialogBackdrop'
+import { installAppearance } from './useAppearance'
 
 const pages = import.meta.glob<{ default: DefineComponent & { layout?: unknown } }>('./Pages/**/*.vue')
 const standalone = ['DesignSystem', 'Identity/Login', 'Identity/Challenge', 'Identity/Mfa']
@@ -20,14 +21,16 @@ createInertiaApp({
     },
     setup({ el, App, props, plugin }) {
         enableDialogBackdrop()
-        createApp({ render: () => h(App, props) }).use(plugin).use(PrimeVue, {
+        const app = createApp({ render: () => h(App, props) }).use(plugin).use(PrimeVue, {
             theme: {
                 preset: Aura,
-                options: { darkModeSelector: false, cssLayer: { name: 'primevue', order: 'theme, base, primevue, components, utilities' } },
+                options: { darkModeSelector: 'html[data-theme="dark"]', cssLayer: { name: 'primevue', order: 'theme, base, primevue, components, utilities' } },
             },
-        }).mount(el!)
+        })
+        installAppearance(app, props.initialPage)
+        app.mount(el!)
     },
-    progress: { color: '#08796b' },
+    progress: { color: 'var(--color-brand)' },
 }).catch(() => {
     const host = document.getElementById('app')
     if (!host) return
@@ -35,7 +38,7 @@ createInertiaApp({
     message.setAttribute('role', 'alert')
     message.textContent = 'No se pudo cargar la interfaz de Tayka GRC.'
     const retry = document.createElement('button')
-    retry.className = 'mt-4 rounded-lg bg-brand px-4 py-2 text-white'
+    retry.className = 'mt-4 rounded-lg bg-brand px-4 py-2 text-on-brand'
     retry.textContent = 'Volver a cargar'
     retry.onclick = () => location.reload()
     host.className = 'mx-auto max-w-xl p-8'

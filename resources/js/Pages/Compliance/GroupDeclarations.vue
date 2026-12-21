@@ -119,7 +119,7 @@ async function saved() {
                         <TButton class="justify-self-start" @click="issuing = latest; issuedOn = ''">Registrar certificado</TButton>
                     </template>
                     <template v-else>
-                        <p>La solicitud queda registrada en Tayka. El envío al organismo certificador se realiza fuera de la aplicación.</p>
+                        <p>La solicitud queda registrada en Tayka GRC. El envío al organismo certificador se realiza fuera de la aplicación.</p>
                         <PostForm inline :action="url + '/' + latest.id + '/solicitar'" submit="Registrar solicitud de certificación" @saved="saved" />
                     </template>
                 </div>

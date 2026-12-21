@@ -113,7 +113,7 @@ const example = `<TButton variant="danger" aria-haspopup="dialog" @click="dialog
         </section>
 
         <dialog ref="dialog" aria-labelledby="confirmation-title" aria-describedby="confirmation-detail"
-                class="ds-dialog m-auto max-h-[90dvh] w-[min(28rem,100%_-_2rem)] rounded-2xl bg-white text-ink shadow-xl backdrop:bg-ink/45">
+                class="ds-dialog m-auto max-h-[90dvh] w-[min(28rem,100%_-_2rem)] rounded-2xl bg-white text-ink shadow-xl backdrop:bg-inverse/45">
             <div class="ds-dialog-header pb-0">
                 <div class="flex items-center gap-3">
                     <span class="grid size-10 shrink-0 place-items-center rounded-xl" :class="selected.variant === 'danger' ? 'bg-danger-soft text-danger' : 'bg-success-soft text-brand'">

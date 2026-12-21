@@ -1,6 +1,6 @@
 # Declaración de alcance del grupo
 
-En Tayka hay una organización y un SGSI por instalación. La certificación se registra a nombre del grupo, incluso cuando lo compone una única sociedad.
+En Tayka GRC hay una organización y un SGSI por instalación. La certificación se registra a nombre del grupo, incluso cuando lo compone una única sociedad.
 
 | Registro | Qué determina |
 | --- | --- |
@@ -14,7 +14,7 @@ En Tayka hay una organización y un SGSI por instalación. La certificación se 
 
 1. Registra las razones sociales en [Organización → Empresas](http://localhost:8080/organizacion?tab=empresas).
 2. Con permiso corporativo de gestión de controles, abre [Controles → Alcance del grupo](http://localhost:8080/controles?tab=grupo). Pulsa **Crear declaración**, escribe el nombre del grupo y describe el alcance del SGSI. Comprueba la lista y guarda la declaración. Para una única sociedad sigue estos mismos pasos.
-3. Presenta la solicitud por el canal acordado con la certificadora. **Registrar solicitud de certificación** deja constancia en Tayka. El envío es externo.
+3. Presenta la solicitud por el canal acordado con la certificadora. **Registrar solicitud de certificación** deja constancia en Tayka GRC. El envío es externo.
 4. Una vez emitido, utiliza **Registrar certificado** e indica referencia, organismo certificador, fecha de emisión y último día de vigencia. La referencia y las fechas deben corresponder al documento recibido.
 
 ## Ampliar la certificación

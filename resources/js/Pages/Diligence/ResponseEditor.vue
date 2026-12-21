@@ -6,6 +6,7 @@ import TStatus from '../../Design/TStatus.vue'
 import TProgress from '../../Design/TProgress.vue'
 import PositionField from '../../Design/PositionField.vue'
 import PositionHint from '../../Design/PositionHint.vue'
+import DocumentLink from '../Compliance/DocumentLink.vue'
 import TaskForm from '../Risk/TaskForm.vue'
 import Choices from '../Risk/Choices.vue'
 import { date } from '../Risk/models'
@@ -60,9 +61,12 @@ const useSuggestion = (s: Suggestion) => {
             <p class="mt-2 text-muted" v-if="item.controls.length">Controles · {{ item.controls.map(id => '#' + id).join(', ') }}</p>
             <div class="mt-2 grid gap-1">
                 <div v-for="id in item.versions" :key="id">
-                    <span v-if="item.stale.includes(id)" class="font-medium text-danger">Versión #{{ id }} sin vigencia o reemplazada</span>
-                    <a v-else-if="page.versions.some(v => v.id === id)" :href="'/evidencias/versiones/' + id" class="font-semibold text-brand hover:underline">{{ page.versions.find(v => v.id === id)?.name }} · #{{ id }}</a>
-                    <span v-else>Respaldo #{{ id }} · acceso restringido</span>
+                    <span v-if="item.stale.includes(id)" class="block font-medium text-danger">Versión #{{ id }} sin vigencia o reemplazada</span>
+                    <DocumentLink v-if="item.previewable_versions.includes(id) || (!item.stale.includes(id) && page.versions.some(v => v.id === id))"
+                        :id :previewable="item.previewable_versions.includes(id)">
+                        {{ page.versions.find(v => v.id === id)?.name ?? 'Versión documental' }} · #{{ id }}
+                    </DocumentLink>
+                    <span v-else-if="!item.stale.includes(id)">Respaldo #{{ id }} · acceso restringido</span>
                 </div>
                 <p v-for="change in item.replacements" :key="change.from">Nueva versión disponible · #{{ change.to }} sustituye a #{{ change.from }}</p>
             </div>

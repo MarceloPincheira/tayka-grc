@@ -6,6 +6,7 @@ import TButton from '../../Design/TButton.vue'
 import UploadField from './UploadField.vue'
 import PostForm from './PostForm.vue'
 import WorkDialog from './WorkDialog.vue'
+import DocumentLink from './DocumentLink.vue'
 import TextInput from './TextInput.vue'
 import { useDocumentText } from './documentText'
 import { matches, type DocumentVersion, type Evidence } from './types'
@@ -24,7 +25,7 @@ const editing = ref(true)
 const changed = ref(false)
 const body = ref('')
 const loadBase = computed(() => props.prior?.mime === 'text/markdown' && !props.prior.damaged_at ? props.prior.id : undefined)
-const { value: original, failed, pending, retry } = useDocumentText(() => loadBase.value)
+const { value: original, failed, pending, retry } = useDocumentText(() => loadBase.value, true)
 watch(original, source => { body.value = source })
 const dirty = computed(() => changed.value || body.value !== original.value)
 function guard(event: BeforeUnloadEvent) {
@@ -66,7 +67,9 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', guard))
                 <TButton size="sm" :variant="editing?'secondary':'primary'" :aria-pressed="!editing" @click="editing=false">
                     <template #icon><Paperclip/></template>Adjuntar archivo
                 </TButton>
-                <a v-if="prior && !prior.damaged_at" class="ml-auto" :href="'/evidencias/versiones/'+prior.id">Consultar original · v{{prior.number}}</a>
+                <DocumentLink v-if="prior && !prior.damaged_at" class="ml-auto" :id="prior.id" :previewable="prior.previewable">
+                    {{prior.previewable?'Consultar':'Descargar'}} original · v{{prior.number}}
+                </DocumentLink>
             </div>
             <template v-if="editing">
                 <p v-if="pending" role="status" class="col-span-full">Abriendo versión…</p>

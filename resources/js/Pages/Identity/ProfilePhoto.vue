@@ -158,7 +158,7 @@ function remove() {
             </div>
         </div>
         <dialog ref="confirmation" :aria-labelledby="id + '-confirm'" :aria-describedby="id + '-detail'"
-            class="ds-dialog m-auto w-[min(94vw,28rem)] rounded-panel bg-white text-ink shadow-xl backdrop:bg-ink/45"
+            class="ds-dialog m-auto w-[min(94vw,28rem)] rounded-panel bg-white text-ink shadow-xl backdrop:bg-inverse/45"
             @cancel="busy && $event.preventDefault()" @close="removalError = ''">
             <div class="ds-dialog-header">
                 <h2 :id="id + '-confirm'" class="ds-title">¿Eliminar la foto de perfil?</h2>

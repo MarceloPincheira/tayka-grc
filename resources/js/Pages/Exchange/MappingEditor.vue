@@ -44,7 +44,7 @@ function persist() {
 </script>
 
 <template>
-    <dialog ref="dialog" :aria-labelledby="title" class="ds-dialog m-auto w-[min(95vw,48rem)] rounded-panel bg-white text-ink shadow-xl backdrop:bg-ink/45"
+    <dialog ref="dialog" :aria-labelledby="title" class="ds-dialog m-auto w-[min(95vw,48rem)] rounded-panel bg-white text-ink shadow-xl backdrop:bg-inverse/45"
         @cancel="mapping.processing && $event.preventDefault()" @close="emit('close')">
         <header class="ds-dialog-header">
             <h2 :id="title" class="ds-title">Nueva plantilla de acciones</h2>

@@ -4,6 +4,7 @@ namespace App\Compliance;
 
 use App\Models\User;
 use App\Support\Audit;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -85,25 +86,57 @@ final class DocumentController
         Audit::record('document.read', 'document_version', $id, ['person_id' => $data['person_id'] ?? null, 'read_on' => $data['read_on']]);
     }
 
-    public function download(Request $request, int $id): Response
+    private function authorizedVersion(User $user, int $id, bool $preview): object
     {
         $v = DocumentPolicy::versions()->where('v.id', $id)->firstOrFail();
-        if (! DocumentPolicy::download($request->user(), $v)) {
-            Audit::record('version.download.denied', 'document_version', $id);
+        if (! DocumentPolicy::download($user, $v)) {
+            Audit::record($preview ? 'version.preview.denied' : 'version.download.denied', 'document_version', $id);
             abort(403);
         }
+        if ($preview && ! DocumentPolicy::previewable($v)) {
+            Audit::record('version.preview.failed', 'document_version', $id);
+            abort(415, 'El formato o el tamaño no permite la lectura en línea.');
+        }
+
+        return $v;
+    }
+
+    /** @return array{object, string} */
+    private function verifiedContent(User $user, int $id, bool $preview): array
+    {
+        $v = $this->authorizedVersion($user, $id, $preview);
         try {
             $bytes = VersionVault::verifiedBytes($v);
         } catch (Throwable $e) {
             report($e);
+            if ($preview) {
+                Audit::record('version.preview.failed', 'document_version', $id);
+            }
             abort(409, 'No se pudo verificar la integridad de la versión.');
         }
         // La concesión o la vigencia pueden haber cambiado mientras se consultaba el almacén privado.
-        $latest = DocumentPolicy::versions()->where('v.id', $id)->firstOrFail();
-        if (! DocumentPolicy::download($request->user()->refresh(), $latest)) {
-            Audit::record('version.download.denied', 'document_version', $id);
-            abort(403);
+        $this->authorizedVersion($user->refresh(), $id, $preview);
+
+        return [$v, $bytes];
+    }
+
+    public function preview(Request $request, int $id): JsonResponse
+    {
+        [$v, $bytes] = $this->verifiedContent($request->user(), $id, preview: true);
+        if (! mb_check_encoding($bytes, 'UTF-8') || str_contains($bytes, "\0")) {
+            Audit::record('version.preview.failed', 'document_version', $id);
+            abort(415, 'La vista requiere texto UTF-8.');
         }
+        Audit::record('version.preview', 'document_version', $id);
+
+        return response()->json([
+            'id' => $v->id, 'title' => $v->title, 'number' => $v->number, 'mime' => $v->mime, 'content' => $bytes,
+        ], 200, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    public function download(Request $request, int $id): Response
+    {
+        [$v, $bytes] = $this->verifiedContent($request->user(), $id, preview: false);
         Audit::record('version.download', 'document_version', $id);
         $extension = $v->mime === VersionVault::MARKDOWN ? 'md' : (MimeTypes::getDefault()->getExtensions($v->mime)[0] ?? 'bin');
 

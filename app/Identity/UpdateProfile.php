@@ -24,6 +24,20 @@ final class UpdateProfile
         });
     }
 
+    public function theme(User $actor, int $sessionVersion, ProfileThemeData $data): void
+    {
+        DB::transaction(function () use ($actor, $sessionVersion, $data) {
+            $user = ProfilePolicy::lock($actor, $sessionVersion);
+            $before = $user->theme;
+            if ($before === $data->theme) {
+                return;
+            }
+            $user->theme = $data->theme;
+            $user->save();
+            Audit::record('account.theme_changed', 'user', $user->id, ['before' => $before, 'after' => $user->theme]);
+        });
+    }
+
     public function password(User $actor, int $sessionVersion, #[SensitiveParameter] ProfilePasswordData $data): int
     {
         $version = DB::transaction(function () use ($actor, $sessionVersion, $data): ?int {

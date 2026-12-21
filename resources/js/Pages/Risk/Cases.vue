@@ -5,14 +5,15 @@ import TStatus from '../../Design/TStatus.vue'
 import Choices from './Choices.vue'
 import Files from './Files.vue'
 import FollowUp from './FollowUp.vue'
+import TaskEditor from './TaskEditor.vue'
 import TaskForm from './TaskForm.vue'
 import Related from './Related.vue'
-import { date, descriptions, followUpState, recordState, scoped, type Entry, type Options } from './models'
+import { followUpState, scoped, type Entry, type Options } from './models'
 const props = defineProps<{ entry: Entry; options: Options; officer: boolean; audit: boolean; today: string }>()
-const findingForm = ref<HTMLDetailsElement>()
+const findingForm = ref<InstanceType<typeof TaskEditor>>()
 const findingVersion = ref(0)
 async function findingSaved() {
-    if (findingForm.value) findingForm.value.open = false
+    findingForm.value?.close()
     findingVersion.value++
     await nextTick()
     document.getElementById('hallazgo-' + props.entry.findings.at(-1)?.id)?.focus()
@@ -21,30 +22,21 @@ async function findingSaved() {
 
 <template>
     <section v-if="!audit" class="ds-panel grid gap-5">
-        <div id="estado-incidente" tabindex="-1" class="flex flex-wrap items-center gap-3">
-            <h2 class="ds-title">{{ entry.service ?? 'Servicio restringido' }}</h2>
-            <TStatus :tone="entry.status === 'cerrado' ? 'success' : entry.status === 'en_proceso' ? 'info' : 'warning'">{{ descriptions[entry.status] }}</TStatus>
-            <span>{{ date(entry.occurred_at) }} UTC · Gravedad {{ descriptions[entry.severity]?.toLowerCase() }}</span>
-        </div>
-        <div><h3 class="font-bold">Medidas de respuesta</h3><p class="mt-1 whitespace-pre-wrap">{{ entry.measures }}</p></div>
-        <div class="grid gap-1">
-            <h3 class="font-bold">Riesgos afectados</h3>
-            <Link v-for="r in entry.risks" :key="r.id" class="text-brand hover:underline" :href="'/riesgos?id=' + r.id">#{{ r.id }} · {{ r.name }}</Link>
-            <p v-if="!entry.risks.length" class="text-muted">Sin riesgos vinculados visibles.</p>
-        </div>
-        <Files :versions="entry.versions" />
         <FollowUp v-if="entry.manage" :incident="entry" :item="entry" :company="entry.company_id" :options="options" />
+        <div><h2 class="ds-title">Medidas de respuesta</h2><p class="mt-1 whitespace-pre-wrap">{{ entry.measures }}</p></div>
+        <Files :versions="entry.versions" />
+        <details v-if="entry.risks.length">
+            <summary class="font-semibold text-brand">Riesgos afectados · {{ entry.risks.length }}</summary>
+            <Link v-for="r in entry.risks" :key="r.id" class="mt-2 block text-brand hover:underline" :href="'/riesgos?id=' + r.id">#{{ r.id }} · {{ r.name }}</Link>
+        </details>
+        <p v-else class="text-muted">Sin riesgos vinculados visibles.</p>
     </section>
 
     <template v-else>
         <section class="ds-panel grid gap-4">
-            <div class="flex flex-wrap items-center gap-3">
-                <h2 class="ds-title">Período · {{ date(entry.starts_on) }} – {{ date(entry.ends_on) }}</h2>
-                <TStatus tone="neutral">{{ recordState('audits', entry, today) }}</TStatus>
-            </div>
             <p v-if="entry.certification" class="text-muted">Acceso individual de certificación. Puedes consultar este expediente y sus hallazgos durante el período indicado.</p>
             <Files v-else :versions="entry.versions" />
-            <details name="editar-registro" v-if="officer && entry.manage">
+            <details name="editar-registro" v-if="officer && entry.manage && !entry.certification">
                 <summary class="font-semibold text-brand">Acceso individual de certificación</summary>
                 <p class="ds-description">Solo lectura del expediente y sus hallazgos durante el período de la auditoría.</p>
                 <div v-for="reader in entry.readers" :key="reader.id" class="my-3 flex flex-wrap items-center justify-between gap-3">
@@ -65,8 +57,8 @@ async function findingSaved() {
                     </label>
                 </TaskForm>
             </details>
-            <details ref="findingForm" id="nuevo-hallazgo" class="scroll-mt-4 target:rounded-lg target:bg-soft target:p-4" name="editar-registro" v-if="entry.manage">
-                <summary class="font-semibold text-brand">Registrar hallazgo o no conformidad</summary>
+            <TaskEditor ref="findingForm" id="nuevo-hallazgo" v-if="entry.manage && !entry.certification"
+                :secondary="entry.findings.some(f => f.status !== 'cerrado')" title="Añadir hallazgo o no conformidad">
                 <TaskForm :key="findingVersion" @saved="findingSaved" class="mt-4" :action="'/auditorias/' + entry.id + '/hallazgos'" submit="Registrar hallazgo">
                     <label class="grid gap-1.5 font-medium">Descripción<input name="name" class="ds-input" required maxlength="255" /></label>
                     <label class="grid gap-1.5 font-medium">Tipo
@@ -76,7 +68,7 @@ async function findingSaved() {
                     </label>
                     <Choices name="versions" label="Evidencias del hallazgo" :options="scoped(options.versions, entry.company_id)" />
                 </TaskForm>
-            </details>
+            </TaskEditor>
         </section>
         <h2 class="ds-title">Hallazgos y no conformidades · {{ entry.findings.length }}</h2>
         <p v-if="!entry.findings.length" class="text-muted">Aún no se han registrado hallazgos ni no conformidades en esta auditoría.</p>
@@ -86,7 +78,7 @@ async function findingSaved() {
                 <TStatus :tone="f.status === 'cerrado' ? 'success' : f.status === 'en_proceso' ? 'info' : 'warning'">{{ followUpState(f.status, f.kind) }}</TStatus>
             </div>
             <Files v-if="!entry.certification" :versions="f.versions" />
-            <FollowUp v-if="entry.manage" :item="f" :company="entry.company_id" :options="options" />
+            <FollowUp v-if="entry.manage && !entry.certification" :item="f" :company="entry.company_id" :options="options" />
             <Related v-if="!entry.certification" :entry="f" :officer="officer" kind="finding" :company="entry.company_id" :actionable="entry.actionable" />
         </article>
     </template>

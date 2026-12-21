@@ -39,7 +39,7 @@ test('crea la función en una asignación y edita la descripción desde su catá
     await main.getByRole('searchbox').fill('renovacion trimestral ' + code)
     await expect(main.getByRole('listitem')).toHaveCount(1)
     await expect(main.getByText(revised)).toBeVisible()
-    await button('Asignaciones').click()
+    await page.goto('/organizacion?tab=asignaciones')
     await page.getByRole('button', { name: 'Asignar titular', exact: true }).click()
     await field.selectOption(id)
     await expect(main.getByText(revised)).toBeVisible()

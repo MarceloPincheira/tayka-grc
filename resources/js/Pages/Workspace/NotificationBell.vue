@@ -77,7 +77,7 @@ onBeforeUnmount(() => dismiss())
             class="relative grid size-10 place-items-center rounded-lg text-ink hover:bg-soft aria-expanded:bg-soft aria-expanded:text-brand"
             @click="toggle">
             <Bell :size="20" aria-hidden="true" />
-            <span v-if="count" aria-hidden="true" class="absolute -right-1 -top-0.5 min-w-5 rounded-full border-2 border-white bg-brand px-1 text-[10px] leading-4 font-bold tabular-nums text-white">
+            <span v-if="count" aria-hidden="true" class="absolute -right-1 -top-0.5 min-w-5 rounded-full border-2 border-white bg-brand px-1 text-[10px] leading-4 font-bold tabular-nums text-on-brand">
                 {{ count > 99 ? '99+' : count }}
             </span>
         </button>

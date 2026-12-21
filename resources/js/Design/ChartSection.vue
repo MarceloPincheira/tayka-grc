@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { CategoryScale, Chart, Filler, LineController, LineElement, LinearScale, PointElement, Tooltip, type ChartDataset } from 'chart.js'
-import { colors } from './tokens'
+import { guideColors as colors } from './tokens'
 
 Chart.register(CategoryScale, LinearScale, LineController, LineElement, PointElement, Filler, Tooltip)
 
@@ -21,8 +21,9 @@ const percent = (count: number) => count / branches * 100
 const canvas = ref<HTMLCanvasElement>()
 let chart: Chart<'line'> | undefined
 
-onMounted(() => {
+function draw() {
     if (!canvas.value) return
+    chart?.destroy()
     const font = { family: getComputedStyle(canvas.value).fontFamily }
     chart = new Chart<'line'>(canvas.value, {
         type: 'line',
@@ -69,7 +70,9 @@ onMounted(() => {
                 tooltip: {
                     titleFont: font,
                     bodyFont: font,
-                    backgroundColor: colors.ink,
+                    backgroundColor: colors.inverse,
+                    titleColor: colors['on-inverse'],
+                    bodyColor: colors['on-inverse'],
                     displayColors: false,
                     padding: 12,
                     callbacks: {
@@ -80,7 +83,10 @@ onMounted(() => {
             },
         },
     })
-})
+}
+
+onMounted(draw)
+watch(colors, draw)
 
 watch(control, sample => {
     if (!chart) return

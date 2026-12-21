@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Incorporar seguridad verificable al desarrollo, despliegue y operación de Tayka GRC, con trazabilidad a OWASP Top 10:2025, amenazas ATT&CK pertinentes y salvaguardas CIS Controls v8.1 aplicables. Esta capacidad protege Tayka; es distinta del módulo que permite a sus usuarios gestionar CIS Controls para su organización. No se afirma conformidad ni cobertura total.
+Incorporar seguridad verificable al desarrollo, despliegue y operación de Tayka GRC, con trazabilidad a OWASP Top 10:2025, amenazas ATT&CK pertinentes y salvaguardas CIS Controls v8.1 aplicables. Esta capacidad protege Tayka GRC; es distinta del módulo que permite a sus usuarios gestionar CIS Controls para su organización. No se afirma conformidad ni cobertura total.
 
 ## ADDED Requirements
 

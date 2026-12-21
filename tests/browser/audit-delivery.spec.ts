@@ -19,8 +19,7 @@ test('repite una entrega confirmada con sus ocultaciones y exclusiones sin gener
 
     await loginOfficer(page)
     const officer = await page.locator('#menu-principal').getByText(/^Oficial de pruebas \d+$/).textContent()
-    await page.goto('/organizacion')
-    await button('Empresas').click()
+    await page.goto('/organizacion?tab=empresas')
     await page.getByRole('button', { name: 'Registrar empresa', exact: true }).press('Enter')
     await page.getByLabel('Razón social').fill(company)
     await page.getByLabel('País').fill('CL')
@@ -38,6 +37,7 @@ test('repite una entrega confirmada con sus ocultaciones y exclusiones sin gener
     await field('questions').fill('AC01 | ¿Quién revisa los permisos?\nAC02 | ¿Dónde se guarda el registro interno?')
     await button('Crear borrador').click()
     await expect(page.getByRole('heading', { name: title })).toBeVisible()
+    await expect(button('Ver 2 pendientes')).toBeVisible()
     const original = page.url()
     const findQuestion = page.getByRole('searchbox', { name: 'Buscar pregunta' })
     await expect(field('answer')).toHaveCount(1)
@@ -52,7 +52,7 @@ test('repite una entrega confirmada con sus ocultaciones y exclusiones sin gener
         await question.getByRole('button', { name: 'Confirmar respuesta' }).click()
         await expect(question.getByText('Respondida', { exact: true })).toBeVisible()
     }
-    await button('Revisión').click()
+    await button('Ver revisión').click()
     await expect(page).toHaveURL(/tab=revision/)
     await button('Confirmar revisión y bloquear respuestas').click()
     await button('Entregas').click()

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue'
-import { Head, useForm } from '@inertiajs/vue3'
+import { Head, router, useForm, usePage } from '@inertiajs/vue3'
 import { KeyRound, Mail, Save } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
+import AppearanceOptions from '../../Design/AppearanceOptions.vue'
 import ProfilePhoto from './ProfilePhoto.vue'
 import ProfileAuthenticator from './ProfileAuthenticator.vue'
 
@@ -12,7 +13,16 @@ const display = useForm({ name: props.profile.name })
 const credentials = useForm({ current_password: '', password: '', password_confirmation: '' })
     .dontRemember('current_password', 'password', 'password_confirmation')
 const attempt = ref(0)
-const security = ref(false)
+const security = ref(new URL(usePage().url, window.location.origin).searchParams.get('tab') === 'seguridad')
+function selectTab(showSecurity: boolean) {
+    if (security.value === showSecurity) return
+    if (!showSecurity) {
+        attempt.value++
+        credentials.resetAndClearErrors()
+    }
+    security.value = showSecurity
+    router.replace({ url: showSecurity ? '/perfil?tab=seguridad' : '/perfil', preserveState:true, preserveScroll:true })
+}
 
 function saveName() {
     display.patch('/perfil/nombre', {
@@ -46,22 +56,29 @@ function changePassword() {
     <div class="@container mx-auto max-w-[1080px]">
         <header class="mb-6">
             <h1 class="text-[32px] leading-10 font-extrabold">Mi perfil</h1>
-            <p class="ds-description">Personaliza cómo apareces en Tayka y administra el acceso a tu cuenta.</p>
+            <p class="ds-description">Personaliza cómo apareces en Tayka GRC y administra el acceso a tu cuenta.</p>
         </header>
         <nav class="mb-5 flex flex-wrap gap-x-5 border-b border-line" aria-label="Mi perfil">
             <button class="flex items-center gap-2 border-b-2 py-3 font-semibold" :aria-current="!security ? 'page' : undefined"
                 :class="!security ? 'border-brand text-brand' : 'border-transparent text-muted'" :disabled="credentials.processing"
-                @click="security = false; attempt++; credentials.resetAndClearErrors()">
+                @click="selectTab(false)">
                 <Mail :size="16" aria-hidden="true" />Datos y foto
             </button>
             <button class="flex items-center gap-2 border-b-2 py-3 font-semibold" :aria-current="security ? 'page' : undefined"
-                :class="security ? 'border-brand text-brand' : 'border-transparent text-muted'" :disabled="display.processing" @click="security = true">
+                :class="security ? 'border-brand text-brand' : 'border-transparent text-muted'" :disabled="display.processing" @click="selectTab(true)">
                 <KeyRound :size="16" aria-hidden="true" />Seguridad
             </button>
         </nav>
         <div>
             <div v-show="!security" class="grid grid-cols-1 items-start gap-5 @4xl:grid-cols-2">
-                <ProfilePhoto />
+                <div class="grid min-w-0 gap-5">
+                    <ProfilePhoto />
+                    <section class="ds-panel @container" aria-labelledby="appearance-title">
+                        <h2 id="appearance-title" class="ds-title">Apariencia</h2>
+                        <p class="ds-description mb-4">Elige un tema para Tayka GRC. Con Sistema, el tema se adapta a cada dispositivo.</p>
+                        <AppearanceOptions />
+                    </section>
+                </div>
                 <form class="ds-panel grid gap-5" aria-labelledby="account-title" @submit.prevent="saveName">
                     <h2 id="account-title" class="ds-title">Datos de la cuenta</h2>
                     <TField v-model="display.name" label="Nombre visible" autocomplete="name" required maxlength="255"

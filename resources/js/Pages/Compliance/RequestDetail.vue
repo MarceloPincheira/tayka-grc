@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import {computed,nextTick,ref,watch} from 'vue'
 import {Link} from '@inertiajs/vue3'
-import {Download} from 'lucide-vue-next'
+import EvidenceVersion from './EvidenceVersion.vue'
 import {eventNames,stateNames,type Evidence,type EvidenceItem,type RequestScope} from './types'
+import {evidenceStep} from '../../priorities'
+import RecordSummary from '../../Design/RecordSummary.vue'
 import WorkDialog from './WorkDialog.vue'
 import UploadField from './UploadField.vue'
 import PostForm from './PostForm.vue'
@@ -11,6 +13,8 @@ import PositionField from '../../Design/PositionField.vue'
 const props=defineProps<{item:EvidenceItem; decision?:RequestScope} & Pick<Evidence,'today'|'positions'|'staffed'>>()
 defineEmits<{close:[]}>()
 const current=computed(()=>props.item.versions[0])
+const step=computed(()=>evidenceStep(props.item.status,props.item.can_submit,
+    props.item.can_review && !!current.value && !current.value.damaged_at))
 const verdict=ref('')
 const heading=ref<HTMLElement>()
 watch(()=>props.item.status,async()=>{
@@ -35,45 +39,36 @@ function followed() {
 const request=computed(()=>'/evidencias/solicitudes/'+props.item.id)
 </script>
 <template>
-    <WorkDialog :title="item.title+' · '+item.code" @close="$emit('close')">
+    <WorkDialog panel :title="item.title+' · '+item.code" @close="$emit('close')">
         <article :key="item.status" class="grid gap-4">
-            <div>
-                <h3 ref="heading" tabindex="-1">{{item.company}} · {{item.service}} · {{item.owner}}</h3>
-                <p class="ds-description">Período del {{item.period_from}} al {{item.period_until}}</p>
-                <p class="ds-description">Plazo original {{item.original_due_on}} · Plazo vigente {{item.due_on}}</p>
-                <TStatus role="status" class="mt-2" :tone="item.late?'danger':item.status==='approved'?'success':item.status==='review'?'info':'warning'">{{stateNames[item.status]}}{{item.late?' · Atrasada':''}}</TStatus>
-            </div>
+            <RecordSummary :facts="[
+                { label: 'Responsable', value: item.owner || 'Sin asignar' },
+                { label: 'Plazo vigente', value: item.due_on },
+                { label: 'Plazo original', value: item.original_due_on },
+            ]">
+                <template #status>
+                    <h3 ref="heading" tabindex="-1">{{item.company}} · {{item.service}}</h3>
+                    <TStatus role="status" :tone="item.late?'danger':item.status==='approved'?'success':item.status==='review'?'info':'warning'">{{stateNames[item.status]}}{{item.late?' · Atrasada':''}}</TStatus>
+                </template>
+            </RecordSummary>
+            <p class="text-sm text-muted">Período del {{item.period_from}} al {{item.period_until}}</p>
             <div v-if="item.status==='approved' && decision && decision.period_from<=today && today<=decision.period_until" class="grid gap-2 rounded-lg bg-soft p-3">
                 <p>La evidencia aprobada queda vinculada al control. Consulta su implementación y verifica si el respaldo cubre todo el período.</p>
                 <Link :href="'/controles?tab=aplicabilidad&control_id='+decision.control_id+'&scope_id='+decision.scope_id">Ver control en Aplicabilidad</Link>
             </div>
-            <details v-if="item.can_assign" name="request-task" class="rounded-lg border border-line p-4">
-                <summary>Asignar cargo responsable</summary>
-                <p class="ds-description">Los titulares del cargo en {{item.company}} recibirán acceso a esta solicitud y sus archivos. La asignación personal anterior termina aquí. Las próximas solicitudes de la serie conservan su configuración.</p>
-                <PostForm class="mt-3" :action="request+'/cargo'" submit="Asignar cargo" :disabled="!positions.length">
-                    <PositionField :positions :staffed :company-id="item.company_id" task/>
-                </PostForm>
-            </details>
             <section v-if="item.versions.length">
-                <h3>Versiones presentadas</h3>
-                <div v-for="v in item.versions" :key="v.id" class="mt-3 border-t border-line pt-3">
-                    <div class="flex flex-wrap items-center justify-between gap-3">
-                        <a v-if="!v.damaged_at" :href="'/evidencias/versiones/'+v.id"><Download :size="16" aria-hidden="true"/>Versión {{v.number}}</a>
-                        <span v-else class="text-danger">Versión {{v.number}} dañada</span>
-                        <span class="ds-label">{{stateNames[v.status]}} · {{v.valid_from}} al {{v.valid_until}}</span>
-                    </div>
-                    <p v-if="v.comment" class="mt-2 whitespace-pre-line">{{v.comment}}</p>
-                </div>
+                <h3>Última versión</h3>
+                <EvidenceVersion v-if="current" :version="current"/>
             </section>
-            <details v-if="item.can_submit && ['open','observed'].includes(item.status)" open name="request-task" class="border-t border-line pt-4">
-                <summary>{{item.status==='open'?'Adjuntar evidencia':'Adjuntar corrección'}}</summary>
+            <details v-if="step && item.status!=='review'" open name="request-task" class="border-t border-line pt-4">
+                <summary>{{ step }}</summary>
                 <PostForm :action="request+'/presentar'" :submit="item.status==='open'?'Presentar evidencia':'Presentar corrección'">
                     <UploadField/>
                     <label>Válida hasta<input type="date" name="valid_until" :min="today" required></label>
                 </PostForm>
             </details>
-            <details v-if="item.status==='review' && item.can_review && current && !current.damaged_at" open name="request-task" class="border-t border-line pt-4">
-                <summary>Revisar evidencia</summary>
+            <details v-if="step && item.status==='review' && current" open name="request-task" class="border-t border-line pt-4">
+                <summary>{{ step }}</summary>
                 <PostForm :action="'/evidencias/versiones/'+current.id+'/revisar'" submit="Registrar revisión">
                     <p v-if="current.valid_until<today" class="col-span-full text-danger">Esta evidencia venció. Solicita una corrección.</p>
                     <label>Decisión sobre la versión {{current.number}}
@@ -89,6 +84,13 @@ const request=computed(()=>'/evidencias/solicitudes/'+props.item.id)
                 </PostForm>
             </details>
             <p v-else-if="item.status==='review' && item.can_submit" class="text-muted">Pendiente de revisión por otra persona autorizada.</p>
+            <details v-if="item.can_assign" name="request-task" class="rounded-lg border border-line p-4">
+                <summary>Asignar cargo responsable</summary>
+                <p class="ds-description">Los titulares del cargo en {{item.company}} recibirán acceso a esta solicitud y sus archivos. La asignación personal anterior termina aquí. Las próximas solicitudes de la serie conservan su configuración.</p>
+                <PostForm class="mt-3" :action="request+'/cargo'" submit="Asignar cargo" :disabled="!positions.length">
+                    <PositionField :positions :staffed :company-id="item.company_id" task/>
+                </PostForm>
+            </details>
             <details v-if="item.status!=='approved' && (item.can_submit || item.can_follow)" name="request-task" class="border-t border-line pt-4">
                 <summary>{{item.can_submit?'Registrar seguimiento o solicitar una prórroga':'Registrar seguimiento'}}</summary>
                 <p v-if="pendingExtension && item.can_submit" class="mb-3 text-muted">Ya hay una solicitud de prórroga sin resolver.</p>
@@ -101,6 +103,10 @@ const request=computed(()=>'/evidencias/solicitudes/'+props.item.id)
                     <label class="col-span-full">Motivo o detalle<textarea v-model="note" name="note" required maxlength="4000"/></label>
                     <p class="col-span-full text-muted">Solo una prórroga aprobada modifica el plazo. La decisión de escalar se registra sin notificar automáticamente a la jefatura.</p>
                 </PostForm>
+            </details>
+            <details v-if="item.versions.length>1" class="border-t border-line pt-4">
+                <summary>Versiones anteriores ({{item.versions.length-1}})</summary>
+                <EvidenceVersion v-for="version in item.versions.slice(1)" :key="version.id" :version/>
             </details>
             <section v-if="item.events.length">
                 <h3>Seguimiento</h3>

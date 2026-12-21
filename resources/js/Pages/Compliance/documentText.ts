@@ -1,32 +1,47 @@
-import { onScopeDispose, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 
-// Solo se conserva el contenido mientras la versión siga abierta.
-export function useDocumentText(versionId: () => number | undefined) {
-    const value = ref('')
+type DocumentPreview = {
+    id: number
+    title: string
+    number: number
+    mime: 'text/markdown' | 'text/plain'
+    content: string
+}
+
+// El texto pertenece a la vista abierta. No debe guardarse en las props ni en el historial de Inertia.
+export function useDocumentText(versionId: () => number | undefined, markdownOnly = false) {
+    const preview = shallowRef<DocumentPreview>()
+    const value = computed(() => preview.value?.content ?? '')
     const pending = ref(false)
     const failed = ref(false)
+    const unsupported = ref(false)
     const attempt = ref(0)
     watch([versionId, attempt], async ([id], _, cleanup) => {
         const controller = new AbortController()
         cleanup(() => controller.abort())
         pending.value = !!id
-        value.value = ''
+        preview.value = undefined
         failed.value = false
+        unsupported.value = false
         if (!id) return
         try {
-            const response = await fetch('/evidencias/versiones/' + id, {
-                headers: { Accept: 'application/octet-stream' }, cache: 'no-store',
+            const response = await fetch('/evidencias/versiones/' + id + '/vista', {
+                headers: { Accept: 'application/json' }, cache: 'no-store',
                 redirect: 'error', signal: controller.signal,
             })
-            if (!response.ok || !response.headers.get('content-disposition')?.includes('.md')) throw Error()
-            const source = await response.text()
-            if (!controller.signal.aborted) value.value = source
+            if (controller.signal.aborted) return
+            unsupported.value = response.status === 415
+            if (!response.ok || response.headers.get('content-type')?.split(';')[0] !== 'application/json') throw Error()
+            const result: DocumentPreview = await response.json()
+            if (result.id !== id || typeof result.title !== 'string' || !Number.isInteger(result.number) || result.number < 1
+                || typeof result.content !== 'string' || (result.mime !== 'text/markdown' && (markdownOnly || result.mime !== 'text/plain'))) throw Error()
+            if (!controller.signal.aborted) preview.value = result
         } catch {
             if (!controller.signal.aborted) failed.value = true
         } finally {
             if (!controller.signal.aborted) pending.value = false
         }
     }, { immediate: true })
-    onScopeDispose(() => { value.value = '' })
-    return { value, pending, failed, retry: () => attempt.value++ }
+    onScopeDispose(() => { preview.value = undefined })
+    return { value, preview, pending, failed, unsupported, retry: () => attempt.value++ }
 }

@@ -3,10 +3,10 @@ import Button from 'primevue/button'
 import { LoaderCircle } from 'lucide-vue-next'
 
 const variants = {
-    primary: 'border-transparent bg-brand text-white enabled:hover:bg-brand-hover enabled:active:bg-brand-active',
+    primary: 'border-transparent bg-brand text-on-brand enabled:hover:bg-brand-hover enabled:active:bg-brand-active',
     secondary: 'border-slate-300 bg-white text-ink enabled:hover:bg-slate-50 enabled:active:bg-slate-100',
     ghost: 'border-transparent bg-transparent text-brand enabled:hover:bg-teal-50 enabled:active:bg-teal-100',
-    danger: 'border-transparent bg-danger text-white enabled:hover:bg-red-800 enabled:active:bg-red-900',
+    danger: 'border-transparent bg-danger text-on-brand enabled:hover:bg-red-800 enabled:active:bg-red-900',
 }
 
 const sizes = {

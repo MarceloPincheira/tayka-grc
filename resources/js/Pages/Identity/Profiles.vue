@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { Link, useForm } from '@inertiajs/vue3'
-import { Search } from 'lucide-vue-next'
+import { ArrowUpRight, Search } from 'lucide-vue-next'
+import RecordSummary from '../../Design/RecordSummary.vue'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
 import TStatus from '../../Design/TStatus.vue'
 import IdentityDialog from './IdentityDialog.vue'
 import SelectEntry from './SelectEntry.vue'
-import { dateTime, interval, nameOf, normalize, roles, type Company, type Employment, type Person, type User } from './organization'
+import { dateTime, interval, nameOf, normalize, roles, type Company, type Employment, type Entry, type HeldPosition, type Person, type User } from './organization'
 
-const props = defineProps<{ selectedPerson?: number, people: Person[], companies: Company[], users: User[], employments: Employment[] }>()
+const props = defineProps<{
+    selectedPerson?: number, people: Person[], companies: Company[], users: User[], employments: Employment[],
+    holdings?: Map<number, HeldPosition[]>, positions?: Entry[],
+}>()
 const emit = defineEmits<{ select: [id: number] }>()
 const search = ref('')
 const selected = ref(props.selectedPerson)
@@ -34,6 +38,14 @@ const profile = computed(() => filtered.value.find(item => item.id === selected.
 const user = computed(() => props.users.find(item => item.person_id === profile.value?.id))
 const history = computed(() => props.employments.filter(item => item.person_id === profile.value?.id))
 const current = computed(() => history.value.find(item => !item.ends_at)?.company_id)
+const held = computed(() => props.holdings?.get(profile.value?.id) ?? [])
+const facts = computed(() => [
+    { label: 'Empresa contratante', value: current.value ? nameOf(props.companies, current.value) : 'Sin empresa contratante' },
+    { label: 'Cuenta', value: user.value?.email ?? 'Sin cuenta' },
+    ...(user.value ? [{
+        label: 'Roles de la cuenta', value: user.value.roles.map(role => roles[role] ?? role).join(' · ') || 'Sin roles organizacionales',
+    }] : []),
+])
 const url = computed(() => '/organizacion/personas/' + profile.value?.id)
 watch(() => profile.value?.id, () => { action.value = '' })
 watch(action, () => { account.resetAndClearErrors(); transfer.resetAndClearErrors(); decision.resetAndClearErrors() })
@@ -65,42 +77,58 @@ function apply() {
                 </li>
             </ul>
         </section>
-        <article v-if="profile" class="ds-panel grid gap-5">
+        <article v-if="profile" :key="profile.id" class="ds-panel grid min-w-0 gap-5">
             <header>
                 <p class="ds-label">Ficha #{{ profile.id }}</p>
                 <h3 ref="detail" tabindex="-1" class="mt-1 scroll-mt-28 text-2xl font-bold">{{ profile.name }}</h3>
                 <p v-if="profile.contact" class="ds-description break-all">{{ profile.contact }}</p>
-                <TStatus v-if="profile.terminated_at" tone="neutral" class="mt-2">Baja el {{ dateTime(profile.terminated_at) }} UTC</TStatus>
             </header>
-            <div v-if="user" class="grid gap-2 rounded-xl bg-soft p-4">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <strong class="break-all">{{ user.email }}</strong>
-                    <TStatus :tone="!user.active ? 'neutral' : user.confirmed ? 'success' : 'warning'">
+            <RecordSummary :facts>
+                <template #status>
+                    <TStatus v-if="profile.terminated_at" tone="neutral">Baja el {{ dateTime(profile.terminated_at) }} UTC</TStatus>
+                    <TStatus v-else tone="success">Persona activa</TStatus>
+                    <TStatus v-if="user" :tone="!user.active ? 'neutral' : user.confirmed ? 'success' : 'warning'">
                         {{ !user.active ? 'Cuenta inactiva' : user.confirmed ? 'TOTP activo' : 'TOTP pendiente' }}
                     </TStatus>
-                </div>
-                <p>{{ user.roles.map(role => roles[role]).join(' · ') || 'Sin roles organizacionales' }}</p>
-                <Link v-if="user.active" :href="'/accesos?cuenta=' + user.id" class="font-semibold text-brand">
+                </template>
+                <TButton v-if="!profile.terminated_at && !user" aria-haspopup="dialog" @click="action = 'cuenta'">Crear cuenta</TButton>
+                <Link v-else-if="user?.active" :href="'/accesos?cuenta=' + user.id + '&desde=ficha'"
+                    class="inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-on-brand hover:bg-brand-hover">
                     {{ user.review_due_since ? 'Revisar permisos pendientes' : 'Ver solicitudes de acceso' }}
+                    <ArrowUpRight :size="16" aria-hidden="true" />
                 </Link>
+            </RecordSummary>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <p class="max-w-sm flex-1 text-sm leading-5 text-muted">La empresa contratante puede ser distinta de la empresa donde se ejerce el cargo.</p>
+                <TButton v-if="!profile.terminated_at && companies.some(c => c.id !== current)" variant="secondary" size="sm"
+                    aria-haspopup="dialog" @click="action = 'trasladar'">{{ current ? 'Trasladar' : 'Asignar empresa' }}</TButton>
             </div>
-            <div>
-                <h4 class="font-bold">Historia laboral</h4>
-                <p class="ds-description">La empresa contratante no limita los cargos que se pueden ejercer en el grupo.</p>
-                <p v-if="!history.length" class="ds-description">Sin empresa contratante.</p>
+            <details v-if="positions && held.length" class="border-t border-line pt-4">
+                <summary class="cursor-pointer font-semibold">Cargos vigentes · {{ held.length }}</summary>
+                <p class="ds-description">Asignar un cargo no concede permisos en la aplicación.</p>
                 <ul class="mt-2 divide-y divide-line">
+                    <li v-for="item in held" :key="item.company_id + '-' + item.position_id" class="py-2">
+                        {{ nameOf(positions, item.position_id) }} · {{ nameOf(companies, item.company_id) }}
+                    </li>
+                </ul>
+            </details>
+            <details class="border-t border-line pt-4">
+                <summary class="cursor-pointer font-semibold">Historia laboral · {{ history.length }}</summary>
+                <p v-if="!history.length" class="ds-description">Sin empresa contratante.</p>
+                <ul v-else class="mt-2 divide-y divide-line">
                     <li v-for="item in history" :key="item.id" class="grid gap-1 py-2">
                         <span>{{ nameOf(companies, item.company_id) }}</span>
                         <span class="text-xs text-muted">{{ interval(item) }}</span>
                     </li>
                 </ul>
-            </div>
-            <div v-if="!profile.terminated_at" class="flex flex-wrap gap-2">
-                <TButton v-if="!user" @click="action = 'cuenta'">Crear cuenta</TButton>
-                <TButton v-if="companies.some(c => c.id !== current)" variant="secondary" @click="action = 'trasladar'">{{ current ? 'Trasladar' : 'Asignar empresa' }}</TButton>
-                <TButton v-if="user?.can_reset" variant="secondary" @click="action = 'restablecer'">Restablecer TOTP</TButton>
-                <TButton v-if="!user || user.can_terminate" variant="danger" @click="action = 'baja'">Dar de baja</TButton>
-            </div>
+            </details>
+            <details v-if="!profile.terminated_at && (!user || user.can_reset || user.can_terminate)" class="border-t border-line pt-4">
+                <summary class="cursor-pointer font-semibold">Seguridad y baja</summary>
+                <div class="mt-3 flex flex-wrap gap-2">
+                    <TButton v-if="user?.can_reset" variant="secondary" aria-haspopup="dialog" @click="action = 'restablecer'">Restablecer TOTP</TButton>
+                    <TButton v-if="!user || user.can_terminate" variant="danger" aria-haspopup="dialog" @click="action = 'baja'">Dar de baja</TButton>
+                </div>
+            </details>
             <IdentityDialog v-if="action === 'cuenta'" :title="'Crear cuenta de ' + profile.name" submit="Guardar cuenta"
                 :busy="account.processing" :errors="account.errors" @close="complete"
                 @save="account.post(url + '/cuenta', { onSuccess: complete, onFinish: () => account.reset('password') })">

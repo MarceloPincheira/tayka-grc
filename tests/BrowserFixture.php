@@ -43,6 +43,13 @@ foreach (range(0, 15) as $slot) {
 
 // Cuentas exclusivas para cambiar la contraseña sin invalidar las sesiones de otras pruebas.
 foreach (['desktop', 'mobile'] as $device) {
+    // Una cuenta nueva por dispositivo para probar la preferencia inicial y los accesos posteriores.
+    $email = 'apariencia-'.$device.'-'.Str::lower(Str::random(8)).'@tayka.invalid';
+    $password = Str::random(32);
+    $account = User::factory()->create(['name' => 'Apariencia de prueba', 'email' => $email, 'password' => $password]);
+    $recovery = $account->recoveryCodes();
+    File::put("$directory/appearance-$device.json", json_encode(compact('email', 'password', 'recovery'), JSON_THROW_ON_ERROR));
+
     $email = "perfil-$device@tayka.invalid";
     $password = Str::random(32);
     $account = User::factory()->make(['name' => 'Cuenta personal', 'email' => $email, 'password' => $password]);
@@ -75,7 +82,7 @@ File::put("$directory/authenticator.json", json_encode(compact('email', 'passwor
 // El perfil de consulta usa una segunda reserva de códigos y nunca recibe el rol de oficial.
 $email = 'lectura@tayka.invalid';
 $password = Str::random(32);
-$account = User::factory()->make(['name' => 'Revisión por activo', 'email' => $email, 'password' => $password]);
+$account = User::factory()->make(['name' => 'Revisión por activo', 'email' => $email, 'password' => $password, 'theme' => 'system']);
 $reader = User::where('email', $email)->first() ?? new User;
 $reader->forceFill($account->getAttributes())->save();
 $reader->syncRoles([]);

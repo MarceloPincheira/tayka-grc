@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { loginOfficer } from './auth'
+import { reviewPage } from './reviewPage'
 
 if (process.env.WORKSPACE_UX === '1') {
     test('el resumen permite investigar una celda residual y abrir madurez con el filtro aplicado', async ({ page }, info) => {
@@ -14,6 +15,14 @@ if (process.env.WORKSPACE_UX === '1') {
         await expect(gap).toContainText('3,5')
         await expect(matrix).toContainText('3 evaluados')
         if (process.env.WORKSPACE_SNAPSHOTS) await page.screenshot({ path: info.outputPath('resumen.png'), animations: 'disabled' })
+        const counts = await matrix.innerText()
+        await page.emulateMedia({ colorScheme: 'dark' })
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+        await expect(matrix).toHaveText(counts, { useInnerText: true })
+        await expect(gap).toContainText('3,5')
+        await reviewPage(page)
+        if (process.env.WORKSPACE_SNAPSHOTS) await page.screenshot({ path: info.outputPath('resumen-oscuro.png'), animations: 'disabled' })
+        await page.emulateMedia({ colorScheme: 'light' })
         const attention = page.getByRole('region', { name: 'Requieren atención' })
         await expect(attention.getByRole('link', { name: /NX-REC/ })).toBeVisible()
         await attention.getByRole('button', { name: /Acciones y compromisos/ }).click()

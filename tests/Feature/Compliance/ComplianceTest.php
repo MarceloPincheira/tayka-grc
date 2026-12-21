@@ -106,6 +106,15 @@ function reviewSupport(int $version, bool $approved = true): void
     ])->assertRedirect()->assertSessionHasNoErrors();
 }
 
+it('conserva la descarga de una evidencia textual sin exponerla en la vista documental', function () {
+    $decision = controlDecision(controlScope($this->company), catalogEntry());
+    $request = requestSupport($this->position, [$decision]);
+    $this->actingAs($this->owner);
+    $version = sendSupport($request);
+    $this->getJson("/evidencias/versiones/$version/vista")->assertStatus(415)->assertDontSee('contenido de la prueba');
+    $this->get("/evidencias/versiones/$version")->assertDownload()->assertContent('contenido de la prueba');
+});
+
 it('exige el cargo y conserva la autoría y la justificación al evaluar con un cargo vacante', function () {
     $vacant = DB::table('positions')->insertGetId(['name' => 'CFO']);
     $data = ['scope_id' => controlScope($this->company), 'edition_id' => catalogEntry(),

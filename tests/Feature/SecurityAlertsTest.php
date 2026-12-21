@@ -18,6 +18,21 @@ beforeEach(function () {
     ]);
 });
 
+it('cuenta las vistas denegadas junto con las descargas denegadas sin identificar el documento', function () {
+    $officer = User::factory()->create()->assignRole('oficial');
+    Audit::record('version.download.denied', 'document_version', 42);
+    Audit::record('version.preview', 'document_version', 43);
+    $this->artisan('tayka:alertas-seguridad')->assertSuccessful();
+    $this->assertDatabaseCount('inbox_messages', 0);
+
+    Audit::record('version.preview.denied', 'document_version', 9876, ['name' => 'Procedimiento reservado']);
+    $this->artisan('tayka:alertas-seguridad')->assertSuccessful();
+    $alert = DB::table('inbox_messages')->sole();
+    expect($alert->user_id)->toBe($officer->id)->and($alert->key)->toStartWith('security.denials.')
+        ->and($alert->message)->toContain('umbral de 2');
+    expect($alert->message)->not->toContain('Procedimiento reservado', '9876');
+});
+
 it('agrupa denegaciones sin datos privados y solo avisa a oficiales vigentes al alcanzar el umbral', function () {
     $officer = User::factory()->create()->assignRole('oficial');
     User::factory()->create(['active' => false])->assignRole('oficial');

@@ -42,14 +42,18 @@ Para verificar, abrir [el acceso local](http://localhost:8080/login), probar el 
 
 Pulsa tu nombre al pie del menú para abrir [Mi perfil](http://localhost:8080/perfil). En móvil, abre primero el menú. El nombre visible pertenece a la cuenta. El correo de inicio de sesión es de solo lectura y la ficha de Organización se administra por separado.
 
+En **Apariencia**, elige **Claro**, **Oscuro** o **Sistema**. También puedes hacerlo desde el botón junto a la campana en cualquier módulo. La opción se guarda en tu cuenta sin necesidad de pulsar Guardar. **Sistema** es la opción inicial y sigue los cambios de cada dispositivo. Si cambiaste de cuenta en otra pestaña, recarga la anterior antes de elegir un tema.
+
 - **Foto de perfil.** Elige una imagen JPEG o PNG de hasta 2 MB y 4096 píxeles por lado. Comprueba el recorte central y pulsa **Guardar foto**. Al eliminarla vuelves a ver tus iniciales. Solo el titular puede consultar la imagen. La aplicación conserva una miniatura JPEG de hasta 320 × 320 en la base de datos. La tabla se crea con las migraciones habituales.
 - **Contraseña.** Indica la actual y confirma una nueva. Al guardar se renueva tu sesión y se cierran las demás. Conservas el segundo factor y los códigos de recuperación sin usar.
 - **Cambiar autenticador.** En **Seguridad**, pulsa **Cambiar autenticador** y confirma tu contraseña con el código de la aplicación actual. Si perdiste el dispositivo, elige **Usar un código de recuperación**. Ese código se consume al mostrar el QR, incluso si cancelas después.
 - Escanea el QR con la nueva aplicación o introduce la clave manualmente. Confirma con los seis dígitos de esa aplicación antes de diez minutos. Hasta entonces el autenticador anterior sigue funcionando. Si caduca la solicitud, inicia otra.
-- Al confirmar, Tayka cierra las demás sesiones e invalida el autenticador y los códigos antiguos. Guarda los ocho códigos nuevos antes de pulsar **Ya guardé los códigos**. Solo se muestran una vez. Si también perdiste los códigos y no tienes acceso al autenticador, solicita el restablecimiento de la cuenta al responsable de accesos.
+- Al confirmar, Tayka GRC cierra las demás sesiones e invalida el autenticador y los códigos antiguos. Guarda los ocho códigos nuevos antes de pulsar **Ya guardé los códigos**. Solo se muestran una vez. Si también perdiste los códigos y no tienes acceso al autenticador, solicita el restablecimiento de la cuenta al responsable de accesos.
 - **Campana.** Muestra los tres avisos visibles más recientes. La cifra cuenta todos los pendientes. Pulsa un aviso para marcarlo leído y abrir su destino. **Ver más** lleva a la [bandeja](http://localhost:8080/bandeja). También puedes marcar un aviso como leído desde ahí sin abrir su destino.
 
 ## Trabajos, alertas y acceso
+
+Las consultas en línea y las descargas denegadas por permisos cuentan para el mismo umbral. En la bitácora se distinguen por los eventos `version.preview.denied` y `version.download.denied`. Las consultas autorizadas generan `version.preview`. La confirmación de lectura genera `document.read`.
 
 - Horizon procesa las colas. Solo un técnico activo con autenticación multifactor y sesión vigente puede abrir su panel. Revisar trabajos fallidos, espera de la cola, memoria, reinicios y antigüedad de la salida pendiente. Consultar `docker compose logs --since 15m horizon scheduler` desde una terminal autorizada. Mantener el contenido de los registros fuera de los informes compartidos.
 - Redis de colas usa AOF, almacenamiento persistente y `noeviction`. Redis de caché es independiente y permite expulsión. Verificar tanto el espacio para AOF como el consumo de memoria. Un Redis sin capacidad puede rechazar escrituras.

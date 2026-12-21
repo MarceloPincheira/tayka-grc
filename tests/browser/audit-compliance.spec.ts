@@ -22,8 +22,7 @@ test('recorre la SoA y la matriz legal con teclado y pausa y reanuda una serie d
         expect(await tabs.locator('button').evaluateAll(items=>new Set(items.map(el=>el.getBoundingClientRect().top)).size)).toBeLessThanOrEqual(2)
     }
     await loginOfficer(page)
-    await page.goto('/organizacion')
-    await button('Empresas').click()
+    await page.goto('/organizacion?tab=empresas')
     await page.getByRole('button', { name: 'Registrar empresa', exact: true }).click()
     await page.getByLabel('Razón social').fill(company)
     await page.getByLabel('País').fill('CL')
@@ -62,6 +61,7 @@ test('recorre la SoA y la matriz legal con teclado y pausa y reanuda una serie d
     const origin=button(code+' · Registro de sesiones')
     await origin.focus()
     await page.keyboard.press('Enter')
+    await dialog.getByRole('tab',{name:'Vínculos'}).press('Enter')
     await expect(dialog).toContainText('Conservar registros de sesión')
     await page.keyboard.press('Escape')
     await expect(origin).toBeFocused()

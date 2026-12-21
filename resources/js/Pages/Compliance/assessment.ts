@@ -1,4 +1,18 @@
-import type { Cell } from './types'
+import type { Cell, Controls } from './types'
+
+type Decision = Pick<Cell, 'applicable' | 'editable' | 'requestable' | 'owner_position_id' | 'period_until' |
+    'implemented' | 'verified'> & { documents: Pick<Cell['documents'][number], 'available_today'>[] }
+
+export function controlActions(cell: Decision, { manage, today, filters }: Pick<Controls, 'manage' | 'today' | 'filters'>) {
+    const open = cell.period_until >= today
+    const assign = open && manage && !cell.owner_position_id && (!filters.date || filters.date === today)
+    const assess = open && cell.applicable && cell.editable
+    const request = open && cell.applicable && cell.requestable
+    const reuse = open && cell.applicable && manage
+    const needsEvidence = !cell.verified && (cell.implemented || !cell.documents.some(file => file.available_today))
+    const primary = assign ? 'assign' : request && (needsEvidence || !assess) ? 'request' : assess ? 'assess' : null
+    return { primary, assess, request, reuse }
+}
 
 type Previous = Pick<Cell['history'][number],
     'current_level' | 'projected_level' | 'target_level' | 'projected_reason' | 'target_reason' |

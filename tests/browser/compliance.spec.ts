@@ -1,3 +1,4 @@
+import { openDestination } from './navigation'
 import { assignEvidenceHolder } from './assignEvidenceHolder'
 import {expect,test} from '@playwright/test'
 import {randomUUID} from 'node:crypto'
@@ -15,8 +16,7 @@ test('registra el alcance, consulta la cobertura, solicita evidencia y publica u
         await expect(dialog).toBeHidden()
     }
     await loginOfficer(page)
-    await page.goto('/organizacion')
-    await page.getByRole('button',{name:'Empresas',exact:true}).click()
+    await page.goto('/organizacion?tab=empresas')
     await page.getByRole('button', { name: 'Registrar empresa', exact: true }).click()
     await page.getByLabel('Razón social').fill(company)
     await page.getByLabel('País').fill('CL')
@@ -54,7 +54,9 @@ test('registra el alcance, consulta la cobertura, solicita evidencia y publica u
     const row=page.locator('tbody tr').filter({hasText:code})
     await expect(row).toContainText('0 de 1')
     await row.getByRole('button',{name:/Nómina/}).click()
-    await expect(dialog).toContainText('Separar funciones en pagos')
+    await dialog.getByRole('tab',{name:'Vínculos'}).click()
+    await dialog.getByText('Orientación ISO 27002').click()
+    await expect(dialog.getByText('Separar funciones en pagos')).toBeVisible()
     await dialog.getByRole('link',{name:'Solicitar evidencia'}).click()
     await expect(dialog).toContainText('Controles y alcances de la tarea')
     await expect(dialog.locator('input[type=checkbox]:checked')).toHaveCount(1)
@@ -72,6 +74,7 @@ test('registra el alcance, consulta la cobertura, solicita evidencia y publica u
     await field('due_on').fill(day)
     await save('Crear solicitud')
     await expect(page.getByRole('heading',{name:'Informe '+code})).toBeVisible()
+    await openDestination(page, 'Cumplimiento', 'Biblioteca')
     await page.getByRole('button',{name:'Documentos',exact:true}).click()
     await page.getByRole('button',{name:'Crear documento'}).click()
     await field('title').fill(policy)
@@ -98,6 +101,7 @@ test('registra el alcance, consulta la cobertura, solicita evidencia y publica u
     await expect(reading).toContainText('Lectura del '+day)
 
     // La excepción se limita a la filial recién creada en la base efímera de navegador.
+    await openDestination(page, 'Cumplimiento', 'Evidencias')
     await page.getByRole('button',{name:'Reglas de revisión'}).click()
     const rules=page.locator('details').filter({hasText:company})
     await rules.locator('summary').click()
@@ -120,13 +124,13 @@ test('registra el alcance, consulta la cobertura, solicita evidencia y publica u
     await page.goto('/controles')
     await page.getByLabel('Buscar por código o nombre').fill(code)
     await row.getByRole('button',{name:/Nómina/}).click()
-    await dialog.getByText('Registrar evaluación y madurez').click()
+    await dialog.getByRole('button',{name:'Nueva evaluación'}).click()
     await field('implemented').selectOption('1')
     await field('measure').fill('Control dual')
     await field('justification').fill('Prueba documental')
     await field('current_level').fill('2')
     await field('target_level').fill('5')
-    await dialog.locator('details[open] select[name=version_id]').selectOption({index:1})
+    await field('version_id').selectOption({index:1})
     await dialog.getByRole('button',{name:'Guardar evaluación'}).click()
     await expect(dialog).toContainText('Respaldo verificado')
     await page.keyboard.press('Escape')

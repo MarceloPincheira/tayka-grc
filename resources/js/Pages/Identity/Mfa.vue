@@ -86,7 +86,7 @@ async function register() {
                     <TField v-model="confirmation" label="Repetir contraseña" type="password" required autocomplete="new-password" minlength="14" maxlength="72" />
                 </template>
                 <p>Escanea el código QR y escribe los seis dígitos que muestra la aplicación.</p>
-                <img :src="'data:image/svg+xml;base64,' + enrollment.qr" alt="Código QR para vincular tu cuenta" width="192" height="192" class="mx-auto">
+                <img :src="'data:image/svg+xml;base64,' + enrollment.qr" alt="Código QR para vincular tu cuenta" width="192" height="192" class="mx-auto rounded-lg bg-[#fff] p-2">
                 <details>
                     <summary class="font-medium text-brand">Introducir la clave manualmente</summary>
                     <code class="mt-3 block break-all rounded-lg bg-soft p-3">{{ enrollment.key }}</code>

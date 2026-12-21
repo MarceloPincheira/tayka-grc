@@ -127,6 +127,15 @@ final class DocumentPolicy
             || (self::granted($user, $version) !== null && self::current()->where('v.id', $version->id)->exists());
     }
 
+    /** Solo metadatos de versiones ya autorizadas. La codificación se comprueba al abrir el original. */
+    public static function previewable(object $version): bool
+    {
+        return $version->request_id === null && $version->confirmed_at && ! $version->damaged_at
+            && in_array($version->mime, [VersionVault::MARKDOWN, 'text/plain'], true)
+            && $version->bytes <= VersionVault::MAX_TEXT_BYTES;
+    }
+
+    /** @return array<int, array{previewable: bool}> */
     public static function permitted(User $user, Collection $ids): array
     {
         $versions = $ids->filter()->unique();
@@ -136,7 +145,7 @@ final class DocumentPolicy
 
         return self::versions()->whereIn('v.id', $versions)->get()
             ->filter(fn ($version) => self::download($user, $version))
-            ->mapWithKeys(fn ($version) => [$version->id => true])->all();
+            ->mapWithKeys(fn ($version) => [$version->id => ['previewable' => self::previewable($version)]])->all();
     }
 
     public static function summary(object $version): array
@@ -185,7 +194,8 @@ final class DocumentPolicy
             if ($grant = $access?->granted($user, $v)) {
                 $readings[] = [
                     'id' => $v->id, 'document_id' => $v->document_id, 'number' => $v->number, 'title' => $v->title,
-                    'kind' => $v->kind, 'mime' => $v->mime, 'organization_wide' => $v->organization_wide,
+                    'kind' => $v->kind, 'mime' => $v->mime, 'previewable' => self::previewable($v),
+                    'organization_wide' => $v->organization_wide,
                     'valid_from' => $v->valid_from, 'valid_until' => $v->valid_until,
                     'due_on' => self::deadline($user, $v, $grant, $access), 'read_on' => $records->get($v->id),
                 ];
@@ -195,7 +205,7 @@ final class DocumentPolicy
             ->selectRaw('max(v.number) over (partition by v.document_id) as latest_number')->orderByDesc('v.id')->get()
             ->filter(fn ($v) => self::manage($user, $v) || ($v->status === 'review' && self::approve($user, $v)))
             ->map(fn ($v) => self::summary($v) + ['can_manage' => self::manage($user, $v), 'can_approve' => self::approve($user, $v),
-                'superseded' => self::superseded($v, $v->latest_number),
+                'superseded' => self::superseded($v, $v->latest_number), 'previewable' => self::previewable($v),
                 'source_note' => $v->source_note, 'organization_wide' => $v->organization_wide, 'current' => $active->contains('id', $v->id)])->values();
         $managed = $versions->where('can_manage', true);
         $history = DB::table('document_readings as r')->leftJoin('people as p', 'r.person_id', 'p.id')

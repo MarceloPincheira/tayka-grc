@@ -11,12 +11,13 @@ import TGuidedRiskMatrix from '../../Design/TGuidedRiskMatrix.vue'
 import { formatRisk } from '../../Design/guidedRisk'
 import TRiskMatrix from '../../Design/TRiskMatrix.vue'
 import TStatus from '../../Design/TStatus.vue'
+import EntrySummary from './EntrySummary.vue'
 import CreateRecord from './CreateRecord.vue'
 import RiskDetail from './RiskDetail.vue'
 import Cases from './Cases.vue'
 import ActionDetail from './ActionDetail.vue'
 import Related from './Related.vue'
-import { date, descriptions, methods, modules, normalizeSearch, recordState, severityRank, states, type Module, type Option, type Options, type Entry, type Score } from './models'
+import { date, descriptions, methods, modules, nextDeadline, normalizeSearch, recordState, severityRank, states, type Module, type Option, type Options, type Entry, type Score } from './models'
 
 const props = defineProps<{
     resource: Module; options: Options; companies: Option[]; records: Entry[]; officer: boolean
@@ -42,21 +43,24 @@ function clearFilters(focus = true) {
     state.value = ''
     if (focus) document.getElementById('buscar-registro')?.focus()
 }
-function openTask() {
-    const anchor = config.value.anchor
-    if (!active.value?.manage || new URL(page.url, location.origin).hash !== '#' + anchor) return
+function openTask(anchor: string) {
+    if (!active.value?.manage || active.value.certification) return
     const panel = document.getElementById(anchor)
-    if (!(panel instanceof HTMLDetailsElement)) return
-    panel.open = true
-    panel.querySelector('summary')?.focus({ preventScroll: true })
-    const target = anchor === 'evaluacion' ? panel.closest('section') ?? panel : panel
-    target.scrollIntoView({ block: 'start' })
+    if (panel instanceof HTMLDetailsElement) {
+        panel.open = true
+        panel.querySelector('summary')?.focus({ preventScroll: true })
+    } else panel?.focus({ preventScroll: true })
+    const target = anchor === 'evaluacion' ? panel?.querySelector('summary') : panel
+    target?.scrollIntoView({ block: anchor === 'evaluacion' ? 'center' : 'start' })
+}
+function openFromUrl() {
+    if (new URL(page.url, location.origin).hash === '#' + config.value.anchor) openTask(config.value.anchor)
 }
 onMounted(() => {
     if (creating.value) document.getElementById('nombre-registro')?.focus()
-    else openTask()
+    else openFromUrl()
 })
-watch(() => props.filters.id, openTask, { flush: 'post' })
+watch(() => props.filters.id, openFromUrl, { flush: 'post' })
 async function setCreating(show: boolean, success = false) {
     saved.value = success
     if (success) clearFilters(false)
@@ -68,6 +72,7 @@ async function setCreating(show: boolean, success = false) {
     document.getElementById(show ? 'nombre-registro' : 'registrar-registro')?.focus()
 }
 const editable = computed(() => props.records.some(item => item.manage))
+const due = (item: Entry) => nextDeadline(item)?.due_on ?? item.due_on
 const results = computed(() => props.records.filter(item =>
     (!entity.value || item.company === entity.value)
     && (!state.value || recordState(props.resource, item, props.today) === state.value)
@@ -108,15 +113,14 @@ const styles = {
                 <p v-if="active" class="mb-1 font-semibold text-brand">{{ active.company }} · #{{ active.id }}</p>
                 <h1 class="text-[32px] leading-10 font-extrabold">{{ active?.name ?? config.title }}</h1>
                 <p v-if="!active && !creating" class="ds-description">{{ filters.control ? 'Impacto del control #' + filters.control : config.hint }}</p>
-                <p v-else-if="active?.owner" class="ds-description">{{ resource === 'risks' ? 'Propietario (cargo)' : 'Responsable (cargo)' }} · {{ active.owner }}</p>
             </div>
             <TButton v-if="!active && !creating && companies.length && records.length" id="registrar-registro" @click="setCreating(true)">
                 <template #icon><Plus /></template>Registrar {{ config.singular }}
             </TButton>
-            <TStatus v-if="active && !active.manage" tone="neutral">Solo lectura</TStatus>
         </header>
 
         <template v-if="active">
+            <EntrySummary :entry="active" :resource="resource" :today="today" @open="openTask" />
             <RiskDetail v-if="resource === 'risks'" :entry="active" :options="options" :today="today" :officer="officer" />
             <ActionDetail v-else-if="resource === 'actions'" :entry="active" :options="options" :today="today" />
             <Cases v-else :entry="active" :options="options" :officer="officer" :audit="resource === 'audits'" :today="today" />
@@ -182,7 +186,7 @@ const styles = {
                         <Link preserve-state class="inline-block py-0.5 font-semibold text-brand hover:underline" :href="detailUrl(data.id)">{{ data.name }}</Link>
                         <p class="mt-0.5 text-xs text-muted">#{{ data.id }} · {{ data.company }}<span v-if="data.method"> · {{ methods[data.method as keyof typeof methods] }}</span><span v-if="data.owner" class="@3xl:hidden"> · {{ data.owner }}</span></p>
                         <p v-if="resource === 'risks'" class="mt-1 text-xs text-muted @3xl:hidden">Inherente {{ result(data, data.inherent) }} · Proyectado {{ result(data, data.projected) }}</p>
-                        <p v-if="resource === 'actions'" class="mt-1 text-xs text-muted @3xl:hidden">Plazo · {{ date(data.due_on) }}</p>
+                        <p v-if="resource === 'actions'" class="mt-1 text-xs text-muted @3xl:hidden">{{ due(data) < data.due_on ? 'Compromiso' : 'Plazo interno' }} · {{ date(due(data)) }}</p>
                         <p v-if="resource === 'incidents'" class="mt-1 text-xs text-muted @3xl:hidden">{{ date(data.occurred_at) }} UTC</p>
                         <p v-if="filters.control" class="mt-1 text-xs">{{ data.decisions.length }} decisiones · {{ data.actions.length }} acciones</p>
                     </template>
@@ -205,13 +209,17 @@ const styles = {
                     </Column>
                 </template>
                 <template v-else-if="resource === 'actions'">
-                    <Column header="Plazo interno" field="due_on" class="hidden @3xl:table-cell" sortable>
-                        <template #body="{data}">{{ date(data.due_on) }}</template>
+                    <Column header="Plazo" field="due_on" :sort-field="due" class="hidden @3xl:table-cell" sortable>
+                        <template #body="{data}">
+                            {{ date(due(data)) }}
+                            <p v-if="due(data) < data.due_on" class="text-xs text-muted">Compromiso · Interno {{ date(data.due_on) }}</p>
+                            <p v-else class="text-xs text-muted">Interno</p>
+                        </template>
                     </Column>
                     <Column header="Avance" field="progress" sortable>
                         <template #body="{data}">
                             <TProgress :value="data.progress" :label="'Avance de ' + data.name" />
-                            <TStatus class="mt-2" v-if="data.progress < 100 && data.due_on < today" tone="danger">Vencida</TStatus>
+                            <TStatus class="mt-2" v-if="recordState('actions', data, today) === 'Vencida'" tone="danger">Vencida</TStatus>
                             <TStatus class="mt-2" v-if="data.progress === 100" tone="success">Completada</TStatus>
                         </template>
                     </Column>
