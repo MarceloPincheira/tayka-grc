@@ -11,19 +11,21 @@ const { preview, pending, failed, unsupported, retry } = useDocumentText(() => p
 watch(preview, file => emit('title', file ? file.title + ' · v' + file.number : ''))
 const error = ref('')
 const exporting = ref('')
+const includeSource = ref(false)
 const controller = new AbortController()
 onScopeDispose(() => controller.abort())
 
-async function download(format: string) {
+async function download(format: 'docx' | 'pdf') {
     if (exporting.value) return
     error.value = ''
     exporting.value = format
+    const bundle = includeSource.value
     try {
-        const response = await fetch('/evidencias/versiones/' + props.id + '/exportar/' + format, {
+        const response = await fetch('/evidencias/versiones/' + props.id + '/exportar/' + format + (bundle ? '?markdown=1' : ''), {
             signal: controller.signal, cache: 'no-store', redirect: 'error', headers: { Accept: 'application/json' },
         })
         const name = response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1]
-        if (!response.ok || !name?.endsWith('.' + format)) {
+        if (!response.ok || !name?.endsWith(bundle ? '-' + format + '.zip' : '.' + format)) {
             error.value = response.status === 422 ? 'Documento demasiado complejo para este formato. Descarga el Markdown.'
                 : response.status === 429 ? 'Se alcanzó el límite de exportaciones. Espera un minuto para reintentar.'
                 : 'No se pudo exportar esta versión. Actualiza la página y comprueba tu acceso.'
@@ -54,6 +56,13 @@ async function download(format: string) {
                 <TButton variant="secondary" size="sm" :loading="exporting==='pdf'" :disabled="!!exporting" @click="download('pdf')">
                     <template #icon><FileDown/></template>Exportar PDF
                 </TButton>
+                <div class="flex w-full flex-wrap items-center justify-between gap-2 text-sm">
+                    <span class="text-muted">Se conserva una copia de cada formato exportado en el estado actual de la versión.</span>
+                    <label class="inline-flex items-center gap-2">
+                        <input v-model="includeSource" type="checkbox" :disabled="!!exporting">
+                        Incluir el Markdown original en un ZIP
+                    </label>
+                </div>
             </template>
         </div>
         <p v-if="error" class="text-danger" role="alert">{{error}}</p>

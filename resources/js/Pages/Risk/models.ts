@@ -89,7 +89,7 @@ export interface Entry extends Snapshot, Finding {
 }
 export const severityRank = (item: Entry) => String(['baja', 'media', 'alta', 'critica'].indexOf(item.severity))
 export const states = {
-    risks: ['Sin evaluar', 'Verificación pendiente', 'Evaluado'],
+    risks: ['Sin evaluar', 'Sin residual', 'Verificación pendiente', 'Evaluado'],
     actions: ['Vencida', 'En plazo', 'Completada'],
     incidents: ['Abierto', 'En proceso', 'Cerrado'],
     audits: ['Programada', 'En curso', 'Finalizada'],
@@ -118,10 +118,10 @@ export function recordTask(resource: Module, entry: TaskFields) {
     }
 }
 
-type StateFields = DeadlineFields & Pick<Entry, 'residual' | 'pending' | 'status' | 'starts_on' | 'ends_on'>
+type StateFields = DeadlineFields & Pick<Entry, 'inherent' | 'residual' | 'pending' | 'status' | 'starts_on' | 'ends_on'>
 export function recordState(resource: Module, entry: StateFields, today: string) {
     switch (resource) {
-        case 'risks': return !entry.residual ? 'Sin evaluar' : entry.pending ? 'Verificación pendiente' : 'Evaluado'
+        case 'risks': return !entry.residual ? entry.inherent ? 'Sin residual' : 'Sin evaluar' : entry.pending ? 'Verificación pendiente' : 'Evaluado'
         case 'actions': {
             const deadline = nextDeadline(entry)
             return !deadline ? 'Completada' : deadline.due_on < today ? 'Vencida' : 'En plazo'

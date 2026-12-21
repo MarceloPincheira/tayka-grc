@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { Head, Link, router, usePage } from '@inertiajs/vue3'
-import { ArrowLeft, ArrowRight, Plus, Search } from 'lucide-vue-next'
+import { ArrowLeft, ArrowRight, CalendarRange, Plus, Search } from 'lucide-vue-next'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
 import TButton from '../../Design/TButton.vue'
@@ -25,6 +25,10 @@ const props = defineProps<{
 }>()
 const page = usePage()
 const query = computed(() => new URL(page.url, location.origin).searchParams)
+const cycle = computed(() => {
+    const id = query.value.get('ciclo')
+    return props.resource === 'risks' && id && /^[1-9]\d*$/.test(id) ? id : null
+})
 const creating = ref(props.resource === 'actions' && props.companies.length > 0 && query.value.has('origin_type'))
 const search = ref('')
 const entity = ref('')
@@ -105,7 +109,10 @@ const styles = {
 <template>
     <Head :title="active?.name ?? config.title" />
     <div class="grid min-w-0 gap-5 [overflow-wrap:anywhere]" :key="resource">
-        <Link v-if="active || filters.control" :preserve-state="!!active" :href="config.url + (active ? controlQuery : '')" class="inline-flex items-center gap-2 justify-self-start font-medium text-brand hover:underline">
+        <Link v-if="active && cycle" :href="'/riesgos/ciclos/' + cycle + '#escenario-' + active.id" class="inline-flex items-center gap-2 justify-self-start font-medium text-brand hover:underline">
+            <ArrowLeft :size="16" aria-hidden="true" /> Volver al ciclo de evaluación
+        </Link>
+        <Link v-else-if="active || filters.control" :preserve-state="!!active" :href="config.url + (active ? controlQuery : '')" class="inline-flex items-center gap-2 justify-self-start font-medium text-brand hover:underline">
             <ArrowLeft :size="16" aria-hidden="true" /> {{ active && filters.control ? 'Impacto del control #' + filters.control : config.title }}
         </Link>
         <header class="flex flex-wrap items-center justify-between gap-4">
@@ -114,9 +121,14 @@ const styles = {
                 <h1 class="text-[32px] leading-10 font-extrabold">{{ active?.name ?? config.title }}</h1>
                 <p v-if="!active && !creating" class="ds-description">{{ filters.control ? 'Impacto del control #' + filters.control : config.hint }}</p>
             </div>
-            <TButton v-if="!active && !creating && companies.length && records.length" id="registrar-registro" @click="setCreating(true)">
-                <template #icon><Plus /></template>Registrar {{ config.singular }}
-            </TButton>
+            <div v-if="!active && !creating" class="flex flex-wrap items-center gap-3">
+                <Link v-if="resource === 'risks'" href="/riesgos/ciclos" class="inline-flex min-h-10 items-center gap-2 font-semibold text-brand hover:underline">
+                    <CalendarRange :size="16" aria-hidden="true" /> Ciclos de evaluación
+                </Link>
+                <TButton v-if="companies.length && records.length" id="registrar-registro" @click="setCreating(true)">
+                    <template #icon><Plus /></template>Registrar {{ config.singular }}
+                </TButton>
+            </div>
         </header>
 
         <template v-if="active">
@@ -199,7 +211,7 @@ const styles = {
                     </Column>
                     <Column header="Residual actual" field="residual.score" sortable>
                         <template #body="{data}">
-                            <strong>{{ data.residual ? result(data, data.residual) : 'Sin evaluar' }}</strong>
+                            <strong>{{ data.residual ? result(data, data.residual) : data.inherent ? 'Sin residual' : 'Sin evaluar' }}</strong>
                             <p v-if="data.residual" class="mt-0.5 text-xs text-muted">{{ date(data.residual.assessed_on) }}</p>
                             <TStatus v-if="data.pending" tone="warning">Verificación pendiente</TStatus>
                         </template>

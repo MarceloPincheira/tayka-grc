@@ -186,7 +186,8 @@ final class DocumentPolicy
     public static function page(User $user): array
     {
         $manage = $user->allows('manage', 'document');
-        $active = self::current()->orderByDesc('v.id')->get();
+        $hasText = 'exists(select 1 from document_transcriptions t where t.version_id=v.id and t.source_sha256=v.sha256) as transcribed';
+        $active = self::current()->selectRaw($hasText)->orderByDesc('v.id')->get();
         $readings = [];
         $records = DB::table('document_readings')->where('user_id', $user->id)->pluck('read_on', 'version_id');
         $access = $active->isNotEmpty() ? new DocumentReadingBatch(collect([$user]), $active) : null;
@@ -194,17 +195,17 @@ final class DocumentPolicy
             if ($grant = $access?->granted($user, $v)) {
                 $readings[] = [
                     'id' => $v->id, 'document_id' => $v->document_id, 'number' => $v->number, 'title' => $v->title,
-                    'kind' => $v->kind, 'mime' => $v->mime, 'previewable' => self::previewable($v),
+                    'kind' => $v->kind, 'mime' => $v->mime, 'transcribed' => $v->transcribed, 'previewable' => self::previewable($v),
                     'organization_wide' => $v->organization_wide,
                     'valid_from' => $v->valid_from, 'valid_until' => $v->valid_until,
                     'due_on' => self::deadline($user, $v, $grant, $access), 'read_on' => $records->get($v->id),
                 ];
             }
         }
-        $versions = self::versions()->whereNull('doc.request_id')->whereNotNull('v.confirmed_at')
+        $versions = self::versions()->selectRaw($hasText)->whereNull('doc.request_id')->whereNotNull('v.confirmed_at')
             ->selectRaw('max(v.number) over (partition by v.document_id) as latest_number')->orderByDesc('v.id')->get()
             ->filter(fn ($v) => self::manage($user, $v) || ($v->status === 'review' && self::approve($user, $v)))
-            ->map(fn ($v) => self::summary($v) + ['can_manage' => self::manage($user, $v), 'can_approve' => self::approve($user, $v),
+            ->map(fn ($v) => self::summary($v) + ['transcribed' => $v->transcribed, 'can_manage' => self::manage($user, $v), 'can_approve' => self::approve($user, $v),
                 'superseded' => self::superseded($v, $v->latest_number), 'previewable' => self::previewable($v),
                 'source_note' => $v->source_note, 'organization_wide' => $v->organization_wide, 'current' => $active->contains('id', $v->id)])->values();
         $managed = $versions->where('can_manage', true);

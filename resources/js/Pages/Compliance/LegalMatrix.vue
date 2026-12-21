@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import PositionField from '../../Design/PositionField.vue'
 import {computed,ref} from 'vue'
-import {Plus} from 'lucide-vue-next'
+import {ChevronRight} from 'lucide-vue-next'
 import {legalStatus,type Cell,type Legal} from './types'
 import type {Name} from './types'
 import TStatus from '../../Design/TStatus.vue'
@@ -10,10 +10,14 @@ import WorkDialog from './WorkDialog.vue'
 import PostForm from './PostForm.vue'
 import TextInput from './TextInput.vue'
 
-const props=defineProps<{cells:Cell[]; obligations:Legal[]; manage:boolean; positions:Name[]; staffed:Record<number,number[]>}>()
+const props=defineProps<{cells:Cell[]; preferred?:number; filtered:boolean; obligations:Legal[]; manage:boolean; positions:Name[]; staffed:Record<number,number[]>}>()
 defineEmits<{open:[id:number]}>()
 const dialog=ref(false)
 const editing=ref<Legal>()
+const detail=ref<Legal>()
+const byDecision=computed(()=>new Map(props.cells.map(c=>[c.id,c])))
+const tone=(item:Legal)=>item.status==='compliant'?'success':item.status==='non_compliant'?'danger':'warning'
+const date=(value:string)=>value.split('-').reverse().join('/')
 const selected=ref<number>()
 const duty=ref('')
 const from=ref('')
@@ -21,18 +25,19 @@ const until=ref('')
 const evidence=ref<number|'keep'|'clear'|''>('clear')
 const cell=computed(()=>props.cells.find(c=>c.id===Number(selected.value)))
 const label=(id:number)=>{
-    const c=props.cells.find(c=>c.id===id)
+    const c=byDecision.value.get(id)
     return c ? [c.country,c.company,c.service,c.code].join(' · '):''
 }
 function open(item?:Legal){
     editing.value=item
-    selected.value=item?.decision_id??props.cells[0]?.id
+    selected.value=item?.decision_id??props.preferred??props.cells[0]?.id
     duty.value=item?.duty??''
     from.value=item?.valid_from??cell.value?.period_from??''
     until.value=item?.valid_until??cell.value?.period_until??''
     evidence.value=item?'keep':'clear'
     dialog.value=true
 }
+defineExpose({create:()=>open()})
 function changeScope(){
     evidence.value=editing.value?'':'clear'
     if(!editing.value){
@@ -43,29 +48,62 @@ function changeScope(){
 </script>
 <template>
     <section class="grid gap-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-                <h2>Matriz legal y regulatoria</h2>
-                <p class="ds-description" role="status">{{obligations.length===1?'1 obligación':obligations.length+' obligaciones'}}</p>
-            </div>
-            <TButton v-if="manage && cells.length" @click="open()"><template #icon><Plus/></template>Agregar obligación</TButton>
-        </div>
         <div v-if="obligations.length" class="matrix-scroll" tabindex="0" role="region" aria-label="Obligaciones por control">
-            <table class="record-table fixed-reference">
-                <thead><tr><th>Norma y artículo</th><th>País, empresa, alcance y control</th><th>Obligación y responsable</th><th>Vigencia</th><th>Estado</th><th>Evidencia</th><th v-if="manage">Acción</th></tr></thead>
+            <table class="record-table sm:min-w-[55rem]">
+                <thead><tr><th>Norma y artículo</th><th>Obligación y responsable</th><th>Vigencia</th><th>Estado y evidencia</th><th v-if="manage">Acción</th></tr></thead>
                 <tbody><tr v-for="item in obligations" :key="item.id">
-                    <td class="sm:min-w-40"><strong>{{item.regulation}}</strong><br>{{item.article}}</td>
-                    <td data-label="País, empresa, alcance y control" class="sm:min-w-40"><button aria-haspopup="dialog" class="text-left font-semibold text-brand" @click="$emit('open',item.decision_id)">{{label(item.decision_id)}}</button></td>
-                    <td data-label="Obligación y responsable" class="sm:min-w-56">{{item.duty}}<p class="mt-1 text-muted">{{item.owner}}</p></td>
-                    <td data-label="Vigencia">{{item.valid_from}} al {{item.valid_until}}</td>
-                    <td data-label="Estado"><TStatus :tone="item.status==='compliant'?'success':item.status==='non_compliant'?'danger':'warning'">{{legalStatus[item.status]}}</TStatus></td>
-                    <td data-label="Evidencia"><a v-if="item.version_id" :href="'/evidencias/versiones/'+item.version_id">Evidencia #{{item.version_id}}</a><span v-else>—</span></td>
+                    <td class="sm:w-[30%]">
+                        <button class="flex w-full items-center gap-2 text-left font-bold text-brand hover:underline"
+                            aria-haspopup="dialog" :aria-label="'Ver obligación de '+item.regulation+' · '+item.article" @click="detail=item">
+                            <span class="line-clamp-2 wrap-anywhere">{{item.regulation}}</span><ChevronRight :size="16" class="shrink-0" aria-hidden="true"/>
+                        </button>
+                        <p class="mt-1 line-clamp-1 text-xs text-muted">{{item.article}}</p>
+                        <button class="mt-1 line-clamp-1 text-left text-xs font-semibold text-brand hover:underline"
+                            aria-haspopup="dialog" :aria-label="label(item.decision_id)" @click="$emit('open',item.decision_id)">
+                            {{byDecision.get(item.decision_id)?.code}} · {{byDecision.get(item.decision_id)?.company}}
+                        </button>
+                    </td>
+                    <td data-label="Obligación y responsable" class="sm:w-[36%]">
+                        <p class="line-clamp-2">{{item.duty}}</p>
+                        <p class="mt-1 line-clamp-1 text-xs font-medium text-muted">{{item.owner}}</p>
+                    </td>
+                    <td data-label="Vigencia">
+                        <time :datetime="item.valid_from">{{date(item.valid_from)}}</time>
+                        <span class="block whitespace-nowrap text-muted">al <time :datetime="item.valid_until">{{date(item.valid_until)}}</time></span>
+                    </td>
+                    <td data-label="Estado y evidencia">
+                        <TStatus :tone="tone(item)" class="whitespace-nowrap">{{legalStatus[item.status]}}</TStatus>
+                        <p class="mt-1.5 text-xs whitespace-nowrap text-muted">
+                            <a v-if="item.version_id" :href="'/evidencias/versiones/'+item.version_id">Evidencia #{{item.version_id}}</a>
+                            <span v-else>Sin evidencia visible</span>
+                        </p>
+                    </td>
                     <td v-if="manage"><TButton size="sm" variant="secondary" :aria-label="'Editar obligación de '+item.regulation+' · '+item.article" @click="open(item)">Editar</TButton></td>
                 </tr></tbody>
             </table>
         </div>
-        <p v-else class="empty">{{cells.length?'No hay obligaciones para estos controles.':'Registra la aplicabilidad o ajusta los filtros para seleccionar un control.'}}</p>
+        <p v-else class="empty">{{filtered?'Sin coincidencias. Cambia la búsqueda o limpia los filtros.':cells.length?'No hay obligaciones para estos controles.':'Registra la aplicabilidad o ajusta los filtros para seleccionar un control.'}}</p>
     </section>
+    <WorkDialog v-if="detail" panel title="Detalle de la obligación" @close="detail=undefined">
+        <div class="grid gap-5">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0 flex-1"><h3>{{detail.regulation}}</h3><p class="text-muted">{{detail.article}}</p></div>
+                <TStatus :tone="tone(detail)">{{legalStatus[detail.status]}}</TStatus>
+            </div>
+            <dl class="grid gap-4 rounded-lg bg-soft p-4 sm:grid-cols-2">
+                <div><dt class="ds-label">Responsable</dt><dd>{{detail.owner}}</dd></div>
+                <div><dt class="ds-label">Vigencia</dt><dd>{{date(detail.valid_from)}} al {{date(detail.valid_until)}}</dd></div>
+                <div class="col-span-full"><dt class="ds-label">País, empresa, alcance y control</dt>
+                    <dd><button aria-haspopup="dialog" class="text-left font-semibold text-brand hover:underline"
+                        @click="$emit('open',detail.decision_id); detail=undefined">{{label(detail.decision_id)}}</button></dd>
+                </div>
+            </dl>
+            <section><h3>Obligación</h3><p class="mt-2 leading-6 whitespace-pre-wrap">{{detail.duty}}</p></section>
+            <a v-if="detail.version_id" :href="'/evidencias/versiones/'+detail.version_id">Evidencia #{{detail.version_id}}</a>
+            <p v-else class="text-muted">Sin evidencia visible</p>
+            <TButton v-if="manage" class="justify-self-start" @click="open(detail); detail=undefined">Editar obligación</TButton>
+        </div>
+    </WorkDialog>
     <WorkDialog v-if="dialog" :title="editing?'Editar obligación':'Agregar obligación'" @close="dialog=false">
         <PostForm :action="'/controles/obligaciones'+(editing?'/'+editing.id:'')" submit="Guardar obligación" :disabled="!positions.length" @saved="dialog=false">
             <label class="col-span-full">País, empresa, alcance y control<select v-model="selected" name="decision_id" required @change="changeScope">

@@ -13,7 +13,7 @@ defineProps<{ tone: keyof typeof tones }>()
 </script>
 
 <template>
-    <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs leading-4 font-semibold" :class="tones[tone].style">
+    <span class="ds-status inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs leading-4 font-semibold" :class="tones[tone].style">
         <component :is="tones[tone].icon" :size="14" class="shrink-0" aria-hidden="true" />
         <slot />
     </span>

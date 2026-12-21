@@ -20,6 +20,7 @@ final class OrganizationQuery
             'confirmed' => $user->hasEnabledTwoFactorAuthentication(),
         ]);
         $data = [
+            'corporateGroup' => CorporateGroup::current(),
             'people' => DB::table('people')->orderBy('name')->get(['id', 'name', 'contact', 'terminated_at']),
             'companies' => DB::table('companies')->orderBy('name')->get(['id', 'name', 'country']),
             'employments' => DB::table('employments')->latest('id')->get(),
@@ -33,7 +34,11 @@ final class OrganizationQuery
             $data['catalogs'][$type] = CatalogEntry::forType($type)->orderBy('name')->get(['id', 'name', 'description', 'revision']);
         }
         foreach (RaciData::TYPES as $table) {
-            $fields = $table === 'assets' ? ['id', 'name', 'company_id'] : ['id', 'name'];
+            $fields = match ($table) {
+                'assets' => ['id', 'name', 'company_id'],
+                'suppliers' => ['id', DB::raw("coalesce(nullif(concat_ws(' · ', trade_name, nullif(legal_name, trade_name)), ''), name) as name")],
+                default => ['id', 'name'],
+            };
             $data['resources'][$table] = DB::table($table)->orderBy('name')->get($fields);
         }
         $data['assignments'] = DB::table('assignments')->latest('id')->get();

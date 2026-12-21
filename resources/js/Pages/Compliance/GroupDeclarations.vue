@@ -10,7 +10,7 @@ import TextInput from './TextInput.vue'
 import WorkDialog from './WorkDialog.vue'
 import { matches, type Company, type GroupDeclaration } from './types'
 
-const props = defineProps<{ companies: Company[], declarations: GroupDeclaration[] }>()
+const props = defineProps<{ companies: Company[], declarations: GroupDeclaration[], corporateName?: string | null }>()
 const page = usePage<{ today: string, auth: { nav: string[] } }>()
 const latest = computed(() => props.declarations[0])
 const certificate = computed(() => props.declarations.find(item => item.current))
@@ -147,7 +147,7 @@ async function saved() {
             <PostForm :action="url" submit="Guardar declaración" :disabled="!selected.length" @saved="saved">
                 <input type="hidden" name="previous_id" :value="editor.previous?.id ?? ''">
                 <p v-if="editor.previous" class="col-span-full text-muted">La versión {{ editor.previous.version }} se conservará en el historial. Deberás solicitar la certificación de la nueva versión.</p>
-                <TextInput class="col-span-full" name="group_name" label="Nombre del grupo" :value="editor.previous?.group_name" />
+                <TextInput class="col-span-full" name="group_name" label="Nombre del grupo" :value="corporateName ?? editor.previous?.group_name" />
                 <label class="col-span-full">Alcance del SGSI
                     <textarea v-model="statement" rows="4" name="statement" required maxlength="4000" />
                 </label>

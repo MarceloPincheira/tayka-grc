@@ -24,6 +24,13 @@ final class OrganizationController
         return Inertia::render('Identity/Organization', $query->data($actor));
     }
 
+    public function group(Request $request): RedirectResponse
+    {
+        CorporateGroup::rename($this->administrator($request), CorporateGroupData::validateAndCreate($request->only('name', 'revision')));
+
+        return back()->with('success', 'Nombre del grupo actualizado.');
+    }
+
     public function company(Request $request): RedirectResponse
     {
         $this->administrator($request);

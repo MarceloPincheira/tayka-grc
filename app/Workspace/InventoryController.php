@@ -16,6 +16,7 @@ final class InventoryController
         $rows = InventoryQuery::rows($user);
         $nodes = InventoryQuery::nodes($rows);
         $allowed = Scope::companies($user, 'inventory')->pluck('id');
+        $supplierServices = SupplierService::listing($allowed);
         $companyIds = $allowed->merge(array_column($nodes, 'company_id'))->filter()->unique();
         abort_unless($companyIds->isNotEmpty() || $user->allows('view', 'inventory'), 403);
         $companies = DB::table('companies')->whereIn('id', $companyIds)->orderBy('name')->get(['id', 'name']);
@@ -24,12 +25,15 @@ final class InventoryController
         $key = $request->validate(['impact' => 'nullable|string|max:64'])['impact'] ?? null;
         $impact = $key !== null ? InventoryQuery::trace($key, $edges, $nodes) : [];
         $positions = Position::options($manageable->isEmpty() ? collect($nodes)->pluck('owner_position_id')
+            ->merge($supplierServices->pluck('owner_position_id'))
             ->merge($rows['assets']->pluck('custodian_position_id'))->filter()->unique()->all() : null);
         $versions = InventoryQuery::contractVersions($user, $rows['contracts'], $manageable);
         Audit::record('inventory.view', 'inventory', $key ?? 'list');
 
         return Inertia::render('Workspace/Inventory', compact('companies', 'rows', 'edges', 'positions', 'nodes', 'impact', 'versions', 'manageable') + [
             'origin' => $key, 'global' => $user->allows('manage', 'inventory'),
+            'supplierServices' => $supplierServices,
+            'today' => today()->toDateString(),
             'staffed' => Position::staffed($manageable->all()),
         ]);
     }
@@ -40,9 +44,33 @@ final class InventoryController
         $company = in_array($type, ['clients', 'suppliers'], true) ? null : $request->integer('company_id');
         abort_unless($user->allows('manage', 'inventory', null, $company), 403);
         $fields = array_keys(InventoryRecordData::fields($type, (int) $company));
-        $action->store($user, InventoryRecordData::validateAndCreate(['type' => $type] + $request->only($fields)));
+        $input = $request->only($fields);
+        if ($type === 'suppliers') {
+            // Se mantiene la entrada histórica de un único nombre sin atribuirle carácter legal.
+            $input['name'] = $input['legal_name'] ?? $input['trade_name'] ?? $input['name'] ?? null;
+        }
+        $action->store($user, InventoryRecordData::validateAndCreate(['type' => $type] + $input));
 
         return back()->with('success', 'Registro incorporado al inventario.');
+    }
+
+    public function identify(Request $request, int $supplier, ManageSupplier $action)
+    {
+        $actor = $request->user();
+        abort_unless($actor->allows('manage', 'inventory'), 403);
+        $action->identify($actor, $supplier, SupplierIdentityData::validateAndCreate($request->all()));
+
+        return back()->with('success', 'Identidad del proveedor actualizada.');
+    }
+
+    public function service(Request $request, ManageSupplier $action, int $supplier, ?int $service = null)
+    {
+        $actor = $request->user();
+        abort_unless(Scope::companies($actor, 'inventory', 'manage')->isNotEmpty(), 403);
+        $input = $request->except($service === null ? 'revision' : 'company_ids');
+        $action->saveService($actor, $supplier, $service, SupplierServiceData::validateAndCreate($input));
+
+        return back()->with('success', 'Servicio del proveedor guardado.');
     }
 
     public function reassign(Request $request, string $type, int $id, InventoryRegistration $action)

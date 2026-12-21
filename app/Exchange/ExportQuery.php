@@ -41,7 +41,8 @@ final class ExportQuery
             'document' => ['title' => 'Título', 'kind' => 'Tipo', 'number' => 'Versión', 'published_at' => 'Publicación',
                 'valid_from' => 'Desde', 'valid_until' => 'Hasta'],
             'contracts' => ['id' => 'ID', 'name' => 'Proveedor', 'service' => 'Servicio', 'criticality' => 'Criticidad',
-                'owner_position' => 'Responsable (cargo)', 'starts_on' => 'Inicio', 'ends_on' => 'Término', 'evaluation' => 'Evaluación'],
+                'owner_position' => 'Responsable (cargo)', 'starts_on' => 'Inicio', 'ends_on' => 'Término', 'evaluation' => 'Evaluación',
+                'legal_name' => 'Razón social', 'trade_name' => 'Nombre de fantasía'],
             'integrations' => ['id' => 'ID', 'name' => 'Cliente', 'service_id' => 'Servicio', 'api' => 'API',
                 'environment' => 'Entorno', 'data' => 'Datos', 'operations' => 'Operaciones', 'permissions' => 'Permisos'],
             'incidents' => $base + ['severity' => 'Gravedad', 'status' => 'Estado', 'occurred_at' => 'Fecha UTC', 'measures' => 'Medidas'],
@@ -101,7 +102,7 @@ final class ExportQuery
             $query = DB::table($module.' as r')->join($contracts ? 'suppliers as x' : 'clients as x', 'x.id', $contracts ? 'r.supplier_id' : 'r.client_id')
                 ->where('r.company_id', $company)->orderBy('r.id');
 
-            return [$mapping, $this->records($query, $mapping, ['name' => 'x.name'])];
+            return [$mapping, $this->records($query, $mapping, ['name' => 'x.name', 'legal_name' => 'x.legal_name', 'trade_name' => 'x.trade_name'])];
         }
         if ($module === 'controls') {
             $rows = collect(Coverage::matrix($user, $company))->flatMap(fn ($row) => $row['cells'])->sortBy('id');

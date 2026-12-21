@@ -29,7 +29,11 @@ if (process.env.WORKSPACE_UX === '1') {
         await field('target_reason').fill('El indicador debe detectar cada autorización sin respaldo.')
         await button('Guardar evaluación').click()
         await expect(dialog.getByRole('region', { name: 'Madurez del control' }).locator('dd')).toHaveText(['2 de 5', '3 de 5', '4 de 5', '2'])
-        await page.mouse.click(2, 2)
+        if (info.project.name === 'móvil') {
+            await dialog.getByRole('button', { name: 'Cerrar', exact: true }).click()
+        } else {
+            await page.mouse.click(2, 2)
+        }
         await expect(dialog).toBeHidden()
         await page.reload()
         await openScopes()

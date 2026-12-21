@@ -11,16 +11,20 @@ final class PositionVacancies
     public static function get(): Collection
     {
         $roles = DB::table('assets')->select('company_id', 'custodian_position_id as position_id');
-        foreach (['assets', 'services', 'processes', 'risks', 'contracts', 'actions', 'evidence_requests'] as $table) {
+        foreach (['assets', 'services', 'processes', 'risks', 'contracts', 'supplier_services', 'actions', 'evidence_requests'] as $table) {
             $roles->unionAll(DB::table($table)->select('company_id', 'owner_position_id')
                 ->when($table === 'actions', fn ($q) => $q->where('progress', '<', 100))
-                ->when($table === 'contracts', fn ($q) => $q->where(fn ($c) => $c->whereNull('ends_on')->orWhere('ends_on', '>=', today())))
+                ->when(in_array($table, ['contracts', 'supplier_services'], true), fn ($q) => $q->where(fn ($c) => $c->whereNull('ends_on')->orWhere('ends_on', '>=', today())))
                 ->when($table === 'evidence_requests', fn ($q) => $q->where('status', '<>', 'approved')));
         }
 
         $decisions = DB::table('control_decisions as d')->join('control_scopes as s', 's.id', 'd.scope_id')
             ->where('s.period_until', '>=', today());
         $roles->unionAll((clone $decisions)->select('s.company_id', 'd.owner_position_id'));
+        $roles->unionAll((clone $decisions)->join('control_measure_decisions as link', 'link.decision_id', 'd.id')
+            ->join('control_measures as measure', 'measure.id', 'link.measure_id')
+            ->where('d.applicable', true)->where('s.period_from', '<=', today())
+            ->select('s.company_id', 'measure.owner_position_id'));
         $roles->unionAll((clone $decisions)->join('control_assessments as m', 'm.decision_id', 'd.id')
             ->whereIn('m.id', DB::table('control_assessments')->selectRaw('max(id)')->groupBy('decision_id'))
             ->select('s.company_id', 'm.owner_position_id'));

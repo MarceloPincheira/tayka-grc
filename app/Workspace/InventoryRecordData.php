@@ -12,6 +12,8 @@ final class InventoryRecordData extends Data
         public string $type,
         public ?int $company_id = null,
         public ?string $name = null,
+        public ?string $legal_name = null,
+        public ?string $trade_name = null,
         public ?int $owner_position_id = null,
         public ?int $custodian_position_id = null,
         public ?string $kind = null,
@@ -57,7 +59,8 @@ final class InventoryRecordData extends Data
         return match ($type) {
             'assets' => $base + $name + ['kind' => 'required|in:Información,Sistema', 'sensitivity' => $text, 'criticality' => $text],
             'services','processes' => $base + $name,
-            'clients','suppliers' => $name,
+            'clients' => $name,
+            'suppliers' => $name + ['legal_name' => 'nullable|string|max:180', 'trade_name' => 'nullable|string|max:180'],
             'contracts' => $base + $service + ['supplier_id' => 'required|integer|min:1', 'service' => $text,
                 'criticality' => $text, 'evaluation' => 'required|string|max:4000', 'starts_on' => 'required|date_format:Y-m-d',
                 'ends_on' => 'nullable|date_format:Y-m-d|after_or_equal:starts_on', 'document_version_id' => 'nullable|integer|min:1'],

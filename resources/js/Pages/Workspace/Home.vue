@@ -9,7 +9,7 @@ import PageTitle from './PageTitle.vue'
 import Indicators from './Indicators.vue'
 import GapOverview from './GapOverview.vue'
 import RiskDistribution from './RiskDistribution.vue'
-import type { DashboardRisk as Risk, GapCell } from './overview'
+import { distribution, type DashboardRisk as Risk, type GapCell } from './overview'
 import { formatRisk } from '../../Design/guidedRisk'
 import { calendarDate, controlLink, type Company, type Notice } from './types'
 
@@ -54,9 +54,14 @@ const deadlines = computed(() => [
         .map(a => ({ id: a.id, name: a.name, date: a.date, type: 'Acción' })),
     ...(props.commitments ?? []).map(c => ({ id: c.action_id, name: c.name, date: c.due_on, type: 'Compromiso con ' + c.recipient })),
 ].sort((a,b) => a.date.localeCompare(b.date)))
+const riskSummary = computed(() => {
+    if (props.filter.critical) return (props.risks?.filter(r=>r.critical).length ?? 0) + ' críticos'
+    const { missing, withoutResidual } = distribution(props.risks ?? [], 'residual')
+    return missing + ' sin evaluar' + (withoutResidual ? ' · ' + withoutResidual + ' sin residual' : '')
+})
 const summaries=computed(()=>[
     {key:'controls',name:'Controles',value:props.controls?.length,icon:ClipboardCheck,note:pending.value.length+' por verificar'},
-    {key:'risks',name:'Riesgos',value:props.risks?.length,icon:ShieldAlert,note:props.filter.critical?(props.risks?.filter(r=>r.critical).length??0)+' críticos':(props.risks?.filter(r=>r.score===null).length??0)+' sin evaluar'},
+    {key:'risks',name:'Riesgos',value:props.risks?.length,icon:ShieldAlert,note:riskSummary.value},
     {key:'incidents',name:'Incidentes',value:props.records?.incidents.length,icon:CircleAlert,note:openIncidents.value.length+' sin cerrar · '+(props.records?.findings.length??0)+' hallazgos'},
     {key:'actions',name:'Acciones',value:props.records?.actions.length,icon:ListChecks,note:deadlines.value.filter(row => row.date < (props.today ?? '')).length+' plazos vencidos'},
     {key:'indicators',name:'Indicadores',value:props.indicators?.length,icon:Target,note:'KPI, KRI y OKR'}
@@ -176,7 +181,7 @@ const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias'
                 <TStatus v-if="r.critical" tone="danger">Crítico</TStatus>
                 <TStatus v-if="r.pending" tone="warning">Verificación pendiente</TStatus>
                 <span>{{ calendarDate(r.date) }}</span>
-                <strong>{{ r.score===null?'Sin evaluar':formatRisk(r.score)+' / '+r.maximum }}</strong>
+                <strong>{{ r.score===null?(r.inherent?'Sin residual':'Sin evaluar'):formatRisk(r.score)+' / '+r.maximum }}</strong>
             </Link>
         </section>
         <Indicators v-else-if="active==='indicators'" :companies="companies" :editable="editable??[]" :indicators="indicators??[]" :from="filter.from" :until="filter.until"/>

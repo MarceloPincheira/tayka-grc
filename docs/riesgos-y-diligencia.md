@@ -9,6 +9,7 @@ Usa tu cuenta individual con segundo factor. El oficial concede los permisos fun
 | Menú | Ruta | Para qué sirve |
 | --- | --- | --- |
 | Riesgos | `/riesgos` | Registrar escenarios, evaluar, simular y consultar decisiones. |
+| Riesgos → Ciclos de evaluación | `/riesgos/ciclos` | Revisar un conjunto de escenarios por período, justificar su tratamiento y cerrar el informe. |
 | Acciones | `/acciones` | Mantener un único plan de tratamiento y sus vínculos. |
 | Incidentes | `/incidentes` | Registrar el momento, el servicio, la gravedad y las medidas adoptadas. |
 | Auditorías | `/auditorias` | Revisar expedientes, hallazgos y no conformidades. |
@@ -41,6 +42,38 @@ El método se conserva durante la vida del escenario. Los registros anteriores m
 Sin controles el factor es 1. Tres respuestas afirmativas e impacto 5 dan un inherente de 20 sobre 25. Una protección específica de grado 4 da un residual de 8. La posición en la matriz sigue siendo probabilidad 4 e impacto 5, y el color refleja el puntaje ajustado.
 
 Las bandas son orientativas. En activos, los límites superiores son 4, 18, 48 y 80. En procesos, los cortes 3, 5, 10 y 15 pertenecen a la banda que empieza en ese valor. El grupo debe definir su apetito de riesgo y los criterios de aceptación. Cada decisión requiere el flujo de aprobación correspondiente.
+
+### Corregir el título de un escenario
+
+Si un título importado solo identifica una fila, abre la ficha y elige **Corregir título**. Escribe el evento que identifica al riesgo, por ejemplo «Interrupción del servicio de reservas», y pulsa **Guardar título**. Necesitas permiso de gestión sobre ese riesgo. Se conservan su número, propietario, evaluaciones y acciones. La bitácora registra la cuenta y ambos títulos. Si otra persona ya cambió el título, actualiza la ficha y revisa su corrección antes de volver a guardar.
+
+### Organizar un ciclo de evaluación
+
+Para consultar o imprimir el ciclo necesitas acceso de lectura a **Riesgos** en toda la empresa seleccionada. Un permiso individual sobre un escenario solo da acceso a ese escenario. Crear, revisar, cerrar o preparar el ciclo siguiente requiere gestión de riesgos en la empresa. Los permisos se vuelven a comprobar al realizar cada operación.
+
+1. En **Riesgos → Ciclos de evaluación**, pulsa **Nuevo ciclo**. Solo se ofrecen empresas y métodos con escenarios existentes que puedes gestionar. Si falta uno, regístralo antes en la matriz.
+2. Escribe un nombre, elige una empresa y un método, indica el inicio y fin del período y fija **Próxima revisión** para una fecha posterior al fin. Para separar métodos o sociedades, crea ciclos distintos.
+3. Indica el **Umbral de apetito (%)** entre 0 y 100 y explica el **Criterio de tratamiento**. Con un umbral del 40 %, un residual de 10/25 está en el límite y uno de 12/25 lo supera. La marca **Sobre el umbral** orienta la revisión. La organización define cómo tratar cada caso.
+4. Busca por número o nombre. **Seleccionar visibles** suma los resultados a tu selección. **Limpiar selección** elimina todas las marcas. Cambiar de empresa o método también limpia la selección. Comprueba el total de 1 a 500 escenarios distintos y pulsa **Crear ciclo**. El ciclo enlaza las fichas originales.
+
+### Resolver los pendientes y cerrar
+
+1. Abre el ciclo en **Seguimiento**. Compara **Riesgo inherente** y **Riesgo residual**. Selecciona un contador para ver sus escenarios y puntajes. En **Tratamiento por escenario**, busca por nombre, número o cargo y filtra por **Pendientes**. Este filtro afecta la lista y mantiene el avance y las matrices del ciclo completo.
+2. Usa **Evaluar en la ficha** para registrar las evaluaciones que falten y regresa con **Volver al ciclo de evaluación**. El ciclo toma el último registro de cada fase desde el inicio del período hasta hoy o el fin del período, lo que ocurra primero. Ambas fechas se incluyen. Las simulaciones privadas quedan fuera.
+
+| Estado | Qué revisar |
+| --- | --- |
+| Sin evaluar, Sin inherente o Sin residual | Registra la fase que falta dentro del período. Comprueba también la fecha en la ficha. |
+| Actualizar residual | Registra el residual después del último inherente. A igual fecha importa el orden de registro. En activos y procesos usa como referencia ese mismo inherente. |
+| Verificación pendiente | Revisa la vigencia actual de los respaldos de los controles usados en el residual. El puntaje sigue visible mientras se resuelve la verificación. |
+| Tratamiento pendiente o Revisión desactualizada | Revisa el par de evaluaciones vigente. Si cambió alguna, vuelve a justificar la estrategia. |
+
+3. En **Revisar tratamiento**, elige **Reducir**, **Evitar**, **Transferir** o **Aceptar**, escribe la justificación y pulsa **Guardar revisión**. La revisión conserva la cuenta, fecha y evaluaciones de referencia. Mientras esté abierto el ciclo puedes **Modificar tratamiento**. Para formalizar una aceptación o crear una acción usa la ficha original. La estrategia por sí sola deja intactos el puntaje y las decisiones formales.
+4. Cuando todos los escenarios estén revisados, pulsa **Preparar cierre** y **Confirmar cierre**. Se vuelven a comprobar las evaluaciones y los respaldos. Puedes cerrar antes del fin del período. Si lo haces, el informe conservará el corte de ese momento y excluirá evaluaciones posteriores. El cierre es definitivo y queda en bitácora.
+5. Elige **Imprimir o guardar PDF** y selecciona el destino en el navegador. Un ciclo abierto refleja la consulta actual. El **Informe histórico** conserva títulos, cargos, fechas, puntajes y estrategias del cierre aunque las fichas cambien. Para escalas múltiples o de más de seis niveles se imprimen las celdas ocupadas con sus coordenadas y cantidades.
+6. En la fecha indicada, **Seguimiento** muestra **Revisión pendiente**. Pulsa **Preparar siguiente ciclo** para reutilizar empresa, método, escenarios, umbral y criterio. Asigna otro nombre y fechas, comprueba la selección y confirma la creación. El proceso es manual. El nuevo ciclo consulta las evaluaciones de su propio período y requiere revisar de nuevo los tratamientos.
+
+Consulta la [guía del panel ejecutivo](auditoria/panel.md#comparar-las-matrices-de-riesgo) para conciliar las fechas, los contadores y los umbrales del ciclo con **Resumen**.
 
 ### Revisar el estado del SGSI
 

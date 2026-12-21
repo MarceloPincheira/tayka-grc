@@ -40,11 +40,11 @@ const code=(id:number)=>controls.value.find(item=>item.control_id===id)?.code
         <p v-if="!data.assets.length" class="text-muted">Para registrar o importar pruebas necesitas al menos un activo disponible en Inventario.</p>
         <TField v-if="data.benchmarks.length" v-model="benchmarkSearch" type="search" label="Buscar pruebas" placeholder="Empresa, activo, tecnología, perfil, versión, fuente o resultado"/>
         <div v-if="visibleBenchmarks.length" class="matrix-scroll" tabindex="0" role="region" aria-label="Pruebas registradas">
-            <table class="record-table">
+            <table class="record-table sm:min-w-[46rem]">
                 <thead><tr><th>Activo</th><th>Tecnología</th><th>Perfil y versión</th><th>Fecha</th><th>Fuente</th><th>Resultado</th></tr></thead>
                 <tbody><tr v-for="test in visibleBenchmarks" :key="test.id">
                     <td>{{assetName(test.asset_id)}}</td><td data-label="Tecnología">{{test.technology}}</td><td data-label="Perfil y versión">{{test.profile}} · {{test.version}}</td>
-                    <td data-label="Fecha">{{test.tested_on}}</td><td data-label="Fuente">{{test.source}}</td><td data-label="Resultado">{{resultNames[test.result]}}</td>
+                    <td data-label="Fecha"><time :datetime="test.tested_on">{{test.tested_on}}</time></td><td data-label="Fuente">{{test.source}}</td><td data-label="Resultado" class="whitespace-nowrap">{{resultNames[test.result]}}</td>
                 </tr></tbody>
             </table>
         </div>
@@ -62,7 +62,7 @@ const code=(id:number)=>controls.value.find(item=>item.control_id===id)?.code
             <p v-if="!canLink" class="text-muted">Para registrar una correspondencia necesitas una salvaguarda CIS y un control o requisito ISO.</p>
             <TField v-if="manualEditions.length" v-model="search" type="search" label="Buscar ediciones" placeholder="Código, nombre, marco o edición"/>
             <div v-if="visibleEditions.length" class="matrix-scroll" tabindex="0" role="region" aria-label="Ediciones de controles">
-                <table class="record-table">
+                <table class="record-table sm:min-w-[46rem]">
                     <thead><tr><th>Control</th><th>Marco</th><th>Edición</th><th>Orientación ISO 27002</th></tr></thead>
                     <tbody><tr v-for="edition in visibleEditions" :key="edition.id">
                         <td><strong>{{edition.code}}</strong> · {{edition.name}}</td><td data-label="Marco">{{framework[edition.framework]}}</td>

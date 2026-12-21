@@ -55,6 +55,7 @@ export type Activity = Period & {
 }
 export type Pending = Entry & { owner_id: number | null, due_on: string | null, kind: string }
 export interface Directory {
+    corporateGroup: { name: string | null, revision: number }
     people: Person[]
     users: User[]
     companies: Company[]

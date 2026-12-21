@@ -23,11 +23,12 @@ final class InventoryRegistration
             if ($item->document_version_id) {
                 InventoryPolicy::requireVersion($actor, (int) $item->company_id, $item->document_version_id);
             }
-            if (in_array($item->type, ['integrations', 'contracts'], true)) {
-                [$table, $column] = $item->type === 'contracts' ? ['suppliers', 'supplier_id'] : ['clients', 'client_id'];
+            if ($item->type === 'contracts') {
+                abort_unless(InventoryQuery::suppliers($actor)->where('id', $item->supplier_id)->exists(), 403);
+            } elseif ($item->type === 'integrations') {
                 $visible = $actor->allows('view', 'inventory')
-                    ? DB::table($table)->where('id', $data[$column])
-                    : InventoryQuery::visible($actor, $item->type)->where($column, $data[$column]);
+                    ? DB::table('clients')->where('id', $item->client_id)
+                    : InventoryQuery::visible($actor, 'integrations')->where('client_id', $item->client_id);
                 abort_unless($visible->exists(), 403);
             }
 

@@ -59,6 +59,14 @@ const selected = computed(() => Object.keys((kind.value === 'simulacion' ? props
 
 <template>
     <section class="ds-panel grid min-w-0 grid-cols-1 gap-4">
+        <TaskEditor v-if="entry.manage" :key="entry.name" secondary title="Corregir título">
+            <TaskForm :action="'/riesgos/' + entry.id + '/titulo'" submit="Guardar título" class="mt-4">
+                <input type="hidden" name="previous_name" :value="entry.name" />
+                <label class="grid gap-1.5 font-medium sm:col-span-2">Título del escenario
+                    <input class="ds-input" name="name" :value="entry.name" maxlength="255" required />
+                </label>
+            </TaskForm>
+        </TaskEditor>
         <GuidedAssessment v-if="entry.method && entry.method !== 'simple'" :key="entry.id" :method="entry.method" :entry="entry" :today="today" :options="options" />
         <template v-else>
         <div class="flex flex-wrap items-center justify-between gap-2">

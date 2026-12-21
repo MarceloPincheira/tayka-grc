@@ -1,17 +1,24 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { Link } from '@inertiajs/vue3'
 import { ArrowUpRight } from 'lucide-vue-next'
 import { formatRisk, riskBands } from '../../Design/guidedRisk'
 import { levels } from '../../Design/riskMatrix'
 import { methods } from '../Risk/models'
-import { cellBand, riskGroups, type DashboardRisk } from './overview'
+import { cellBand, distribution, riskGroups, type DashboardRisk } from './overview'
 
-const props = defineProps<{ risks: DashboardRisk[] }>()
-const groups = computed(() => riskGroups(props.risks))
+type Phase = 'inherent' | 'residual'
+const props = defineProps<{ risks: DashboardRisk[]; phase?: Phase; cycle?: number }>()
+const title = useId()
+const chosen = ref<Phase>()
+const phase = computed(() => props.phase ?? chosen.value ??
+    (props.risks.some(r => r.inherent) && props.risks.every(r => r.score === null) ? 'inherent' : 'residual'))
+const totals = computed(() => distribution(props.risks, phase.value))
+const groups = computed(() => riskGroups(totals.value.points))
 const selected = ref('')
 const position = ref('')
 const group = computed(() => groups.value.find(g => g.key === selected.value) ?? groups.value[0])
+const printCells = computed(() => !!props.cycle && (groups.value.length > 1 || (group.value?.scale ?? 0) > 6))
 const evaluated = computed(() => groups.value.reduce((sum, g) => sum + g.count, 0))
 const byAsset = computed(() => group.value?.method === 'asset')
 const bands = computed(() => {
@@ -38,20 +45,41 @@ watch([group, () => props.risks], () => { position.value = '' })
 </script>
 
 <template>
-    <section class="ds-panel" aria-labelledby="risk-distribution-title">
+    <section class="ds-panel min-w-0" :class="{ 'print:break-inside-avoid': !printCells }" :aria-labelledby="title">
         <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="risk-distribution-title" class="ds-title">Matriz de riesgos</h2>
-            <Link href="/riesgos" class="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline">
+            <h2 :id="title" class="ds-title">{{ props.phase ? phase === 'inherent' ? 'Riesgo inherente' : 'Riesgo residual' : 'Matriz de riesgos' }}</h2>
+            <Link v-if="!cycle" href="/riesgos" class="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline">
                 Ver matriz <ArrowUpRight :size="16" aria-hidden="true"/>
             </Link>
         </div>
-        <p class="ds-description">Residual actual · {{ evaluated }} {{ evaluated === 1 ? 'evaluado' : 'evaluados' }} · {{ risks.length - evaluated }} sin evaluar</p>
+        <div v-if="!props.phase" class="mt-3 inline-flex rounded-lg bg-soft p-1" role="group" aria-label="Evaluación de riesgos">
+            <button v-for="mode in (['inherent','residual'] as const)" :key="mode" type="button" :aria-pressed="phase === mode" @click="chosen = mode"
+                class="rounded-md px-3 py-1.5 text-sm font-semibold text-muted aria-pressed:bg-white aria-pressed:text-brand aria-pressed:shadow-sm">
+                {{ mode === 'inherent' ? 'Inherente' : 'Residual actual' }}
+            </button>
+        </div>
+        <p class="ds-description" aria-live="polite">
+            {{ evaluated }} {{ evaluated === 1 ? 'evaluado' : 'evaluados' }} · {{ totals.missing }} sin evaluar
+            <template v-if="totals.withoutResidual"> · {{ totals.withoutResidual }} sin residual</template>
+            <template v-if="totals.withoutInherent"> · {{ totals.withoutInherent }} sin inherente</template>
+            <template v-if="totals.pending"> · {{ totals.pending }} con verificación pendiente</template>
+        </p>
         <template v-if="group">
-            <select v-if="groups.length > 1" class="ds-input mt-3 max-w-full" aria-label="Método y escala" :value="group.key"
+            <table v-if="printCells" class="mt-2 hidden w-full text-left text-xs tabular-nums print:table">
+                <caption class="mb-1 text-left">Celdas con escenarios</caption>
+                <thead><tr><th>Escala</th><th>Probabilidad</th><th>Impacto</th><th>Total</th></tr></thead>
+                <tbody v-for="g in groups" :key="g.key">
+                    <tr v-for="[key, risksInCell] in g.cells" :key="key">
+                        <td>{{ g.scale }} × {{ g.scale }}</td><td>{{ risksInCell[0].likelihood }}</td>
+                        <td>{{ risksInCell[0].impact }}</td><td>{{ risksInCell.length }}</td>
+                    </tr>
+                </tbody>
+            </table>
+            <select v-if="groups.length > 1" class="ds-input mt-3 max-w-full print:hidden" aria-label="Método y escala" :value="group.key"
                 @change="selected = ($event.target as HTMLSelectElement).value">
                 <option v-for="g in groups" :key="g.key" :value="g.key">{{ methods[g.method] }} · {{ g.scale }} × {{ g.scale }} ({{ g.count }})</option>
             </select>
-            <div class="mx-auto my-4 grid max-w-md grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
+            <div class="mx-auto my-4 grid max-w-md grid-cols-[auto_minmax(0,1fr)] items-center gap-2" :class="{ 'print:hidden': printCells }">
                 <span class="ds-label rotate-180 [writing-mode:vertical-rl]">{{ byAsset ? 'Amenaza' : 'Probabilidad' }}</span>
                 <div class="max-h-64 overflow-auto p-1">
                     <div class="grid items-center gap-1.5 text-center tabular-nums"
@@ -69,26 +97,26 @@ watch([group, () => props.risks], () => { position.value = '' })
                 </div>
                 <span class="ds-label col-start-2 pl-7 text-center">{{ byAsset ? 'Vulnerabilidad' : 'Impacto' }}</span>
             </div>
-            <ul class="flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs">
+            <ul class="flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs" :class="{ 'print:hidden': printCells }">
                 <li v-for="band in bands" :key="band.label" class="flex items-center gap-1.5">
                     <span class="size-3.5 rounded-sm" :class="band.style" aria-hidden="true"/>{{ band.label }}
                 </li>
             </ul>
             <p class="mt-3 text-xs leading-5 text-muted">
-                <template v-if="group.method === 'process'">Ejes del inherente. </template>
-                <template v-if="group.method !== 'simple'">El color indica el mayor residual de la celda. </template>
+                <template v-if="group.method === 'process' && phase === 'residual'">Ejes del inherente. </template>
+                <template v-if="group.method !== 'simple'">El color indica el mayor puntaje de la celda. </template>
                 <template v-else-if="group.scale === 5">Bandas orientativas. </template>
                 <template v-else-if="group.scale > 10">Ejes resumidos con las coordenadas evaluadas. </template>
-                Selecciona un contador para ver sus escenarios.
+                <span class="print:hidden">Selecciona un contador para ver sus escenarios.</span>
             </p>
             <div aria-live="polite">
-                <Link v-for="risk in group.cells.get(position)" :key="risk.id" :href="'/riesgos?id=' + risk.id"
+                <Link v-for="risk in group.cells.get(position)" :key="risk.id" :href="'/riesgos?id=' + risk.id + (cycle ? '&ciclo=' + cycle : '')"
                     class="mt-2 flex items-center justify-between gap-3 border-t border-line pt-2 font-medium text-brand hover:underline">
                     <span class="wrap-anywhere">{{ risk.name }}</span>
                     <span class="shrink-0 tabular-nums">{{ formatRisk(risk.score!) }} / {{ risk.maximum }} ↗</span>
                 </Link>
             </div>
         </template>
-        <p v-else class="mt-5 rounded-lg bg-soft p-4 text-muted">{{ risks.length ? 'Registra una evaluación residual para ubicar los riesgos en la matriz.' : 'No hay riesgos en este alcance.' }}</p>
+        <p v-else class="mt-5 rounded-lg bg-soft p-4 text-muted">{{ risks.length ? 'Sin evaluaciones de riesgo ' + (phase === 'inherent' ? 'inherente' : 'residual') + ' en este alcance.' : 'No hay riesgos en este alcance.' }}</p>
     </section>
 </template>

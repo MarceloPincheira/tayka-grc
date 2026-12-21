@@ -29,7 +29,10 @@
     .compliance .matrix-scroll { @apply relative min-w-0 max-w-full overflow-auto rounded-lg focus-visible:outline-brand sm:max-h-[65dvh]; }
     @media (width >= 40rem) {
         .compliance .matrix-scroll { scroll-padding-top: 4rem; }
-        .compliance .record-table th { @apply sticky top-0 z-10; }
+        .compliance .record-table th { @apply sticky top-0 z-10; overflow-wrap: normal; }
+        .compliance .record-table .ds-action { white-space: nowrap; }
+        .compliance .record-table td[data-label="Orientación ISO 27002"] { min-width: 16rem; }
+        .compliance .record-table td[data-label="Marco"] { min-width: 10rem; }
         .compliance .record-table tbody tr:hover { @apply bg-soft; }
         .compliance :is(.coverage-table,.fixed-reference) :is(td,th):first-child { @apply sticky left-0 border-r border-line; }
         .compliance :is(.coverage-table,.fixed-reference) td:first-child { @apply bg-white; }

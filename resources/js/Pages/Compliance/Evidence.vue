@@ -8,6 +8,7 @@ import TStatus from '../../Design/TStatus.vue'
 import TProgress from '../../Design/TProgress.vue'
 import RequestDetail from './RequestDetail.vue'
 import Documents from './Documents.vue'
+import Transcription from './Transcription.vue'
 import DocumentReader from './DocumentReader.vue'
 import WorkDialog from './WorkDialog.vue'
 import Schedules from './Schedules.vue'
@@ -162,6 +163,7 @@ const late=computed(()=>props.items.filter(i=>i.late).length)
                     <template #icon><BookOpen/></template>Leer documento
                 </TButton>
                 <a v-else :href="'/evidencias/versiones/'+reading.id"  :aria-label="'Descargar '+reading.title+' · v'+reading.number"><Download :size="16" aria-hidden="true"/>Descargar</a>
+                <Transcription v-if="reading.transcribed" :id="reading.id" transcribed read-only/>
                 <TStatus v-if="reading.read_on" tone="success">Lectura del {{reading.read_on}}</TStatus>
                 <template v-else-if="reading.due_on">
                     <TStatus :tone="reading.due_on<today?'danger':'warning'">Plazo {{reading.due_on}}</TStatus>

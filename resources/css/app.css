@@ -45,6 +45,8 @@
 }
 
 @layer components {
+    :where(table) :is(time, .ds-status) { white-space: nowrap; }
+    :where(table) .ds-action { overflow-wrap: normal; word-break: normal; min-width: min-content; }
     .ds-sidebar-nav {
         color-scheme: dark;
         --scroll-thumb: #658590;

@@ -28,6 +28,22 @@ final class InventoryQuery
         return $query->whereExists($grants->selectRaw('1'));
     }
 
+    public static function suppliers(User $user, ?Collection $ids = null): Builder
+    {
+        $query = DB::table('suppliers');
+        if ($user->allows('view', 'inventory')) {
+            return $query;
+        }
+        $contracts = self::visible($user, 'contracts')->select('supplier_id');
+        $services = SupplierService::visible($user)->select('supplier_id');
+        if ($ids !== null) {
+            $contracts->whereIn('company_id', $ids);
+            $services->whereIn('company_id', $ids);
+        }
+
+        return $query->where(fn ($q) => $q->whereIn('id', $contracts)->orWhereIn('id', $services));
+    }
+
     public static function rows(User $user, ?Collection $ids = null): array
     {
         $rows = [];
@@ -41,9 +57,10 @@ final class InventoryQuery
             $rows[$table] = self::visible($user, $table)->when($ids !== null, fn ($q) => $q->whereIn('company_id', $ids))
                 ->orderByDesc('id')->get(['id', 'company_id', ...$fields]);
         }
-        foreach (['suppliers' => ['contracts', 'supplier_id'], 'clients' => ['integrations', 'client_id']] as $table => [$via,$ref]) {
-            $rows[$table] = DB::table($table)->when(! $user->allows('view', 'inventory'), fn ($q) => $q->whereIn('id', $rows[$via]->pluck($ref)))->orderBy('name')->get(['id', 'name']);
-        }
+        $rows['suppliers'] = self::suppliers($user, $ids)->orderByRaw('coalesce(trade_name, legal_name, name), id')
+            ->get(['id', 'name', 'legal_name', 'trade_name', 'revision']);
+        $rows['clients'] = DB::table('clients')->when(! $user->allows('view', 'inventory'), fn ($q) => $q->whereIn('id', $rows['integrations']->pluck('client_id')))
+            ->orderBy('name')->get(['id', 'name']);
         $services = $rows['services']->keyBy('id');
         foreach (['integrations', 'contracts'] as $type) {
             foreach ($rows[$type] as $item) {
@@ -89,7 +106,7 @@ final class InventoryQuery
         foreach (self::ENTITIES as $table) {
             foreach ($rows[$table] as $row) {
                 $all[$table.':'.$row->id] = [
-                    'name' => $row->name ?? $row->service ?? $row->api,
+                    'name' => $row->trade_name ?? $row->legal_name ?? $row->name ?? $row->service ?? $row->api,
                     'company_id' => $row->company_id ?? null,
                     ...Arr::only((array) $row, ['owner_position_id', 'custodian_position_id']),
                 ];

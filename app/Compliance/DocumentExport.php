@@ -33,15 +33,9 @@ final readonly class DocumentExport
 
     public bool $landscape;
 
-    private function __construct(object $version, string $markdown)
+    public static function label(object $version): string
     {
-        $kind = match ($version->kind) {
-            'policy' => 'Política',
-            'annex' => 'Anexo',
-            'procedure' => 'Procedimiento',
-            default => throw new InvalidArgumentException('Tipo de documento no admitido.'),
-        };
-        $status = $version->current ? 'Vigente' : match (($version->superseded ?? false) ? 'superseded' : $version->status) {
+        return $version->current ? 'Vigente' : match (($version->superseded ?? false) ? 'superseded' : $version->status) {
             'superseded' => 'Sustituida',
             'draft' => 'Borrador',
             'review' => 'En revisión',
@@ -51,7 +45,17 @@ final readonly class DocumentExport
             'published' => 'Publicada sin vigencia actual',
             default => 'Sin vigencia actual',
         };
+    }
 
+    private function __construct(object $version, string $markdown)
+    {
+        $kind = match ($version->kind) {
+            'policy' => 'Política',
+            'annex' => 'Anexo',
+            'procedure' => 'Procedimiento',
+            default => throw new InvalidArgumentException('Tipo de documento no admitido.'),
+        };
+        $status = self::label($version);
         $this->title = $version->title;
         $this->identity = "$kind $version->document_id     /     Versión $version->number     /     $status";
         $date = static fn (string $value) => (new DateTimeImmutable($value))->format('d/m/Y');

@@ -37,7 +37,7 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>()
         :loading="loading"
         :disabled="disabled || loading"
         :aria-busy="loading || undefined"
-        class="inline-flex items-center justify-center rounded-lg border font-semibold leading-5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-reduce:transition-none"
+        class="ds-action inline-flex items-center justify-center rounded-lg border font-semibold leading-5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-reduce:transition-none"
         :class="[variants[variant], sizes[size], loading ? 'cursor-wait opacity-90' : 'disabled:cursor-not-allowed disabled:opacity-50']"
         @click="emit('click', $event)"
     >

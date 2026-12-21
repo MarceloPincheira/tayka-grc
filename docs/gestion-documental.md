@@ -2,6 +2,8 @@
 
 En el menú **Biblioteca** se abre **Mis lecturas**, con los documentos vigentes que puedes consultar. Para redactar, revisar o publicar, abre **Documentos**. Estas opciones dependen de los permisos de tu cuenta.
 
+Para trabajar con documentos de un SGSI existente, consulta el [recorrido de incorporación, evaluación y actualización local](incorporacion-y-evaluacion-sgsi.md).
+
 ## Crear una política o un procedimiento
 
 1. En **Documentos**, busca el título o el identificador. Si la ficha ya existe, abre **Nueva versión** para mantener el historial.
@@ -18,11 +20,28 @@ La aplicación conserva el contenido en Markdown. **Ver Markdown** e **Importar 
 Antes de publicar, contrasta la aprobación, fecha de vigencia y contenido de cada copia con el cargo que corresponda. Una fecha de modificación reciente por sí sola no acredita la aprobación.
 
 - Guarda el original que necesites conservar con **Adjuntar archivo**. Puedes adjuntar DOCX, PDF, TXT, CSV, XLSX, JPG o PNG de hasta 10 MB. Cada versión contiene un original o un texto editable.
-- Abre **Nueva versión** en la misma ficha. Usa **Consultar original**, pega el texto, aplica el formato y revisa las tablas. Para conservarlas como celdas usa un rango tabulado. El pegado ordinario incorpora texto plano. También puedes importar un archivo Markdown ya preparado.
+- Para consultar un DOCX o un PDF, [genera una transcripción](#transcribir-un-word-o-pdf). Si necesitas redactar otra edición, abre **Nueva versión** en la misma ficha e importa el Markdown revisado. Usa **Consultar original** para cotejar las diferencias. Para conservar tablas como celdas puedes pegar un rango tabulado.
 - Registra en la nota qué original contrastaste y qué diferencias resolviste. Si dos copias difieren, acuerda el contenido con el responsable antes de enviarlo a revisión.
-- El sistema rechaza otra ficha con título equivalente, tipo y empresa de registro iguales. Los archivos con nombres distintos requieren revisión manual. La conversión de Word o PDF en texto editable, la fusión de copias y la verificación de aprobaciones externas se hacen de forma manual.
+- El sistema rechaza otra ficha con título equivalente, tipo y empresa de registro iguales. Revisa manualmente los originales con nombres distintos. Si tienes un Word y un PDF firmado, comprueba que coincidan y conserva la copia firmada. La aplicación todavía no empareja dos originales dentro de una misma versión ni verifica firmas externas.
 
 Si otra persona guardó una versión mientras trabajabas, Tayka GRC rechaza la edición desactualizada, incluso al adjuntar un archivo. Conserva tu texto antes de cerrar, abre la última versión y vuelve a integrar los cambios que correspondan.
+
+## Transcribir un Word o PDF
+
+1. En **Biblioteca → Documentos**, elige **Ver versión**. Para un adjunto histórico busca la edición en **Historial y vínculos**. Comprueba el título y el número de versión.
+2. Con permiso de gestión y descarga, pulsa **Generar transcripción**. Tayka GRC extrae el texto localmente bajo demanda. El adjunto queda intacto. Esta operación deja la aprobación, la publicación y las confirmaciones de lectura tal como estaban.
+3. En **Ver transcripción**, coteja nombres, cifras, tablas y páginas con **Descargar original**. **Descargar Markdown** entrega el texto de la revisión que estás consultando.
+4. En la última revisión, **Corregir texto → Guardar corrección** añade una revisión con autor y fecha. **Historial de transcripción** permite volver a las anteriores. Si otra persona se adelantó, conserva tus cambios y vuelve a abrir la ficha antes de integrarlos.
+
+La transcripción pertenece a una sola versión. Las personas que pueden leerla en **Mis lecturas** también pueden consultar la transcripción disponible. Se comprueban los permisos de la versión y la integridad de la fuente al servir el texto y las descargas. Al retirar el acceso se bloquean las consultas posteriores. Las solicitudes de evidencia quedan fuera de este flujo de Biblioteca.
+
+| Original | Qué conviene revisar |
+| --- | --- |
+| Word DOCX | Se recuperan títulos, texto, listas y tablas sencillas. Los enlaces conservan el texto visible y las imágenes pueden aportar su leyenda. Comprueba encabezados, notas, numeración y celdas combinadas. Para Word antiguo (.doc), prepara un DOCX antes de adjuntarlo. |
+| PDF con texto | Cada página queda numerada en Markdown. Los bloques de texto conservan espacios para facilitar el cotejo de columnas. Las tablas requieren revisión antes de editarlas como celdas. |
+| PDF con páginas escaneadas | Las páginas sin texto se señalan en la extracción parcial. Si ninguna tiene texto extraíble, se informa que puede hacer falta OCR y se conserva solo el original. Una imagen junto a un pie de página puede requerir revisión aunque se recupere ese pie. |
+
+La salida admite hasta 256 KiB de Markdown UTF-8 y el PDF hasta 1.000 páginas. Ante un error de formato, protección o límites de procesamiento, revisa el original y prepara una copia de trabajo legible. Conserva el original como referencia. Una corrección manual mantiene las advertencias de la extracción inicial.
 
 ## Revisar, publicar y retirar
 
@@ -50,11 +69,13 @@ En **Biblioteca → Documentos**, pulsa **Leer versión** junto al título. El n
 
 En **Mis lecturas**, selecciona **Leer documento**. La confirmación de lectura es una acción aparte. Desde un control, un contrato o una respuesta de debida diligencia, el icono de libro abre la versión exacta vinculada. Al preparar una nueva versión, **Consultar original** permite volver al borrador con los cambios intactos.
 
-Tayka GRC presenta los documentos Markdown con formato y tablas. También muestra los documentos de texto plano UTF-8 de hasta 256 KiB tal como se guardaron. Los demás adjuntos se pueden descargar con los permisos correspondientes.
+Tayka GRC presenta los documentos Markdown con formato y tablas. También muestra los documentos de texto plano UTF-8 de hasta 256 KiB tal como se guardaron. Para Word DOCX y PDF con transcripción disponible, abre **Ver transcripción**. Los originales se pueden descargar con los permisos correspondientes.
 
 ## Descargar una copia
 
-Abre la versión y elige **Exportar Word**, **Exportar PDF** o **Descargar Markdown**. En **Mis lecturas**, pulsa primero **Leer documento**. Word y PDF identifican el documento, versión, estado y período de vigencia. La tabla en Word es editable. Los adjuntos se descargan en su formato original.
+Para una versión redactada en Markdown, abre **Exportar Word**, **Exportar PDF** o **Descargar Markdown**. En **Mis lecturas**, pulsa primero **Leer documento**. Para obtener las dos representaciones juntas, marca **Incluir el Markdown original en un ZIP** antes de elegir Word o PDF. Recibirás la fuente exacta y el ejemplar emitido en ese formato. La tabla en Word es editable.
+
+La primera emisión conserva el ejemplar cifrado, su huella, la huella de la fuente, el formato, el autor de la emisión, la fecha, el estado, la etiqueta y la vigencia. Mientras coincidan estas condiciones de la versión, la descarga individual y la del ZIP entregan el mismo ejemplar. Si cambia el estado o la vigencia, se conserva el anterior y se emite el correspondiente al estado actual. El límite por ejemplar es de 10 MiB. Cada entrega comprueba los permisos y la integridad de ambos archivos.
 
 Las copias muestran los rótulos de enlaces e imágenes sin cargar recursos externos. El código Mermaid se conserva como texto. La representación de diagramas queda pendiente. Si el documento excede los límites de composición, descarga el Markdown o simplifica el contenido. Las exportaciones admiten hasta 12 columnas y 1000 celdas en total. Desde siete columnas se usa orientación horizontal. Una celda que supera el alto útil de una página puede impedir la exportación a PDF.
 
@@ -62,4 +83,4 @@ Una copia descargada refleja el estado al momento de la descarga. Para consultar
 
 ## Verificación local
 
-Consulta la [especificación](../openspec/changes/gestion-documental-markdown/specs/documentos-evidencias/spec.md), los [recorridos en escritorio](auditoria/flujos-escritorio.md) y las [comprobaciones de acceso e integridad](auditoria/seguridad.md#biblioteca-documental).
+Consulta la [especificación del editor](../openspec/changes/gestion-documental-markdown/specs/documentos-evidencias/spec.md), los [criterios de transcripción y emisión](../openspec/changes/incorporacion-y-consulta-del-sgsi/specs/representaciones-documentales/spec.md), los [recorridos en escritorio](auditoria/flujos-escritorio.md) y las [comprobaciones de acceso e integridad](auditoria/seguridad.md#biblioteca-documental).

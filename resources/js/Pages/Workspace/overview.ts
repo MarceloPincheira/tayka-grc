@@ -9,8 +9,27 @@ type Coordinate = {
     likelihood: number | null
     impact: number | null
 }
-export type DashboardRisk = Coordinate & {
-    id: number; name: string; maximum: number | null; date: string | null; pending: boolean; critical: boolean | null
+export type MatrixPoint = Omit<Coordinate, 'method'> & { maximum: number | null; date: string | null }
+export type DashboardRisk = Coordinate & MatrixPoint & {
+    id: number; name: string; pending: boolean; critical: boolean | null
+    inherent?: MatrixPoint | null
+}
+
+export function distribution(risks: DashboardRisk[], phase: 'inherent' | 'residual') {
+    const points: DashboardRisk[] = []
+    let missing = 0, withoutResidual = 0, withoutInherent = 0, pending = 0
+    for (const risk of risks) {
+        if (risk.score === null) {
+            if (risk.inherent) withoutResidual++
+            else missing++
+        } else {
+            if (!risk.inherent) withoutInherent++
+            if (risk.pending) pending++
+        }
+        if (phase === 'inherent' && risk.inherent) points.push({ ...risk, ...risk.inherent, id: risk.id })
+        if (phase === 'residual' && risk.score !== null) points.push(risk)
+    }
+    return { points, missing, withoutResidual, withoutInherent, pending }
 }
 
 export function riskGroups<T extends Coordinate>(items: T[]) {

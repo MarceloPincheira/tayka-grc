@@ -50,7 +50,7 @@ fi
 ux_compose run --rm -T -e WORKSPACE_UX=1 browser npm run e2e -- ux-review.spec \
     --output=storage/framework/testing/ux-review --workers=1 --reporter=list
 ux_compose run --rm -T -e WORKSPACE_UX=1 -e WORKSPACE_SNAPSHOTS=1 browser npm run e2e -- \
-    ux-dashboard.spec ux-gap.spec ux-risk-matrix.spec ux-risk-methods.spec cobertura-grupo.spec --project=escritorio \
+    ux-dashboard.spec ux-gap.spec ux-risk-cycles.spec ux-risk-matrix.spec ux-risk-methods.spec cobertura-grupo.spec --project=escritorio \
     --output=storage/framework/testing/ux-matrices --workers=1 --reporter=list
 ux_compose run --rm -T node node tests/browser/ux-gallery.mjs
 echo "Galería local en storage/framework/testing/ux-review/index.html"

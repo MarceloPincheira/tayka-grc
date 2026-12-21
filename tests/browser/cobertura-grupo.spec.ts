@@ -56,3 +56,20 @@ test('consulta el control consolidado y después una sociedad', async ({ page },
     await expect(radarGroup).toContainText('Nexo Norte')
     await expect(radarGroup).toContainText('Nexo Sur')
 })
+
+if(process.env.WORKSPACE_UX==='1'){
+    test('conserva las etiquetas y las acciones de las fichas en pantallas pequeñas',async({page})=>{
+        await page.setViewportSize({width:375,height:800})
+        await loginOfficer(page)
+        await page.goto('/controles')
+        for (const [tab, label] of [['Cobertura','Estado'],['Aplicabilidad','Implementación']]){
+            await page.getByRole('button',{name:tab,exact:true}).click()
+            const row=page.locator('.record-table tbody tr').first()
+            await expect(row.locator('td[data-label="'+label+'"]')).toBeVisible()
+            await row.evaluate(el=>el.scrollIntoView({block:'center'}))
+            await expect(row.getByRole('button',{name:/Ver detalle/})).toBeInViewport({ratio:1})
+            expect(await row.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1)
+            await reviewPage(page)
+        }
+    })
+}

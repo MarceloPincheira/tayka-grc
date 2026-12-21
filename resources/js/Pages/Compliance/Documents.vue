@@ -8,6 +8,7 @@ import TStatus from '../../Design/TStatus.vue'
 import WorkDialog from './WorkDialog.vue'
 import PostForm from './PostForm.vue'
 import DocumentForm from './DocumentForm.vue'
+import Transcription from './Transcription.vue'
 import DocumentReader from './DocumentReader.vue'
 import DocumentLink from './DocumentLink.vue'
 
@@ -174,6 +175,8 @@ function state(v:DocumentVersion){
             </div>
             <p class="text-muted"><strong>Acceso al publicar</strong> · {{version.organization_wide?'Toda la organización':'Cuentas autorizadas'}}</p>
             <DocumentReader v-if="version.previewable" :id="version.id"/>
+            <Transcription v-else-if="!version.damaged_at && (version.transcribed || (version.can_manage && ['application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(version.mime)))"
+                :id="version.id" :transcribed="version.transcribed"/>
             <div v-if="version.status==='observed'" class="grid justify-items-start gap-3 rounded-lg bg-warning-soft p-4">
                 <h3>Cambios solicitados</h3>
                 <p class="whitespace-pre-line">{{version.comment}}</p>

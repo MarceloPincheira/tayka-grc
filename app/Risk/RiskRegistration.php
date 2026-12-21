@@ -33,6 +33,20 @@ final class RiskRegistration
         });
     }
 
+    public function rename(User $actor, int $id, RiskTitleData $data): void
+    {
+        DB::transaction(function () use ($actor, $id, $data) {
+            $risk = $this->policy->manage($actor, 'risks', $id);
+            if ($risk->name !== $data->previous_name) {
+                throw ValidationException::withMessages(['previous_name' => 'El título cambió. Actualiza la ficha antes de guardar.']);
+            }
+            if ($risk->name !== $data->name) {
+                Risk::whereKey($id)->update(['name' => $data->name]);
+                Audit::record('riesgo.titulo', 'risks', $id, $data->toArray());
+            }
+        });
+    }
+
     public function assignOwner(User $actor, int $id, RiskOwnerData $data): void
     {
         DB::transaction(function () use ($actor, $id, $data) {

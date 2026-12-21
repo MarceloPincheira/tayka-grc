@@ -79,6 +79,36 @@ it('exporta columnas en el orden elegido, excluye otras filiales y escribe texto
     $this->assertDatabaseHas('audit_events', ['event' => 'exchange.download']);
 });
 
+it('exporta la identidad de proveedores solo para contratos de la sociedad autorizada', function () {
+    $reader = User::factory()->create();
+    $other = DB::table('companies')->insertGetId(['name' => 'Sociedad ajena', 'country' => 'CL']);
+    foreach ([$this->company, $other] as $company) {
+        $supplier = DB::table('suppliers')->insertGetId([
+            'name' => "Origen $company", 'legal_name' => "Prestador $company SpA", 'trade_name' => "=Marca $company",
+        ]);
+        DB::table('contracts')->insert([
+            'company_id' => $company, 'owner_position_id' => $this->position, 'supplier_id' => $supplier,
+            'service' => 'Telefonía', 'criticality' => 'Alta', 'starts_on' => today(), 'evaluation' => 'Conforme',
+        ]);
+    }
+    $grant = [
+        'user_id' => $reader->id, 'requested_by' => $this->officer->id, 'action' => 'view', 'reason' => 'Validar contratos',
+        'status' => 'granted', 'starts_at' => now(), 'company_id' => $this->company,
+    ];
+    DB::table('privilege_requests')->insert([$grant + ['resource' => 'exchange'], $grant + ['resource' => 'inventory']]);
+    $this->actingAs($reader)->get("/intercambio/empresas/$other/exportar/contracts")->assertForbidden();
+    $url = "/intercambio/empresas/$this->company/exportar/contracts";
+    $link = $this->get($url)->assertRedirect()->headers->get('Location');
+    $book = excelRows($this->get($link)->assertOk()->streamedContent());
+    expect($book)->toHaveCount(2);
+    expect(array_combine($book[0], $book[1]))->toMatchArray([
+        'Proveedor' => "Origen $this->company", 'Razón social' => "Prestador $this->company SpA", 'Nombre de fantasía' => "=Marca $this->company",
+    ]);
+    $link = $this->get($url)->assertRedirect()->headers->get('Location');
+    DB::table('privilege_requests')->where('resource', 'inventory')->update(['status' => 'revoked']);
+    $this->get($link)->assertForbidden();
+});
+
 it('exporta los cargos de cada módulo y deja en blanco las responsabilidades personales antiguas', function () {
     $company = ['company_id' => $this->company];
     $owned = ['owner_position_id' => $this->position];

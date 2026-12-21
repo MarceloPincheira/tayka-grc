@@ -4,6 +4,7 @@ namespace App\Workspace;
 
 use App\Compliance\Coverage;
 use App\Models\User;
+use App\Risk\RiskAssessmentQuery;
 use App\Support\Audit;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -52,30 +53,26 @@ final class DashboardQuery
         $risks = [];
         $riskQuery = Scope::restrict(DB::table('risks'), $actor, 'risks', 'risks.id', 'risks.company_id')
             ->whereIn('company_id', $ids)
-            ->when($scope, fn ($query) => $query->whereIn('id', DB::table('risk_controls')->whereIn('control_id', array_column($controls, 'id'))->select('risk_id')))
+            ->when($scope, fn ($query) => $query->whereIn('risks.id', DB::table('risk_controls')->whereIn('control_id', array_column($controls, 'id'))->select('risk_id')))
             ->where(fn ($query) => $query->whereNull('created_at')->orWhereDate('created_at', '<=', $until));
-        $last = DB::table('risk_assessments')->whereColumn('risk_id', 'risks.id')->where('kind', 'residual')
-            ->where('assessed_on', '<=', $until)->orderByDesc('assessed_on')->orderByDesc('id')
-            ->limit(1)->select('score', 'scale', 'likelihood', 'impact', 'support', 'assessed_on');
-        $riskRows = $riskQuery->leftJoinLateral($last, 'assessment')->orderBy('risks.id')
-            ->get(['risks.id', 'risks.company_id', 'risks.name', 'risks.method', 'assessment.*']);
+        $riskRows = RiskAssessmentQuery::at($riskQuery, $until)->orderBy('risks.id')->get();
         foreach ($riskRows as $risk) {
+            $inherent = RiskAssessmentQuery::point($risk->initial, $risk->method);
+            $residual = RiskAssessmentQuery::point($risk->remaining, $risk->method);
             $pending = false;
-            foreach (array_keys(json_decode($risk->support ?? '[]', true)) as $controlId) {
+            foreach (array_keys($residual['support'] ?? []) as $controlId) {
                 if (! ($verified[$risk->company_id][$controlId] ?? false)) {
                     $pending = true;
                     break;
                 }
             }
-            $maximum = match ($risk->method) {
-                'asset' => 80,
-                'process' => 25,
-                default => $risk->scale === null ? null : $risk->scale ** 2,
-            };
-            $risks[] = ['id' => $risk->id, 'name' => $risk->name, 'score' => $risk->score, 'scale' => $risk->scale,
-                'method' => $risk->method, 'maximum' => $maximum, 'likelihood' => $risk->likelihood, 'impact' => $risk->impact,
-                'date' => $risk->assessed_on, 'pending' => $pending,
-                'critical' => $risk->score !== null && isset($filters['critical']) ? $risk->score * 100 >= (int) $filters['critical'] * $maximum : null,
+            $risks[] = [
+                'id' => $risk->id, 'name' => $risk->name, 'method' => $risk->method,
+                'inherent' => RiskAssessmentQuery::coordinates($inherent),
+                'score' => $residual['score'] ?? null, 'scale' => $residual['scale'] ?? null,
+                'maximum' => $residual['maximum'] ?? null, 'likelihood' => $residual['likelihood'] ?? null,
+                'impact' => $residual['impact'] ?? null, 'date' => $residual['date'] ?? null, 'pending' => $pending,
+                'critical' => $residual && isset($filters['critical']) ? (int) $filters['critical'] * $residual['maximum'] <= $residual['score'] * 100 : null,
             ];
         }
         $risks = collect($risks)->sortByDesc(fn ($r) => $r['score'] !== null && $r['maximum'] ? $r['score'] / $r['maximum'] : -1)->values();

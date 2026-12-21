@@ -79,7 +79,7 @@ final class VersionVault
         });
     }
 
-    private static function validateMarkdown(string $text): void
+    public static function validateMarkdown(string $text): void
     {
         if (strlen($text) > self::MAX_TEXT_BYTES) {
             throw ValidationException::withMessages(['markdown' => 'El contenido Markdown admite hasta 256 KiB.']);

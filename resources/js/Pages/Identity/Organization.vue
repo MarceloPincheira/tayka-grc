@@ -41,6 +41,17 @@ onMounted(() => {
     if (params.has('tab') && params.get('tab') !== tab.value) openSection(tab.value)
 })
 const company = useForm({ name: '', country: '' })
+const group = useForm({ name: '', revision: 0 })
+const naming = ref(false)
+function editGroup() {
+    group.name = data.corporateGroup.name ?? ''
+    group.revision = data.corporateGroup.revision
+    group.clearErrors()
+    naming.value = true
+}
+function saveGroup() {
+    group.put('/organizacion/grupo', { preserveScroll: true, onSuccess: () => { naming.value = false } })
+}
 const person = useForm({ name: '', contact: '', company_id: null as number | null })
 const showForm = ref(false)
 const registering = ref(false)
@@ -97,6 +108,18 @@ function createPerson() {
         <p v-else class="ds-panel text-muted">Crea la primera ficha para registrar una persona. Después podrás habilitar su cuenta.</p>
     </div>
     <section v-else-if="tab === 'empresas'" class="ds-panel grid gap-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-soft p-4">
+            <div class="min-w-0">
+                <p class="ds-label">Nombre del grupo</p>
+                <p class="mt-1 font-semibold wrap-anywhere">{{ corporateGroup.name || 'Sin definir' }}</p>
+            </div>
+            <TButton variant="secondary" aria-haspopup="dialog" @click="editGroup">{{ corporateGroup.name ? 'Editar nombre' : 'Definir nombre' }}</TButton>
+        </div>
+        <IdentityDialog v-if="naming" title="Nombre del grupo" submit="Guardar nombre" :busy="group.processing"
+            :errors="group.errors" @save="saveGroup" @close="naming = false">
+            <TField v-model="group.name" label="Nombre del grupo" required maxlength="255"
+                hint="Se mostrará en Cobertura y se sugerirá al crear una declaración. Las versiones anteriores conservan su nombre." />
+        </IdentityDialog>
         <header class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="ds-title">Empresas del grupo · {{ companies.length }}</h2>
             <TButton aria-haspopup="dialog" @click="registering = true"><template #icon><Plus /></template>Registrar empresa</TButton>

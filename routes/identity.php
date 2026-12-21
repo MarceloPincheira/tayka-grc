@@ -45,6 +45,7 @@ Route::middleware(['auth', EnsureAccess::class])->group(function () {
 
     Route::prefix('organizacion')->whereNumber(['person', 'user'])->controller(OrganizationController::class)->group(function () {
         Route::get('/', 'index');
+        Route::put('/grupo', 'group');
         Route::post('/empresas', 'company');
         Route::post('/personas', 'person');
         Route::post('/personas/{person}/cuenta', 'account');

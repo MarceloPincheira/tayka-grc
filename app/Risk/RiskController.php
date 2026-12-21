@@ -49,6 +49,13 @@ final class RiskController
         return back();
     }
 
+    public function rename(Request $request, RiskRegistration $registration, int $id): RedirectResponse
+    {
+        $registration->rename($request->user(), $id, RiskTitleData::validateAndCreate($request->all()));
+
+        return back();
+    }
+
     public function assignOwner(Request $request, RiskRegistration $registration, int $id): RedirectResponse
     {
         $registration->assignOwner($request->user(), $id, RiskOwnerData::validateAndCreate($request->all()));

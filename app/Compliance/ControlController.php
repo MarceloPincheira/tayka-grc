@@ -2,6 +2,7 @@
 
 namespace App\Compliance;
 
+use App\Identity\CorporateGroup;
 use App\Identity\Position;
 use App\Risk\RiskQuery;
 use App\Support\Audit;
@@ -71,6 +72,7 @@ final class ControlController
 
         return Inertia::render('Compliance/Controls', [
             'declarations' => GroupDeclarationQuery::history($user),
+            'corporateName' => CorporateGroup::current()['name'],
             'filters' => $filters, 'manage' => $manage, 'matrix' => $matrix, ...Coverage::metrics($matrix),
             'companies' => $companies,
             'positions' => $editable ? Position::options() : [],
@@ -86,6 +88,7 @@ final class ControlController
             'benchmarks' => DB::table('benchmarks')->whereIn('asset_id', $assets->pluck('id'))->orderByDesc('id')
                 ->get(['id', 'asset_id', 'technology', 'profile', 'version', 'tested_on', 'source', 'result']),
             'evidence' => $evidence,
+            'measures' => ControlMeasureQuery::forControls($user, $cells, $filters['date'] ?? today()->toDateString()),
         ]);
     }
 

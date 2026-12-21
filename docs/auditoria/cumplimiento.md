@@ -2,15 +2,51 @@
 
 Revisión local del 20 de diciembre de 2026. Se contrastaron las funciones 05–09, 13 y 19–24 del [alcance funcional](../../GRC-alcance-funcional.md) con la [arquitectura](../../Tayka-GRC-arquitectura.md), los [criterios de marcos y cumplimiento](../../openspec/changes/desarrollo-completo-tayka-grc/specs/marcos-cumplimiento/spec.md), los [criterios documentales](../../openspec/changes/desarrollo-completo-tayka-grc/specs/documentos-evidencias/spec.md) y el [libro de estilo](../sistema-diseno.md). Los campos de la declaración de aplicabilidad y de la matriz legal son los confirmados en el [diseño original](../../openspec/changes/desarrollo-completo-tayka-grc/design.md).
 
+Esta guía incorpora también la [revisión de incorporación y evaluación del SGSI](../incorporacion-y-evaluacion-sgsi.md). Los resultados de la revisión original se conservan como referencia histórica.
+
 ## Cómo recorrer el módulo
 
 1. En **Controles → Marcos y alcances**, quien gestiona el catálogo corporativo añade una edición, crea el alcance del servicio y período para [el grupo declarado](../alcance-grupo.md) o una de sus sociedades, y registra la aplicabilidad. Reutiliza el código y nombre corporativos para otra edición. Identifica procesos, partes interesadas y necesidades. Justifica también las exclusiones.
 2. En **Aplicabilidad**, filtra por país, empresa o alcance. Abre el control para consultar su edición y orientación. En **Matriz legal**, agrega la obligación al control y registra norma, artículo, vigencia, estado y responsable. Al editar, conserva el vínculo de evidencia, sustitúyelo por uno válido o elige expresamente dejar la obligación sin evidencia.
-3. En **Cobertura**, abre la celda de la filial y selecciona **Solicitar evidencia**. Marca uno o varios controles para un cargo con titular habilitado en cada sociedad. El período debe caber en todos los alcances. El plazo de entrega debe ser igual o posterior al fin del período. Indica cero días para una solicitud única o un intervalo positivo para repetirla.
-4. En **Documentos y evidencias → Solicitudes**, un titular vigente del cargo presenta un archivo con su vigencia. Quien revisa abre cada versión, aprueba u observa con comentario. La corrección conserva las versiones anteriores. Un compromiso mantiene la fecha original. Solo aprobar una prórroga cambia el plazo vigente. El oficial registra el seguimiento y decide si escala.
+3. En **Cobertura**, abre el control, despliega **Detalle por empresa y servicio** y elige la aplicación que necesitas. Selecciona **Solicitar evidencia**. Marca uno o varios controles para un cargo con titular habilitado en cada sociedad. El período debe caber en todos los alcances. El plazo de entrega debe ser igual o posterior al fin del período. Indica cero días para una solicitud única o un intervalo positivo para repetirla.
+4. En **Evidencias → Solicitudes**, un titular vigente del cargo presenta un archivo con su vigencia. Quien revisa abre cada versión, aprueba u observa con comentario. La corrección conserva las versiones anteriores. Un compromiso mantiene la fecha original. Solo aprobar una prórroga cambia el plazo vigente. El oficial registra el seguimiento y decide si escala.
 5. En **Programaciones**, el oficial revisa la próxima fecha, el autorizador y el responsable. Una pausa conserva las solicitudes emitidas. Para reanudar, elige una cuenta interna habilitada y pulsa **Autorizar y reanudar**. La autorización pasa al oficial que confirma. En cada ejecución horaria se genera como máximo un período pendiente de cada serie. Los plazos se calculan desde el período original.
-6. De vuelta en la celda, registra la implementación. Para evaluar madurez añade ambos niveles de 0 a 5 y un respaldo aprobado y vigente. Abre el control desde **Cobertura**, **Aplicabilidad** o la tabla de **Madurez**. El detalle muestra el análisis del alcance a la fecha de consulta y las decisiones del comité. **Registrar evaluación y madurez** propone los datos de la última evaluación. Revisa los niveles y sus respaldos antes de guardar. La nueva evaluación se fecha hoy y conserva las anteriores.
-7. En [Biblioteca → Documentos](../gestion-documental.md), crea una política o un anexo como oficial o un procedimiento con permiso de gestión. Escribe en el editor visual o adjunta el original. Define vigencia y lectores. En políticas y anexos puedes compartir con la organización y pedir confirmación a un subconjunto. Envía a revisión, aprueba y publica. En **Mis lecturas**, consulta la versión vigente y confirma cada lectura obligatoria. Para una persona sin cuenta, abre la versión gestionada y registra la fecha y la constancia externa.
+6. En **Controles → Medidas**, define un procedimiento común y [registra las pruebas de cada aplicación](#medidas-y-pruebas-por-aplicación). Una segunda persona revisa cada registro.
+7. Abre la aplicación del control desde **Cobertura**, **Aplicabilidad** o la tabla de **Madurez**. El detalle muestra el análisis del alcance a la fecha de consulta y las decisiones del comité. **Nueva evaluación** propone los datos de la última evaluación. Registra la implementación. Para evaluar madurez añade ambos niveles de 0 a 5 y un respaldo aprobado y vigente. La nueva evaluación se fecha hoy y conserva las anteriores.
+8. En [Biblioteca → Documentos](../gestion-documental.md), crea una política o un anexo como oficial o un procedimiento con permiso de gestión. Escribe en el editor visual o adjunta el original. Define vigencia y lectores. En políticas y anexos puedes compartir con la organización y pedir confirmación a un subconjunto. Envía a revisión, aprueba y publica. En **Mis lecturas**, consulta la versión vigente y confirma cada lectura obligatoria. Para una persona sin cuenta, abre la versión gestionada y registra la fecha y la constancia externa.
+
+## Medidas y pruebas por aplicación
+
+Una medida reúne el procedimiento y los pasos que comparten varios controles. Cada **aplicación** corresponde a una decisión sobre un control, una sociedad, un servicio y un período. El resultado, el respaldo y la próxima revisión pertenecen a esa aplicación. La ficha resume la fecha más próxima y las pruebas por revisar de las aplicaciones que puedes consultar.
+
+1. **Definir la medida.** Con permiso de administración de controles y la fecha de hoy, selecciona **Nueva medida**. Indica nombre, cargo responsable, primera revisión y periodicidad de 1 a 3.650 días. Escribe el procedimiento y hasta 100 pasos, uno por línea. Busca por control, empresa o servicio y marca las decisiones aplicables y vigentes. Si alguna dejó de ser válida al guardar, se rechaza el alta completa.
+2. **Cubrir vacantes.** En **Organización → Responsabilidades → Vacantes y pendientes**, busca el cargo y la empresa en **Cargos sin titular**. Pulsa **Asignar titular**. Varios controles de una sociedad originan una sola vacante para ese cargo. La asignación vigente resuelve la vacante de esa sociedad. Al terminar el último alcance aplicable, la medida deja de exigir titular allí. Pueden persistir otras responsabilidades del mismo cargo.
+3. **Ejecutar la prueba.** Con permiso de actualización, abre la medida, confirma la empresa y el servicio y pulsa **Registrar prueba**. Usa una fecha que pertenezca al período del control y que no sea futura. Elige una versión de evidencia aprobada, vigente, accesible y vinculada a esa decisión y sociedad. El período de la solicitud debe cubrir la fecha de ejecución. Si falta respaldo, usa **Solicitar evidencia** cuando tengas ese permiso.
+4. **Enviar a revisión.** Marca cada paso como **Conforme** o **No conforme** y explica tus observaciones. Un solo paso incumplido determina el resultado **No conforme**. La ejecución queda **Por revisar**. Al abrirla puedes consultar autor, fecha, pasos y observaciones. El enlace al archivo requiere permiso de lectura vigente.
+5. **Resolver el registro.** Otra persona con permiso de gestión del control en esa sociedad selecciona **Aprobar registro** o **Rechazar registro**, indica el motivo y pulsa **Guardar revisión**. Para aprobar se vuelven a verificar los permisos y la evidencia. Solo se admite una resolución. Un rechazo mantiene la fecha previa y permite registrar otro intento.
+
+**Ejemplo.** Dos sociedades tienen primera revisión el 5 de junio y una periodicidad de 30 días. La primera ejecuta la prueba el 1 de junio y el 2 se aprueba el registro con un paso no conforme. La siguiente revisión de esa aplicación queda para el 1 de julio. La segunda sociedad conserva el 5 de junio. El paso sigue figurando como no conforme.
+
+**Límites.** El calendario toma la ejecución aprobada de fecha más reciente y suma la periodicidad. La ficha avisa de revisiones vencidas. Registrar o aprobar una prueba mantiene intactos la implementación, la verificación, la madurez y los valores del riesgo. El texto **Medida implementada** de una evaluación sigue siendo una descripción. Para consultar el historial en otra fecha, usa **Filtros → Fecha de consulta**. Las revisiones posteriores a ese corte permanecen ocultas. Vuelve a hoy para operar.
+
+Los [criterios de medidas](../../openspec/changes/incorporacion-y-consulta-del-sgsi/specs/medidas-y-pruebas/spec.md) se contrastan con las [pruebas de permisos, vacantes, respaldo e historial](../../tests/Feature/Compliance/ControlMeasuresTest.php), los [cálculos de la ficha](../../tests/frontend/controlMeasures.test.ts) y el [recorrido de creación y solicitud](../../tests/browser/audit-compliance.spec.ts). La bitácora distingue `measure.created`, `measure.executed` y `measure.reviewed`.
+
+## Consulta de la matriz legal
+
+En **Controles → Matriz legal**, usa **Filtros** para elegir país, empresa, alcance y fecha de consulta. La fecha determina qué alcances están vigentes. **Vigencia de la obligación** compara las fechas de cada obligación con ese mismo día, independientemente de su estado de cumplimiento.
+
+| Selección | Obligaciones de los alcances visibles |
+| --- | --- |
+| Todas | Incluye las vigentes, vencidas y futuras. Es la selección inicial. |
+| Vigentes | El día consultado cae entre el inicio y el fin, ambos incluidos. |
+| Vencidas | La vigencia terminó antes del día consultado. |
+| Futuras | La vigencia empieza después del día consultado. |
+
+**Buscar obligación** admite norma, artículo, texto, cargo responsable y datos del control sin distinguir mayúsculas ni acentos. El contador refleja las coincidencias. Abre la norma para leer el texto completo y consultar el alcance. Pulsa el código para ir al control. El detalle conserva la búsqueda y la vigencia al cerrarse. **Limpiar filtros** restablece la selección inicial. Al volver a **Aplicabilidad** se conserva su búsqueda de controles.
+
+**Sin evidencia visible** indica que la cuenta carece de un enlace consultable. No permite deducir si hay un archivo asociado. Al editar, conserva el vínculo si corresponde. Al cambiar de alcance elige explícitamente un respaldo válido o deja la obligación sin evidencia.
+
+Los [criterios de legibilidad](../../openspec/changes/incorporacion-y-consulta-del-sgsi/specs/tablas-adaptables/spec.md) incluyen botones, estados y fechas completos en pantallas estrechas. Las [pruebas del buscador](../../tests/frontend/legal-matrix.test.ts) verifican el corte y el alcance. El [recorrido de la matriz legal](../../tests/browser/ciclo-cumplimiento.spec.ts) comprueba un texto extenso, el regreso desde el detalle y los anchos de 375, 1.280 y 1.440 píxeles.
 
 ## Revisión por función
 
@@ -71,6 +107,8 @@ La revisión automatizada cubrió los estados visitados. Queda pendiente la acep
 
 El [cambio documental](../../openspec/changes/gestion-documental-markdown/specs/documentos-evidencias/spec.md) extiende las funciones 22 y 24. La [guía](../gestion-documental.md) explica cómo consolidar originales, preparar una versión editable y distinguir los destinatarios con acceso de quienes deben confirmar.
 
+Consulta en [Gestión documental](../gestion-documental.md) cómo transcribir un DOCX o PDF a Markdown y cómo descargar un ejemplar emitido junto con su fuente Markdown. Los [criterios de representaciones](../../openspec/changes/incorporacion-y-consulta-del-sgsi/specs/representaciones-documentales/spec.md) distinguen ambas operaciones. Las [pruebas de transcripción](../../tests/Feature/Compliance/TranscriptionTest.php) y [de emisión](../../tests/Feature/Compliance/DocumentIssueTest.php) comprueban los permisos y la integridad por versión. La descarga repetida conserva los mismos bytes para un formato, estado y vigencia. En una comprobación adicional se ejecutaron cuatro pares de solicitudes simultáneas en una base aislada. Cada par pidió por primera vez la descarga individual y el ZIP para una misma versión. Se cubrieron DOCX y PDF antes y después de publicar. Dos procesos PHP con conexiones independientes llamaron al controlador y PostgreSQL confirmó la espera del segundo proceso. Las ocho respuestas fueron satisfactorias. Se conservaron cuatro ejemplares, uno por combinación de estado y formato. Cada archivo coincidió byte por byte con el contenido del ZIP y con la copia descifrada. La bitácora registró una emisión y dos entregas por par. Queda pendiente medir la carga HTTP sostenida.
+
 ### Evidencia de las pruebas
 
 | Criterio | Resultado y método |
@@ -85,7 +123,7 @@ Se usaron pruebas de regresión para el código inicial que ya estaba escrito an
 
 ## Análisis GAP por control y alcance
 
-En **Controles → Madurez**, abre la decisión y activa **Análisis detallado** en **Registrar evaluación y madurez**. Documenta los niveles actual, proyectado tras las mejoras y objetivo final, con un motivo por nivel y evidencia vigente. La escala orienta el juicio de quien evalúa. La brecha se calcula restando el nivel actual al objetivo final.
+En **Controles → Madurez**, abre la decisión y activa **Análisis detallado** en **Nueva evaluación**. Documenta los niveles actual, proyectado tras las mejoras y objetivo final, con un motivo por nivel y evidencia vigente. La escala orienta el juicio de quien evalúa. La brecha se calcula restando el nivel actual al objetivo final.
 
 El radar y los promedios siguen el tema y los controles seleccionados. Cero es un nivel válido. Los pendientes no entran en los promedios y las evaluaciones anteriores sin proyección siguen sin aportarla. El total pondera cada decisión evaluada una vez. Las agrupaciones usan la familia del control del Anexo A cuando se reconoce y separan requisitos y CIS Controls.
 

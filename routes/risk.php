@@ -2,6 +2,7 @@
 
 use App\Risk\CommitteeController;
 use App\Risk\RiskController;
+use App\Risk\RiskCycleController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('comite')->controller(CommitteeController::class)->group(function () {
@@ -16,7 +17,16 @@ Route::prefix('comite')->controller(CommitteeController::class)->group(function 
     Route::post('/suplencias/{id}/revocar', 'revoke')->whereNumber('id');
 });
 
+Route::prefix('riesgos/ciclos')->controller(RiskCycleController::class)->group(function () {
+    Route::get('/', 'index');
+    Route::post('/', 'store');
+    Route::get('/{id}', 'show')->whereNumber('id');
+    Route::post('/{id}/revisar/{risk}', 'review')->whereNumber(['id', 'risk']);
+    Route::post('/{id}/cerrar', 'close')->whereNumber('id');
+});
+
 Route::controller(RiskController::class)->group(function () {
+    Route::post('riesgos/{id}/titulo', 'rename')->whereNumber('id');
     Route::post('riesgos/{id}/propietario', 'assignOwner')->whereNumber('id');
     foreach (['riesgos' => 'risks', 'acciones' => 'actions', 'incidentes' => 'incidents', 'auditorias' => 'audits'] as $path => $table) {
         Route::get($path, 'index')->defaults('resource', $table);
