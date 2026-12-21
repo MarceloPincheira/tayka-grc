@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { stepsFromText, resultLabel, nextReview, availableForTest } from '../../resources/js/Pages/Compliance/controlMeasures'
+import { stepsFromText, resultLabel, nextReview, availableForTest } from '../../resources/js/Pages/Compliance/Measures/controlMeasures'
 
 describe('Pruebas de medidas', () => {
     it('mantiene el orden de los pasos no vacíos', () => {

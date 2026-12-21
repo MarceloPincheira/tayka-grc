@@ -2,9 +2,9 @@
 
 namespace App\Providers;
 
-use App\Identity\BootstrapCommand;
+use App\Identity\Console\Commands\BootstrapCommand;
 use App\Models\User;
-use App\Support\Audit;
+use App\Support\Services\Audit;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;

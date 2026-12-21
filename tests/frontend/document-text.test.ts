@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
-import { useDocumentText } from '../../resources/js/Pages/Compliance/documentText'
+import { useDocumentText } from '../../resources/js/Pages/Compliance/Documents/documentText'
 
 function preview(id: number, mime = 'text/markdown') {
     const body = { id, title: 'Política', number: 2, mime, content: '# Versión ' + id }

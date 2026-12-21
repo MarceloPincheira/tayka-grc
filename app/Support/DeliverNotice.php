@@ -3,6 +3,8 @@
 namespace App\Support;
 
 use App\Models\User;
+use App\Support\Queries\NoticeVisibility;
+use App\Support\Services\Audit;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;

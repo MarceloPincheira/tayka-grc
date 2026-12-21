@@ -7,11 +7,11 @@ import TField from '../../Design/TField.vue'
 import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TProgress from '../../Design/TProgress.vue'
-import TaskForm from '../Risk/TaskForm.vue'
+import TaskForm from '../Risk/Actions/TaskForm.vue'
 import { date, normalizeSearch } from '../Risk/models'
 import { directions, type PageData } from './types'
-import ResponseEditor from './ResponseEditor.vue'
-import Packages from './Packages.vue'
+import ResponseEditor from './Components/ResponseEditor.vue'
+import Packages from './Components/Packages.vue'
 
 const props = defineProps<PageData>()
 const active = computed(() => props.records.find(row => row.id === Number(props.selected)))

@@ -80,7 +80,7 @@ Ejecutar `sh bin/verify-recovery` después de construir las tres imágenes. El [
 3. Restaura con `pg_restore --exit-on-error` en otra base y extrae los objetos en otro directorio. Simula que se perdió el trabajo de Redis. Recupera el aviso desde la salida transaccional, comprueba el destinatario y verifica que se registra una sola entrega.
 4. Comprueba el descifrado, la huella y el contenido de cada versión, la relación con el documento, las autorizaciones y la bitácora. Al salir elimina únicamente el proyecto y los archivos temporales del ensayo.
 
-**Resultado local**. Se restauraron ambas versiones, con conciliación sin incidencias y una sola entrega. También pasó la prueba de fallo de escritura del aviso seguida de reintento en [OperationsTest](../tests/Feature/OperationsTest.php). En la nube será necesario coordinar una instantánea consistente con las versiones de objetos, custodiar copias cifradas y medir pérdida y duración de recuperación frente a los objetivos aprobados.
+**Resultado local**. Se restauraron ambas versiones, con conciliación sin incidencias y una sola entrega. También pasó la prueba de fallo de escritura del aviso seguida de reintento en [OperationsTest](../tests/Feature/Support/OperationsTest.php). En la nube será necesario coordinar una instantánea consistente con las versiones de objetos, custodiar copias cifradas y medir pérdida y duración de recuperación frente a los objetivos aprobados.
 
 ## Procedencia de la entrega
 

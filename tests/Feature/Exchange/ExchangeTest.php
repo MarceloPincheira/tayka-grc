@@ -1,7 +1,7 @@
 <?php
 
-use App\Exchange\ExportQuery;
-use App\Exchange\TemplateData;
+use App\Exchange\Data\TemplateData;
+use App\Exchange\Queries\ExportQuery;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;

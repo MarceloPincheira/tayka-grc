@@ -21,7 +21,7 @@ Se aplicaron los criterios de la [matriz de seguridad del proyecto](../desarroll
 | Alcance | Evidencia local | Pendientes |
 | --- | --- | --- |
 | OWASP A01, MITRE ATT&CK T1078 y CIS Controls 6 | [Pest](../../../tests/Feature/Identity/ProfileThemeTest.php) cubre invitado, segundo factor pendiente, identidad enviada por el cliente, sesión revocada, cuenta inactiva y vencida. El actor proviene de la sesión. El guardado de la interfaz compara su marca de sesión y la acción vuelve a verificar la cuenta bajo bloqueo. | Comprobar la configuración real de sesión y cookies en el entorno de despliegue. |
-| OWASP A09, T1565 y CIS Controls 8 | La [acción](../../../app/Identity/UpdateProfile.php) registra el valor anterior y el nuevo en la misma transacción. Las pruebas verifican que repetir la elección o rechazarla no produce un cambio exitoso en la bitácora. | Validar la retención y supervisión de la bitácora en operación. |
+| OWASP A09, T1565 y CIS Controls 8 | La [acción](../../../app/Identity/Actions/UpdateProfile.php) registra el valor anterior y el nuevo en la misma transacción. Las pruebas verifican que repetir la elección o rechazarla no produce un cambio exitoso en la bitácora. | Validar la retención y supervisión de la bitácora en operación. |
 | CIS Controls 16 | [Vitest](../../../tests/frontend/appearance.test.ts) cubre el sistema, los errores y las respuestas tardías. [Playwright](../../../tests/browser/appearance.spec.ts) comprueba cambios de cuenta y preferencia en un navegador aislado. Se usan identidades sintéticas y bases de pruebas. | Queda pendiente la revisión manual en otros motores de navegador y con tecnologías de asistencia. |
 
 ## Reproducción

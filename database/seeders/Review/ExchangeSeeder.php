@@ -2,7 +2,7 @@
 
 namespace Database\Seeders\Review;
 
-use App\Exchange\ImportPlan;
+use App\Exchange\Services\ImportPlan;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 

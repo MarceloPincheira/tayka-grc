@@ -1,7 +1,7 @@
 <?php
 
-use App\Support\Inbox;
-use App\Workspace\CommunicationController;
+use App\Support\Services\Inbox;
+use App\Workspace\Http\Controllers\CommunicationController;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 

@@ -1,7 +1,7 @@
 <?php
 
 use App\Models\User;
-use App\Support\Audit;
+use App\Support\Services\Audit;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchingSupplierIds, supplierMatches, serviceStatus, serviceSummary } from '../../resources/js/Pages/Workspace/supplierServices'
+import { matchingSupplierIds, supplierMatches, serviceStatus, serviceSummary } from '../../resources/js/Pages/Workspace/Suppliers/supplierServices'
 
 describe('ficha común de proveedores', () => {
     it('encuentra razón social, nombre comercial y nombre de origen sin depender de acentos', () => {

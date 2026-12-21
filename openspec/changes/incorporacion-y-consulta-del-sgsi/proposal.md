@@ -55,7 +55,7 @@ La siguiente visión incluye objetivos que exceden la entrega actual, como agrup
 
 #### 1. Matriz legal y tablas
 
-En la [matriz legal](../../../resources/js/Pages/Compliance/LegalMatrix.vue) original, las obligaciones largas comprimían las últimas columnas hasta partir «Pendiente» y «Editar». La [regla compartida](../../../resources/js/Pages/Compliance/compliance.css) ahora protege las acciones y permite reorganizar la fila al reducirse el ancho.
+En la [matriz legal](../../../resources/js/Pages/Compliance/Legal/LegalMatrix.vue) original, las obligaciones largas comprimían las últimas columnas hasta partir «Pendiente» y «Editar». La [regla compartida](../../../resources/js/Pages/Compliance/compliance.css) ahora protege las acciones y permite reorganizar la fila al reducirse el ancho.
 
 - Reunir grupo o empresa, total, búsqueda, filtros y **Agregar obligación** en la cabecera. Buscar por norma, artículo, obligación completa y control. Conservar filtros por país, empresa, alcance y fecha.
 - Agrupar obligaciones comunes confirmadas y desplegar diferencias por sociedad. Reservar espacio para fecha, estado, evidencia y acción. Mostrar hasta dos líneas de la obligación.

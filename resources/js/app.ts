@@ -7,7 +7,7 @@ import Layout from './Layout.vue'
 import { enableDialogBackdrop } from './dialogBackdrop'
 import { installAppearance } from './useAppearance'
 
-const pages = import.meta.glob<{ default: DefineComponent & { layout?: unknown } }>('./Pages/**/*.vue')
+const pages = import.meta.glob<{ default: DefineComponent & { layout?: unknown } }>(['./Pages/*.vue', './Pages/*/*.vue'])
 const standalone = ['DesignSystem', 'Identity/Login', 'Identity/Challenge', 'Identity/Mfa']
 
 createInertiaApp({

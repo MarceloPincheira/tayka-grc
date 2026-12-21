@@ -1,9 +1,9 @@
 <?php
 
-use App\Compliance\IsoImportCommand;
+use App\Compliance\Console\Commands\IsoImportCommand;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\ProtectTransport;
-use App\Identity\CreateOfficerCommand;
+use App\Identity\Console\Commands\CreateOfficerCommand;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;

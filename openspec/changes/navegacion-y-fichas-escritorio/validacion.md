@@ -6,7 +6,7 @@ Se definieron [los destinos](specs/navegacion-por-dominio/spec.md) y [la priorid
 
 | Problema reproducido | Comprobación |
 | --- | --- |
-| El menú inicial mezclaba clientes y contratos con activos. Una lectura individual no informaba qué tipos podía mostrar. | [Navegación](../../../tests/frontend/navigation.test.ts), [alcance de inventario](../../../tests/Feature/InventoryAccessTest.php) y [recarga de destinos](../../../tests/browser/ciclo-destinos.spec.ts). |
+| El menú inicial mezclaba clientes y contratos con activos. Una lectura individual no informaba qué tipos podía mostrar. | [Navegación](../../../tests/frontend/navigation.test.ts), [alcance de inventario](../../../tests/Feature/Workspace/InventoryAccessTest.php) y [recarga de destinos](../../../tests/browser/ciclo-destinos.spec.ts). |
 | Al consultar el control se recorrían datos y edición en un mismo bloque. | [Prioridad de acciones](../../../tests/frontend/control-actions.test.ts) y [panel por secciones](../../../tests/browser/control-panel.spec.ts). Incluye nivel cero, ausencia de evaluación, lectura restringida y retorno a la lista filtrada. |
 | Mientras se esperaba otra fecha se podía abrir la fila del corte anterior. El enlace de asignaciones descartaba cambios. | [Consulta demorada y salida del editor](../../../tests/browser/control-panel.spec.ts). Se controla la respuesta desde la prueba y se comprueba que el buscador sigue disponible. |
 | Las asignaciones, los cargos y los permisos se buscaban en distintos lugares. | [Organización](../../../tests/frontend/organization-navigation.test.ts), [directorio y accesos](../../../tests/browser/audit-identity.spec.ts) y [vacante con empresa y cargo](../../../tests/browser/workspace.spec.ts). |
@@ -19,9 +19,9 @@ Se siguió la [matriz de validación del proyecto](../desarrollo-completo-tayka-
 
 | Referencia | Evidencia local |
 | --- | --- |
-| OWASP A01 y A06, MITRE ATT&CK T1098, CIS Controls 5 y 6 | El menú deriva de las capacidades que entrega el servidor. [Inventario](../../../tests/Feature/InventoryAccessTest.php) verifica el activo individual, la caducidad, la ausencia de indicadores y la denegación por URL. [Privilegios](../../../tests/Feature/Identity/PrivilegeTest.php) y [continuidad](../../../tests/Feature/Identity/ContinuityTest.php) comprueban asignaciones y permisos separados. |
+| OWASP A01 y A06, MITRE ATT&CK T1098, CIS Controls 5 y 6 | El menú deriva de las capacidades que entrega el servidor. [Inventario](../../../tests/Feature/Workspace/InventoryAccessTest.php) verifica el activo individual, la caducidad, la ausencia de indicadores y la denegación por URL. [Privilegios](../../../tests/Feature/Identity/PrivilegeTest.php) y [continuidad](../../../tests/Feature/Identity/ContinuityTest.php) comprueban asignaciones y permisos separados. |
 | OWASP A07, MITRE ATT&CK T1078, CIS Controls 5 y 6 | [Autenticación](../../../tests/Feature/Identity/AuthenticationTest.php) y [cambio de segundo factor](../../../tests/Feature/Identity/ProfileMfaTest.php). El enlace a Seguridad abre la sección sin iniciar el cambio de credenciales. |
-| OWASP A09 y CIS Control 8 | [Espacio de trabajo](../../../tests/Feature/WorkspaceTest.php) comprueba el permiso de bitácora, los historiales por tipo e identificador y las búsquedas restringidas. |
+| OWASP A09 y CIS Control 8 | [Espacio de trabajo](../../../tests/Feature/Workspace/WorkspaceTest.php) comprueba el permiso de bitácora, los historiales por tipo e identificador y las búsquedas restringidas. |
 
 La revisión no incluye operación en producción, evaluación independiente ni certificación. Quedan pendientes la revisión con usuarios de cada perfil y la decisión sobre recordar grupos desplegados. Por ahora se recuerda la barra compacta en el navegador y se despliega el grupo del destino actual.
 

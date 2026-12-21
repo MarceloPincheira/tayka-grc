@@ -3,7 +3,7 @@ import { useForm } from '@inertiajs/vue3'
 import { ArrowRight, ShieldCheck, Mail, LockKeyhole } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
-import SessionShell from './SessionShell.vue'
+import SessionShell from './Shared/SessionShell.vue'
 
 const form = useForm({ email: '', password: '' })
 function submit() {

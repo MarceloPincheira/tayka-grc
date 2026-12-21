@@ -2,8 +2,8 @@
 
 namespace Database\Seeders\Review;
 
-use App\Risk\RiskQuery;
-use App\Risk\Topic;
+use App\Risk\Models\Topic;
+use App\Risk\Queries\RiskQuery;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 

@@ -5,7 +5,7 @@ import {PanelLeft,PanelLeftClose,PanelLeftOpen,ChevronDown,ChevronRight,Search,L
 import { navigation, selectedDestination, type NavigationAccess } from './navigation'
 import TButton from './Design/TButton.vue'
 import AppearanceMenu from './Design/AppearanceMenu.vue'
-import NotificationBell from './Pages/Workspace/NotificationBell.vue'
+import NotificationBell from './Pages/Workspace/Shared/NotificationBell.vue'
 const page=usePage()
 const auth=computed(()=>page.props.auth as (NavigationAccess & {name:string,photo:string|null,unread:number})|null)
 const currentPath = computed(() => page.url.split(/[?#]/)[0])

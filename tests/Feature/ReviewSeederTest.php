@@ -1,8 +1,8 @@
 <?php
 
-use App\Compliance\ProcessEvidence;
-use App\Diligence\Backing;
-use App\Diligence\Questionnaire;
+use App\Compliance\Actions\ProcessEvidence;
+use App\Diligence\Models\Questionnaire;
+use App\Diligence\Services\Backing;
 use App\Models\User;
 use Database\Seeders\ReviewSeeder;
 use Illuminate\Database\QueryException;

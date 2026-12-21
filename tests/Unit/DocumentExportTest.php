@@ -1,6 +1,6 @@
 <?php
 
-use App\Compliance\DocumentExport;
+use App\Compliance\Services\DocumentExport;
 use PHPUnit\Framework\Assert;
 
 function exportExample(): object

@@ -1,11 +1,11 @@
 <?php
 
-use App\Compliance\BenchmarkData;
-use App\Compliance\Coverage;
-use App\Compliance\VersionVault;
+use App\Compliance\Data\BenchmarkData;
+use App\Compliance\Queries\Coverage;
+use App\Compliance\Services\VersionVault;
 use App\Models\User;
-use App\Support\Inbox;
-use App\Support\NoticeVisibility;
+use App\Support\Queries\NoticeVisibility;
+use App\Support\Services\Inbox;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;

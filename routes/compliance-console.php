@@ -1,7 +1,7 @@
 <?php
 
-use App\Compliance\ProcessEvidence;
-use App\Compliance\VersionVault;
+use App\Compliance\Actions\ProcessEvidence;
+use App\Compliance\Services\VersionVault;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 

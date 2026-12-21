@@ -3,7 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\User;
-use App\Support\Audit;
+use App\Support\Services\Audit;
 use Database\Seeders\Review\ComplianceSeeder;
 use Database\Seeders\Review\DiligenceSeeder;
 use Database\Seeders\Review\ExchangeSeeder;

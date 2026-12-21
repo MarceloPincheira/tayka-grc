@@ -1,6 +1,6 @@
 <?php
 
-use App\Identity\Position;
+use App\Identity\Models\Position;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;

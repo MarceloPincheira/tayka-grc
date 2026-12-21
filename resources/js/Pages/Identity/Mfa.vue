@@ -5,7 +5,7 @@ import { QrCode, ShieldCheck } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
 import TStatus from '../../Design/TStatus.vue'
-import SessionShell from './SessionShell.vue'
+import SessionShell from './Shared/SessionShell.vue'
 
 const props = defineProps<{ changePassword: boolean }>()
 const code = ref('')

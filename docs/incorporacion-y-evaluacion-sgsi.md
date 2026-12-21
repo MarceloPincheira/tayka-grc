@@ -30,13 +30,16 @@ En una instalación ya configurada, desde la raíz del proyecto, revisa las migr
 
 ```sh
 docker compose build web
+docker compose run --rm --no-deps web composer install --no-interaction --optimize-autoloader
 docker compose run --rm web php artisan migrate:status --pending
 docker compose run --rm web php artisan migrate
 just build
-just up
+docker compose up -d --wait --force-recreate web horizon scheduler
 docker compose exec -T web php artisan migrate:status --pending
 docker compose exec -T web sh -c 'command -v pandoc && command -v pdftotext && command -v prlimit'
 ```
+
+La [estructura modular](../Tayka-GRC-arquitectura.md#3-organización-del-código) conserva las URL y los nombres de las páginas. Al cambiar entre versiones que mueven clases, Composer debe regenerar el mapa de clases y los procesos persistentes deben leer el código nuevo. Si guardaste rutas en caché, regénéralas para la misma revisión. No purgues la cola de avisos.
 
 La serie de cinco migraciones `2026_12_22_*` añade ciclos y escenarios del ciclo, grupo y servicios de proveedores, medidas y sus pruebas, transcripciones y ejemplares emitidos. Conserva las fichas anteriores y deja sin clasificar los nombres de origen de los proveedores. El procedimiento excluye la carga de ejemplos.
 
@@ -50,9 +53,9 @@ La verificación se limita a las capacidades de esta entrega. Los casos prueban 
 
 | Riesgo y referencia | Control y evidencia reproducible |
 | --- | --- |
-| Acceso fuera de alcance. [OWASP A01](https://top10.owasp.org/2025/) y [CIS 6](https://www.cisecurity.org/controls/cis-controls-list) | [Sociedades y terceros](../tests/Feature/CorporateServicesTest.php), [ciclos](../tests/Feature/Risk/RiskCycleTest.php) y [medidas](../tests/Feature/Compliance/ControlMeasuresTest.php) prueban visibilidad parcial, denegación de lotes ajenos y separación entre ejecución y revisión. |
+| Acceso fuera de alcance. [OWASP A01](https://top10.owasp.org/2025/) y [CIS 6](https://www.cisecurity.org/controls/cis-controls-list) | [Sociedades y terceros](../tests/Feature/Workspace/CorporateServicesTest.php), [ciclos](../tests/Feature/Risk/RiskCycleTest.php) y [medidas](../tests/Feature/Compliance/ControlMeasuresTest.php) prueban visibilidad parcial, denegación de lotes ajenos y separación entre ejecución y revisión. |
 | Obtención de datos de repositorios. [MITRE ATT&CK T1213](https://attack.mitre.org/techniques/T1213/) y [CIS 3](https://www.cisecurity.org/controls/cis-controls-list) | [Transcripciones](../tests/Feature/Compliance/TranscriptionTest.php) y [ejemplares](../tests/Feature/Compliance/DocumentIssueTest.php) comprueban cifrado, permisos de la versión, retirada de acceso y descargas. Los textos y binarios se mantienen fuera de la bitácora. |
-| Contenido activo y fallos de conversión. [OWASP A05 y A10](https://top10.owasp.org/2025/) | [Extracción local](../app/Compliance/ExtractDocumentText.php) por entrada estándar, argumentos fijos, entorno acotado y límites de proceso. [Recorrido de Biblioteca](../tests/browser/ciclo-markdown.spec.ts) con HTML y recursos externos, exportación, nueva carga, corrección y reapertura. |
+| Contenido activo y fallos de conversión. [OWASP A05 y A10](https://top10.owasp.org/2025/) | [Extracción local](../app/Compliance/Services/ExtractDocumentText.php) por entrada estándar, argumentos fijos, entorno acotado y límites de proceso. [Recorrido de Biblioteca](../tests/browser/ciclo-markdown.spec.ts) con HTML y recursos externos, exportación, nueva carga, corrección y reapertura. |
 | Alteración de datos almacenados. [MITRE ATT&CK T1565.001](https://attack.mitre.org/techniques/T1565/001/) y [OWASP A08](https://top10.owasp.org/2025/) | Las versiones se verifican por tamaño y huella. Las correcciones controlan la revisión de partida. Las [pruebas de emisión](../tests/Feature/Compliance/DocumentIssueTest.php) cubren alteraciones, caducidad y separación de ejemplares por estado. |
 | Pérdida de trazabilidad. [OWASP A09](https://top10.owasp.org/2025/) y [CIS 8](https://www.cisecurity.org/controls/cis-controls-list) | La bitácora identifica actor, operación y recurso. Los [casos de riesgo](../tests/Feature/Risk/RiskCycleTest.php) revisan el título y el corte histórico. En [cumplimiento](auditoria/cumplimiento.md#biblioteca-y-versión-de-referencia) se detalla la comprobación de emisión simultánea. |
 

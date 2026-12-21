@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { findDestinations } from '../../resources/js/navigation'
-import { describeAccess } from '../../resources/js/Pages/Identity/mcp'
+import { describeAccess } from '../../resources/js/Pages/Identity/Profile/mcp'
 
 it.each(['MCP', 'ChatGPT', 'Claude', 'conexiones'])('encuentra la gestión de conexiones propias al buscar %s', term => {
     const destinations = findDestinations({ nav: [], roles: [], inventoryTypes: [] }, term)

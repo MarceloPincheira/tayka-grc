@@ -2,7 +2,7 @@
 
 namespace App\Providers;
 
-use App\Mcp\RegisterClient;
+use App\Mcp\Console\Commands\RegisterClient;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Passport\Passport;
 

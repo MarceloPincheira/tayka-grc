@@ -5,10 +5,10 @@ import { KeyRound, Mail, Plug, Save } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
 import AppearanceOptions from '../../Design/AppearanceOptions.vue'
-import ProfilePhoto from './ProfilePhoto.vue'
-import ProfileAuthenticator from './ProfileAuthenticator.vue'
-import ProfileConnections from './ProfileConnections.vue'
-import type { Connection } from './mcp'
+import ProfilePhoto from './Profile/ProfilePhoto.vue'
+import ProfileAuthenticator from './Profile/ProfileAuthenticator.vue'
+import ProfileConnections from './Profile/ProfileConnections.vue'
+import type { Connection } from './Profile/mcp'
 
 const props = defineProps<{ profile: { name: string, email: string }, connections: Connection[] }>()
 const display = useForm({ name: props.profile.name })

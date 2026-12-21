@@ -2,10 +2,10 @@
 
 namespace App\Http\Middleware;
 
-use App\Identity\AccessPolicy;
-use App\Support\Inbox;
-use App\Workspace\InventoryQuery;
-use App\Workspace\Scope;
+use App\Identity\Policies\AccessPolicy;
+use App\Support\Services\Inbox;
+use App\Workspace\Queries\InventoryQuery;
+use App\Workspace\Queries\Scope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;

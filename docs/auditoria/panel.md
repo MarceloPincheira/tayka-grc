@@ -39,7 +39,7 @@ Al comparar con un [ciclo de evaluación](../riesgos-y-diligencia.md#organizar-u
 
 ### Evidencia y límites de la consulta
 
-[WorkspaceTest](../../tests/Feature/WorkspaceTest.php) comprueba filtros, permisos por registro, fechas y lectura conjunta de evaluaciones. [RiskOriginTest](../../tests/Feature/Risk/RiskOriginTest.php) verifica las escalas y el corte del panel. [RiskCycleTest](../../tests/Feature/Risk/RiskCycleTest.php) cubre la vigencia del respaldo, el desempate, el cierre y los permisos del informe. Las [pruebas de contadores](../../tests/frontend/risk-cycles.test.ts) y los recorridos de [panel](../../tests/browser/ux-dashboard.spec.ts) y [ciclos](../../tests/browser/ux-risk-cycles.spec.ts) permiten contrastar cifras y navegación con datos sintéticos.
+[WorkspaceTest](../../tests/Feature/Workspace/WorkspaceTest.php) comprueba filtros, permisos por registro, fechas y lectura conjunta de evaluaciones. [RiskOriginTest](../../tests/Feature/Risk/RiskOriginTest.php) verifica las escalas y el corte del panel. [RiskCycleTest](../../tests/Feature/Risk/RiskCycleTest.php) cubre la vigencia del respaldo, el desempate, el cierre y los permisos del informe. Las [pruebas de contadores](../../tests/frontend/risk-cycles.test.ts) y los recorridos de [panel](../../tests/browser/ux-dashboard.spec.ts) y [ciclos](../../tests/browser/ux-risk-cycles.spec.ts) permiten contrastar cifras y navegación con datos sintéticos.
 
 La consulta omite los identificadores de los archivos usados en el cálculo. El estado actual de acciones e incidentes no reconstruye todos los cambios históricos. Antes de usar el panel para informar a dirección, comprueba el alcance, la fecha de corte y los umbrales acordados.
 
@@ -49,7 +49,7 @@ Consulta con dos o más caracteres. Se combinan coincidencias aproximadas y sin 
 
 La bandeja se calcula con los permisos actuales. Una pregunta deja de aparecer si vence la relación con el área o se reasigna. El aviso de pausa de una recurrencia se dirige al oficial. En Comunicaciones, el oficial puede configurar los canales por empresa. Al cerrar el chat se conserva la lectura del historial autorizado. Las notas privadas quedan separadas. Un enlace de Slack se registra como referencia. La validación local no implica la entrega de mensajes externos ni acredita una autorización de Slack.
 
-[NoticeVisibilityTest](../../tests/Feature/NoticeVisibilityTest.php) verifica la entrega, el contador, la paginación y la caducidad. [WorkspaceTest](../../tests/Feature/WorkspaceTest.php) comprueba notas, chat, recordatorios, consultas y prioridad entre módulos con más de 100 coincidencias.
+[NoticeVisibilityTest](../../tests/Feature/Support/NoticeVisibilityTest.php) verifica la entrega, el contador, la paginación y la caducidad. [WorkspaceTest](../../tests/Feature/Workspace/WorkspaceTest.php) comprueba notas, chat, recordatorios, consultas y prioridad entre módulos con más de 100 coincidencias.
 
 ## Intercambio Excel
 
@@ -58,7 +58,7 @@ Sigue la [guía de intercambio](../intercambio.md). Para comprobar un rechazo, i
 Para repetir las tres suites en PostgreSQL aislado ejecuta desde la raíz del proyecto
 
 ```sh
-docker compose exec -T web vendor/bin/pest --colors=never tests/Feature/WorkspaceTest.php tests/Feature/NoticeVisibilityTest.php tests/Feature/Exchange
+docker compose exec -T web vendor/bin/pest --colors=never tests/Feature/Workspace/WorkspaceTest.php tests/Feature/Support/NoticeVisibilityTest.php tests/Feature/Exchange
 ```
 
 La primera ejecución conjunta tras las correcciones pasó 27 pruebas y 809 aserciones.

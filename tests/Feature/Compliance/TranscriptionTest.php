@@ -1,6 +1,6 @@
 <?php
 
-use App\Compliance\DocumentExport;
+use App\Compliance\Services\DocumentExport;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { assessmentDraft } from '../../resources/js/Pages/Compliance/assessment'
-import { maturityScale } from '../../resources/js/Pages/Compliance/maturityScale'
+import { assessmentDraft } from '../../resources/js/Pages/Compliance/Controls/assessment'
+import { maturityScale } from '../../resources/js/Pages/Compliance/Maturity/maturityScale'
 
 describe('Nueva evaluación de un control', () => {
     const last = {

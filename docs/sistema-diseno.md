@@ -170,7 +170,7 @@ Compara series con la misma escala, usa marcas y trazos distintos y ofrece una t
 ### Fichas de consulta y edición
 
 - En la primera vista identifica el registro, su alcance, el estado y la próxima decisión. En [RecordSummary](../resources/js/Design/RecordSummary.vue), usa `status` para los estados, `facts` para los datos comparables y el espacio de acción para el paso principal autorizado. Mantén los valores cero y distingue los datos pendientes.
-- Abre la consulta junto al listado con la variante `panel` de [WorkDialog](../resources/js/Pages/Compliance/WorkDialog.vue). Conserva la búsqueda, los filtros y el foco de origen. En los expedientes con matrices o seguimiento extenso usa la página completa. Reserva el diálogo centrado para tareas breves.
+- Abre la consulta junto al listado con la variante `panel` de [WorkDialog](../resources/js/Pages/Compliance/Shared/WorkDialog.vue). Conserva la búsqueda, los filtros y el foco de origen. En los expedientes con matrices o seguimiento extenso usa la página completa. Reserva el diálogo centrado para tareas breves.
 - En Controles, muestra la madurez y su justificación en Resumen. Distribuye el detalle en Evidencias, Historial y Vínculos. Abre el formulario al elegir una acción. Protege las modificaciones sin guardar al volver o cerrar la ficha.
 - Las decisiones sensibles deben explicar su efecto antes de confirmar. El historial se consulta por separado. Un enlace de consulta nunca debe iniciar una operación de escritura.
 

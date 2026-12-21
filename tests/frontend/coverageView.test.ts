@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { coverageLabel, coverageName } from '../../resources/js/Pages/Compliance/coverageView'
+import { coverageLabel, coverageName } from '../../resources/js/Pages/Compliance/Controls/coverageView'
 
 describe('cobertura consolidada', () => {
     it('nombra el grupo o la empresa sin depender del número de columnas', () => {

@@ -1,7 +1,7 @@
 <?php
 
-use App\Compliance\IsoCatalog;
-use App\Mcp\Connector;
+use App\Compliance\Services\IsoCatalog;
+use App\Mcp\Services\Connector;
 use App\Models\User;
 use Database\Seeders\ReviewSeeder;
 use Illuminate\Contracts\Console\Kernel;

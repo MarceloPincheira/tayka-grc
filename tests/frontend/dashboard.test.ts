@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from 'vitest'
 import { controlLink, maturityLink, decimalValue, searchText } from '../../resources/js/Pages/Workspace/types'
-import { cellBand, gapSummary, riskGroups } from '../../resources/js/Pages/Workspace/overview'
+import { cellBand, gapSummary, riskGroups } from '../../resources/js/Pages/Workspace/Dashboard/overview'
 
 describe('Indicadores', () => {
     it('acepta coma decimal sin redondear ni interpretar separadores de miles', () => {
@@ -70,7 +70,7 @@ test('la banda de una celda guiada usa el riesgo ajustado más alto y deja las v
 })
 
 it('agrupa los valores del radar por control sin alterar su numeración', async () => {
-    const { groupGapPoints } = await import('../../resources/js/Pages/Workspace/overview')
+    const { groupGapPoints } = await import('../../resources/js/Pages/Workspace/Dashboard/overview')
     const rows = [{ theme: 'A', label: 'A · Norte' }, { theme: 'B', label: 'B · Norte' }, { theme: 'A', label: 'A · Sur' }]
     expect(groupGapPoints(rows)).toEqual([
         { code: 'A', items: [{ index: 1, point: rows[0] }, { index: 3, point: rows[2] }] },
@@ -79,7 +79,7 @@ it('agrupa los valores del radar por control sin alterar su numeración', async 
 })
 
 it('mantiene separados los controles distintos que comparten código', async () => {
-    const { groupGapPoints } = await import('../../resources/js/Pages/Workspace/overview')
+    const { groupGapPoints } = await import('../../resources/js/Pages/Workspace/Dashboard/overview')
     const points = [{ theme: '5.1', controlKey: 1 }, { theme: '5.1', controlKey: 2 }]
     expect(groupGapPoints(points)).toHaveLength(2)
 })

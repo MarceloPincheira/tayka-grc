@@ -4,7 +4,7 @@ import { findDestinations, type NavigationAccess } from '../../navigation'
 import { Link, usePage } from '@inertiajs/vue3'
 import { ArrowUpRight, SearchX } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
-import PageTitle from './PageTitle.vue'
+import PageTitle from './Shared/PageTitle.vue'
 
 const props = defineProps<{ q: string; results: {url: string; name: string; label: string; company: string | null}[] }>()
 const page = usePage<{auth: NavigationAccess}>()

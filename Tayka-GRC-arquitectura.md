@@ -65,20 +65,37 @@ La tabla agrupa las funciones por los datos que mantienen. Los números remiten 
 
 ## 3. Organización del código
 
-Se priorizan las convenciones y capacidades nativas de Laravel. Cada módulo incorpora las piezas que necesita. Se usa Eloquent directamente, con consultas reutilizables en el modelo y sin una capa general de repositorios.
+El primer directorio bajo `app/` identifica el módulo de negocio. Dentro de él, las clases se agrupan por responsabilidad y solo se crean las carpetas necesarias. Composer resuelve el espacio de nombres `App` desde `app/` según PSR-4. Por ejemplo, `App\Risk\Data\AssessmentData` y `App\Compliance\Data\AssessmentData` son entradas distintas, cada una con sus propias reglas de validación.
 
-| Pieza | Responsabilidad | Ejemplo en Tayka GRC |
+| Directorio del módulo | Responsabilidad | Ejemplo en Tayka GRC |
 | --- | --- | --- |
-| Controller | Recibir la solicitud y devolver la respuesta | Mostrar el formulario o responder a Inertia. |
-| DTO de Spatie Laravel Data | Tipar los datos, validar entradas y delimitar salidas | Recibir la decisión y el comentario de revisión. Derivar la identidad del revisor de la sesión. |
-| Policy | Evaluar permisos sobre una acción y un recurso | Comprobar si el revisor puede resolver esa solicitud y si aplica la segregación de funciones. |
-| Action | Ejecutar un caso de uso y coordinar su transacción | Aprobar una evidencia y registrar la decisión. |
-| Service | Compartir reglas de negocio entre casos de uso | Determinar si el conjunto de respaldos cubre el período y el alcance exigidos. |
-| Modelo Eloquent y scopes | Definir relaciones, conversiones y filtros reutilizables | Consultar evidencias vigentes de un control a una fecha. |
-| Query Object | Construir consultas con varias relaciones o agregaciones | Calcular cobertura corporativa y desglosarla por filial. |
-| Evento, listener y job | Ejecutar efectos derivados y trabajos diferidos | Avisar al responsable una vez confirmada la revisión. |
+| `Http/Controllers` | Identificar al actor y responder a la solicitud | Mostrar la ficha del ciclo mediante Inertia. |
+| `Http/Middleware` | Comprobar condiciones de acceso antes del controlador | Validar la conexión MCP. |
+| `Data` | Tipar y validar entradas con DTO de Spatie Laravel Data | Recibir la decisión y el comentario de revisión. |
+| `Policies` | Evaluar permisos sobre una acción y un recurso | Comprobar la segregación de funciones del revisor. |
+| `Actions` | Ejecutar un caso de uso y coordinar su transacción | Aprobar una evidencia y registrar la decisión. |
+| `Services` | Compartir reglas de negocio entre casos de uso | Calcular la puntuación de un riesgo. |
+| `Models` | Definir relaciones, conversiones y filtros reutilizables en Eloquent | Relacionar un ciclo con sus escenarios. |
+| `Queries` | Consultar varias relaciones o agregar resultados | Obtener el avance de una evaluación. |
+| `Console/Commands` | Exponer operaciones mediante Artisan | Importar el catálogo ISO. |
+
+Se usa Eloquent directamente, con filtros reutilizables en el modelo y sin una capa general de repositorios. Los eventos, escuchas y trabajos en cola ejecutan efectos derivados, como avisar al responsable después de confirmar una revisión.
+
+El módulo `Mcp` conserva el submódulo `OAuth` y separa los servidores de las herramientas. Los proveedores de Laravel permanecen en `app/Providers`. Dos nombres completos se mantienen por compatibilidad con los datos persistidos. Las asignaciones de roles identifican al usuario por `App\Models\User` y los avisos pendientes de entrega llevan la clase serializada `App\Support\DeliverNotice`.
 
 Para compartir contratos con Vue se prevé generar tipos de TypeScript a partir de los DTO de salida mediante Spatie TypeScript Transformer. Cada salida identifica expresamente los campos visibles para el destinatario.
+
+### Páginas y pruebas
+
+En `resources/js/Pages`, Inertia resuelve las vistas de la raíz y las de primer nivel de cada módulo. Los componentes internos y las utilidades específicas se agrupan debajo por función. Por ejemplo, [Controls.vue](resources/js/Pages/Compliance/Controls.vue) sigue siendo la página `Compliance/Controls`. La vista delega la matriz en [Legal/LegalMatrix.vue](resources/js/Pages/Compliance/Legal/LegalMatrix.vue) y la consulta de madurez en [Maturity/Maturity.vue](resources/js/Pages/Compliance/Maturity/Maturity.vue). Los componentes comunes del sistema de diseño permanecen en `resources/js/Design`.
+
+Al añadir una página, actualiza el [inventario de entradas de Inertia](tests/frontend/inertia-pages.test.ts). Para las clases PHP, la [prueba de estructura](tests/Unit/ModuleStructureTest.php) comprueba la carga por PSR-4 y la ubicación de los tipos principales. Las pruebas de aceptación se agrupan en `tests/Feature/<Módulo>`. Las de diseño y preparación general de datos se mantienen en la raíz de esa carpeta.
+
+### Flujo de referencia · Creación de un ciclo en `App\Risk`
+
+1. En `routes/risk.php`, `POST /riesgos/ciclos` llega a `Http\Controllers\RiskCycleController::store`. El controlador obtiene al actor de la sesión y valida la entrada con `Data\RiskCycleData`.
+2. `Actions\ManageRiskCycle::create` verifica permisos, empresa y método, crea el modelo `Models\RiskCycle`, vincula los escenarios y registra la operación en una transacción.
+3. El controlador redirige a `GET /riesgos/ciclos/{id}`. El método `show` usa `Queries\RiskCycleQuery::detail` para comprobar el acceso y devolver el estado actual o el cierre histórico.
 
 ### Flujo de referencia · Revisión de evidencia
 

@@ -1,0 +1,157 @@
+<script setup lang="ts">
+import { computed, nextTick, ref, watch } from 'vue'
+import { Link, useForm } from '@inertiajs/vue3'
+import { ArrowUpRight, Search } from 'lucide-vue-next'
+import RecordSummary from '../../../Design/RecordSummary.vue'
+import TButton from '../../../Design/TButton.vue'
+import TField from '../../../Design/TField.vue'
+import TStatus from '../../../Design/TStatus.vue'
+import IdentityDialog from '../Shared/IdentityDialog.vue'
+import SelectEntry from '../Shared/SelectEntry.vue'
+import { dateTime, interval, nameOf, normalize, roles, type Company, type Employment, type Entry, type HeldPosition, type Person, type User } from './organization'
+
+const props = defineProps<{
+    selectedPerson?: number, people: Person[], companies: Company[], users: User[], employments: Employment[],
+    holdings?: Map<number, HeldPosition[]>, positions?: Entry[],
+}>()
+const emit = defineEmits<{ select: [id: number] }>()
+const search = ref('')
+const selected = ref(props.selectedPerson)
+const detail = ref<HTMLElement>()
+async function select(id: number) {
+    selected.value = id
+    if (id !== props.selectedPerson) emit('select', id)
+    await nextTick()
+    detail.value?.focus()
+}
+watch(() => props.selectedPerson, id => {
+    if (id === selected.value) return
+    search.value = ''
+    if (id) void select(id)
+})
+const action = ref('')
+const account = useForm({ email: '', password: '' }).dontRemember('password')
+const transfer = useForm({ company_id: null as number | null })
+const decision = useForm({ reason: '' })
+const filtered = computed(() => props.people.filter(item => normalize(item.name).includes(normalize(search.value.trim()))))
+const profile = computed(() => filtered.value.find(item => item.id === selected.value) ?? filtered.value[0])
+const user = computed(() => props.users.find(item => item.person_id === profile.value?.id))
+const history = computed(() => props.employments.filter(item => item.person_id === profile.value?.id))
+const current = computed(() => history.value.find(item => !item.ends_at)?.company_id)
+const held = computed(() => props.holdings?.get(profile.value?.id) ?? [])
+const facts = computed(() => [
+    { label: 'Empresa contratante', value: current.value ? nameOf(props.companies, current.value) : 'Sin empresa contratante' },
+    { label: 'Cuenta', value: user.value?.email ?? 'Sin cuenta' },
+    ...(user.value ? [{
+        label: 'Roles de la cuenta', value: user.value.roles.map(role => roles[role] ?? role).join(' · ') || 'Sin roles organizacionales',
+    }] : []),
+])
+const url = computed(() => '/organizacion/personas/' + profile.value?.id)
+watch(() => profile.value?.id, () => { action.value = '' })
+watch(action, () => { account.resetAndClearErrors(); transfer.resetAndClearErrors(); decision.resetAndClearErrors() })
+function complete() { action.value = '' }
+function apply() {
+    const target = action.value === 'baja' ? url.value + '/baja' : '/organizacion/cuentas/' + user.value?.id + '/restablecer'
+    decision.post(target, { onSuccess: complete })
+}
+</script>
+
+<template>
+    <div class="grid min-w-0 grid-cols-1 items-start gap-5 wrap-anywhere lg:grid-cols-[2fr_3fr]">
+        <section class="ds-panel">
+            <TField v-model="search" type="search" label="Buscar por nombre" autocomplete="off">
+                <template #icon><Search /></template>
+            </TField>
+            <div v-if="!filtered.length" role="status" class="mt-4 flex flex-wrap items-center gap-2 text-muted">
+                Sin coincidencias. <TButton size="sm" variant="ghost" @click="search = ''">Limpiar búsqueda</TButton>
+            </div>
+            <ul class="mt-4 max-h-72 space-y-1 overflow-y-auto p-1 lg:max-h-[55vh]">
+                <li v-for="person in filtered" :key="person.id">
+                    <button class="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-3 text-left hover:bg-soft"
+                        :class="profile?.id === person.id && 'bg-teal-50 text-brand'" :aria-pressed="profile?.id === person.id"
+                        @click="select(person.id)">
+                        <span class="font-semibold">{{ person.name }}</span>
+                        <TStatus v-if="person.terminated_at" tone="neutral">Baja</TStatus>
+                        <span v-else class="text-xs text-muted">{{ users.some(item => item.person_id === person.id) ? 'Con cuenta' : 'Sin cuenta' }}</span>
+                    </button>
+                </li>
+            </ul>
+        </section>
+        <article v-if="profile" :key="profile.id" class="ds-panel grid min-w-0 gap-5">
+            <header>
+                <p class="ds-label">Ficha #{{ profile.id }}</p>
+                <h3 ref="detail" tabindex="-1" class="mt-1 scroll-mt-28 text-2xl font-bold">{{ profile.name }}</h3>
+                <p v-if="profile.contact" class="ds-description break-all">{{ profile.contact }}</p>
+            </header>
+            <RecordSummary :facts>
+                <template #status>
+                    <TStatus v-if="profile.terminated_at" tone="neutral">Baja el {{ dateTime(profile.terminated_at) }} UTC</TStatus>
+                    <TStatus v-else tone="success">Persona activa</TStatus>
+                    <TStatus v-if="user" :tone="!user.active ? 'neutral' : user.confirmed ? 'success' : 'warning'">
+                        {{ !user.active ? 'Cuenta inactiva' : user.confirmed ? 'TOTP activo' : 'TOTP pendiente' }}
+                    </TStatus>
+                </template>
+                <TButton v-if="!profile.terminated_at && !user" aria-haspopup="dialog" @click="action = 'cuenta'">Crear cuenta</TButton>
+                <Link v-else-if="user?.active" :href="'/accesos?cuenta=' + user.id + '&desde=ficha'"
+                    class="inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-on-brand hover:bg-brand-hover">
+                    {{ user.review_due_since ? 'Revisar permisos pendientes' : 'Ver solicitudes de acceso' }}
+                    <ArrowUpRight :size="16" aria-hidden="true" />
+                </Link>
+            </RecordSummary>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <p class="max-w-sm flex-1 text-sm leading-5 text-muted">La empresa contratante puede ser distinta de la empresa donde se ejerce el cargo.</p>
+                <TButton v-if="!profile.terminated_at && companies.some(c => c.id !== current)" variant="secondary" size="sm"
+                    aria-haspopup="dialog" @click="action = 'trasladar'">{{ current ? 'Trasladar' : 'Asignar empresa' }}</TButton>
+            </div>
+            <details v-if="positions && held.length" class="border-t border-line pt-4">
+                <summary class="cursor-pointer font-semibold">Cargos vigentes · {{ held.length }}</summary>
+                <p class="ds-description">Asignar un cargo no concede permisos en la aplicación.</p>
+                <ul class="mt-2 divide-y divide-line">
+                    <li v-for="item in held" :key="item.company_id + '-' + item.position_id" class="py-2">
+                        {{ nameOf(positions, item.position_id) }} · {{ nameOf(companies, item.company_id) }}
+                    </li>
+                </ul>
+            </details>
+            <details class="border-t border-line pt-4">
+                <summary class="cursor-pointer font-semibold">Historia laboral · {{ history.length }}</summary>
+                <p v-if="!history.length" class="ds-description">Sin empresa contratante.</p>
+                <ul v-else class="mt-2 divide-y divide-line">
+                    <li v-for="item in history" :key="item.id" class="grid gap-1 py-2">
+                        <span>{{ nameOf(companies, item.company_id) }}</span>
+                        <span class="text-xs text-muted">{{ interval(item) }}</span>
+                    </li>
+                </ul>
+            </details>
+            <details v-if="!profile.terminated_at && (!user || user.can_reset || user.can_terminate)" class="border-t border-line pt-4">
+                <summary class="cursor-pointer font-semibold">Seguridad y baja</summary>
+                <div class="mt-3 flex flex-wrap gap-2">
+                    <TButton v-if="user?.can_reset" variant="secondary" aria-haspopup="dialog" @click="action = 'restablecer'">Restablecer TOTP</TButton>
+                    <TButton v-if="!user || user.can_terminate" variant="danger" aria-haspopup="dialog" @click="action = 'baja'">Dar de baja</TButton>
+                </div>
+            </details>
+            <IdentityDialog v-if="action === 'cuenta'" :title="'Crear cuenta de ' + profile.name" submit="Guardar cuenta"
+                :busy="account.processing" :errors="account.errors" @close="complete"
+                @save="account.post(url + '/cuenta', { onSuccess: complete, onFinish: () => account.reset('password') })">
+                <TField v-model="account.email" type="email" label="Correo de acceso" required autocomplete="off" />
+                <TField v-model="account.password" type="password" label="Contraseña inicial" required minlength="14" maxlength="72"
+                    hint="Usa al menos 14 caracteres y un máximo de 72 bytes. Entrégala por un canal seguro. La persona deberá cambiarla al entrar." autocomplete="new-password" />
+            </IdentityDialog>
+            <IdentityDialog v-else-if="action === 'trasladar'" :title="'Empresa contratante de ' + profile.name" submit="Confirmar empresa"
+                :busy="transfer.processing" :errors="transfer.errors" @close="complete" @save="transfer.post(url + '/trasladar', { onSuccess: complete })">
+                <SelectEntry v-model="transfer.company_id" label="Nueva empresa contratante" :options="companies.filter(c => c.id !== current)" />
+                <p class="text-muted">
+                    Se mantienen las asignaciones en todas las empresas del grupo.
+                    <template v-if="user">La persona conserva su cuenta, sus roles y sus permisos vigentes. El oficial deberá revisar los accesos.</template>
+                </p>
+            </IdentityDialog>
+            <IdentityDialog v-else-if="action" :title="(action === 'baja' ? 'Dar de baja a ' : 'Restablecer TOTP de ') + profile.name"
+                :submit="action === 'baja' ? 'Confirmar baja global' : 'Confirmar restablecimiento'" danger
+                :busy="decision.processing" :errors="decision.errors" @close="complete" @save="apply">
+                <p class="rounded-lg bg-warning-soft p-3 text-warning">
+                    {{ action === 'baja' ? 'La baja se aplica a todo el grupo. Cerrará las sesiones y revocará todos los permisos y suplencias.' : 'Se cerrarán las sesiones y se invalidarán el segundo factor y los códigos de recuperación. Al entrar con su contraseña actual, la persona deberá cambiarla y volver a configurar TOTP.' }}
+                </p>
+                <TField v-model="decision.reason" label="Motivo" required minlength="5" maxlength="1000" />
+            </IdentityDialog>
+        </article>
+    </div>
+</template>

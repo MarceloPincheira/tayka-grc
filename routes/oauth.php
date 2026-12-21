@@ -1,10 +1,10 @@
 <?php
 
-use App\Identity\EnsureAccess;
-use App\Mcp\OAuth\AuditDeniedConsent;
-use App\Mcp\OAuth\AuthorizationController;
-use App\Mcp\OAuth\EnsureEnabled;
-use App\Mcp\OAuth\TokenController;
+use App\Identity\Http\Middleware\EnsureAccess;
+use App\Mcp\OAuth\Http\Controllers\AuthorizationController;
+use App\Mcp\OAuth\Http\Controllers\TokenController;
+use App\Mcp\OAuth\Http\Middleware\AuditDeniedConsent;
+use App\Mcp\OAuth\Http\Middleware\EnsureEnabled;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('oauth')->middleware(EnsureEnabled::class)->group(function () {

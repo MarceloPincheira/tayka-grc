@@ -1,9 +1,9 @@
 <?php
 
-use App\Mcp\ConsultationServer;
-use App\Mcp\DiscoveryController;
-use App\Mcp\OAuth\EnsureEnabled;
-use App\Mcp\RequireConnection;
+use App\Mcp\Http\Controllers\DiscoveryController;
+use App\Mcp\Http\Middleware\RequireConnection;
+use App\Mcp\OAuth\Http\Middleware\EnsureEnabled;
+use App\Mcp\Servers\ConsultationServer;
 use Illuminate\Support\Facades\Route;
 use Laravel\Mcp\Facades\Mcp;
 use Laravel\Mcp\Server\Middleware\AddWwwAuthenticateHeader;

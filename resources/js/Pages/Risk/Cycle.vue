@@ -6,9 +6,9 @@ import TField from '../../Design/TField.vue'
 import TProgress from '../../Design/TProgress.vue'
 import TStatus from '../../Design/TStatus.vue'
 import { formatRisk } from '../../Design/guidedRisk'
-import RiskDistribution from '../Workspace/RiskDistribution.vue'
-import type { DashboardRisk, MatrixPoint } from '../Workspace/overview'
-import TaskForm from './TaskForm.vue'
+import RiskDistribution from '../Workspace/Dashboard/RiskDistribution.vue'
+import type { DashboardRisk, MatrixPoint } from '../Workspace/Dashboard/overview'
+import TaskForm from './Actions/TaskForm.vue'
 import { date, methods, normalizeSearch } from './models'
 
 const strategies = { reduce: 'Reducir', avoid: 'Evitar', transfer: 'Transferir', accept: 'Aceptar' }

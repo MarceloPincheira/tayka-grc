@@ -4,8 +4,8 @@ import { ChevronRight, Filter } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
 import TStatus from '../../Design/TStatus.vue'
-import PageTitle from './PageTitle.vue'
-import Pager from './Pager.vue'
+import PageTitle from './Shared/PageTitle.vue'
+import Pager from './Shared/Pager.vue'
 import { dateTime, type Pagination } from './types'
 
 type Entry = { id: number; actor: string; user_id: number; event: string; object_type: string; object_id: string; result: string; created_at: string; changes: string }

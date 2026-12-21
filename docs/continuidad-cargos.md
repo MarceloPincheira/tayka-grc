@@ -46,7 +46,7 @@ Esta revisión local complementa la [matriz de seguridad](auditoria/seguridad.md
 
 | Riesgo y referencias | Prueba y límite |
 | --- | --- |
-| Acceso residual o de otra filial. OWASP A01, MITRE ATT&CK T1078 y CIS 6 | [Continuidad](../tests/Feature/Identity/ContinuityTest.php), [inventario](../tests/Feature/InventoryAccessTest.php), [cumplimiento](../tests/Feature/Compliance) y [avisos](../tests/Feature/NoticeVisibilityTest.php) comprueban vigencia, aislamiento y acceso tras el relevo. Revisar las concesiones personales independientes. |
+| Acceso residual o de otra filial. OWASP A01, MITRE ATT&CK T1078 y CIS 6 | [Continuidad](../tests/Feature/Identity/ContinuityTest.php), [inventario](../tests/Feature/Workspace/InventoryAccessTest.php), [cumplimiento](../tests/Feature/Compliance) y [avisos](../tests/Feature/Support/NoticeVisibilityTest.php) comprueban vigencia, aislamiento y acceso tras el relevo. Revisar las concesiones personales independientes. |
 | Cambio indebido de titular. MITRE ATT&CK T1098, OWASP A01 y A09, CIS 6 y 8 | Las pruebas de identidad y de cumplimiento verifican denegaciones y bitácora. Revisar asignaciones múltiples y pendientes corporativos antes de la puesta en servicio. |
 | Sustitución de identificadores. OWASP A08 y CIS 16 | [Intercambio](../tests/Feature/Exchange/ExchangeTest.php) y [RACI](../tests/Feature/Identity/OrganizationTest.php) comprueban contratos y validaciones. Revisar plantillas externas antes de reutilizarlas. |
 

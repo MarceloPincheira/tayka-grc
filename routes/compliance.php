@@ -1,15 +1,15 @@
 <?php
 
-use App\Compliance\BenchmarkController;
-use App\Compliance\ControlController;
-use App\Compliance\ControlMeasureController;
-use App\Compliance\DocumentController;
-use App\Compliance\EvidenceController;
-use App\Compliance\ExportDocumentController;
-use App\Compliance\GroupDeclarationController;
-use App\Compliance\IsoReferenceController;
-use App\Compliance\LegalController;
-use App\Compliance\TranscriptionController;
+use App\Compliance\Http\Controllers\BenchmarkController;
+use App\Compliance\Http\Controllers\ControlController;
+use App\Compliance\Http\Controllers\ControlMeasureController;
+use App\Compliance\Http\Controllers\DocumentController;
+use App\Compliance\Http\Controllers\EvidenceController;
+use App\Compliance\Http\Controllers\ExportDocumentController;
+use App\Compliance\Http\Controllers\GroupDeclarationController;
+use App\Compliance\Http\Controllers\IsoReferenceController;
+use App\Compliance\Http\Controllers\LegalController;
+use App\Compliance\Http\Controllers\TranscriptionController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('controles')->group(function () {

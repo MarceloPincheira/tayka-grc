@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { committeeSection, minuteTask } from '../../resources/js/Pages/Risk/committee'
+import { committeeSection, minuteTask } from '../../resources/js/Pages/Risk/Committee/committee'
 import { nextDeadline, normalizeSearch, recordState, recordTask, scoped, sourceLink } from '../../resources/js/Pages/Risk/models'
 
 describe('Seguimiento de riesgos y compromisos', () => {

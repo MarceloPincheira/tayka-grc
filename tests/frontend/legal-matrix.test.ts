@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { filterObligations } from '../../resources/js/Pages/Compliance/legalMatrix'
+import { filterObligations } from '../../resources/js/Pages/Compliance/Legal/legalMatrix'
 import type { Legal } from '../../resources/js/Pages/Compliance/types'
 
 const decision = {id:7, code:'A.8', name:'Autenticación', company:'Ejemplo', service:'Portal', country:'CL'}

@@ -41,7 +41,7 @@ export type GroupDeclaration = {
     certified_on:string|null; valid_until:string|null; current:boolean
 }
 export type Controls = {
-    measures: import('./controlMeasures').ControlMeasure[]
+    measures: import('./Measures/controlMeasures').ControlMeasure[]
     declarations:GroupDeclaration[]
     corporateName?:string|null
     company_id?:number; manage:boolean; today:string; companies:Company[]; scopes:Scope[]; matrix:Row[]; positions:Name[]; staffed:Record<number,number[]>

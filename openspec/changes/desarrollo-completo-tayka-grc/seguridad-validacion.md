@@ -10,7 +10,7 @@ La ejecución local fue automatizada con Codex y las herramientas del proyecto. 
 | --- | --- | --- |
 | Funcionalidad y controles de aplicación | Pasaron 128 pruebas PHP con 3.359 aserciones sobre la revisión `92fced7`. | [Funcionalidad](../../../tests/Feature), [rutas y trazabilidad](../../../tests/Unit). Los botones y permisos se prueban además en navegador. |
 | Cumplimiento e integridad | Se comprobó la separación de acceso entre lectores de certificación, personal interno y responsables de evidencia. También se simularon una carga interrumpida, pérdida y alteración de archivos. | [Documentos][docs], [integración][integrada] y [seguridad][seguridad]. |
-| Autenticación y privacidad | Se verificó rotación de contraseña durante la activación del segundo factor, recuperación acotada, revocación y entrega autorizada. | [Identidad][autenticacion], [arranque](../../../tests/Feature/Identity/BootstrapRecoveryTest.php), [avisos](../../../tests/Feature/NoticeVisibilityTest.php) y [alertas][pruebas-alertas]. |
+| Autenticación y privacidad | Se verificó rotación de contraseña durante la activación del segundo factor, recuperación acotada, revocación y entrega autorizada. | [Identidad][autenticacion], [arranque](../../../tests/Feature/Identity/BootstrapRecoveryTest.php), [avisos](../../../tests/Feature/Support/NoticeVisibilityTest.php) y [alertas][pruebas-alertas]. |
 | Producción simulada | La guía de diseño queda fuera del enrutador y el panel exige acceso. HTTP y cabeceras de proxy sin confianza fueron rechazados. | [Rutas][rutas] y [transporte][operacion]. La configuración TLS externa queda pendiente. |
 | Análisis global | Larastan y Pint pasaron en contenedores. En el hook se generan los manifiestos de Laravel en el directorio temporal privado del contenedor. | [Configuración](../../../phpstan.neon.dist) y [hook][hook]. Sigue pendiente la ejecución remota. |
 
@@ -21,7 +21,7 @@ Con los [servicios locales](../../../README.md) operativos, ejecutar `sh bin/ver
 En el mismo entorno local pasaron **7 pruebas de alertas con 99 aserciones**. Al ejecutarlas junto con [Operaciones][operacion] pasaron 14 pruebas y 157 aserciones. Estos casos están incluidos en el recuento global, por lo que no se suman al total. La huella SHA-256 de [SecurityAlertsTest.php][pruebas-alertas] fue `8c3f46dfda2d053c30a59de4bb85fe444b68e05e5c18be7df1eca3707212e65d`. Pint y Larastan pasaron en la implementación, la configuración, el comando y las pruebas de alertas.
 
 ```sh
-docker compose exec -T -e TEST_TOKEN=compliance -e DB_DATABASE=tayka_test_compliance web vendor/bin/pest tests/Feature/SecurityAlertsTest.php tests/Feature/OperationsTest.php
+docker compose exec -T -e TEST_TOKEN=compliance -e DB_DATABASE=tayka_test_compliance web vendor/bin/pest tests/Feature/Support/SecurityAlertsTest.php tests/Feature/Support/OperationsTest.php
 docker compose exec -T web php artisan schedule:list
 ```
 
@@ -125,8 +125,8 @@ La siguiente tabla propone una forma de seguimiento. **No hay una excepción apr
 [autenticacion]: ../../../tests/Feature/Identity/AuthenticationTest.php
 [permisos]: ../../../tests/Feature/Identity/PrivilegeTest.php
 [organizacion]: ../../../tests/Feature/Identity/OrganizationTest.php
-[espacio]: ../../../tests/Feature/WorkspaceTest.php
-[operacion]: ../../../tests/Feature/OperationsTest.php
+[espacio]: ../../../tests/Feature/Workspace/WorkspaceTest.php
+[operacion]: ../../../tests/Feature/Support/OperationsTest.php
 [seguridad]: ../../../tests/Feature/Compliance/SecurityTest.php
 [docs]: ../../../tests/Feature/Compliance/ComplianceTest.php
 [integrada]: ../../../tests/Feature/Compliance/IntegratedTest.php
@@ -135,9 +135,9 @@ La siguiente tabla propone una forma de seguimiento. **No hay una excepción apr
 [excel]: ../../../tests/Feature/Exchange/ExchangeTest.php
 [diligencia]: ../../../tests/Feature/Diligence/QuestionnaireTest.php
 [rutas]: ../../../tests/Unit/DesignRoutesTest.php
-[boveda]: ../../../app/Compliance/VersionVault.php
-[participantes]: ../../../app/Compliance/Participants.php
-[sesiones]: ../../../app/Identity/EnsureAccess.php
+[boveda]: ../../../app/Compliance/Services/VersionVault.php
+[participantes]: ../../../app/Compliance/Services/Participants.php
+[sesiones]: ../../../app/Identity/Http/Middleware/EnsureAccess.php
 [entrega]: ../../../app/Support/DeliverNotice.php
 [configuracion]: ../../../app/Providers/AppServiceProvider.php
 [ci]: ../../../.github/workflows/calidad.yml
@@ -147,8 +147,8 @@ La siguiente tabla propone una forma de seguimiento. **No hay una excepción apr
 [php]: ../../../composer.lock
 [node]: ../../../package-lock.json
 [compose]: ../../../compose.yaml
-[pruebas-alertas]: ../../../tests/Feature/SecurityAlertsTest.php
-[procesador-alertas]: ../../../app/Support/SecurityAlerts.php
+[pruebas-alertas]: ../../../tests/Feature/Support/SecurityAlertsTest.php
+[procesador-alertas]: ../../../app/Support/Actions/SecurityAlerts.php
 [config-alertas]: ../../../config/security.php
 [programacion-alertas]: ../../../routes/security-console.php
-[visibilidad]: ../../../app/Support/NoticeVisibility.php
+[visibilidad]: ../../../app/Support/Queries/NoticeVisibility.php

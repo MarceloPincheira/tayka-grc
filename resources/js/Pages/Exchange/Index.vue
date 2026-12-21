@@ -5,9 +5,9 @@ import { ArrowLeft, ArrowRight, Download, FileSpreadsheet, History, Plus, Shield
 import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import PositionHint from '../../Design/PositionHint.vue'
-import MappingEditor from './MappingEditor.vue'
-import Preview from './Preview.vue'
-import WorkbookPicker from './WorkbookPicker.vue'
+import MappingEditor from './Components/MappingEditor.vue'
+import Preview from './Components/Preview.vue'
+import WorkbookPicker from './Components/WorkbookPicker.vue'
 import type { Batch, Entry, Mapping, Plan } from './types'
 
 const props = defineProps<{

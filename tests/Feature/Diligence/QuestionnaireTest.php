@@ -1,9 +1,9 @@
 <?php
 
-use App\Diligence\Answer;
-use App\Diligence\Questionnaire;
+use App\Diligence\Models\Answer;
+use App\Diligence\Models\Questionnaire;
 use App\Models\User;
-use App\Support\NoticeVisibility;
+use App\Support\Queries\NoticeVisibility;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;

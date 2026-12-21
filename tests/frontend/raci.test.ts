@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Activity, Directory } from '../../resources/js/Pages/Identity/organization'
-import { buildMatrix } from '../../resources/js/Pages/Identity/raci'
+import type { Activity, Directory } from '../../resources/js/Pages/Identity/Organization/organization'
+import { buildMatrix } from '../../resources/js/Pages/Identity/Organization/raci'
 
 const asset: Activity = {
     id: 9, type: 'assets', resource_id: 1, activity: 'Revisión mensual',

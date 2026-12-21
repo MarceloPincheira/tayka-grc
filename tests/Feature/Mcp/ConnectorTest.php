@@ -1,6 +1,6 @@
 <?php
 
-use App\Mcp\Connector;
+use App\Mcp\Services\Connector;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Laravel\Passport\Client;

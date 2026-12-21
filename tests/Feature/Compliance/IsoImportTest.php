@@ -1,6 +1,6 @@
 <?php
 
-use App\Compliance\IsoCatalog;
+use App\Compliance\Services\IsoCatalog;
 use App\Models\User;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;

@@ -1,8 +1,8 @@
 <?php
 
-use App\Compliance\GroupDeclarationData;
-use App\Compliance\GroupDeclarationQuery;
-use App\Compliance\ManageGroupDeclaration;
+use App\Compliance\Actions\ManageGroupDeclaration;
+use App\Compliance\Data\GroupDeclarationData;
+use App\Compliance\Queries\GroupDeclarationQuery;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;

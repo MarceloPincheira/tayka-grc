@@ -1,11 +1,11 @@
 <?php
 
-use App\Workspace\CommunicationController;
-use App\Workspace\IndicatorController;
-use App\Workspace\InventoryController;
-use App\Workspace\InventoryPolicy;
-use App\Workspace\InventoryQuery;
-use App\Workspace\SearchController;
+use App\Workspace\Http\Controllers\CommunicationController;
+use App\Workspace\Http\Controllers\IndicatorController;
+use App\Workspace\Http\Controllers\InventoryController;
+use App\Workspace\Http\Controllers\SearchController;
+use App\Workspace\Policies\InventoryPolicy;
+use App\Workspace\Queries\InventoryQuery;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/inventario', [InventoryController::class, 'index']);

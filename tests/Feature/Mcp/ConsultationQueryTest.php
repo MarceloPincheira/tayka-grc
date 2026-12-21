@@ -1,6 +1,6 @@
 <?php
 
-use App\Mcp\ConsultationQuery;
+use App\Mcp\Queries\ConsultationQuery;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\RiskEvidence;

@@ -1,8 +1,8 @@
 <?php
 
-use App\Risk\CommitteeController;
-use App\Risk\RiskController;
-use App\Risk\RiskCycleController;
+use App\Risk\Http\Controllers\CommitteeController;
+use App\Risk\Http\Controllers\RiskController;
+use App\Risk\Http\Controllers\RiskCycleController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('comite')->controller(CommitteeController::class)->group(function () {

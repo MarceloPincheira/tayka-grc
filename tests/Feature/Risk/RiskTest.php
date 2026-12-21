@@ -1,8 +1,8 @@
 <?php
 
-use App\Identity\Position;
+use App\Identity\Models\Position;
 use App\Models\User;
-use App\Risk\RiskQuery;
+use App\Risk\Queries\RiskQuery;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 use Tests\Support\RiskEvidence;

@@ -1,14 +1,14 @@
 <?php
 
-use App\Identity\CatalogEntry;
-use App\Identity\Challenge;
-use App\Identity\EnsureAccess;
-use App\Identity\MfaController;
-use App\Identity\OrganizationController;
-use App\Identity\PrivilegeController;
-use App\Identity\ProfileController;
-use App\Identity\ProfileMfaController;
-use App\Identity\ProfilePhotoController;
+use App\Identity\Http\Controllers\MfaController;
+use App\Identity\Http\Controllers\OrganizationController;
+use App\Identity\Http\Controllers\PrivilegeController;
+use App\Identity\Http\Controllers\ProfileController;
+use App\Identity\Http\Controllers\ProfileMfaController;
+use App\Identity\Http\Controllers\ProfilePhotoController;
+use App\Identity\Http\Middleware\Challenge;
+use App\Identity\Http\Middleware\EnsureAccess;
+use App\Identity\Models\CatalogEntry;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
 use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;

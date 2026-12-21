@@ -5,7 +5,7 @@ import { ArrowLeft, ChevronRight, Plus, Search } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
 import TStatus from '../../Design/TStatus.vue'
-import TaskForm from './TaskForm.vue'
+import TaskForm from './Actions/TaskForm.vue'
 import { date, methods, normalizeSearch } from './models'
 
 type Method = keyof typeof methods

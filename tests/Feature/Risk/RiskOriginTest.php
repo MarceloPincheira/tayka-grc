@@ -1,7 +1,7 @@
 <?php
 
 use App\Models\User;
-use App\Risk\RiskQuery;
+use App\Risk\Queries\RiskQuery;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Page;

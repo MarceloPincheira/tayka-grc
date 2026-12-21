@@ -20,7 +20,7 @@ Se aplicó la [matriz del proyecto](../desarrollo-completo-tayka-grc/seguridad-v
 | OWASP A01, MITRE ATT&CK T1078, CIS 6 | La política del servidor exige permiso antes y después de la lectura privada. La revocación durante la operación impide obtener el contenido. |
 | MITRE ATT&CK T1565, CIS 3 | Una versión con integridad alterada se bloquea. El listado omite el contenido y la vista autorizada devuelve JSON privado sin caché ni cabecera de descarga. |
 | OWASP A05, CIS 16 | El lector usa nodos permitidos y texto literal. Las pruebas del navegador cubren el marcado HTML y las referencias externas. |
-| OWASP A09, CIS 8 | La vista, la descarga y la confirmación dejan eventos distintos. [Alertas](../../../tests/Feature/SecurityAlertsTest.php) verifica el umbral común de accesos denegados sin incluir el contenido ni el identificador del documento en el aviso. |
+| OWASP A09, CIS 8 | La vista, la descarga y la confirmación dejan eventos distintos. [Alertas](../../../tests/Feature/Support/SecurityAlertsTest.php) verifica el umbral común de accesos denegados sin incluir el contenido ni el identificador del documento en el aviso. |
 
 La disponibilidad se calcula con metadatos. La codificación se comprueba al abrir cada archivo, por lo que un texto incompatible puede ofrecer la vista y requerir finalmente una descarga. Quedan fuera de estas pruebas locales la revisión de permisos reales de cada organización y la recepción de alertas en sistemas externos.
 

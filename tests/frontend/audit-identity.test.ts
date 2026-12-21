@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { catalogFromQuery, filterCatalog, grantStatus, instant, period } from '../../resources/js/Pages/Identity/organization'
+import { catalogFromQuery, filterCatalog, grantStatus, instant, period } from '../../resources/js/Pages/Identity/Organization/organization'
 
 const start = '2026-11-10 12:00:00+00'
 const end = '2026-11-10 14:00:00+00'

@@ -6,9 +6,9 @@ import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TField from '../../Design/TField.vue'
 import { ArrowLeft, ClipboardCheck, ListFilter, Plus } from 'lucide-vue-next'
-import IdentityDialog from './IdentityDialog.vue'
-import SelectEntry from './SelectEntry.vue'
-import { dateTime, grantStatus, interval, nameOf, roles as roleNames, type Account, type Entry, type Period } from './organization'
+import IdentityDialog from './Shared/IdentityDialog.vue'
+import SelectEntry from './Shared/SelectEntry.vue'
+import { dateTime, grantStatus, interval, nameOf, roles as roleNames, type Account, type Entry, type Period } from './Organization/organization'
 
 type Grant = Period & {
     status: string, action: string, resource: string, resource_id: number | null, company_id: number | null,

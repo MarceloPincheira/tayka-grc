@@ -4,7 +4,7 @@ import { Head } from '@inertiajs/vue3'
 import { ShieldCheck, TriangleAlert } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
-import { describeAccess } from './mcp'
+import { describeAccess } from './Profile/mcp'
 
 const props = defineProps<{
     client: 'ChatGPT' | 'Claude'

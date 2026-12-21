@@ -4,7 +4,7 @@ import { useForm, router, usePage } from '@inertiajs/vue3'
 import { MessageSquare, LockKeyhole, Send, ExternalLink, Settings2, Search, Plus } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
-import PageTitle from './PageTitle.vue'
+import PageTitle from './Shared/PageTitle.vue'
 import { dateTime, calendarDate, searchText, type Company } from './types'
 type Entry={id:number;resource:string;object_id:number;body:string;author:string;created_at:string;kind:string;slack_url:string|null;remind_on:string|null}
 const props=defineProps<{company:number;companies:Company[];officer:boolean;writable:boolean;topics:Record<string,string>;chat:Entry[];notes:Entry[];settings:{chat:boolean;slack:boolean}}>()

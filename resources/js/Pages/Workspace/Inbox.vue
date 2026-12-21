@@ -3,8 +3,8 @@ import { nextTick, ref } from 'vue'
 import { Link, router, usePage } from '@inertiajs/vue3'
 import { Inbox as InboxIcon, CheckCheck, ArrowUpRight } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
-import PageTitle from './PageTitle.vue'
-import Pager from './Pager.vue'
+import PageTitle from './Shared/PageTitle.vue'
+import Pager from './Shared/Pager.vue'
 import { dateTime, type Notice, type Pagination } from './types'
 const page = usePage()
 const props = defineProps<{ messages: Pagination<Notice>; unread: boolean }>()

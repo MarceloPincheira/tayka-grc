@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { controlActions } from '../../resources/js/Pages/Compliance/assessment'
+import { controlActions } from '../../resources/js/Pages/Compliance/Controls/assessment'
 
 describe('Acciones de la ficha de control', () => {
     const today = '2026-10-01'

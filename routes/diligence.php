@@ -1,7 +1,7 @@
 <?php
 
-use App\Diligence\DiligenceController;
-use App\Diligence\PackageController;
+use App\Diligence\Http\Controllers\DiligenceController;
+use App\Diligence\Http\Controllers\PackageController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('terceros')->group(function () {

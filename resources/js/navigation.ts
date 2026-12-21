@@ -1,5 +1,5 @@
 import { searchText } from './Pages/Workspace/types'
-import { organizationTab, organizationTitles } from './Pages/Identity/organization'
+import { organizationTab, organizationTitles } from './Pages/Identity/Organization/organization'
 import {
     Archive, Bell, BookOpenCheck, Building2, ChartNoAxesCombined, ClipboardCheck,
     ContactRound, FileCheck2, FileSignature, FileSpreadsheet, History, KeyRound,

@@ -1,6 +1,6 @@
 <?php
 
-use App\Compliance\DocumentPolicy;
+use App\Compliance\Policies\DocumentPolicy;
 use App\Models\User;
 use App\Providers\AppServiceProvider;
 use Illuminate\Http\UploadedFile;

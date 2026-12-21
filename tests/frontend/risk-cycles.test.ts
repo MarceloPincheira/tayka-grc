@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { distribution, riskGroups, type DashboardRisk } from '../../resources/js/Pages/Workspace/overview'
+import { distribution, riskGroups, type DashboardRisk } from '../../resources/js/Pages/Workspace/Dashboard/overview'
 
 const point = {score: 9, likelihood: 3, impact: 3, date: '2026-05-01', scale: 5, maximum: 25}
 const empty: DashboardRisk = {

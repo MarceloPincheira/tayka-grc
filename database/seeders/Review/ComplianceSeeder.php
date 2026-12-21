@@ -2,8 +2,8 @@
 
 namespace Database\Seeders\Review;
 
-use App\Compliance\Control;
-use App\Compliance\GroupDeclaration;
+use App\Compliance\Models\Control;
+use App\Compliance\Models\GroupDeclaration;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;

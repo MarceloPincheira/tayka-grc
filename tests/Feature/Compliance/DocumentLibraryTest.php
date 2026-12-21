@@ -1,9 +1,9 @@
 <?php
 
-use App\Compliance\DocumentPolicy;
-use App\Compliance\VersionVault;
+use App\Compliance\Policies\DocumentPolicy;
+use App\Compliance\Services\VersionVault;
 use App\Models\User;
-use App\Support\Inbox;
+use App\Support\Services\Inbox;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;

@@ -81,4 +81,4 @@ El servidor restringe el historial y la gestión de declaraciones a quienes admi
 
 Las [pruebas de versión y certificación](../tests/Feature/Compliance/GroupDeclarationTest.php), [alcance por servicio](../tests/Feature/Compliance/GroupServiceTest.php) y [recorrido del grupo](../tests/browser/group-declarations.spec.ts) usan datos aislados. La validación de la autenticidad del certificado y la gestión ante la entidad certificadora siguen a cargo del grupo.
 
-Las pruebas de [identidad y permisos por sociedad](../tests/Feature/CorporateServicesTest.php), [filtros y cierre de servicios](../tests/browser/servicios-proveedores.spec.ts) y [exportación de contratos](../tests/Feature/Exchange/ExchangeTest.php) cubren la gestión de proveedores.
+Las pruebas de [identidad y permisos por sociedad](../tests/Feature/Workspace/CorporateServicesTest.php), [filtros y cierre de servicios](../tests/browser/servicios-proveedores.spec.ts) y [exportación de contratos](../tests/Feature/Exchange/ExchangeTest.php) cubren la gestión de proveedores.

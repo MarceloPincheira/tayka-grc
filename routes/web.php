@@ -1,7 +1,7 @@
 <?php
 
-use App\Identity\EnsureAccess;
-use App\Workspace\WorkspaceController;
+use App\Identity\Http\Middleware\EnsureAccess;
+use App\Workspace\Http\Controllers\WorkspaceController;
 use Illuminate\Support\Facades\Route;
 
 if (app()->environment(['local', 'testing'])) {

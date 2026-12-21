@@ -1,6 +1,6 @@
 <?php
 
-use App\Diligence\Backing;
+use App\Diligence\Services\Backing;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assignmentDraft, currentHolders, organizationTab, profileFromQuery } from '../../resources/js/Pages/Identity/organization'
+import { assignmentDraft, currentHolders, organizationTab, profileFromQuery } from '../../resources/js/Pages/Identity/Organization/organization'
 
 describe('Destinos de Organización', () => {
     it('preserva los dos contextos de Responsabilidades y el enlace antiguo a catálogos', () => {
