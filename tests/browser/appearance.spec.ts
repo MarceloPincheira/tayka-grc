@@ -132,13 +132,13 @@ test('sincroniza la cabecera y el perfil, respeta el sistema y guarda por cuenta
     expect(await page.pageErrors()).toEqual([])
 })
 
-test('mantiene la paleta y el contraste oscuro en los destinos de escritorio', async ({ page }, info) => {
-    test.skip(info.project.name !== 'escritorio')
+test('mantiene la paleta y el contraste oscuro en todos los destinos', async ({ page }, info) => {
+    if (info.project.name === 'móvil') await page.setViewportSize({ width: 360, height: 780 })
     test.setTimeout(180_000)
     await page.emulateMedia({ colorScheme: 'dark' })
     await loginOfficer(page)
     const paths = await page.locator('aside nav a').evaluateAll(links => links.map(link => link.getAttribute('href')!))
-    expect(new Set(paths).size).toBe(26)
+    expect(new Set(paths).size).toBe(35)
     for (const path of [...paths, '/perfil', '/buscar?q=riesgo']) {
         await test.step(path, async () => {
             const response = await page.goto(path)

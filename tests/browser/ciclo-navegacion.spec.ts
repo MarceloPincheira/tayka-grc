@@ -63,15 +63,15 @@ test('centra los iconos con desplazamiento nativo y devuelve el ancho al panel',
     const links = nav.getByRole('link')
     await links.nth(-2).focus()
     await page.keyboard.press('Tab')
-    const last = nav.getByRole('link', { name: 'Excel' })
+    const last = nav.getByRole('link', { name: 'Asistencia local' })
     await expect(last).toBeFocused()
     await expect(last).toBeInViewport({ ratio: 1 })
-    await expectLabelBesideIcon(last, 'Excel')
+    await expectLabelBesideIcon(last, 'Asistencia local')
     await expect(sidebar.getByRole('link', { name: 'Mi perfil' })).toBeInViewport({ ratio: 1 })
     await expect(sidebar.getByRole('button', { name: 'Cerrar sesión' })).toBeInViewport({ ratio: 1 })
     expect(await nav.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
     await nav.evaluate(el => { el.scrollTop = 0 })
-    await expect(last.getByText('Excel')).toHaveCSS('opacity', '0')
+    await expect(last.getByText('Asistencia local')).toHaveCSS('opacity', '0')
 })
 
 test('contrae la barra en escritorio, mantiene el acceso y recuerda la elección', async ({ page }) => {

@@ -7,6 +7,7 @@ use App\Support\Services\Inbox;
 use App\Workspace\Queries\AuditEventsQuery;
 use App\Workspace\Queries\DashboardQuery;
 use App\Workspace\Queries\InboxQuery;
+use App\Workspace\Queries\PersonalWorkQuery;
 use App\Workspace\Queries\Scope;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -28,13 +29,41 @@ final class WorkspaceController
             'until' => 'nullable|date_format:Y-m-d'.($request->filled('from') ? '|after_or_equal:from' : ''),
         ]);
         $companies = Scope::companies($actor, 'dashboard');
+        $profiles = [];
+        if ($actor->hasRole('oficial')) {
+            $profiles['osi'] = 'Oficial de seguridad';
+        }
+        if ($companies->isNotEmpty()) {
+            $profiles['direccion'] = 'Dirección';
+        }
+        if ($actor->allows('view', 'audits') || Scope::hasCompanies($actor, 'audits')) {
+            $profiles['auditor'] = 'Auditoría';
+        }
+        $profiles['responsable'] = 'Responsable';
+        $perspective = $request->query('perspective', array_key_first($profiles));
+        abort_unless(is_string($perspective) && isset($profiles[$perspective]), 403);
         $data = $companies->isEmpty() ? [] : $dashboard->read($actor, $companies, $filter);
 
         return Inertia::render('Workspace/Home', [
+            'profiles' => $profiles,
+            'perspective' => $perspective,
+            'partial' => ! $actor->allows('view', 'dashboard') || ! $actor->allows('view', 'control'),
+            'deliveries' => $perspective === 'responsable' ? app(PersonalWorkQuery::class)->pending($actor) : [],
             'companies' => $companies,
             'filter' => $filter,
             'inbox' => $inbox->recent($actor),
         ] + $data);
+    }
+
+    public function work(Request $request, PersonalWorkQuery $query): Response
+    {
+        $items = $query->pending($request->user());
+        Audit::record('work.read', 'workspace', 'personal', ['count' => count($items)]);
+
+        return Inertia::render('Workspace/MyWork', [
+            'items' => $items,
+            'today' => today()->toDateString(),
+        ]);
     }
 
     public function inbox(Request $request, InboxQuery $inbox): Response

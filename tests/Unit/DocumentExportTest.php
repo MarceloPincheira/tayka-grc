@@ -2,6 +2,7 @@
 
 use App\Compliance\Services\DocumentExport;
 use PHPUnit\Framework\Assert;
+use Tests\Support\DocumentArchive;
 
 function exportExample(): object
 {
@@ -57,6 +58,15 @@ it('exporta títulos, listas y tablas editables, con vigencia y estado de la ver
         ->and($body)->not->toContain('**', '<w:noWrap')
         ->and(substr_count($body, '<w:tc>'))->toBe(6)
         ->and(implode('', $parts))->not->toContain(exportExample()->source_note);
+});
+
+it('identifica el inicio sin inventar una fecha final en Word sin plantilla', function () {
+    $version = exportExample();
+    $version->valid_until = null;
+    $word = DocumentExport::render($version, 'Plan de seguimiento', 'docx');
+
+    expect(DocumentArchive::entries($word)['word/document.xml'])
+        ->toContain('Vigente desde el 02/05/2026 · Sin vencimiento');
 });
 
 it('mantiene el texto en Word sin relaciones externas ni etiquetas activas', function () {

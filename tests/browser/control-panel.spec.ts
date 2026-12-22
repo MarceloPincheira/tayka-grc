@@ -23,11 +23,16 @@ test('consulta el control por secciones, protege el borrador y vuelve al filtro'
             service: 'Portal', country: 'CL', framework: 'annex', guidance: 'Limitar el acceso',
             applicable: true, justification: 'Acceso a registros', verified: true, review_on: '2099-04-05',
             editable: true, requestable: true, topics: [], history: [assessment],
+            open_requests: [
+                { id: 61, title: 'Lista de titulares', status: 'review', due_on: '2099-06-01' },
+                { id: 62, title: 'Registro de bajas', status: 'observed', due_on: '2099-06-02' },
+            ],
             documents: [{ ...period, id: 42, title: 'Revisión mensual', number: 3, available_today: true }],
         }
         const readonly = {
             ...cell, id: 11, service: 'Archivo', editable: false, requestable: false, owner: null,
             owner_position_id: null, implemented: false, verified: false, measure: null, history: [], documents: [],
+            open_requests: [{ id: 63, title: 'Inventario del archivo', status: 'open', due_on: '2099-06-01' }],
         }
         Object.assign(json.props, {
             manage: false, can_committee: false, can_risk: false,
@@ -55,6 +60,13 @@ test('consulta el control por secciones, protege el borrador y vuelve al filtro'
     await expect(summary).toContainText('Faltan revisiones')
     await expect(summary).not.toContainText('Proyectado')
     await expect(summary).toContainText('2026-02-01')
+    const requests = dialog.getByRole('region', { name: 'Solicitudes abiertas' })
+    await expect(requests.getByRole('link', { name: /Lista de titulares/ })).toHaveAttribute('href', '/evidencias?request_id=61')
+    await expect(requests.getByRole('link', { name: /Registro de bajas/ })).toHaveAttribute('href', '/evidencias?request_id=62')
+    await expect(requests).toContainText('En revisión')
+    await expect(requests).toContainText('Observada')
+    await expect(requests).not.toContainText('Inventario del archivo')
+    await expect(requests.getByRole('link').last()).toHaveAttribute('href', '/evidencias?decision_id=10')
     for (const text of ['Aplica', 'Implementado', 'Respaldo verificado', 'Responsable de seguridad', '2099-04-05']) {
         await expect(dialog.getByText(text, { exact: true })).toBeVisible()
     }
@@ -105,7 +117,10 @@ test('consulta el control por secciones, protege el borrador y vuelve al filtro'
     await expect(summary.locator('dd')).toHaveCount(0)
     await expect(dialog.getByRole('button', { name: /Nueva evaluación|Asignar cargo/ })).toHaveCount(0)
     await tab('Evidencias').click()
-    await expect(dialog.getByRole('link', { name: 'Solicitar evidencia' })).toHaveCount(0)
+    await expect(requests.getByRole('link', { name: /Inventario del archivo/ })).toHaveAttribute('href', '/evidencias?request_id=63')
+    await expect(requests).toContainText('Pendiente')
+    await expect(requests).not.toContainText('Lista de titulares')
+    await expect(dialog.getByRole('link', { name: /Solicitar.*evidencia/ })).toHaveCount(0)
     await tab('Vínculos').click()
     await expect(dialog.getByRole('link', { name: /riesgos|comité/ })).toHaveCount(0)
     await page.keyboard.press('Escape')

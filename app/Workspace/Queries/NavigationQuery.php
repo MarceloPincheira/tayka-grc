@@ -2,6 +2,7 @@
 
 namespace App\Workspace\Queries;
 
+use App\Extension\Queries\ExtensionNavigation;
 use App\Identity\Models\PrivilegeRequest;
 use App\Identity\Models\ProfilePhoto;
 use App\Identity\Policies\AccessPolicy;
@@ -71,7 +72,21 @@ final class NavigationQuery
             }
         }
 
-        return $links;
+        $links[] = '/asistencia-local';
+        if ($actor->allows('manage', 'exchange') || Scope::hasCompanies($actor, 'exchange', 'manage')) {
+            $links[] = '/incorporacion';
+        }
+        if ($actor->hasRole('oficial') || AccessPolicy::grants($actor, 'approve', 'document')->exists()) {
+            $links[] = '/revision-documental';
+        }
+        if (in_array('/auditorias', $links, true)) {
+            $links[] = '/revision-direccion';
+        }
+        if (array_intersect($links, ['/inventario', '/riesgos', '/controles', '/auditorias', '/comite', '/terceros', '/incidentes', '/acciones'])) {
+            $links[] = '/operaciones';
+        }
+
+        return [...$links, ...app(ExtensionNavigation::class)->paths($actor)];
     }
 
     /** @return Collection<int, stdClass> */

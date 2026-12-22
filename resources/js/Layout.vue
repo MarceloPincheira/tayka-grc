@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import {scopeFrom,scopeHref} from './Pages/Workspace/Shared/space'
 import {ref,computed,onBeforeUnmount,nextTick,watch} from 'vue'
 import {Link,usePage,router} from '@inertiajs/vue3'
 import {PanelLeft,PanelLeftClose,PanelLeftOpen,ChevronDown,ChevronRight,Search,LogOut,Settings,X} from 'lucide-vue-next'
-import { navigation, selectedDestination, type NavigationAccess } from './navigation'
+import { isSearchShortcut, navigation, selectedDestination, type NavigationAccess } from './navigation'
 import TButton from './Design/TButton.vue'
 import AppearanceMenu from './Design/AppearanceMenu.vue'
 import NotificationBell from './Pages/Workspace/Shared/NotificationBell.vue'
@@ -10,6 +11,19 @@ const page=usePage()
 const auth=computed(()=>page.props.auth as (NavigationAccess & {name:string,photo:string|null,unread:number})|null)
 const currentPath = computed(() => page.url.split(/[?#]/)[0])
 const query = ref('')
+const searchInput = ref<HTMLInputElement>()
+const searchShortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'
+function focusSearch(event: KeyboardEvent) {
+    if (!searchInput.value || !(event.ctrlKey || event.metaKey)) return
+    const target = document.activeElement
+    const editing = target instanceof HTMLElement
+        && (target.isContentEditable || !!target.closest('input, textarea, select, [role="textbox"]'))
+    const modal = !!document.querySelector('dialog[open], [aria-modal="true"]:not([hidden])')
+    if (!isSearchShortcut(event, editing, modal)) return
+    event.preventDefault()
+    searchInput.value.focus()
+    searchInput.value.select()
+}
 watch(() => page.url, url => {
     query.value = currentPath.value === '/buscar' ? new URL(url, window.location.origin).searchParams.get('q') ?? '' : ''
 }, { immediate: true })
@@ -98,9 +112,11 @@ watch([activeLink, wide, drawer, compact], () => {
 }, { flush: 'post' })
 desktop.addEventListener('change', resizeMenu)
 window.addEventListener('resize', alignMenuLabels)
+window.addEventListener('keydown', focusSearch)
 onBeforeUnmount(() => {
     desktop.removeEventListener('change', resizeMenu)
     window.removeEventListener('resize', alignMenuLabels)
+    window.removeEventListener('keydown', focusSearch)
 })
 </script>
 <template>
@@ -125,7 +141,7 @@ onBeforeUnmount(() => {
     <div v-for="(group,index) in menu" :key="group.label || group.items[0].href"
          :class="{ 'mx-auto max-w-12': compact, 'mt-2 border-t border-on-inverse/15 pt-2': index > 0 && (compact || !group.label || !menu[index-1].label) }">
         <button v-if="group.icon && !compact" type="button"
-            class="my-0.5 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left font-medium hover:bg-on-inverse/10"
+            class="my-0.5 flex w-full items-center gap-3 rounded-lg px-3 py-2 lg:py-(--nav-item-padding) text-left font-medium hover:bg-on-inverse/10"
             :class="activeGroup === group ? 'text-mint' : 'text-on-inverse'"
             :aria-expanded="expanded === group.label" :aria-controls="'destinos-'+index"
             @click="expanded = expanded === group.label ? '' : group.label">
@@ -135,10 +151,10 @@ onBeforeUnmount(() => {
         </button>
         <div v-show="!group.label || compact || expanded === group.label" :id="'destinos-'+index"
              :class="{'ml-5 border-l border-on-inverse/20 pl-2':group.label && !compact}">
-            <Link v-for="item in group.items" :key="item.href" :href="item.href" @success="enterPage"
+            <Link v-for="item in group.items" :key="item.href" :href="scopeHref(item.href,scopeFrom(page.url))" @success="enterPage"
                 :aria-current="activeLink===item.href ? 'page' : undefined"
-                class="group relative my-0.5 flex items-center gap-3 rounded-lg py-2.5 font-medium hover:bg-on-inverse/10 lg:py-2 [@media(min-width:64rem)_and_(max-height:759px)]:py-1.5"
-                :class="[compact ? 'justify-center focus-visible:-outline-offset-2' : 'px-3', group.label && !compact && '[@media(min-width:64rem)_and_(max-height:799px)]:py-1!', { 'bg-nav-active text-on-inverse':activeLink===item.href }]">
+                class="group relative my-0.5 flex items-center gap-3 rounded-lg py-2.5 font-medium hover:bg-on-inverse/10 lg:py-(--nav-item-padding)"
+                :class="[compact ? 'justify-center focus-visible:-outline-offset-2' : 'px-3', { 'bg-nav-active text-on-inverse':activeLink===item.href }]">
                 <span v-if="compact && activeLink === item.href" class="absolute left-1 h-4 w-0.5 rounded-full bg-mint"></span>
                 <component v-if="!group.label || compact" :is="item.icon" :size="compact ? 19 : 17" aria-hidden="true" />
                 <span :class="compact ? 'pointer-events-none fixed top-(--label-y) left-20 z-40 -translate-y-1/2 rounded-lg bg-inverse px-3 py-1.5 text-on-inverse opacity-0 shadow-lg group-hover:opacity-(--label-opacity) group-focus-visible:opacity-(--label-opacity)' : undefined">{{ item.label }}</span>
@@ -178,8 +194,9 @@ onBeforeUnmount(() => {
 </nav>
 <form role="search" class="mr-auto lg:mr-0 lg:max-w-sm flex min-w-0 max-w-lg flex-1 items-center gap-1 rounded-lg border border-transparent bg-soft px-1 focus-within:border-brand focus-within:bg-white focus-within:ring-2 focus-within:ring-brand/20"
     @submit.prevent="query.trim().length>=2 && router.get('/buscar',{q:query.trim()})">
-    <input v-model="query" type="search" aria-label="Buscar en Tayka GRC" placeholder="Buscar en Tayka GRC…" minlength="2" maxlength="100" required
+    <input ref="searchInput" v-model="query" type="search" aria-label="Buscar en Tayka GRC" aria-keyshortcuts="Control+k Meta+k" placeholder="Buscar en Tayka GRC…" minlength="2" maxlength="100" required
         class="h-10 min-w-0 flex-1 px-2 text-base placeholder:text-muted focus:outline-none sm:text-sm"/>
+    <kbd aria-hidden="true" class="hidden rounded border border-line bg-white px-1.5 py-0.5 font-sans text-xs text-muted sm:block">{{ searchShortcut }}</kbd>
     <button type="submit" class="grid size-9 shrink-0 place-items-center rounded-md text-brand hover:bg-teal-50" aria-label="Buscar" title="Buscar"><Search :size="18" aria-hidden="true"/></button>
 </form>
 <AppearanceMenu />

@@ -14,7 +14,7 @@ final class EvidenceRequestQuery
     /** @return Collection<int, stdClass> */
     public function visibleTo(User $actor): Collection
     {
-        $requests = $this->requests()->filter(fn ($task) => EvidencePolicy::view($actor, $task))->values();
+        $requests = $this->requests($actor);
         $fileAccess = $requests->filter(fn ($task) => EvidencePolicy::file($actor, $task))->pluck('id');
         $events = $this->eventsByRequest($requests->pluck('id'), $fileAccess);
         $versions = DocumentPolicy::versions()
@@ -37,16 +37,41 @@ final class EvidenceRequestQuery
         return $requests;
     }
 
-    /** @return Collection<int, stdClass> */
-    private function requests(): Collection
+    /**
+     * @param  list<int>  $decisions
+     * @return array<int, list<array{id: int, title: string, status: string, due_on: string}>>
+     */
+    public static function openByDecision(User $actor, array $decisions): array
     {
-        return DB::table('evidence_requests as r')
-            ->join('control_decisions as d', 'd.id', 'r.decision_id')
-            ->join('control_scopes as s', 's.id', 'd.scope_id')
+        if ($decisions === []) {
+            return [];
+        }
+
+        $requests = EvidencePolicy::visibleTo($actor)
+            ->whereIntegerInRaw('r.decision_id', $decisions)
+            ->whereIn('r.status', ['open', 'observed', 'review'])
+            ->orderBy('r.due_on')->orderBy('r.id')
+            ->get(['r.decision_id', 'r.id', 'r.title', 'r.status', 'r.due_on']);
+        $grouped = [];
+        foreach ($requests as $request) {
+            $grouped[$request->decision_id][] = [
+                'id' => $request->id,
+                'title' => $request->title,
+                'status' => $request->status,
+                'due_on' => $request->due_on,
+            ];
+        }
+
+        return $grouped;
+    }
+
+    /** @return Collection<int, stdClass> */
+    private function requests(User $actor): Collection
+    {
+        return EvidencePolicy::visibleTo($actor)
             ->join('controls as c', 'c.id', 'd.control_id')
             ->join('companies as k', 'k.id', 'r.company_id')
             ->leftJoin('positions as p', 'p.id', 'r.owner_position_id')
-            ->leftJoin('evidence_rules as rule', 'rule.company_id', 'r.company_id')
             ->orderByDesc('r.id')
             ->get([
                 'r.id', 'r.schedule_id', 'r.decision_id', 'd.control_id', 'r.company_id',

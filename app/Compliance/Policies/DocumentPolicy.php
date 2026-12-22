@@ -29,8 +29,15 @@ final class DocumentPolicy
 
         return self::versions()->whereNull('doc.request_id')->whereNotNull('v.confirmed_at')
             ->whereNull('v.damaged_at')->where('v.status', 'published')
-            ->whereDate('v.published_at', '<=', $date)->where('v.valid_from', '<=', $date)->where('v.valid_until', '>=', $date)
+            ->whereDate('v.published_at', '<=', $date)
+            ->where('v.valid_from', '<=', $date)
+            ->where(fn (Builder $period) => $period->whereNull('v.valid_until')->orWhere('v.valid_until', '>=', $date))
             ->where(fn ($q) => $q->whereNull('v.obsolete_at')->orWhereDate('v.obsolete_at', '>', $date));
+    }
+
+    public static function expiredOn(object $version, string $date): bool
+    {
+        return $version->valid_until !== null && $version->valid_until < $date;
     }
 
     public static function manage(User $user, object $version): bool
@@ -42,6 +49,39 @@ final class DocumentPolicy
     {
         return in_array($version->kind, self::READING_KINDS, true) ? $user->enabled() && $user->hasRole('oficial')
             : $user->allows('approve', 'document', $version->document_id, $version->company_id);
+    }
+
+    /** Las observaciones también registran revisor y fecha, pero no acreditan aprobación. */
+    public static function wasApproved(string $status): bool
+    {
+        return in_array($status, ['approved', 'published', 'obsolete'], true);
+    }
+
+    public static function awaitingReview(): Builder
+    {
+        return self::versions()
+            ->where('v.status', 'review')
+            ->whereNotNull('v.confirmed_at')
+            ->whereNull('v.damaged_at')
+            ->whereColumn('v.company_id', 'doc.company_id')
+            ->whereNotExists(fn (Builder $later) => $later->from('document_versions as newer')
+                ->whereColumn('newer.document_id', 'v.document_id')
+                ->whereNotNull('newer.confirmed_at')
+                ->whereColumn('newer.number', '>', 'v.number'));
+    }
+
+    public static function approvalsFor(User $actor): Builder
+    {
+        $documents = self::awaitingReview()->whereNull('doc.request_id')
+            ->whereNotExists(DB::table('review_votes')->whereColumn('version_id', 'v.id')->where('user_id', $actor->id))
+            ->where(fn ($q) => $q->where('v.author_id', '!=', $actor->id)->orWhereNotExists(DB::table('review_rules')
+                ->whereColumn('company_id', 'v.company_id')->whereColumn('kind', 'doc.kind')->where('independent', true)));
+        if ($actor->enabled() && $actor->hasRole('oficial')) {
+            return $documents;
+        }
+
+        return $documents->whereNotIn('doc.kind', self::READING_KINDS)
+            ->whereExists(AccessPolicy::scopedGrants($actor, 'approve', 'document', 'v.document_id', 'v.company_id'));
     }
 
     public static function superseded(object $version, ?int $latestNumber = null): bool

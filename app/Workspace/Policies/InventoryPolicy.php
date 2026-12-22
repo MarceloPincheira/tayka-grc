@@ -98,7 +98,9 @@ final class InventoryPolicy
 
         return DocumentPolicy::versions()->whereColumn('v.company_id', 'doc.company_id')
             ->whereNotNull('v.confirmed_at')->whereNull('v.damaged_at')
-            ->where('v.valid_from', '<=', $day)->where('v.valid_until', '>=', $day)
+            ->where('v.valid_from', '<=', $day)
+            ->where(fn ($q) => $q->where('v.valid_until', '>=', $day)
+                ->orWhere(fn ($document) => $document->whereNull('doc.request_id')->whereNull('v.valid_until')))
             ->where(fn ($q) => $q->whereNull('v.obsolete_at')->orWhereDate('v.obsolete_at', '>', $day))
             ->where(fn ($q) => $q
                 ->where(fn ($doc) => $doc->whereNull('doc.request_id')->where('v.status', 'published')->where('v.published_at', '<=', now()))

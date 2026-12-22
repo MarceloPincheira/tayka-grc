@@ -250,7 +250,7 @@ test('alta de cliente e integración con servicio de la empresa y dependencia de
     })) await form.getByLabel(label).fill(value)
     await save(api)
     await page.getByRole('searchbox', { name: 'Buscar en Integraciones' }).fill(client)
-    await expect(page.locator('main summary')).toContainText(api)
+    await expect(page.locator('main summary').filter({ hasText: api })).toHaveCount(1)
     await openDestination(page, 'Activos y riesgos', 'Inventario')
     await button(page, 'Dependencias').click()
     await button(page, 'Nuevo registro').click()

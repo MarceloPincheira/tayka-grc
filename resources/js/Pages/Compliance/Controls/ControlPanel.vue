@@ -10,7 +10,7 @@ import AssessmentFiles from '../Maturity/AssessmentFiles.vue'
 import AssessmentLevels from '../Maturity/AssessmentLevels.vue'
 import ControlEditor from './ControlEditor.vue'
 import IsoReference from '../Catalog/IsoReference.vue'
-import { framework, type Cell, type Controls } from '../types'
+import { framework, stateNames, type Cell, type Controls } from '../types'
 import WorkDialog from '../Shared/WorkDialog.vue'
 
 const props = defineProps<{ cell: Cell, data: Controls }>()
@@ -156,10 +156,27 @@ async function finish(success: boolean) {
                         <p class="whitespace-pre-line">{{ cell.justification }}</p>
                     </div>
                 </template>
-                <template v-else-if="active === 1">
+                <section v-if="active <= 1 && cell.open_requests.length" aria-label="Solicitudes abiertas" class="grid gap-3">
+                    <h3>Solicitudes abiertas</h3>
+                    <ul class="grid gap-2">
+                        <li v-for="request in cell.open_requests" :key="request.id"
+                            class="flex flex-wrap items-center gap-2 rounded-lg bg-soft px-3 py-2">
+                            <Link :href="'/evidencias?request_id='+request.id" class="min-w-0 flex-auto wrap-anywhere">
+                                #{{ request.id }} · {{ request.title }}
+                            </Link>
+                            <span class="text-muted tabular-nums">Plazo {{ request.due_on }}</span>
+                            <TStatus :tone="request.status === 'review' ? 'info' : 'warning'">{{ stateNames[request.status] }}</TStatus>
+                        </li>
+                    </ul>
+                    <Link v-if="actions.request" :href="requestUrl" class="justify-self-start">
+                        <FilePlus2 aria-hidden="true" class="size-4"/>Solicitar otra evidencia
+                    </Link>
+                </section>
+                <template v-if="active === 1">
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <h3>Respaldo del control</h3>
-                        <Link v-if="actions.request && actions.primary !== 'request'" :href="requestUrl">Solicitar evidencia</Link>
+                        <Link v-if="actions.request && !cell.open_requests.length && actions.primary !== 'request'"
+                            :href="requestUrl">Solicitar evidencia</Link>
                     </div>
                     <div v-for="file in cell.documents" :key="file.id" class="grid gap-1 border-b border-line pb-3">
                         <a :href="'/evidencias/versiones/'+file.id">{{ file.title }} · v{{ file.number }}</a>
@@ -184,7 +201,7 @@ async function finish(success: boolean) {
                         <AssessmentFiles :assessment="a" :evidence="cell.documents" :policies="data.policies"/>
                     </section>
                 </template>
-                <template v-else>
+                <template v-else-if="active === 3">
                     <div>
                         <h3>Aplicabilidad</h3>
                         <p class="whitespace-pre-line">{{ cell.justification }}</p>

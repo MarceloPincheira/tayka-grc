@@ -46,6 +46,9 @@ final class Treatment
                     'previous_owner_position_id' => 'El cargo responsable cambió. Revisa la acción antes de guardar.',
                 ]);
             }
+            if ($data->progress === 100 && DB::table('corrective_runs')->where('action_id', $id)->exists()) {
+                throw ValidationException::withMessages(['progress' => 'Una corrección requiere verificación independiente en Relaciones y eficacia.']);
+            }
             Position::require($data->owner_position_id);
             $changes = $data->only('progress', 'owner_position_id', 'due_on')->toArray();
             $changes['versions'] = $this->policy->attach(

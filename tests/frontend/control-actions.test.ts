@@ -6,7 +6,7 @@ describe('Acciones de la ficha de control', () => {
     const context = { manage: true, today, filters: {} }
     const cell = {
         applicable: true, owner_position_id: 12, period_until: today,
-        editable: true, requestable: true, implemented: false, verified: false, documents: [],
+        editable: true, requestable: true, implemented: false, verified: false, documents: [], open_requests: [],
     }
 
     it('prioriza completar el cargo de la decisión actual únicamente con permiso de gestión', () => {
@@ -23,6 +23,13 @@ describe('Acciones de la ficha de control', () => {
         expect(controlActions({ ...supported, implemented: true }, context).primary).toBe('request')
         expect(controlActions({ ...supported, implemented: true, verified: true }, context).primary).toBe('assess')
         expect(controlActions({ ...supported, documents: [{ available_today: false }] }, context).primary).toBe('request')
+    })
+
+    it('ofrece una solicitud adicional solo como alternativa tras mostrar las ya abiertas', () => {
+        const withRequests = { ...cell, open_requests: [{ id: 4 }, { id: 8 }] }
+        expect(controlActions(withRequests, context)).toMatchObject({ primary: 'assess', request: true })
+        expect(controlActions({ ...withRequests, editable: false }, context)).toMatchObject({ primary: null, request: true })
+        expect(controlActions({ ...withRequests, requestable: false }, context).request).toBe(false)
     })
 
     it('conserva las alternativas permitidas y respeta los permisos por operación', () => {

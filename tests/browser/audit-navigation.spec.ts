@@ -46,6 +46,7 @@ test('el teclado permite saltar al contenido, cerrar el menú y entrar a la band
 test('la persona con lectura individual solo ve el activo autorizado en búsqueda e inventario', async ({ page }) => {
     await loginReader(page)
     await expect(page.getByRole('heading', { name: 'Resumen', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Mis entregas' })).toBeVisible()
     const menu = page.getByRole('button', { name: 'Abrir menú' })
     if (await menu.isVisible()) await menu.click()
     const nav = page.getByRole('navigation', { name: 'Secciones', exact: true })

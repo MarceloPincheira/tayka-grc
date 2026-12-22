@@ -24,6 +24,8 @@ const names: Record<string, string> = {
     ...roleNames, inventory: 'Inventario', dashboard: 'Indicadores', diligence: 'Debida diligencia', exchange: 'Intercambio Excel',
     communication: 'Comunicaciones', audit_events: 'Bitácora', control: 'Controles', document: 'Documentos', evidence: 'Evidencias',
     risks: 'Riesgos', actions: 'Acciones', incidents: 'Incidentes', audits: 'Auditorías',
+    continuity: 'Continuidad', training: 'Capacitación', changes: 'Cambios', privacy: 'Privacidad',
+    privacy_cases: 'Expedientes de privacidad por tratamiento',
     grant: 'Asignar rol', remove: 'Retirar rol', manage: 'Administrar', view: 'Consultar', upload: 'Cargar',
     approve: 'Aprobar', create: 'Crear', update: 'Actualizar', extend: 'Prorrogar',
     granted: 'Concedida', pending: 'Pendiente de aprobación', committee: 'En comité', verification: 'Pendiente de verificación',

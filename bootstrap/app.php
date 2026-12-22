@@ -22,7 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withCommands([IsoImportCommand::class, CreateOfficerCommand::class])
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->trimStrings(except: ['markdown', fn (Request $request) => $request->is('oauth/*', 'evidencias/plantillas', 'evidencias/plantillas/vista')]);
+        $middleware->trimStrings(except: ['markdown', fn (Request $request) => $request->is('oauth/*', 'revision-documental/*', 'evidencias/plantillas', 'evidencias/plantillas/vista')]);
         $middleware->append(ProtectTransport::class);
         $middleware->web(append: [HandleInertiaRequests::class]);
     })

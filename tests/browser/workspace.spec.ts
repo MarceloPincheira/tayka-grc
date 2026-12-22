@@ -49,9 +49,9 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
     await expect(record).toHaveCount(0)
     await find.fill('osi')
     await page.getByLabel('Filtrar por empresa').selectOption({ label: company })
-    await expect(record.locator('summary')).toContainText('OSI')
+    await expect(record.locator(':scope > summary')).toContainText('OSI')
     await page.getByRole('button', { name: 'Limpiar filtros' }).click()
-    await record.locator('summary').click()
+    await record.locator(':scope > summary').click()
     const ownerDetail = record.locator('dl > div').filter({ hasText: 'Propietario (cargo)' })
     await expect(ownerDetail).toContainText('OSI')
     await expect(record.locator('dl > div').filter({ hasText: 'Custodio (cargo)' })).toContainText('CTO')
@@ -171,7 +171,12 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
     await expect(page.getByRole('button', { name: /Filtros del panel/ })).toContainText(company)
     await expect(page.getByRole('heading', { name: 'Panel ejecutivo' })).toBeVisible()
     const paths = await page.locator('aside nav a').evaluateAll(links => links.map(link => link.getAttribute('href')!))
-    expect(paths).toHaveLength(26)
+    expect(paths).toHaveLength(35)
+    const destinations = paths.map(path => path.split('?')[0])
+    expect(destinations).toEqual(expect.arrayContaining([
+        '/operaciones', '/asistencia-local', '/incorporacion', '/revision-documental', '/revision-direccion',
+        '/continuidad', '/capacitacion', '/cambios', '/privacidad',
+    ]))
     expect(new Set(paths).size).toBe(paths.length)
     expect(paths).toEqual(expect.arrayContaining(['/evidencias', '/evidencias?view=lecturas']))
     for (const path of paths) {

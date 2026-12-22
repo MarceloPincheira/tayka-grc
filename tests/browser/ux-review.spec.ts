@@ -128,7 +128,7 @@ if (process.env.WORKSPACE_UX === '1') {
         page.on('pageerror', error => errors.push(page.url() + ' ' + error.message))
         await loginOfficer(page)
         const paths = await page.locator('aside nav a').evaluateAll(links => links.map(link => link.getAttribute('href')!))
-        expect(new Set(paths).size).toBe(26)
+        expect(new Set(paths).size).toBe(35)
         expect(paths).toContain('/evidencias?view=lecturas')
         const names: Record<string, string> = {
             '/': 'panel', '/?view=indicadores': 'indicadores', '/buscar?q=Ejemplo': 'buscar',

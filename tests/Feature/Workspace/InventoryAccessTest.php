@@ -135,14 +135,14 @@ it('limita los cargos con titular a la empresa gestionable y conserva la propied
         ->where('rows.services.0.owner_position_id', $this->position)->missing('rows.services.0.owner_id'));
 });
 
-it('retira la referencia y el título de la evidencia contractual al caducar el permiso documental', function () {
+it('retira la referencia y el título de la evidencia contractual al caducar el permiso documental', function (bool $expires) {
     $supplier = DB::table('suppliers')->insertGetId(['name' => 'Proveedor de datos']);
     $doc = DB::table('documents')->insertGetId(['company_id' => $this->company, 'title' => 'Informe', 'kind' => 'procedure']);
     $version = DB::table('document_versions')->insertGetId([
         'document_id' => $doc, 'company_id' => $this->company, 'number' => 1, 'title' => 'Informe reservado',
         'author_id' => $this->officer->id, 'created_at' => now(), 'confirmed_at' => now(), 'published_at' => now(),
         'object_key' => 'referencia-de-prueba', 'sha256' => str_repeat('0', 64), 'bytes' => 1, 'mime' => 'application/pdf',
-        'status' => 'published', 'valid_from' => today(), 'valid_until' => today()->addWeek(),
+        'status' => 'published', 'valid_from' => today(), 'valid_until' => $expires ? today()->addWeek() : null,
     ]);
     $contract = ['supplier_id' => $supplier, 'service' => 'Procesamiento', 'starts_on' => '2025-01-01',
         'evaluation' => 'Aprobado', 'criticality' => 'Alta', 'document_version_id' => $version] + $this->base;
@@ -157,7 +157,7 @@ it('retira la referencia y el título de la evidencia contractual al caducar el 
     $this->travel(2)->minutes();
     $this->get('/inventario')->assertInertia(fn (Page $p) => $p->where('versions', [])->where('rows.contracts.0.document_version_id', null));
     $this->assertDatabaseHas('contracts', $contract);
-});
+})->with(['con vencimiento' => [true], 'sin vencimiento' => [false]]);
 
 it('oculta las cuentas históricas hasta asignar un cargo explícito y detecta cambios simultáneos', function () {
     $prior = User::factory()->create(['name' => 'Cuenta histórica']);

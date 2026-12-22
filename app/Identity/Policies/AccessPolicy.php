@@ -14,7 +14,7 @@ final class AccessPolicy
 {
     public const ROLES = ['oficial', 'tecnico', 'comite'];
 
-    public const RESOURCES = ['inventory', 'dashboard', 'diligence', 'exchange', 'communication', 'audit_events', 'control', 'document', 'evidence', 'risks', 'actions', 'incidents', 'audits'];
+    public const RESOURCES = ['inventory', 'dashboard', 'diligence', 'exchange', 'communication', 'audit_events', 'control', 'document', 'evidence', 'risks', 'actions', 'incidents', 'audits', 'continuity', 'training', 'changes', 'privacy', 'privacy_cases'];
 
     public const ACTIONS = ['view', 'manage', 'update', 'approve', 'create', 'upload', 'extend'];
 
@@ -28,7 +28,7 @@ final class AccessPolicy
         return match ($resource) {
             'audit_events' => ['view'],
             'control', 'diligence' => ['view', 'manage', 'update'],
-            'document' => ['view', 'manage', 'approve'],
+            'document', 'changes' => ['view', 'manage', 'approve'],
             'evidence' => ['view', 'manage', 'approve', 'create', 'upload', 'extend'],
             default => ['view', 'manage'],
         };
@@ -75,6 +75,14 @@ final class AccessPolicy
             ->where(fn ($q) => $q->whereNull('users.person_id')->orWhereNotIn('users.person_id', Position::evidenceAssignments()))
             ->whereNotExists(DB::table('evidence_requests')->whereColumn('owner_id', 'users.id'))
             ->whereNotExists(DB::table('evidence_schedules')->whereColumn('owner_id', 'users.id')->whereNotNull('next_start'));
+    }
+
+    /** Restringe una subconsulta correlacionada. Las columnas provienen del módulo, nunca de la petición. */
+    public static function scopedGrants(User $actor, string $action, string $resource, string $id, string $company): Query
+    {
+        return self::grants($actor, $action, $resource)
+            ->where(fn ($q) => $q->whereNull('resource_id')->orWhereColumn('resource_id', $id))
+            ->where(fn ($q) => $q->whereNull('company_id')->orWhereColumn('company_id', $company));
     }
 
     public static function grants(User $user, string $action, string $resource): Query

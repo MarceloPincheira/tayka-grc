@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\DB;
  *     id: int, name: string, method: string, pending: bool, owner_position_id: int|null, owner: string,
  *     inherent: AssessmentSnapshot|null, residual: AssessmentSnapshot|null
  * }
+ * @phpstan-type PendingControls array<int, array{scope_id: ?int, as_of: ?string}>
  */
 final class RiskQuery
 {
@@ -43,6 +44,16 @@ final class RiskQuery
      */
     public static function snapshot(int $riskId): array
     {
+        return self::withVerification($riskId)[0];
+    }
+
+    /**
+     * El detalle se filtra para cada lector y queda fuera del corte que conserva el comité.
+     *
+     * @return array{RiskSnapshot, PendingControls}
+     */
+    private static function withVerification(int $riskId): array
+    {
         $risk = Risk::with('ownerPosition:id,name')->findOrFail($riskId, ['id', 'name', 'method', 'company_id', 'owner_position_id']);
         $current = [
             'id' => $risk->id, 'name' => $risk->name, 'method' => $risk->method, 'pending' => false,
@@ -56,18 +67,46 @@ final class RiskQuery
             if ($row) {
                 self::decodeAssessment($row);
                 $current[$key] = (array) $row;
-                if ($kind !== 'residual') {
-                    continue;
-                }
-                foreach (array_keys($row->support) as $control) {
-                    if (! Coverage::versions($control, $risk->company_id, today()->toDateString())) {
-                        $current['pending'] = true;
-                    }
-                }
+            }
+        }
+        $pending = self::pendingControls($risk->company_id, $current['residual']);
+        $current['pending'] = $pending !== [];
+
+        return [$current, $pending];
+    }
+
+    /**
+     * @param  AssessmentSnapshot|null  $residual
+     * @return PendingControls
+     */
+    private static function pendingControls(int $company, ?array $residual): array
+    {
+        if (! $residual || ! $residual['support']) {
+            return [];
+        }
+
+        $controls = array_keys($residual['support']);
+        $today = today()->toDateString();
+        $decisions = Coverage::onDate($today)
+            ->where('s.company_id', $company)->where('d.applicable', true)
+            ->whereIntegerInRaw('d.control_id', $controls);
+        $groups = Coverage::states($decisions, $today)->groupBy('control_id');
+        $pending = [];
+        foreach ($controls as $control) {
+            $cells = $groups->get($control);
+            if (! $cells) {
+                // Sin aplicación actual, la ficha se consulta en la fecha del residual.
+                $pending[$control] = ['scope_id' => null, 'as_of' => $residual['assessed_on']];
+
+                continue;
+            }
+            $gaps = $cells->where('verified', false);
+            if ($gaps->isNotEmpty()) {
+                $pending[$control] = ['scope_id' => $gaps->count() === 1 ? $gaps->first()->scope_id : null, 'as_of' => null];
             }
         }
 
-        return $current;
+        return $pending;
     }
 
     /**
@@ -147,8 +186,21 @@ final class RiskQuery
                     }
                 }
             }
+            [$snapshot, $pending] = self::withVerification($id);
+            $row->verification_partial = $snapshot['pending']
+                && array_diff_key($snapshot['residual']['support'] ?? [], array_filter($visible)) !== [];
             $row->controls = DB::table('risk_controls')->join('controls', 'controls.id', 'risk_controls.control_id')
-                ->where('risk_id', $id)->get(['controls.id', 'controls.name'])->filter(fn ($control) => $user->allows('view', 'control', $control->id, $row->company_id))->values();
+                ->where('risk_id', $id)->orderBy('controls.id')->get(['controls.id', 'controls.name', 'controls.code'])
+                ->filter(fn ($control) => $visible[$control->id] ?? $user->allows('view', 'control', $control->id, $row->company_id))
+                ->values();
+            $row->pending_controls = [];
+            foreach ($row->controls as $control) {
+                if (isset($pending[$control->id])) {
+                    $row->pending_controls[] = [
+                        'id' => $control->id, 'code' => $control->code, 'name' => $control->name,
+                    ] + $pending[$control->id];
+                }
+            }
             $row->decisions = DB::table('risk_decisions')->where('risk_id', $id)->orderByDesc('id')->get()->each(function ($item) {
                 if ($item->status === 'vigente' && $item->expires_on && $item->expires_on < today()->toDateString()) {
                     $item->status = 'vencida';
@@ -158,7 +210,7 @@ final class RiskQuery
             $row->actions = $this->linkedActions($user, 'risk', $id);
 
             // Los identificadores de respaldo se reponen desde el historial ya autorizado.
-            return (array) $row + self::committeeSummary(self::snapshot($id));
+            return (array) $row + self::committeeSummary($snapshot);
         }
         if ($resource === 'audits') {
             // La autorización individual de certificación cubre el expediente y los hallazgos.
@@ -248,6 +300,13 @@ final class RiskQuery
         $companies = $entities->filter(fn ($c) => $user->allows('manage', $resource, null, $c->id))->values();
         abort_unless($records->isNotEmpty() || $user->allows('view', $resource) || $entities->contains(fn ($c) => $user->allows('view', $resource, null, $c->id)), 403);
         $rows = $records->map(fn ($record) => $this->detail($user, $resource, $record));
+        if ($resource === 'risks') {
+            $actions = $rows->pluck('actions')->flatten(1);
+            $runs = CorrectiveRunQuery::forActions($user, $actions->pluck('id')->unique()->values()->all());
+            foreach ($actions as $action) {
+                $action->runs = $runs[$action->id] ?? [];
+            }
+        }
         $scopes = $companies->pluck('id')->merge($rows->where('manage', true)->pluck('company_id'))->unique();
         $options = [];
         if ($scopes->isNotEmpty()) {

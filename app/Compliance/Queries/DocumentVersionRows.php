@@ -3,6 +3,7 @@
 namespace App\Compliance\Queries;
 
 use App\Compliance\Models\DocumentVersion;
+use App\Compliance\Policies\DocumentPolicy;
 use DateTimeImmutable;
 
 final class DocumentVersionRows
@@ -30,13 +31,12 @@ final class DocumentVersionRows
             ]);
 
         return $versions->map(function (object $row): array {
-            // Una observación también guarda el revisor y la fecha, pero no acredita aprobación.
-            $approved = in_array($row->status, ['approved', 'published', 'obsolete'], true);
+            $approved = DocumentPolicy::wasApproved($row->status);
 
             return [
                 'number' => (int) $row->number,
-                'author' => self::name($row->author),
-                'approver' => $approved ? self::name($row->reviewer) : 'Pendiente',
+                'author' => self::participantName($row->author) ?? 'Sin registrar',
+                'approver' => $approved ? (self::participantName($row->reviewer) ?? 'Sin registrar') : 'Pendiente',
                 'approved_on' => ! $approved ? 'Pendiente' : ($row->reviewed_at ? (new DateTimeImmutable($row->reviewed_at))->format('d/m/Y') : 'Sin registrar'),
                 'classification' => match ($row->classification) {
                     'public' => 'Pública', 'internal' => 'Interna', 'confidential' => 'Confidencial',
@@ -47,10 +47,10 @@ final class DocumentVersionRows
         })->values()->all();
     }
 
-    private static function name(?string $name): string
+    public static function participantName(?string $name): ?string
     {
         $text = trim((string) preg_replace('/[\p{Cc}\x{202A}-\x{202E}\x{2066}-\x{2069}]+/u', ' ', $name ?? ''));
 
-        return $text !== '' ? $text : 'Sin registrar';
+        return $text !== '' ? $text : null;
     }
 }

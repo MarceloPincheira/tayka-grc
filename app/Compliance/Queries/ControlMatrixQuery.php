@@ -24,10 +24,11 @@ final class ControlMatrixQuery
         }
 
         $agreements = ResolvedTopicQuery::forControls($actor, $companies);
+        $requests = EvidenceRequestQuery::openByDecision($actor, Coverage::visibleCells($matrix)->pluck('id')->all());
 
         foreach ($matrix as $index => $row) {
             $topics = $agreements[$row['id']] ?? [];
-            $matrix[$index]['cells'] = self::forCurrentPeriod($row['cells'], $today, $topics);
+            $matrix[$index]['cells'] = self::forCurrentPeriod($row['cells'], $today, $topics, $requests);
         }
 
         return $matrix;
@@ -36,13 +37,15 @@ final class ControlMatrixQuery
     /**
      * @param  list<VisibleCell>  $cells
      * @param  array<int, Collection<int, stdClass>>  $topics
+     * @param  array<int, list<array{id: int, title: string, status: string, due_on: string}>>  $requests
      * @return list<VisibleCell>
      */
-    private static function forCurrentPeriod(array $cells, string $today, array $topics): array
+    private static function forCurrentPeriod(array $cells, string $today, array $topics, array $requests): array
     {
-        return array_map(static function (array $cell) use ($today, $topics) {
+        return array_map(static function (array $cell) use ($today, $topics, $requests) {
             $cell['editable'] = $cell['editable'] && $cell['period_until'] >= $today;
             $cell['topics'] = $topics[$cell['company_id']] ?? [];
+            $cell['open_requests'] = $requests[$cell['id']] ?? [];
 
             return $cell;
         }, $cells);

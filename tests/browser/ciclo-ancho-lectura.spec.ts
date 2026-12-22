@@ -1,0 +1,108 @@
+import { expect, test } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
+import { loginOfficer } from './auth'
+import { reviewPage, switchDialogToDark } from './reviewPage'
+
+test('la lectura conserva el ancho útil del papel y se adapta al móvil', async ({ page }, info) => {
+    await page.setViewportSize({ width: 1440, height: 950 })
+    await loginOfficer(page)
+    await page.goto('/evidencias?view=plantillas')
+    const title = 'Acta de seguimiento de acuerdos ' + randomUUID().slice(0, 8)
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    const dialog = page.getByRole('dialog')
+    const maximize = dialog.getByRole('button', { name: 'Maximizar', exact: true })
+    const restore = dialog.getByRole('button', { name: 'Restaurar', exact: true })
+    const fullSize = async () => {
+        const viewport = page.viewportSize()!
+        await expect.poll(() => dialog.boundingBox()).toEqual({ x: 0, y: 0, ...viewport })
+        await expect(restore).toBeInViewport({ ratio: 1 })
+        await expect(dialog.getByRole('button', { name: 'Cerrar', exact: true })).toBeInViewport({ ratio: 1 })
+    }
+    const paper = dialog.locator('.template-paper')
+    const table = paper.getByRole('table', { name: 'Control de versiones' })
+    const hash = table.locator('code')
+    const checkWidth = async (widthMm: number, contentMm: number) => {
+        await expect(hash).toHaveText(/^[a-f0-9]{64}$/)
+        await page.evaluate(() => document.fonts.ready)
+        const cssPixels = (mm: number) => mm * 96 / 25.4
+        expect.soft(await paper.evaluate(el => el.getBoundingClientRect().width)).toBeCloseTo(cssPixels(widthMm), 0)
+        expect.soft(await table.evaluate(el => el.getBoundingClientRect().width)).toBeCloseTo(cssPixels(contentMm), 0)
+        expect.soft(await hash.evaluate(el => el.scrollHeight / parseFloat(getComputedStyle(el).lineHeight))).toBe(1)
+    }
+
+    await button('Usar Acta de comité').click()
+    await dialog.locator('[name=title]').fill(title)
+    await expect(maximize).toHaveCount(0)
+    await dialog.locator('[name=company_id]').selectOption({ label: 'Lectura Norte' })
+    await dialog.locator('[name=valid_until]').fill('2099-12-31')
+    await dialog.getByRole('combobox', { name: 'Clasificación de la información', exact: true }).selectOption('internal')
+    await button('Guardar borrador').click()
+    await expect(dialog).toHaveCount(0)
+    await page.getByLabel('Buscar documento').fill(title)
+
+    await button('Leer versión 1 de ' + title).click()
+    await checkWidth(210, 170)
+    await switchDialogToDark(page, dialog)
+    const initial = await dialog.boundingBox()
+    await expect(maximize).toBeVisible()
+    await maximize.press('Enter')
+    await fullSize()
+    await expect(restore).toBeFocused()
+    await checkWidth(210, 170)
+    await expect.poll(() => paper.evaluate(el => el.getBoundingClientRect().top)).toBeLessThan(130)
+    if (process.env.WORKSPACE_SNAPSHOTS) await page.screenshot({ path: info.outputPath('lector-maximizado.png') })
+    await reviewPage(page)
+    await restore.press('Space')
+    await expect(maximize).toBeFocused()
+    expect(await dialog.boundingBox()).toEqual(initial)
+    await expect(button('Reducir vista')).toHaveAttribute('aria-expanded', 'true')
+    await paper.evaluate(el => el.scrollIntoView({ block: 'start' }))
+    if (process.env.WORKSPACE_SNAPSHOTS) await page.screenshot({ path: info.outputPath('lector-ancho.png') })
+    await page.setViewportSize({ width: 360, height: 800 })
+    await maximize.click()
+    await fullSize()
+    await expect.poll(() => paper.evaluate(el => el.getBoundingClientRect().top)).toBeLessThan(130)
+    await expect(table.locator('tbody tr').first()).toHaveCSS('display', 'grid')
+    await expect(hash).toBeVisible()
+    for (const item of [dialog.locator('.ds-dialog-body'), paper, hash]) {
+        expect(await item.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+    }
+    await reviewPage(page)
+    if (process.env.WORKSPACE_SNAPSHOTS) await page.screenshot({ path: info.outputPath('lector-maximizado-movil.png') })
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+
+    await page.setViewportSize({ width: 1440, height: 950 })
+    await button('Ver versión 1 de ' + title).click()
+    await expect(maximize).toBeVisible()
+    await checkWidth(210, 170)
+    const preview = dialog.getByRole('region', { name: 'Vista previa del documento' })
+    expect(await preview.evaluate(el => el.getBoundingClientRect().height / innerHeight)).toBeLessThanOrEqual(0.451)
+    await button('Vista previa PDF').click()
+    const pdf = dialog.getByTitle('Vista previa de impresión')
+    await expect(pdf).toHaveAttribute('src', /^blob:/)
+    const source = await pdf.getAttribute('src')
+    await maximize.click()
+    await fullSize()
+    expect(await pdf.evaluate(el => el.clientHeight / innerHeight)).toBeGreaterThan(0.8)
+    await restore.click()
+    await expect(pdf).toHaveAttribute('src', source!)
+    expect(await pdf.evaluate(el => el.clientHeight / innerHeight)).toBeLessThanOrEqual(0.45)
+    await dialog.getByRole('button', { name: 'Cerrar', exact: true }).click()
+    await expect(dialog).toHaveCount(0)
+
+    // La misma versión con una hoja Carta horizontal permite aislar la geometría del lector.
+    await page.route('**/evidencias/versiones/*/vista', async route => {
+        const response = await route.fetch()
+        const json = await response.json()
+        Object.assign(json.template.layout, { paper: 'Letter', orientation: 'landscape' })
+        await route.fulfill({ response, json })
+    })
+    await button('Leer versión 1 de ' + title).click()
+    await checkWidth(279.4, 239.4)
+    await maximize.click()
+    await fullSize()
+    await checkWidth(279.4, 239.4)
+    await button('Cerrar').click()
+    await expect(dialog).toHaveCount(0)
+})

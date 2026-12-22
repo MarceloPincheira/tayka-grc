@@ -25,6 +25,7 @@ export type Assessment = {
 export type Cell = Omit<Assessment, 'projected_level' | 'projected_reason' | 'target_reason'> & Scope & Omit<Edition, 'section'> & {
     scope_id:number; edition_id:number; country:string; company:string; applicable:boolean; verified:boolean; editable:boolean
     requestable:boolean; review_on:string; documents:(Attachment & Period & {available_today:boolean})[]
+    open_requests:Pick<EvidenceItem, 'id' | 'title' | 'status' | 'due_on'>[]
     topics:{id:number; title:string; resolved_at:string; status:string; actions:{id:number; name:string; progress:number; due_on:string}[]}[]
     history:(Assessment & {id:number; version_id:number|null; document_version_id:number|null; document_previewable:boolean; created_at:string; edition:string})[]
 }
@@ -41,6 +42,7 @@ export type GroupDeclaration = {
     certified_on:string|null; valid_until:string|null; current:boolean
 }
 export type Controls = {
+    partial?: boolean
     measures: import('./Measures/controlMeasures').ControlMeasure[]
     declarations:GroupDeclaration[]
     corporateName?:string|null
@@ -74,15 +76,16 @@ export type DocumentUse = {
     assessed_on:string; period_from:string; period_until:string
 }
 export type DocumentVersion = Attachment & {
+    author_name:string|null; approver_name:string|null; reviewed_at:string|null
     mime:string; transcribed:boolean; previewable:boolean; source_note:string|null; organization_wide:boolean; superseded:boolean
     document_id:number; kind:keyof typeof documentKinds; status:keyof typeof stateNames; current:boolean; can_manage:boolean; can_approve:boolean
-    valid_from:string; valid_until:string; company_id:number; created_at:string; published_at:string|null; obsolete_at:string|null; damaged_at:string|null
+    valid_from:string; valid_until:string|null; company_id:number; created_at:string; published_at:string|null; obsolete_at:string|null; damaged_at:string|null
     comment:string|null; target_company_id:number|null; position_id:number|null; area_id:number|null; reading_days:number|null; confirmation:boolean
 }
 export type EvidenceItem = Period & {
     company_id:number; owner_position_id:number|null; can_assign:boolean
     id:number; schedule_id:number; decision_id:number; company:string; service:string; code:string; title:string; owner:string; status:keyof typeof stateNames
-    due_on:string; original_due_on:string; late:boolean; can_submit:boolean; can_follow:boolean; can_review:boolean; versions:DocumentVersion[]
+    due_on:string; original_due_on:string; late:boolean; can_submit:boolean; can_follow:boolean; can_review:boolean; versions:(DocumentVersion & {valid_until:string})[]
     events:{id:number; note:string; kind:keyof typeof eventNames; can_decide:boolean; date:string|null; created_at:string; approved:boolean|null; comment:string|null}[]
 }
 export type RequestScope = Period & {id:number; label:string; company_id:number; control_id:number; scope_id:number}
@@ -93,7 +96,7 @@ export type Evidence = {
     items:EvidenceItem[]; decisions:RequestScope[]; versions:DocumentVersion[]
     readers:Record<number,{user_id:number; granted_at:string}[]>
     documentUses: Record<number,DocumentUse[]>
-    readings:(Attachment & {document_id:number; mime:string; transcribed:boolean; previewable:boolean; organization_wide:boolean; kind:keyof typeof documentKinds; valid_from:string; valid_until:string; due_on:string|null; read_on:string|null})[]
+    readings:(Attachment & {document_id:number; mime:string; transcribed:boolean; previewable:boolean; organization_wide:boolean; kind:keyof typeof documentKinds; valid_from:string; valid_until:string|null; due_on:string|null; read_on:string|null})[]
     pending:Record<number,(Name & {due_on:string})[]>
     history:Record<number,{id:number; person:string|null; reader:string|null; read_on:string; proof:string|null}[]>
 }

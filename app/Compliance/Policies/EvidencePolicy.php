@@ -4,6 +4,7 @@ namespace App\Compliance\Policies;
 
 use App\Compliance\Queries\Coverage;
 use App\Identity\Models\Position;
+use App\Identity\Policies\AccessPolicy;
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -54,6 +55,69 @@ final class EvidencePolicy
     {
         return self::file($user, $item) || ($item->status !== 'approved' && self::extend($user, $item)
             && DB::table('evidence_events')->where('request_id', $item->id)->where('kind', 'extension')->whereNull('approved')->exists());
+    }
+
+    /** Equivalente a view() por lote. Decidir una prórroga no concede acceso a los archivos. */
+    public static function visibleTo(User $user): Builder
+    {
+        $requests = DB::table('evidence_requests as r')
+            ->join('control_decisions as d', 'd.id', 'r.decision_id')
+            ->join('control_scopes as s', 's.id', 'd.scope_id')
+            ->whereColumn('r.company_id', 's.company_id')
+            ->leftJoin('evidence_rules as rule', 'rule.company_id', 'r.company_id');
+        if (! $user->enabled()) {
+            return $requests->whereRaw('false');
+        }
+        if ($user->allows('view', 'evidence')) {
+            return $requests;
+        }
+
+        $pending = DB::table('evidence_events')->whereColumn('request_id', 'r.id')
+            ->where('kind', 'extension')->whereNull('approved');
+
+        return $requests->where(fn ($visible) => $visible
+            ->whereIn('r.id', self::ownedBy($user)->select('r.id'))
+            ->orWhereExists(self::grant($user, 'view'))
+            ->orWhereExists(self::grant($user, 'upload'))
+            ->orWhereExists(self::grant($user, 'approve'))
+            ->orWhere(fn ($extension) => $extension->where('r.status', '<>', 'approved')
+                ->whereExists($pending)
+                ->where(fn ($eligible) => self::restrictExtension($eligible, $user))));
+    }
+
+    private static function grant(User $actor, string $action): Builder
+    {
+        return AccessPolicy::scopedGrants($actor, $action, 'evidence', 'r.id', 'r.company_id');
+    }
+
+    private static function restrictExtension(Builder $eligible, User $actor): void
+    {
+        $role = DB::raw("coalesce(s.extension_role, rule.extension_role, 'oficial')");
+        $eligible->whereIn($role, $actor->getRoleNames())
+            ->orWhere(fn ($default) => $default->where($role, 'oficial')
+                ->when(! $actor->allows('extend', 'evidence'), fn ($q) => $q->whereExists(self::grant($actor, 'extend'))));
+    }
+
+    public static function pendingExtensions(User $actor): Builder
+    {
+        return self::visibleTo($actor)
+            ->join('evidence_events as e', 'e.request_id', 'r.id')
+            ->where('r.status', '<>', 'approved')
+            ->where('e.kind', 'extension')->whereNull('e.approved')
+            ->where(fn ($q) => self::restrictExtension($q, $actor))
+            ->where(fn ($q) => $q->where('e.author_id', '!=', $actor->id)->orWhere('rule.segregation', false));
+    }
+
+    public static function pendingReviews(User $actor): Builder
+    {
+        $versions = DocumentPolicy::awaitingReview()->select('doc.request_id', 'v.author_id', 'v.company_id');
+
+        return self::visibleTo($actor)
+            ->joinSub($versions, 'version', 'version.request_id', 'r.id')
+            ->whereColumn('version.company_id', 'r.company_id')
+            ->where('r.status', 'review')
+            ->where(fn ($q) => $q->where('version.author_id', '!=', $actor->id)->orWhere('rule.segregation', false))
+            ->when(! $actor->allows('approve', 'evidence'), fn ($q) => $q->whereExists(self::grant($actor, 'approve')));
     }
 
     public static function segregated(User $user, int $company, int $author): bool

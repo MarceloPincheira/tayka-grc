@@ -1,8 +1,29 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import { loginOfficer, loginReader } from './auth'
+import { reviewPage, switchDialogToDark } from './reviewPage'
 
 const desktop = { width: 1440, height: 900 }
+
+const sha256 = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
+
+async function downloadBytes(trigger: Locator) {
+    const downloading = trigger.page().waitForEvent('download', { timeout: 15000 })
+    await trigger.click()
+    return readFile(await (await downloading).path())
+}
+
+async function openHashes(dialog: Locator, source: string) {
+    const panel = dialog.locator('details').filter({ has: dialog.page().locator('summary', { hasText: 'Huellas SHA-256' }) })
+    const summary = panel.locator('summary')
+    await expect(summary).toBeVisible()
+    if (!(await panel.evaluate(detail => (detail as HTMLDetailsElement).open))) await summary.press('Enter')
+    await expect(panel).toContainText('Hash del contenido')
+    await expect(panel.locator('code').first()).toBeVisible()
+    await expect(panel.locator('code').first()).toHaveText(source)
+    return panel
+}
 
 function documents(page: Page, title: string) {
     const dialog = page.getByRole('dialog')
@@ -165,7 +186,7 @@ test('conserva la política anterior y solicita otra confirmación al publicar l
         await expect(reading).toContainText('Lectura del')
 
         await publish()
-        await dialog.getByText('Historial y vínculos').click()
+        await dialog.getByText('Historial de cambios', { exact: true }).click()
         await dialog.getByRole('button', { name: version(1), exact: true }).click()
         await checkPolicy(dialog, 'trimestral')
         await expect(dialog).toContainText(note)
@@ -178,12 +199,18 @@ test('conserva la política anterior y solicita otra confirmación al publicar l
         await checkPolicy(viewer, 'mensual')
         await expect(viewer).not.toContainText('Revisión trimestral')
         await snapshot(reader, 'lectura-markdown')
+        const original = await downloadBytes(viewer.getByRole('link', { name: /^(Descargar Markdown|Markdown original)$/ }))
+        const hashes = await openHashes(viewer, sha256(original))
+        const issued: string[] = []
         for (const [name, suffix] of [['Word','docx'],['PDF','pdf']]) {
             const download = reader.waitForEvent('download', { timeout: 15000 })
             await viewer.getByRole('button', { name: 'Exportar '+name }).click()
             const copy = await download
             expect(copy.suggestedFilename()).toMatch(new RegExp('-v2[.]'+suffix+'$'))
             expect(await copy.failure()).toBeNull()
+            const digest = sha256(await readFile(await copy.path()))
+            issued.push(digest)
+            await expect(hashes.getByText(digest, { exact: true })).toBeVisible()
         }
         await viewer.getByRole('checkbox', { name: 'Incluir el Markdown original en un ZIP' }).check()
         const bundle = reader.waitForEvent('download', { timeout: 15000 })
@@ -191,6 +218,10 @@ test('conserva la política anterior y solicita otra confirmación al publicar l
         const archive = await bundle
         expect(archive.suggestedFilename()).toMatch(/-v2-pdf[.]zip$/)
         expect(await archive.failure()).toBeNull()
+        await expect(hashes).toContainText(/PDF.*ZIP|ZIP.*PDF/i)
+        await expect(hashes.locator('code')).toHaveCount(3)
+        for (const digest of issued) await expect(hashes.getByText(digest, { exact: true })).toBeVisible()
+        await expect(hashes).not.toContainText(sha256(await readFile(await archive.path())))
     } finally {
         await reader.close()
     }
@@ -264,7 +295,7 @@ test('inserta y amplía una tabla de un anexo, vuelve a editar y bloquea el borr
     await page.keyboard.insertText(' y soporte')
     await save(2,'Cambio de alcance')
     await expect(dialog.locator('td').last()).toHaveText('Operaciones y soporte')
-    await dialog.getByText('Historial y vínculos').click()
+    await dialog.getByText('Historial de cambios', { exact: true }).click()
     await dialog.getByRole('button', { name:version(1) }).click()
     await expect(dialog).toContainText('Sustituida')
     await expect(dialog.getByRole('button', { name: 'Enviar a revisión' })).toHaveCount(0)
@@ -352,6 +383,45 @@ test('distingue Biblioteca de Evidencias y conserva los extremos del menú a 128
     await expect(navigation.getByRole('link').last()).toBeInViewport({ ratio: 1 })
 })
 
+test('coteja las huellas del editor y de la emisión guardada desde la ficha y la lectura', async ({ page }) => {
+    const title = 'Revisión de permisos ' + randomUUID().slice(0, 8)
+    const { create, save, button, visual, dialog } = documents(page, title)
+    await create('procedure')
+    await visual.fill('Revisar las cuentas cada trimestre.')
+    await save(1, 'Redacción en el editor')
+    const source = sha256(await downloadBytes(dialog.getByRole('link', { name: /^(Descargar Markdown|Markdown original)$/ })))
+    const panel = await openHashes(dialog, source)
+    await expect(panel).toContainText('Sin archivos emitidos')
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+    await panel.getByRole('button', { name: 'Copiar hash del contenido' }).press('Enter')
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(source)
+
+    const word = sha256(await downloadBytes(button('Exportar Word')))
+    expect(word).not.toBe(source)
+    await expect(panel).toContainText('Hash del archivo emitido')
+    await expect(panel.locator('code')).toHaveText([source, word])
+    await expect(panel).not.toContainText('Sin archivos emitidos')
+    await panel.getByRole('button', { name: /Copiar hash del archivo emitido/ }).click()
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(word)
+    expect(sha256(await downloadBytes(button('Exportar Word')))).toBe(word)
+    await page.keyboard.press('Escape')
+    await expect(page.getByText(source, { exact: true })).toHaveCount(0)
+    await button('Leer versión 1 de ' + title).click()
+    const reader = await openHashes(dialog, source)
+    await expect(reader.locator('code')).toHaveText([source, word])
+    if (process.env.WORKSPACE_SNAPSHOTS) await reader.screenshot({ path: test.info().outputPath('huellas-escritorio.png') })
+    await page.setViewportSize({ width: 360, height: 800 })
+    await snapshot(page, 'huellas')
+    await reviewPage(page)
+    await switchDialogToDark(page, dialog)
+    await snapshot(page, 'huellas-oscuro')
+    await reviewPage(page)
+    await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }))
+    await reader.getByRole('button', { name: /Copiar hash del contenido/ }).click()
+    await expect(reader.getByText('Selecciona el hash para copiarlo manualmente.')).toBeVisible()
+    await expect(reader.locator('code').first()).toHaveText(source)
+})
+
 test('transcribe el Word exportado, revisa y recupera la primera revisión en Biblioteca',async({page})=>{
     const title='Control de permisos '+randomUUID().slice(0,8)
     const {create,save,button,visual,dialog}=documents(page,title)
@@ -365,33 +435,65 @@ test('transcribe el Word exportado, revisa y recupera la primera revisión en Bi
     const other=documents(page,title+' adjunto')
     await other.create('procedure')
     await button('Adjuntar archivo').click()
-    const {readFile}=await import('node:fs/promises')
-    await dialog.locator('input[name=file]').setInputFiles({name:'fuente.docx', mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer:await readFile(await file.path())})
+    const buffer = await readFile(await file.path())
+    await dialog.locator('input[name=file]').setInputFiles({name:'fuente.docx', mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',buffer})
     await other.save(1,'Documento recibido')
-    const transcription=page.getByRole('dialog',{name:'Transcripción Markdown',exact:true})
+    const uploaded = await openHashes(dialog, sha256(buffer))
+    expect(await downloadBytes(dialog.getByRole('link', { name: 'Descargar versión' }))).toEqual(buffer)
+    await expect(uploaded).toContainText('Sin archivos emitidos')
+    const transcription = page.getByRole('dialog', { name: title + ' adjunto · v1', exact: true })
     await button('Generar transcripción').click()
     await expect(transcription).toContainText('El responsable valida los permisos')
+    await expect(page.locator('dialog[open]')).toHaveCount(1)
+    const paper = transcription.getByRole('document', { name: 'Texto de la transcripción' })
+    await expect(paper).toContainText('El responsable valida los permisos')
+    const editor = transcription.getByRole('textbox', { name: 'Texto de la transcripción' })
     await button('Corregir texto').click()
-    await transcription.getByLabel('Texto de la transcripción').fill('## Revisión manual\n\nAjuste trimestral.')
+    await expect(editor).toHaveAttribute('contenteditable', 'true')
+    await expect(transcription.locator('textarea')).toHaveCount(0)
+    await expect(transcription.getByRole('button', { name: 'Editar encabezado' })).toHaveCount(0)
+    await expect(transcription.getByRole('combobox', { name: 'Insertar campo' })).toHaveCount(0)
+    await editor.fill('Se descartará')
+    await expect(button('Guardar corrección')).toBeEnabled()
+    const keep = page.waitForEvent('dialog', { timeout: 5000 }).then(async prompt => {
+        await prompt.dismiss()
+        return prompt.message()
+    })
+    await page.keyboard.press('Escape')
+    expect(await keep).toContain('Hay cambios sin guardar')
+    await expect(editor).toContainText('Se descartará')
+    const discard = page.waitForEvent('dialog', { timeout: 5000 }).then(async prompt => {
+        await prompt.accept()
+        return prompt.message()
+    })
+    await transcription.getByRole('button', { name: 'Cancelar', exact: true }).click()
+    expect(await discard).toContain('descartar los cambios de la transcripción')
+    await expect(paper).toContainText('El responsable valida los permisos')
+    await button('Corregir texto').click()
+    await editor.fill('Revisión manual')
+    await transcription.getByLabel('Estilo de párrafo').selectOption('2')
+    await expect(editor.getByRole('heading', { level: 2 })).toHaveText('Revisión manual')
+    await editor.press('End')
+    await editor.press('Enter')
+    await page.keyboard.insertText('Ajuste trimestral.')
     await button('Guardar corrección').click()
-    await expect(transcription.getByRole('heading',{name:'Revisión manual'})).toBeVisible()
+    await expect(paper.getByRole('heading',{name:'Revisión manual', level: 2})).toBeVisible()
+    await expect(paper).toContainText('Ajuste trimestral.')
     await expect(transcription.getByRole('link',{name:'Descargar Markdown'})).toHaveAttribute('href',/transcripciones\/2\/descarga$/)
     await transcription.getByLabel('Historial de transcripción').selectOption('1')
     await expect(transcription).toContainText('El responsable valida los permisos')
     await expect(button('Corregir texto')).toHaveCount(0)
+    await expect(dialog.getByRole('link',{name:'Descargar original'})).toBeVisible()
     await page.keyboard.press('Escape')
-    await expect(dialog.getByRole('link',{name:'Descargar versión'})).toBeVisible()
-    await page.keyboard.press('Escape')
+    await expect(page.locator('dialog[open]')).toHaveCount(0)
     await button('Ver versión 1 de '+title+' adjunto').click()
-    await expect(button('Ver transcripción')).toBeVisible()
-    await button('Ver transcripción').click()
+    await expect((await openHashes(dialog, sha256(buffer))).locator('code')).toHaveCount(1)
+    await expect(page.locator('dialog[open]')).toHaveCount(1)
     await expect(transcription.getByRole('heading',{name:'Revisión manual'})).toBeVisible()
     await expect(transcription.getByLabel('Historial de transcripción')).toHaveValue('2')
 })
 
 test('configura el logo del grupo, descarga copias identificadas y conserva la fuente', async ({ page }) => {
-    const { readFile } = await import('node:fs/promises')
-    const { reviewPage } = await import('./reviewPage')
     const title = 'Procedimiento ' + randomUUID().slice(0, 8)
     const { button, dialog, create, visual, save } = documents(page, title)
     const openSettings = async () => {
@@ -460,12 +562,17 @@ test('configura el logo del grupo, descarga copias identificadas y conserva la f
     expect(text).toContain('data:image/png;base64,')
     expect(text).toContain('align="center"')
     expect(text).toContain('width="150"')
+    const session = dialog.locator('details[open]').filter({ hasText: 'Huellas SHA-256' })
+    await expect(session).toContainText('Hash del archivo emitido')
+    await expect(session).toContainText(/sesión/i)
+    await expect(session.getByText(sha256(Buffer.from(text)), { exact: true })).toBeVisible()
     const raw = page.waitForEvent('download')
     await dialog.getByRole('link', { name: 'Markdown original', exact: true }).click()
     const source = await readFile(await (await raw).path(), 'utf8')
     expect(source).toContain('El equipo revisa cada entrega.')
     expect(source).not.toContain('base64')
     expect(text.endsWith(source)).toBeTruthy()
+    await expect(session.getByText(sha256(Buffer.from(source)), { exact: true })).toBeVisible()
     const docx = page.waitForEvent('download')
     await button('Exportar Word').click()
     const word = await docx
@@ -480,7 +587,7 @@ test('configura el logo del grupo, descarga copias identificadas y conserva la f
     })
     await attachment.save(1, 'Original de consulta')
     await button('Generar transcripción').click()
-    const transcription = page.getByRole('dialog', { name: 'Transcripción Markdown', exact: true })
+    const transcription = page.getByRole('dialog', { name: title + ' adjunto · v1', exact: true })
     await expect(transcription.getByRole('link', { name: 'Markdown sin logo' })).toHaveAttribute('href', /transcripciones\/1\/descarga$/)
     await expect(transcription.getByRole('link', { name: 'Descargar Markdown con logo' })).toHaveAttribute('href', /transcripciones\/1\/descarga\?logo=1$/)
     await expect(transcription).toContainText('El equipo revisa cada entrega.')
@@ -507,11 +614,13 @@ test('configura el logo del grupo, descarga copias identificadas y conserva la f
     await button('Ver versión 1 de ' + title).click()
     await expect(dialog.getByRole('link', { name: 'Descargar Markdown', exact: true })).toBeVisible()
     await expect(branded).toHaveCount(0)
+    const reopened = await openHashes(dialog, sha256(Buffer.from(source)))
+    await expect(reopened).not.toContainText(sha256(Buffer.from(text)))
+    await expect(reopened.locator('code')).toHaveCount(2)
 })
 
 // Se ejecuta junto a la configuración del grupo para que dos pruebas no sustituyan el mismo logo en paralelo.
 test('mueve el logo en la hoja y guarda una ubicación independiente por documento', async ({ page }) => {
-    const { reviewPage, switchDialogToDark } = await import('./reviewPage')
     await page.setViewportSize({width:1536, height:960})
     const suffix = process.env.WORKSPACE_SNAPSHOTS ? '' : ' ' + randomUUID().slice(0, 6)
     const title = 'Entrega de equipos' + suffix

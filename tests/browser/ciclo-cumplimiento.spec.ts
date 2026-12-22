@@ -98,7 +98,7 @@ test('corrige una política observada, confirma la lectura y retira la versión 
     await expect(dialog).toContainText('Obsoleta · Política')
     await expect(button('Marcar como obsoleta')).toHaveCount(0)
     await snapshot(page, 'politica-retirada')
-    await dialog.getByText('Historial y vínculos').click()
+    await dialog.getByText('Historial de cambios', { exact: true }).click()
     await version(1).click()
     await expect(dialog).toContainText('Identifica el cargo responsable.')
     await page.keyboard.press('Escape')

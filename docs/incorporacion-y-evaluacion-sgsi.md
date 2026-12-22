@@ -1,5 +1,7 @@
 # Incorporar y evaluar un SGSI en Tayka GRC
 
+Para importar carpetas, ZIP y tablas XLSX, consulta [Incorporar sin asistente](asistencia-local.md#incorporar-sin-asistente).
+
 Esta guía reúne los cinco flujos de la [propuesta de incorporación y consulta](../openspec/changes/incorporacion-y-consulta-del-sgsi/proposal.md). Para una primera revisión, toma un control compartido por dos sociedades y recorre su alcance, prueba, documentación y riesgo asociado. Usa datos sintéticos en entornos de prueba.
 
 ## Recorrido de revisión

@@ -8,9 +8,10 @@ import AppearanceOptions from '../../Design/AppearanceOptions.vue'
 import ProfilePhoto from './Profile/ProfilePhoto.vue'
 import ProfileAuthenticator from './Profile/ProfileAuthenticator.vue'
 import ProfileConnections from './Profile/ProfileConnections.vue'
+import type { LocalConnection } from '../Assistance/helpers'
 import type { Connection } from './Profile/mcp'
 
-const props = defineProps<{ profile: { name: string, email: string }, connections: Connection[] }>()
+const props = defineProps<{ profile: { name: string, email: string }, connections: Connection[], localConnections: LocalConnection[] }>()
 const display = useForm({ name: props.profile.name })
 const credentials = useForm({ current_password: '', password: '', password_confirmation: '' })
     .dontRemember('current_password', 'password', 'password_confirmation')
@@ -130,7 +131,7 @@ function changePassword() {
                 </form>
                 <ProfileAuthenticator :disabled="credentials.processing || display.processing" />
             </div>
-            <ProfileConnections v-if="tab === 'conexiones'" :connections="connections" />
+            <ProfileConnections v-if="tab === 'conexiones'" :connections :local-connections />
         </div>
     </div>
 </template>

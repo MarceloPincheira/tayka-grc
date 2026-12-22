@@ -10,11 +10,11 @@ import { borders, compactDocument, continueWriting, previewDocument, richExtensi
 import { imageWidth, insertImage, localImage, maxImageWidth, minImageWidth, moveImage, selectedImage } from './richImage'
 import { pastePlainText } from './markdownVisual'
 
-const props = withDefaults(defineProps<{ label?: string; readOnly?: boolean; fields?: Record<string, string> }>(), {
+const props = withDefaults(defineProps<{ label?: string; readOnly?: boolean; fields?: Record<string, string>; literal?: boolean }>(), {
     label: 'Contenido del documento',
 })
 const model = defineModel<JSONContent>({ required: true })
-const contents = computed(() => props.readOnly && props.fields ? previewDocument(model.value, props.fields) : model.value)
+const contents = computed(() => !props.literal && props.readOnly && props.fields ? previewDocument(model.value, props.fields) : model.value)
 const attributes = computed(() => ({
     role: props.readOnly ? 'document' : 'textbox', 'aria-label': props.label,
     ...(!props.readOnly ? { 'aria-multiline': 'true' } : {}),
@@ -136,7 +136,7 @@ function keepSelection(event: MouseEvent) {
     <div class="rich-editor min-w-0" :class="{ 'rounded-lg border border-line focus-within:border-brand': !readOnly }">
         <div v-if="editor && !readOnly" class="rich-tools flex flex-wrap items-center gap-1 rounded-t-lg border-b border-line bg-soft p-2 font-sans text-sm text-ink"
              role="group" aria-label="Formato del documento" @mousedown="keepSelection">
-            <RichToolbar :editor :nested :in-cell="!!cell" />
+            <RichToolbar :editor :nested :in-cell="!!cell" :literal />
             <input ref="imageInput" type="file" hidden accept="image/png,image/jpeg" aria-label="Archivo de imagen" @change="chooseFile">
             <TButton size="sm" variant="ghost" aria-label="Insertar imagen" title="Insertar imagen PNG o JPEG · Hasta 1 MiB y 2048 px por lado"
                 :loading :disabled="nested" @click="imageInput?.click()"><template #icon><ImagePlus /></template>Imagen</TButton>
@@ -209,6 +209,7 @@ function keepSelection(event: MouseEvent) {
 .rich-body :deep(.tableWrapper:focus-visible) { @apply outline-2 -outline-offset-2 outline-[#08796b]; }
 .rich-body :deep(table) { @apply w-full table-fixed border-collapse; }
 .rich-body :deep(:is(th,td)) { @apply border border-[#97aabc] px-2 py-1; font-size: inherit; color: inherit; }
+.rich-body :deep(:is(th,td) > * + *) { @apply mt-1.5; }
 .rich-body :deep(th) { @apply bg-[#edf5f5]; }
 .rich-body :deep([data-border=none] :is(th,td)) { @apply border-none; }
 .rich-body :deep([data-border=horizontal] :is(th,td)) { @apply border-x-0; }

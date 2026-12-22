@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { VersionRow } from './versionRows'
+import HashValue from './HashValue.vue'
 
-defineProps<{ rows: VersionRow[] }>()
+defineProps<{ rows: VersionRow[]; confirmed?: boolean }>()
 const columns = [
     { key: 'number', label: 'Versión', width: '13%' },
     { key: 'author', label: 'Elaboró', width: '21%' },
@@ -24,9 +25,17 @@ const columns = [
                 </tr>
             </thead>
             <tbody>
-                <tr v-for="row in rows" :key="row.number">
-                    <td v-for="column in columns" :key="column.key" :data-label="column.label">{{ row[column.key] }}</td>
-                </tr>
+                <template v-for="(row,index) in rows" :key="row.number">
+                    <tr>
+                        <td v-for="column in columns" :key="column.key" :data-label="column.label">{{ row[column.key] }}</td>
+                    </tr>
+                    <tr v-if="row.sha256 || (!confirmed && index === 0)" class="hash-row">
+                        <td :colspan="columns.length">
+                            <HashValue v-if="row.sha256" label="Hash del contenido" :detail="'SHA-256 · v'+row.number" :value="row.sha256" paper/>
+                            <span v-else>Hash del contenido · SHA-256 · Pendiente de confirmar</span>
+                        </td>
+                    </tr>
+                </template>
             </tbody>
         </table>
     </div>
@@ -52,5 +61,8 @@ th:first-child, td:first-child { @apply text-center font-bold; }
     td:first-child { @apply bg-[#eef4f7]; }
     td + td { @apply border-t; }
     td::before { content: attr(data-label) / ""; @apply font-bold; }
+    tbody .hash-row { @apply -mt-2 border-t-0; }
 }
+.hash-row td:first-child { @apply bg-[#f6f9fa] text-left text-[#425b67] font-normal; display: table-cell; }
+.hash-row td::before { content: none; }
 </style>

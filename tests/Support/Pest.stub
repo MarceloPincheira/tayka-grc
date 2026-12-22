@@ -22,6 +22,12 @@ namespace Pest\PendingCalls;
  * @property \App\Models\User $tech
  * @property \App\Models\User $holder
  * @property \App\Models\User $reader
+ * @property string $reviewUrl
+ * @property object $reviewVersion
+ * @property int $reviewControl
+ * @property int $reviewDecision
+ * @property int $reviewAudit
+ * @property array<string,mixed> $reviewFilter
  * @property int $person
  * @property int $other
  * @property array<string,mixed> $request
@@ -33,6 +39,14 @@ namespace Pest\PendingCalls;
  * @property array<string,mixed> $template
  * @property array<string,mixed> $doc
  * @property int $position
+ * @property int $process
+ * @property int $service
+ * @property int $supplier
+ * @property int $extensionAction
+ * @property array<string,mixed> $bia
+ * @property array<string,mixed> $plan
+ * @property array<string,mixed> $change
+ * @property array<string,mixed> $activity
  * @property int $custodianPosition
  * @property int $company
  * @property array<string,mixed> $action

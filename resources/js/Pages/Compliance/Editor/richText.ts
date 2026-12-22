@@ -96,6 +96,8 @@ const StyledTable = Table.extend({
     }),
 })
 
+const cellContent = '(paragraph | bulletList | orderedList)+'
+
 export const richExtensions = [
     StarterKit.configure({
         code: false, codeBlock: false, link: false, heading: { levels: [1, 2, 3] },
@@ -104,6 +106,6 @@ export const richExtensions = [
     ParagraphStyle, TextStyle, PageBreak, RichImage,
     StyledTable.configure({ renderWrapper: true, cellMinWidth: 72, View: ScrollableTable }),
     TableRow,
-    TableCell.extend({ content: 'paragraph+' }),
-    TableHeader.extend({ content: 'paragraph+' }).configure({ HTMLAttributes: { scope: 'col' } }),
+    TableCell.extend({ content: cellContent }),
+    TableHeader.extend({ content: cellContent }).configure({ HTMLAttributes: { scope: 'col' } }),
 ]

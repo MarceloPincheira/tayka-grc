@@ -8,6 +8,7 @@ export const classifications = {
 
 export type Classification = keyof typeof classifications
 export type VersionRow = {
+    sha256?: string
     number: number
     author: string
     approver: string

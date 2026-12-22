@@ -214,3 +214,40 @@ it('revalida la autorización si se retira después de consultar la copia archiv
     expect($revoked)->toBeTrue();
     $this->assertDatabaseMissing('audit_events', ['event' => 'document.export.bundle']);
 });
+
+it('identifica el ejemplar entregado incluso si el sobre incluye el Markdown', function (string $format) {
+    $v = DB::table('document_versions')->sole();
+    $url = "/evidencias/versiones/$v->id/exportar/$format";
+    $download = $this->get($url)->assertOk();
+    $issue = DB::table('document_issues')->sole();
+    $download->assertHeader('X-Document-Issue-Id', (string) $issue->id);
+    $this->get($url.'?markdown=1')->assertOk()->assertHeader('X-Document-Issue-Id', (string) $issue->id);
+    $this->get("/evidencias/versiones/$v->id/exportar/pdf?vista=1")->assertOk()->assertHeaderMissing('X-Document-Issue-Id');
+    $this->assertDatabaseCount('document_issues', 1);
+})->with(['pdf', 'docx']);
+
+it('identifica los bytes de Markdown con logo y mantiene la huella de la fuente', function () {
+    $v = DB::table('document_versions')->sole();
+    $this->post('/organizacion/grupo/logo', [
+        'logo' => UploadedFile::fake()->image('figura.png', 160, 80),
+        'alignment' => 'center', 'width' => 160, 'revision' => 0,
+    ])->assertValid();
+    $url = "/evidencias/versiones/$v->id";
+    $result = $this->get($url.'?logo=1')->assertOk();
+    $expected = hash('sha256', $result->getContent());
+    expect($expected)->not->toBe($v->sha256);
+    $result->assertHeader('X-Document-SHA256', $expected);
+    $this->get($url)->assertContent($this->base['markdown']);
+    $this->actingAs($this->reader)->get($url.'?logo=1')->assertForbidden()->assertHeaderMissing('X-Document-SHA256');
+    $this->assertDatabaseCount('document_issues', 0);
+});
+
+it('impide descargar un ejemplar alterado desde revisión y registra el fallo sin cambiar la referencia', function () {
+    $v = DB::table('document_versions')->sole();
+    $this->get("/evidencias/versiones/$v->id/exportar/pdf")->assertOk();
+    $issue = DB::table('document_issues')->sole();
+    DB::table('document_issues')->where('id', $issue->id)->update(['content' => Crypt::encryptString('Alterado')]);
+    $this->get("/revision-documental/$v->id/emisiones/$issue->id")->assertConflict();
+    $this->assertDatabaseHas('audit_events', ['event' => 'review.damaged', 'object_type' => 'document_issue', 'object_id' => $issue->id]);
+    $this->assertDatabaseHas('document_issues', ['id' => $issue->id, 'sha256' => $issue->sha256]);
+});

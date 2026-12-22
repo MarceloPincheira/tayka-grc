@@ -1,0 +1,25 @@
+{
+  "manifest_version": "0.3",
+  "name": "tayka-grc",
+  "display_name": "Tayka GRC",
+  "version": "1.0.0",
+  "description": "Conecta con una instalación privada de Tayka GRC. El proveedor del modelo puede recibir los datos autorizados.",
+  "author": {"name": "Tayka GRC"},
+  "server": {
+    "type": "node",
+    "entry_point": "server.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server.mjs", "${user_config.server}", "desktop"]
+    }
+  },
+  "tools_generated": true,
+  "user_config": {
+    "server": {
+      "type": "string",
+      "title": "Servidor privado de Tayka GRC",
+      "description": "Indica la dirección HTTPS de tu organización. Verifica el destino antes de autorizar en el navegador.",
+      "required": true
+    }
+  }
+}

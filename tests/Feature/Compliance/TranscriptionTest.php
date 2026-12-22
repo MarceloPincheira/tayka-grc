@@ -1,10 +1,13 @@
 <?php
 
+use App\Compliance\Models\DocumentTranscription;
 use App\Compliance\Services\DocumentExport;
+use App\Compliance\Services\WordDocument;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use PhpOffice\PhpWord\PhpWord;
 
 beforeEach(function () {
     Storage::fake('private');
@@ -28,6 +31,112 @@ function uploadTranscriptionSource(string $format, ?string $bytes = null): objec
 
     return DB::table('document_versions')->sole();
 }
+
+function transcriptionWithSections(): object
+{
+    $word = new PhpWord;
+    $section = $word->addSection();
+    $section->addHeader()->addText('Cabecera interna');
+    $section->addText('Comprobar permisos', ['bold' => true]);
+    $section->addFooter()->addText('Pie reservado');
+
+    return uploadTranscriptionSource('docx', WordDocument::bytes($word));
+}
+
+it('cifra el cuerpo de Word y ofrece las franjas del original separadas del cuerpo', function () {
+    $version = transcriptionWithSections();
+    $url = "/evidencias/versiones/$version->id/transcripciones";
+    $created = $this->postJson($url)->assertCreated()
+        ->assertJsonPath('current.editor_json.type', 'doc')
+        ->assertJsonPath('current.header', 'Cabecera interna')
+        ->assertJsonPath('current.footer', 'Pie reservado')
+        ->assertJsonMissingPath('history.0.editor_json');
+    $body = $created->json('current.editor_json');
+    $serialized = json_encode($body, JSON_THROW_ON_ERROR);
+    expect($serialized)->toContain('Comprobar permisos', 'bold');
+    expect($serialized)->not->toContain('Cabecera interna', 'Pie reservado');
+    $stored = DocumentTranscription::sole();
+    expect($stored->editor_json)->toBe($body)
+        ->and($stored->toArray())->not->toHaveKey('editor_json')
+        ->and($stored->getRawOriginal('editor_json'))->not->toContain('Comprobar permisos');
+    $this->getJson("$url/1")->assertJsonPath('current.editor_json', $body);
+    $this->actingAs($this->reader)->getJson($url)->assertForbidden()->assertDontSee('Cabecera interna');
+});
+
+it('recupera la estructura de una extracción anterior sin sustituir su Markdown ni una corrección manual', function () {
+    $version = transcriptionWithSections();
+    $url = "/evidencias/versiones/$version->id/transcripciones";
+    DocumentTranscription::forceCreate([
+        'version_id' => $version->id, 'revision' => 1, 'source_sha256' => $version->sha256,
+        'author_id' => $this->officer->id, 'created_at' => now(), 'notice' => '', 'markdown' => 'Copia anterior',
+    ]);
+    $this->getJson($url)->assertOk()->assertJsonPath('current.editor_json.type', 'doc')
+        ->assertJsonPath('current.markdown', 'Copia anterior')->assertSee('Comprobar permisos');
+    expect(DocumentTranscription::sole()->editor_json)->toBeNull();
+    $this->postJson("$url/correcciones", ['base_revision' => 1, 'markdown' => 'Rectificación anterior'])
+        ->assertCreated()->assertJsonPath('current.editor_json', null)->assertJsonPath('current.header', 'Cabecera interna')
+        ->assertJsonPath('current.markdown', 'Rectificación anterior')->assertDontSee('Comprobar permisos');
+    $this->get("$url/1/descarga")->assertContent('Copia anterior');
+    $this->getJson("$url/1")->assertJsonPath('current.editor_json.type', 'doc');
+    $this->assertDatabaseCount('document_transcriptions', 2);
+});
+
+it('avisa y conserva el texto disponible si el Word supera el formato admitido por el editor', function () {
+    $word = new PhpWord;
+    $table = $word->addSection()->addTable();
+    $table->addRow();
+    foreach (range(1, 13) as $index) {
+        $table->addCell(600)->addText("Valor$index");
+    }
+    $version = uploadTranscriptionSource('docx', WordDocument::bytes($word));
+    $url = "/evidencias/versiones/$version->id/transcripciones";
+    $current = $this->postJson($url)->assertCreated()->json('current');
+    expect($current['notice'])->toContain('Formato limitado')
+        ->and($current['markdown'])->toContain('Valor1', 'Valor13')
+        ->and($current['editor_json'])->toBeNull();
+    $this->get("$url/1/descarga")->assertContent($current['markdown']);
+});
+
+it('guarda una corrección visual y deriva su descarga de los nodos validados', function (string $format) {
+    $version = uploadTranscriptionSource($format);
+    $url = "/evidencias/versiones/$version->id/transcripciones";
+    $first = $this->postJson($url)->assertCreated()->json('current');
+    $body = ['type' => 'doc', 'content' => [
+        ['type' => 'heading', 'attrs' => ['level' => 2], 'content' => [['type' => 'text', 'text' => 'Plazos nuevos']]],
+        ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'Mensual', 'marks' => [['type' => 'bold']]]]],
+    ]];
+    $input = ['base_revision' => 1, 'editor_json' => json_encode($body)];
+    $this->postJson("$url/correcciones", $input)->assertCreated()
+        ->assertJsonPath('current.revision', 2)->assertJsonPath('current.editor_json', $body)
+        ->assertJsonPath('current.markdown', "## Plazos nuevos\n\n**Mensual**")->assertJsonCount(2, 'history');
+    $this->getJson($url)->assertOk()->assertJsonPath('current.editor_json', $body);
+    $this->get("$url/2/descarga")->assertContent("## Plazos nuevos\n\n**Mensual**");
+    $this->postJson("$url/correcciones", $input)->assertConflict();
+    $this->getJson("$url/1")->assertJsonPath('current', $first);
+    $this->assertDatabaseCount('document_versions', 1);
+    $this->assertDatabaseCount('document_readings', 0);
+    expect(DB::table('document_transcriptions')->get()->toJson())->not->toContain('Plazos nuevos')
+        ->and(DB::table('audit_events')->get()->toJson())->not->toContain('Plazos nuevos');
+    $this->actingAs($this->reader)->postJson("$url/correcciones", $input)->assertForbidden();
+})->with(['docx', 'pdf']);
+
+it('rechaza correcciones enriquecidas ambiguas, malformadas o con recursos externos', function () {
+    $version = uploadTranscriptionSource('docx');
+    $url = "/evidencias/versiones/$version->id/transcripciones";
+    $this->postJson($url)->assertCreated();
+    $input = ['base_revision' => 1];
+    foreach ([
+        '{',
+        '{"type":"doc","content":[{"type":"html"}]}',
+        '{"type":"doc","content":[{"type":"paragraph","attrs":{"style":"position:absolute"}}]}',
+        '{"type":"doc","content":[{"type":"image","attrs":{"src":"https://example.test/a.png","align":"left","width":120}}]}',
+    ] as $payload) {
+        $this->postJson("$url/correcciones", $input + ['editor_json' => $payload])
+            ->assertUnprocessable()->assertJsonValidationErrors('editor_json');
+    }
+    $this->postJson("$url/correcciones", $input + ['markdown' => 'Texto', 'editor_json' => '{}'])->assertUnprocessable();
+    $this->assertDatabaseCount('document_transcriptions', 1);
+});
 
 it('transcribe el original local, conserva sus bytes y separa el historial de correcciones', function (string $format) {
     $v = uploadTranscriptionSource($format);

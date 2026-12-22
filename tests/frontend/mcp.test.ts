@@ -24,3 +24,8 @@ it('impide aprobar una lista vacía o que incluya una categoría desconocida', (
     expect(describeAccess(['risks', 'internal'])).toBeNull()
     expect(describeAccess(['constructor'])).toBeNull()
 })
+
+it.each(['ChatGPT','Codex','Claude'])('encuentra la instalación de %s desde el buscador con acceso local', term => {
+    const results = findDestinations({ nav: ['/asistencia-local'], roles: [], inventoryTypes: [] }, term)
+    expect(results.map(item => item.href)).toContain('/asistencia-local')
+})

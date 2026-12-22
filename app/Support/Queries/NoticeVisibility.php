@@ -7,6 +7,7 @@ use App\Compliance\Policies\EvidencePolicy;
 use App\Compliance\Services\EvidenceNotices;
 use App\Diligence\Models\Questionnaire;
 use App\Diligence\Services\PackageArchive;
+use App\Extension\Policies\TrainingPolicy;
 use App\Identity\Models\Position;
 use App\Models\User;
 use App\Workspace\Queries\CommunicationQuery;
@@ -31,6 +32,16 @@ final class NoticeVisibility
         $visible = [];
         $groups = [];
         foreach ($keys as $index => $key) {
+            if (str_starts_with($key, 'operacion.')) {
+                $operation = explode('.', $key);
+                $visible[$index] = $officer;
+                if (($operation[1] ?? null) === 'accion') {
+                    $action = DB::table('actions')->find((int) ($operation[2] ?? 0));
+                    $visible[$index] = is_object($action) && $user->allows('view', 'actions', $action->id, $action->company_id);
+                }
+
+                continue;
+            }
             $parts = explode('.', $key);
             $kind = $parts[0];
             if (count($parts) === 1) {
@@ -86,6 +97,12 @@ final class NoticeVisibility
         $officer = $user->hasRole('oficial');
 
         return match ($type) {
+            'training' => TrainingPolicy::personal($user)->whereIn('id', $ids)->pluck('id', 'id'),
+            'revision' => DocumentPolicy::versions()->join('review_schedules as rs', 'rs.version_id', 'v.id')
+                ->whereIntegerInRaw('v.id', $ids)->where('rs.owner_id', $user->id)->get()
+                ->filter(fn ($v) => DocumentPolicy::manage($user, $v) && DocumentPolicy::download($user, $v))->keyBy('id'),
+            'lectura' => DocumentPolicy::current()->whereIntegerInRaw('v.id', $ids)->get()
+                ->filter(fn ($v) => ($grant = DocumentPolicy::granted($user, $v)) && DocumentPolicy::deadline($user, $v, $grant))->keyBy('id'),
             'voto' => ! $user->hasRole('comite') ? collect() : DB::table('committee_topics')->whereIntegerInRaw('id', $ids)
                 ->whereIn('status', ['votacion', 'pendiente_criterio'])->where('deadline', '>', now())->whereNull('resolved_at')
                 ->whereJsonContains('electorate', $user->id)

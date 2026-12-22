@@ -25,13 +25,13 @@ use Throwable;
  */
 final class ExportDocument
 {
-    /** @return array{bytes: string, filename: string} */
+    /** @return array{bytes: string, filename: string, issue_id: ?int} */
     public function execute(User $actor, int $id, string $format, bool $bundle, bool $preview): array
     {
         try {
             // La conversión puede tardar. Bloqueamos la versión solo al verificar y entregar la copia.
             $prepared = $this->prepare($actor, $id, $format);
-            $bytes = DB::transaction(fn () => $this->deliver($actor, $prepared, $bundle, $preview));
+            $delivery = DB::transaction(fn () => $this->deliver($actor, $prepared, $bundle, $preview));
         } catch (HttpExceptionInterface $e) {
             if ($e->getStatusCode() === 403) {
                 Audit::record('document.export.denied', 'document_version', $id);
@@ -47,8 +47,7 @@ final class ExportDocument
 
         $prefix = $prepared['prefix'];
 
-        return [
-            'bytes' => $bytes,
+        return $delivery + [
             'filename' => $bundle ? "$prefix-$format.zip" : "$prefix.$format",
         ];
     }
@@ -78,8 +77,11 @@ final class ExportDocument
         ];
     }
 
-    /** @param PreparedExport $prepared */
-    private function deliver(User $actor, array $prepared, bool $bundle, bool $preview): string
+    /**
+     * @param  PreparedExport  $prepared
+     * @return array{bytes:string, issue_id:?int}
+     */
+    private function deliver(User $actor, array $prepared, bool $bundle, bool $preview): array
     {
         $identity = $prepared['identity'];
         $id = $identity['version_id'];
@@ -94,7 +96,7 @@ final class ExportDocument
             abort_unless(DocumentPolicy::download($actor->refresh(), $latest), 403);
             Audit::record('document.export.preview', 'document_version', $id);
 
-            return $copy;
+            return ['bytes' => $copy, 'issue_id' => null];
         }
 
         $issue = DocumentIssue::obtain($identity, $latest->sha256, $prepared['candidate'], $actor->id);
@@ -113,7 +115,7 @@ final class ExportDocument
             'number' => $prepared['number'],
         ]);
 
-        return $delivery;
+        return ['bytes' => $delivery, 'issue_id' => $issue->id];
     }
 
     /** @param PreparedExport $prepared */

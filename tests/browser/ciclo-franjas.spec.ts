@@ -84,7 +84,7 @@ test('cancelar permite seguir editando o descartar sin enviar el formulario', as
 
 test('personaliza las franjas en la hoja y conserva intacto el diseño de la plantilla', async ({page}) => {
     const { button, dialog, cancel, capture, save } = actions(page)
-    const suffix = process.env.WORKSPACE_SNAPSHOTS ? '' : ' ' + randomUUID().slice(0, 6)
+    const suffix = ' ' + randomUUID().slice(0, 6)
     const name = 'Procedimiento de acceso' + suffix
     const title = 'Acceso a instalaciones' + suffix
     await button('Duplicar Procedimiento').click()

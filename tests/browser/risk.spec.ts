@@ -128,7 +128,26 @@ test('evalúa y simula un riesgo, eleva el asunto y revisa un cuestionario de te
     await button('Guardar avance').click()
     await expect(summary.getByText('CFO', { exact: true })).toBeVisible()
     await checkWidth()
+    // Simula la consulta parcial sin revocar los permisos de la cuenta compartida.
+    await page.route(url => url.pathname === '/riesgos' && url.searchParams.has('id'), async route => {
+        const response = await route.fetch()
+        const json = await response.json()
+        Object.assign(json.props.records[0], {
+            manage: false, pending: true, verification_partial: true,
+            residual: { id: 21, likelihood: 3, impact: 5, score: 15, scale: 5, assessed_on: '2026-01-01', support: { 45: [] } },
+            pending_controls: [{ id: 45, code: 'T-45', name: 'Registro de cambios', scope_id: 57, as_of: null }],
+        })
+        await route.fulfill({ response, json })
+    }, { times: 1 })
     await page.getByRole('link').filter({ hasText: scenario }).click()
+    const verification = page.getByRole('region', { name: 'Controles sin respaldo vigente' })
+    await expect(summary).toContainText('Verificación pendiente')
+    await expect(verification).toContainText('Alcance parcial')
+    await expect(verification.getByRole('link')).toHaveCount(1)
+    await expect(verification.getByRole('link', { name: /T-45.*Registro de cambios/ }))
+        .toHaveAttribute('href', /^\/controles\?tab=aplicabilidad&company_id=\d+&control_id=45&scope_id=57$/)
+    await page.reload()
+    await expect(verification).toHaveCount(0)
     const matrix = page.getByRole('group', { name: 'Matriz de riesgo' })
     const projected = page.locator('dl > div').filter({ hasText: 'Residual proyectado' })
     const cell = (p: number, i: number) => matrix.getByRole('radio', { name: 'Probabilidad ' + p + ', impacto ' + i + '.' })

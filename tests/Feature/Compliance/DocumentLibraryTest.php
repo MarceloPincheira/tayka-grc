@@ -53,6 +53,104 @@ function libraryGrant(string $resource, string $action, ?int $id, ?int $company)
     ]);
 }
 
+it('publica sin vencimiento y conserva el plazo, los permisos y la constancia de lectura', function () {
+    unset($this->base['valid_until']);
+    $version = libraryVersion(['reader_ids' => [$this->reader->id]]);
+    $path = "/evidencias/versiones/$version->id";
+    $this->assertDatabaseHas('document_versions', ['id' => $version->id, 'status' => 'published', 'valid_until' => null]);
+    $this->get('/evidencias')->assertInertia(fn (Page $page) => $page
+        ->where('versions.0.current', true)->where('versions.0.valid_until', null));
+
+    $this->travelTo('2027-03-01 10:00:00');
+    $this->actingAs(User::factory()->create())->get($path)->assertForbidden();
+    $this->actingAs($this->reader)->get('/evidencias')->assertInertia(fn (Page $page) => $page
+        ->has('readings', 1)->where('readings.0.valid_until', null)->where('readings.0.due_on', '2026-08-17'));
+    $this->get("$path/vista")->assertOk();
+    $this->post("$path/lectura")->assertValid()->assertRedirect();
+    $external = [
+        'person_id' => DB::table('people')->insertGetId(['name' => 'Participante sin cuenta']),
+        'proof' => 'Acta de asistencia',
+    ];
+    $this->actingAs($this->officer)->post("$path/constancia", $external + ['read_on' => '2026-08-09'])->assertInvalid('read_on');
+    $this->post("$path/constancia", $external + ['read_on' => '2027-03-01'])->assertValid()->assertRedirect();
+    $this->assertDatabaseCount('document_readings', 2);
+    $this->post("/evidencias/documentos/$version->document_id/acceso", [
+        'user_id' => $this->reader->id, 'enabled' => '0',
+    ])->assertValid()->assertRedirect();
+    $this->actingAs($this->reader)->get("$path/vista")->assertForbidden();
+});
+
+it('respeta el inicio, la sustitución y el retiro de publicaciones sin vencimiento', function () {
+    $first = libraryVersion(['valid_until' => '', 'reader_ids' => [$this->reader->id]]);
+    $second = libraryVersion([
+        'document_id' => $first->document_id, 'base_version_id' => $first->id,
+        'valid_from' => '2026-09-01', 'valid_until' => null, 'markdown' => null,
+        'file' => UploadedFile::fake()->createWithContent('guia.txt', 'Siguiente edición'),
+    ]);
+    $firstPath = "/evidencias/versiones/$first->id";
+    $secondPath = "/evidencias/versiones/$second->id";
+    $this->actingAs($this->reader)->get($firstPath)->assertOk();
+    $this->get($secondPath)->assertForbidden();
+    $this->travelTo('2026-09-01 10:00:00');
+    $this->get($firstPath)->assertForbidden();
+    $this->get($secondPath)->assertOk();
+    $this->actingAs($this->officer)->post("$secondPath/transicion", ['action' => 'obsolete'])->assertValid()->assertRedirect();
+    $this->actingAs($this->reader)->get($secondPath)->assertForbidden();
+    $this->get('/evidencias')->assertInertia(fn (Page $page) => $page->has('readings', 0));
+});
+
+it('exige el inicio y valida el vencimiento indicado para la versión', function () {
+    $path = '/evidencias/documentos';
+    $this->post($path, ['valid_from' => '', 'valid_until' => null] + $this->base)->assertInvalid('valid_from');
+    $this->post($path, ['valid_until' => '2026-11-31'] + $this->base)->assertInvalid('valid_until');
+    $this->post($path, ['valid_from' => '2026-08-11', 'valid_until' => '2026-08-10'] + $this->base)->assertInvalid('valid_until');
+    $this->post($path, ['valid_from' => '2026-07-01', 'valid_until' => '2026-08-09'] + $this->base)->assertInvalid('valid_until');
+    $this->assertDatabaseCount('document_versions', 0);
+
+    $version = libraryVersion(['valid_until' => '2026-08-10', 'reader_ids' => [$this->reader->id]]);
+    $this->actingAs($this->reader)->get("/evidencias/versiones/$version->id")->assertOk();
+    $this->travel(1)->day();
+    $this->get("/evidencias/versiones/$version->id")->assertForbidden();
+});
+
+it('identifica a quien elabora y aprueba cada versión sin convertir observaciones en aprobaciones', function () {
+    $reviewer = User::factory()->create(['name' => 'Revisión & <Equipo>'])->assignRole('oficial');
+    $first = libraryVersion(['reader_ids' => [$this->reader->id]], ['review']);
+    $this->actingAs($reviewer)->post("/evidencias/versiones/$first->id/transicion", ['action' => 'approve'])
+        ->assertValid()->assertRedirect();
+    $this->get('/evidencias')->assertInertia(fn (Page $page) => $page
+        ->where('versions.0.author_name', $this->officer->name)
+        ->where('versions.0.approver_name', $reviewer->name)
+        ->missing('versions.0.author_email')->missing('versions.0.approver_email'));
+
+    $this->post("/evidencias/versiones/$first->id/transicion", ['action' => 'publish'])->assertValid();
+    $second = libraryVersion(['document_id' => $first->document_id, 'base_version_id' => $first->id], ['review']);
+    $this->actingAs($reviewer)->post("/evidencias/versiones/$second->id/transicion", [
+        'action' => 'observe', 'comment' => 'Completar la revisión',
+    ])->assertValid();
+    $this->get('/evidencias')->assertInertia(fn (Page $page) => $page->has('versions', 2)
+        ->where('versions.0.status', 'observed')->has('versions.0.reviewed_at')
+        ->where('versions.0.author_name', $this->officer->name)->where('versions.0.approver_name', null)
+        ->where('versions.1.status', 'published')->where('versions.1.approver_name', $reviewer->name));
+
+    $this->actingAs($this->reader)->get('/evidencias')->assertInertia(fn (Page $page) => $page
+        ->has('versions', 0)->has('readings', 1)->where('readings.0.id', $first->id)
+        ->missing('readings.0.author_name')->missing('readings.0.approver_name'));
+});
+
+it('limita los nombres del historial a los documentos visibles para quien revisa', function () {
+    $version = libraryVersion(['kind' => 'procedure'], ['review']);
+    libraryGrant('document', 'approve', $version->document_id, $this->company);
+    $author = $this->officer;
+    $this->officer = User::factory()->create(['name' => 'Autor del ámbito excluido'])->assignRole('oficial');
+    libraryVersion(['kind' => 'procedure', 'company_id' => $this->other], ['review']);
+
+    $this->actingAs($this->reader)->get('/evidencias')->assertDontSee($this->officer->name)
+        ->assertDontSee($author->email)->assertInertia(fn (Page $page) => $page->has('versions', 1)
+        ->where('versions.0.id', $version->id)->where('versions.0.author_name', $author->name)
+        ->where('versions.0.approver_name', null));
+});
+
 it('avisa a otra sociedad al aprobar y retira la lectura y el aviso al terminar el vínculo', function (string $kind) {
     DB::table('employments')->insert([
         'person_id' => $this->reader->person_id, 'company_id' => $this->other,

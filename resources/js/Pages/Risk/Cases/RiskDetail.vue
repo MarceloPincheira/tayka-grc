@@ -13,9 +13,10 @@ import TaskForm from '../Actions/TaskForm.vue'
 import TaskEditor from '../Actions/TaskEditor.vue'
 import Choices from '../Shared/Choices.vue'
 import Files from '../Shared/Files.vue'
-import { date, descriptions, scoped, type Entry, type Options } from '../models'
+import { date, descriptions, scoped, verificationLinks, type Entry, type Options } from '../models'
 
 const props = defineProps<{ entry: Entry; options: Options; officer: boolean; today: string }>()
+const pendingControls = computed(() => verificationLinks(props.entry))
 const kind = ref('simulacion')
 const initial = computed(() => props.entry.projected ?? props.entry.residual ?? props.entry.inherent)
 const scale = ref(initial.value?.scale ?? 5)
@@ -57,6 +58,19 @@ const selected = computed(() => Object.keys((kind.value === 'simulacion' ? props
 </script>
 
 <template>
+    <section v-if="entry.pending" aria-label="Controles sin respaldo vigente" class="ds-panel grid gap-2">
+        <h2 class="font-display text-lg font-bold">Controles sin respaldo vigente</h2>
+        <p>La última evaluación residual conserva su valor y fecha hasta que se vuelva a evaluar el riesgo.</p>
+        <ul v-if="pendingControls.length" class="grid gap-2">
+            <li v-for="control in pendingControls" :key="control.id" class="flex flex-wrap items-baseline gap-x-3">
+                <Link :href="control.href" class="font-semibold text-brand hover:underline">
+                    {{ control.code }} · {{ control.name }}
+                </Link>
+                <span v-if="control.as_of" class="text-muted">Sin alcance vigente. Consultar al {{ date(control.as_of) }}.</span>
+            </li>
+        </ul>
+        <p v-if="entry.verification_partial" class="text-muted">Alcance parcial. Solo puedes consultar los controles para los que tienes permiso.</p>
+    </section>
     <section class="ds-panel grid min-w-0 grid-cols-1 gap-4">
         <GuidedAssessment v-if="entry.method && entry.method !== 'simple'" :key="entry.id" :method="entry.method" :entry="entry" :today="today" :options="options" />
         <template v-else>

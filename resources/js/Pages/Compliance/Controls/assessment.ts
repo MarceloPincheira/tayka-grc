@@ -1,7 +1,10 @@
 import type { Cell, Controls } from '../types'
 
 type Decision = Pick<Cell, 'applicable' | 'editable' | 'requestable' | 'owner_position_id' | 'period_until' |
-    'implemented' | 'verified'> & { documents: Pick<Cell['documents'][number], 'available_today'>[] }
+    'implemented' | 'verified'> & {
+    documents: Pick<Cell['documents'][number], 'available_today'>[]
+    open_requests: Pick<Cell['open_requests'][number], 'id'>[]
+}
 
 export function controlActions(cell: Decision, { manage, today, filters }: Pick<Controls, 'manage' | 'today' | 'filters'>) {
     const open = cell.period_until >= today
@@ -10,7 +13,8 @@ export function controlActions(cell: Decision, { manage, today, filters }: Pick<
     const request = open && cell.applicable && cell.requestable
     const reuse = open && cell.applicable && manage
     const needsEvidence = !cell.verified && (cell.implemented || !cell.documents.some(file => file.available_today))
-    const primary = assign ? 'assign' : request && (needsEvidence || !assess) ? 'request' : assess ? 'assess' : null
+    const firstRequest = request && !cell.open_requests.length && (needsEvidence || !assess)
+    const primary = assign ? 'assign' : firstRequest ? 'request' : assess ? 'assess' : null
     return { primary, assess, request, reuse }
 }
 

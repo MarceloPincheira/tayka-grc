@@ -100,6 +100,9 @@ final class DocumentLibraryQuery
     private function versions(User $actor, Collection $active): Collection
     {
         $versions = DocumentPolicy::versions()
+            ->leftJoin('users as authors', 'authors.id', 'v.author_id')
+            ->leftJoin('users as reviewers', 'reviewers.id', 'v.reviewer_id')
+            ->addSelect('authors.name as author_name', 'reviewers.name as reviewer_name')
             ->selectRaw(self::TRANSCRIPTION)
             ->whereNull('doc.request_id')
             ->whereNotNull('v.confirmed_at')
@@ -119,6 +122,10 @@ final class DocumentLibraryQuery
             }
 
             $visible[] = DocumentPolicy::summary($version) + [
+                'author_name' => DocumentVersionRows::participantName($version->author_name),
+                'approver_name' => DocumentPolicy::wasApproved($version->status)
+                    ? DocumentVersionRows::participantName($version->reviewer_name)
+                    : null,
                 'transcribed' => $version->transcribed,
                 'can_manage' => $canManage,
                 'can_approve' => $canApprove,

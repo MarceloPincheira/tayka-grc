@@ -11,6 +11,7 @@ use App\Workspace\Data\InventoryEvidenceData;
 use App\Workspace\Data\InventoryReassignmentData;
 use App\Workspace\Data\InventoryRecordData;
 use App\Workspace\Data\InventoryTerminationData;
+use App\Workspace\Models\PersonalEntry;
 use App\Workspace\Policies\InventoryPolicy;
 use App\Workspace\Queries\InventoryQuery;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -20,9 +21,9 @@ use Illuminate\Validation\ValidationException;
 
 final class InventoryRegistration
 {
-    public function store(User $actor, InventoryRecordData $item): void
+    public function store(User $actor, InventoryRecordData $item): int
     {
-        DB::transaction(function () use ($actor, $item) {
+        return DB::transaction(function () use ($actor, $item) {
             abort_unless($actor->allows('manage', 'inventory', null, $item->company_id), 403);
             $data = $item->recordFields();
             $positions = array_intersect_key($data, InventoryPolicy::positionFields($item->type));
@@ -47,6 +48,8 @@ final class InventoryRegistration
                 'company_id' => $item->company_id, 'fields' => array_keys($data),
                 ...$positions,
             ]);
+
+            return $id;
         });
     }
 
@@ -56,6 +59,9 @@ final class InventoryRegistration
             $record = InventoryPolicy::correction($actor, $edit->type, $edit->id, true);
             if (! hash_equals(InventoryPolicy::revision($edit->type, $record), $edit->edit_version)) {
                 throw ValidationException::withMessages(['edit_version' => 'El registro cambió. Actualiza la página y vuelve a abrir la ficha.']);
+            }
+            if ($edit->type === 'assets') {
+                PersonalEntry::owned($actor, 'draft', (string) $edit->id)->delete();
             }
             $table = $edit->type === 'dependencias' ? 'dependencies' : $edit->type;
             $editable = Arr::only($edit->fields, InventoryPolicy::CORRECTIONS[$edit->type]);

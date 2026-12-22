@@ -120,6 +120,12 @@ function apply(clear=false) {
             <div>
                 <h1>Controles</h1>
                 <p class="ds-description">Seguimiento por empresa, servicio y período.</p>
+                <p v-if="partial" class="mt-1 text-sm text-muted">
+                    Alcance parcial · Solo puedes abrir las aplicaciones autorizadas. Los totales corresponden al grupo.
+                </p>
+                <p v-else-if="filters.company_id || filters.scope_id" class="mt-1 text-sm text-muted">
+                    El detalle muestra tu selección. La verificación del grupo exige respaldo en todas las sociedades aplicables.
+                </p>
             </div>
             <div v-if="manage" class="flex flex-wrap gap-2" role="group" aria-label="Alcance y referencias">
                 <TButton :variant="tab===groupTab?'primary':'secondary'" :aria-pressed="tab===groupTab" :disabled="loading" @click="openTab(groupTab)"><template #icon><Building2/></template>Alcance del grupo</TButton>

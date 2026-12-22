@@ -12,6 +12,21 @@ describe('Editor de plantillas', () => {
     const src = 'data:image/png;base64,iVBORw0KGgo='
     const image = schema.node('image', { src, width: 150, align: 'right', alt: 'Mapa de procesos' })
 
+    it.each(['tableHeader', 'tableCell'])('conserva párrafos, listas y combinaciones de una transcripción en %s', type => {
+        const item = schema.node('listItem', null, schema.node('paragraph', null, schema.text('Verificar', [schema.mark('bold')])))
+        const children = [paragraph, schema.node('bulletList', null, item), schema.node('orderedList', { start: 3 }, item)]
+        const cell = schema.node(type, { colspan: 2 }, children)
+        const table = schema.node('table', null, schema.node('tableRow', null, cell))
+        const doc = schema.node('doc', null, [table])
+        const saved = compactDocument(doc.toJSON())
+        const reopened = schema.nodeFromJSON(saved)
+        reopened.check()
+        expect(reopened.eq(doc)).toBe(true)
+        expect(TableMap.get(reopened.child(0)).width).toBe(2)
+        expect(() => schema.node(type, null, table)).toThrow()
+        expect(() => schema.node(type, null, schema.node('heading', { level: 2 }))).toThrow()
+    })
+
     it('guarda los atributos de impresión sin introducir HTML ni atributos nulos', () => {
         const textStyle = schema.mark('textStyle', { fontSize: 15, color: '#095a48', fontFamily: 'Times New Roman' })
         const doc = schema.node('doc', null, [

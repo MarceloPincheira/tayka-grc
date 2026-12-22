@@ -7,6 +7,7 @@ use App\Compliance\Policies\DocumentPolicy;
 use App\Compliance\Services\Participants;
 use App\Compliance\Services\VersionVault;
 use App\Models\User;
+use App\Review\Services\DocumentVotes;
 use App\Support\Services\Audit;
 use App\Support\Services\Inbox;
 use Illuminate\Support\Facades\DB;
@@ -41,13 +42,16 @@ final class TransitionDocument
             if (DocumentPolicy::superseded($v)) {
                 throw ValidationException::withMessages(['action' => 'Una versión posterior sustituyó esta edición. Actualiza el historial antes de continuar.']);
             }
+            if ($action === 'approve' && ! DocumentVotes::approve($user, $v, $data['comment'] ?? null)) {
+                return;
+            }
             $update = ['status' => $next];
             if ($decision) {
                 $update += ['reviewed_at' => now(), 'reviewer_id' => $user->id, 'comment' => $data['comment'] ?? null];
             }
             if ($action === 'publish') {
                 $published = DB::table('document_versions')->where('document_id', $v->document_id)->whereNotNull('published_at');
-                if ($v->valid_until < today()->toDateString() || (clone $published)->where('number', '>', $v->number)->exists()) {
+                if (DocumentPolicy::expiredOn($v, today()->toDateString()) || (clone $published)->where('number', '>', $v->number)->exists()) {
                     throw ValidationException::withMessages(['action' => 'Esta versión venció o ya se publicó una versión posterior.']);
                 }
                 $start = max(today()->toDateString(), $v->valid_from);

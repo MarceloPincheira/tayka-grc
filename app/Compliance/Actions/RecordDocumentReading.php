@@ -50,7 +50,7 @@ final class RecordDocumentReading
         $firstDay = max(substr($version->published_at, 0, 10), $version->valid_from);
         $obsolete = $version->obsolete_at && $readOn >= substr($version->obsolete_at, 0, 10);
 
-        if ($version->damaged_at || $obsolete || $readOn < $firstDay || $readOn > $version->valid_until) {
+        if ($version->damaged_at || $obsolete || $readOn < $firstDay || DocumentPolicy::expiredOn($version, $readOn)) {
             throw ValidationException::withMessages([
                 'read_on' => 'La versión debía estar publicada y vigente al leerla.',
             ]);

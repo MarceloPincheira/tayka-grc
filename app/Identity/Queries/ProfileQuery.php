@@ -2,12 +2,16 @@
 
 namespace App\Identity\Queries;
 
+use App\Assistance\Models\LocalSession;
+use App\Assistance\Queries\LocalSessionsQuery;
 use App\Identity\Models\ProfilePhoto;
 use App\Mcp\Models\Connection;
 use App\Models\User;
 
 final class ProfileQuery
 {
+    public function __construct(private LocalSessionsQuery $localSessions) {}
+
     /** @return array<string, mixed> */
     public function forUser(User $actor): array
     {
@@ -18,6 +22,9 @@ final class ProfileQuery
         return [
             'profile' => $actor->only('name', 'email'),
             'connections' => $connections,
+            'localConnections' => $this->localSessions->forUser($actor)->map(fn (LocalSession $session) => $session->only([
+                'id', 'client', 'destination', 'expires_at', 'connected',
+            ]))->all(),
         ];
     }
 

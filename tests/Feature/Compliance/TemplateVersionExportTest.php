@@ -1,6 +1,8 @@
 <?php
 
+use App\Compliance\Models\DocumentIssue;
 use App\Compliance\Models\DocumentTemplateRevision;
+use App\Compliance\Services\DocumentExport;
 use App\Compliance\Services\TemplatePresentation;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -38,7 +40,8 @@ it('ubica una sola tabla de muestra tras el título y antes del aviso protegido 
 
     expect($text)->toContain('Versión', 'Elaboró', 'Aprobó', 'Fecha de', 'Clasificación', 'Por asignar', 'Pendiente', 'Sin clasificar')
         ->and(substr_count($text, 'Elaboró'))->toBe(1)
-        ->and($text)->toMatch('/Guía de prueba.*Elaboró.*Por asignar.*Aviso protegido.*Contenido de referencia/u');
+        ->and($text)->toMatch('/Guía de prueba.*Elaboró.*Por asignar.*Hash del contenido.*SHA-256.*Pendiente de confirmar.*Aviso protegido.*Contenido de referencia/u')
+        ->and($text)->not->toMatch('/[a-f0-9]{64}/');
 });
 
 function versionExportXml(string $bytes): DOMXPath
@@ -76,16 +79,35 @@ it('conserva el historial extenso, las fechas de aprobación y los nombres liter
     DB::table('document_versions')->where('id', $current->id)->update(['number' => 41]);
     $old = (array) $current;
     unset($old['id']);
+    $previousHash = hash('sha256', 'Otra fuente publicada');
     DB::table('document_versions')->insert(array_map(fn ($number) => [
         'number' => $number, 'status' => 'obsolete', 'object_key' => 'compliance/'.Str::uuid(),
+        'sha256' => $previousHash,
         'classification' => null, 'reviewer_id' => $reviewer->id, 'reviewed_at' => '2026-11-15 12:00:00',
         'published_at' => '2026-11-22 12:00:00', 'obsolete_at' => '2026-12-01 12:00:00',
     ] + $old, range(1, 40)));
 
-    $bytes = $this->get("/evidencias/versiones/$current->id/exportar/$format")->assertOk()->getContent();
+    $url = "/evidencias/versiones/$current->id";
+    $original = $this->get($url)->assertOk()->getContent();
+    $hash = hash('sha256', $original);
+    $label = 'Hash del contenido · Markdown original v41 · SHA-256';
+    $bytes = $this->get($format === 'md' ? "$url?plantilla=1" : "$url/exportar/$format")->assertOk()->getContent();
+    $this->get($url)->assertContent($original);
+    $text = match ($format) {
+        'pdf' => versionExportText($bytes),
+        'docx' => versionExportXml($bytes)->evaluate('string(/w:document/w:body)'),
+        default => $bytes,
+    };
+    expect($text)->toContain($label, $hash)
+        ->and(substr_count($text, $hash))->toBe(1)
+        ->and($text)->not->toContain($previousHash, hash('sha256', $bytes));
+    if ($format === 'md') {
+        expect($text)->toMatch('/\| 41 \|.*\| 1 \|.*Hash del contenido.*'.$hash.'.*Contenido de referencia/su');
+
+        return;
+    }
     if ($format === 'pdf') {
-        $text = versionExportText($bytes);
-        expect($text)->toMatch('/Guía de prueba.*Elaboró.*41 Ana & <Equipo>.*Pendiente Pendiente Restringida.*40 Ana.*15\/11\/2026.*Contenido de referencia/u')
+        expect($text)->toMatch('/Guía de prueba.*Elaboró.*41 Ana & <Equipo>.*Pendiente Pendiente Restringida.*'.$hash.'.*40 Ana.*15\/11\/2026.*Contenido de referencia/u')
             ->and(substr_count($text, 'Elaboró'))->toBeGreaterThan(1)
             ->and(substr_count($text, '15/11/2026'))->toBe(40)
             ->and(substr_count($text, 'Ana & <Equipo>'))->toBe(41);
@@ -100,12 +122,44 @@ it('conserva el historial extenso, las fechas de aprobación y los nombres liter
         iterator_to_array($xml->query("$table/w:tr[$index]/w:tc"))
     );
     expect($xml->query($table)->length)->toBe(1)
-        ->and($xml->query("$table/w:tr")->length)->toBe(42)
+        ->and($xml->query("$table/w:tr")->length)->toBe(43)
         ->and($xml->query("$table/w:tr[1]/w:trPr/w:tblHeader")->length)->toBe(1)
         ->and($xml->evaluate("string($table/preceding-sibling::w:p[1])"))->toBe('Guía de prueba')
         ->and($xml->query("$table/following-sibling::w:p[.='Contenido de referencia']")->length)->toBe(1)
         ->and($row(1))->toBe(['Versión', 'Elaboró', 'Aprobó', 'Fecha de aprobación', 'Clasificación de la información'])
         ->and($row(2))->toBe(['41', $author->name, 'Pendiente', 'Pendiente', 'Restringida'])
-        ->and($row(3))->toBe(['40', $author->name, $reviewer->name, '15/11/2026', 'Sin clasificar'])
-        ->and($row(42)[0])->toBe('1');
+        ->and($xml->evaluate("string($table/w:tr[3]/w:tc/w:tcPr/w:gridSpan/@w:val)"))->toBe('5')
+        ->and($row(3))->toBe([$label.$hash])
+        ->and($row(4))->toBe(['40', $author->name, $reviewer->name, '15/11/2026', 'Sin clasificar'])
+        ->and($row(43)[0])->toBe('1');
+})->with(['pdf', 'docx', 'md']);
+
+it('conserva el ejemplar anterior y reutiliza solo la nueva presentación con hash de contenido', function (string $format) {
+    Storage::fake('private');
+    $author = User::factory()->create()->assignRole('oficial');
+    $template = DocumentTemplateRevision::current()->where('kind', 'procedure')->firstOrFail();
+    $this->actingAs($author)->post('/evidencias/documentos', [
+        'company_id' => DB::table('companies')->insertGetId(['name' => 'Empresa de prueba', 'country' => 'CL']),
+        'title' => 'Manual de prueba', 'kind' => 'procedure', 'valid_from' => '2026-12-21', 'valid_until' => '2027-12-20',
+        'template_revision_id' => $template->id, 'editor_json' => json_encode(versionExportBody(), JSON_THROW_ON_ERROR),
+    ])->assertValid();
+    $version = DB::table('document_versions')->sole();
+    $url = "/evidencias/versiones/$version->id";
+    $original = $this->get($url)->assertOk()->getContent();
+    $sheet = TemplatePresentation::forVersion($version);
+    // Clave de las emisiones guardadas antes de incluir la referencia de la fuente.
+    $identity = DocumentIssue::identity($version, $format, null);
+    $identity['logo_fingerprint'] = hash('sha256', json_encode([
+        $sheet->title, $sheet->layout, $sheet->body, $sheet->logo, TemplatePresentation::VERSION_HEADERS, $sheet->versionCells(),
+    ], JSON_THROW_ON_ERROR));
+    $version->kind = 'procedure';
+    $legacy = DocumentExport::render($version, $original, $format);
+    $previous = DocumentIssue::obtain($identity, $version->sha256, $legacy, $author->id);
+
+    $issued = $this->get("$url/exportar/$format")->assertOk()->getContent();
+    expect($issued)->not->toBe($legacy);
+    $this->get("$url/exportar/$format")->assertContent($issued);
+    $this->assertDatabaseCount('document_issues', 2);
+    expect($previous->refresh()->verifiedBytes($version->sha256))->toBe($legacy);
+    $this->get($url)->assertContent($original);
 })->with(['pdf', 'docx']);

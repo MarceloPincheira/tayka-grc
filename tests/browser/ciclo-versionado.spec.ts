@@ -1,16 +1,24 @@
 import { expect, test } from '@playwright/test'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import { loginOfficer } from './auth'
 import { reviewPage, switchDialogToDark } from './reviewPage'
 
 test('el acta muestra sus versiones sin arrastrar la aprobación a la siguiente', async ({ page }) => {
     test.setTimeout(90000)
     page.setDefaultTimeout(8000)
-    const title = 'Acuerdos del comité' + (process.env.WORKSPACE_SNAPSHOTS ? '' : ' ' + randomUUID().slice(0, 6))
+    const title = 'Acuerdos del comité ' + randomUUID().slice(0, 8)
     const dialog = page.getByRole('dialog')
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     const history = dialog.getByRole('table', { name: 'Control de versiones' })
-    const rows = history.locator('tbody tr')
+    const rows = history.locator('tbody tr:has(td:nth-child(5))')
+    const hashes = history.locator('tbody td[colspan="5"]')
+    const originalHash = async () => {
+        const downloading = page.waitForEvent('download')
+        await dialog.getByRole('link', { name: 'Markdown original', exact: true }).click()
+        const source = await readFile(await (await downloading).path())
+        return createHash('sha256').update(source).digest('hex')
+    }
     const classification = dialog.getByRole('combobox', { name: 'Clasificación de la información', exact: true })
     const save = async (number: number) => {
         await button('Guardar borrador').click()
@@ -25,6 +33,7 @@ test('el acta muestra sus versiones sin arrastrar la aprobación a la siguiente'
     await expect(history).toBeVisible()
     await expect(history.getByRole('columnheader')).toHaveText(['Versión', 'Elaboró', 'Aprobó', 'Fecha de aprobación', 'Clasificación de la información'])
     await expect(rows).toContainText('Por asignar')
+    await expect(hashes).toContainText('Pendiente de confirmar')
     await page.keyboard.press('Escape')
     await button('Usar Acta de comité').click()
     await dialog.locator('[name=title]').fill(title)
@@ -32,8 +41,11 @@ test('el acta muestra sus versiones sin arrastrar la aprobación a la siguiente'
     await dialog.locator('[name=valid_until]').fill('2099-12-31')
     await classification.selectOption('internal')
     await expect(rows).toContainText('Interna')
+    await expect(hashes).toContainText('Pendiente de confirmar')
     await save(1)
     await expect(rows.locator('td')).toHaveText(['1', /Oficial de pruebas/, 'Pendiente', 'Pendiente', 'Interna'])
+    const firstHash = await originalHash()
+    await expect(hashes).toContainText(firstHash)
     await button('Enviar a revisión').click()
     await dialog.locator('select[name=action]').selectOption('approve')
     await button('Registrar decisión').click()
@@ -42,19 +54,27 @@ test('el acta muestra sus versiones sin arrastrar la aprobación a la siguiente'
     await button('Publicar versión').click()
     await expect(dialog).toContainText('Vigente · Procedimiento')
     await expect(rows.locator('td')).toHaveText(['1', /Oficial de pruebas/, /Oficial de pruebas/, /^\d{2}\/\d{2}\/\d{4}$/, 'Interna'])
+    await expect(hashes).toContainText(firstHash)
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
     await button('Nueva versión').click()
     await expect(classification).toHaveValue('internal')
     await classification.selectOption('confidential')
     await expect(rows).toHaveCount(2)
+    await expect(hashes).toHaveCount(2)
+    await expect(hashes.first()).toContainText('Pendiente de confirmar')
+    await expect(hashes.first()).not.toContainText(firstHash)
+    await expect(hashes.last()).toContainText(firstHash)
     await save(2)
     await expect(rows.first().locator('td')).toHaveText(['2', /Oficial de pruebas/, 'Pendiente', 'Pendiente', 'Confidencial'])
     await expect(rows.last()).toContainText('Interna')
+    await expect(hashes).toHaveCount(2)
+    await expect(hashes.first()).toContainText(await originalHash())
+    await expect(hashes.last()).toContainText(firstHash)
     await history.scrollIntoViewIfNeeded()
     await expect(rows.first()).toHaveCSS('display', 'table-row')
     if (process.env.WORKSPACE_SNAPSHOTS) await history.screenshot({path:test.info().outputPath('versiones.png')})
-    await page.setViewportSize({width:390, height:844})
+    await page.setViewportSize({width:360, height:844})
     await switchDialogToDark(page, dialog)
     await history.scrollIntoViewIfNeeded()
     await expect(rows.first()).toHaveCSS('display', 'grid')

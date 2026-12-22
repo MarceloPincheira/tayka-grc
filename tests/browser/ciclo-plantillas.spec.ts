@@ -19,7 +19,7 @@ test('crea una plantilla corporativa y guarda un borrador visual con copias de o
     test.setTimeout(110000)
     page.setDefaultTimeout(9000)
     const name = 'Protocolo ' + randomUUID().slice(0, 6)
-    const title = process.env.WORKSPACE_SNAPSHOTS ? 'Entrega de credenciales' : 'Entrega de credenciales ' + randomUUID().slice(0, 6)
+    const title = 'Entrega de credenciales ' + randomUUID().slice(0, 6)
     await page.setViewportSize({ width: 1536, height: 960 })
     await loginOfficer(page)
     await page.goto('/evidencias?view=documentos')

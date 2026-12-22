@@ -32,6 +32,7 @@ final class ControlPageQuery
             'filters' => $filters->toArray(),
             'today' => $today,
             'manage' => $manage,
+            'partial' => ! $actor->allows('view', 'control'),
             'can_committee' => $actor->hasAnyRole(['oficial', 'comite']),
             'can_risk' => $actor->allows('view', 'risks'),
             'companies' => $companies,

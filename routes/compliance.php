@@ -62,6 +62,7 @@ Route::prefix('evidencias')->group(function () {
         Route::post('/', [TranscriptionController::class, 'generate'])->middleware('throttle:10,1');
         Route::post('/correcciones', [TranscriptionController::class, 'correct'])->middleware('throttle:20,1');
     });
+    Route::get('versiones/{id}/huellas', [DocumentController::class, 'hashes'])->where('id', '[1-9][0-9]{0,17}');
     Route::get('versiones/{id}/vista', [DocumentController::class, 'preview'])->whereNumber('id');
     Route::get('versiones/{id}', [DocumentController::class, 'download'])->whereNumber('id');
 });

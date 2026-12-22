@@ -45,11 +45,14 @@ export function navigation(access: NavigationAccess): Group[] {
             ...item('Controles','/controles',BookOpenCheck),
             ...item('Evidencias','/evidencias',FileCheck2),
             ...item('Biblioteca','/evidencias?view=lecturas',Library,allowed('/evidencias')),
+            ...item('Revisión documental','/revision-documental',FileSignature),
             ...item('Auditorías','/auditorias',ScrollText),
         ]},
         {label:'Activos y riesgos', icon:ChartNoAxesCombined, items:[
             ...item('Inventario','/inventario',Archive),
             ...item('Riesgos','/riesgos',ChartNoAxesCombined),
+            ...item('Relaciones y eficacia','/operaciones',Workflow),
+            ...item('Continuidad','/continuidad',ShieldCheck),
             ...item('Incidentes','/incidentes',ShieldAlert),
         ]},
         {label:'Terceros', icon:ContactRound, items:[
@@ -63,14 +66,22 @@ export function navigation(access: NavigationAccess): Group[] {
             ...item(organizationTitles.catalogos,'/organizacion?tab=catalogos',Network,functional),
             ...item(organizationTitles.asignaciones,'/organizacion?tab=asignaciones',UserRoundCheck,functional),
             ...item(organizationTitles.raci,'/organizacion?tab=raci',Workflow,functional),
+            ...item('Capacitación','/capacitacion',BookOpenCheck),
             ...item('Accesos','/accesos',KeyRound,admin && allowed('/accesos')),
         ]},
         {label:'Gobierno', icon:Landmark, items:[
+            ...item('Revisión de dirección','/revision-direccion',ScrollText),
+            ...item('Cambios','/cambios',Workflow),
+            ...item('Privacidad','/privacidad',KeyRound),
             ...item('Comité','/comite',Landmark),
             ...item('Indicadores','/?view=indicadores',Target),
             ...item('Bitácora','/bitacora',History),
         ]},
-        {label:'', items:item('Excel','/intercambio',FileSpreadsheet)},
+        {label:'', items:[
+            ...item('Excel','/intercambio',FileSpreadsheet),
+            ...item('Incorporar SGSI','/incorporacion',Archive),
+            ...item('Asistencia local','/asistencia-local',Plug),
+        ]},
     ].filter(group => group.items.length > 0)
 }
 
@@ -97,6 +108,7 @@ const aliases: Record<string, string> = {
     '/organizacion?tab=reasignacion':'Vacantes pendientes sin titular',
     '/perfil?tab=seguridad':'Contraseña verificación en dos pasos 2FA',
     '/perfil?tab=conexiones':'MCP ChatGPT Claude asistentes',
+    '/asistencia-local':'ChatGPT Desktop Codex CLI Claude Code MCP instalar conector',
     '/bandeja':'Avisos notificaciones',
     '/organizacion?tab=raci':'Matriz RACI',
     '/organizacion?tab=catalogos':'Funciones',
@@ -135,4 +147,12 @@ export function pendingRecordUrl(kind: string, id: number) {
 export function partyField(tab: string) {
     if (tab === 'contracts') return 'supplier_id'
     if (tab === 'integrations') return 'client_id'
+}
+
+type SearchKey = Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey' | 'defaultPrevented' | 'isComposing'>
+
+export function isSearchShortcut(event: SearchKey, editing: boolean, modal: boolean) {
+    return !editing && !modal && !event.defaultPrevented && !event.isComposing
+        && event.ctrlKey !== event.metaKey && !event.altKey && !event.shiftKey
+        && event.key.toLowerCase() === 'k'
 }

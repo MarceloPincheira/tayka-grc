@@ -15,7 +15,7 @@ use ZipStream\ZipStream;
 /**
  * @phpstan-type IssueKey array{
  *     version_id: int, format: string, status: string, label: string,
- *     valid_from: string, valid_until: string, logo_fingerprint: string
+ *     valid_from: string, valid_until: ?string, logo_fingerprint: string
  * }
  */
 final class DocumentIssue extends Model

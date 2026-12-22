@@ -72,7 +72,13 @@ export interface Decision {
 export interface Resolution {
     id: number; title: string; status: string; resolved_at?: string; snapshot?: Snapshot; actions?: LinkedAction[]
 }
-export interface LinkedAction extends Option { due_on: string; progress: number; effect?: string; owner?: string }
+interface CorrectiveRun {
+    id: number; name: string; performed_on: string; control: string; service: string
+    period_from: string; period_until: string; steps: string[]; version_id: number | null
+}
+export interface LinkedAction extends Option {
+    due_on: string; progress: number; effect?: string; owner?: string; runs?: CorrectiveRun[]
+}
 export interface Source {
     origin_type: string; origin_id: number; name: string; audit_id?: number; questionnaire_id?: number; effect?: string
 }
@@ -81,6 +87,8 @@ export interface Finding extends Option {
 }
 export interface Entry extends Snapshot, Finding {
     company_id: number; company: string; manage: boolean; actionable: boolean
+    verification_partial: boolean
+    pending_controls: { id: number; code: string; name: string; scope_id: number | null; as_of: string | null }[]
     method?: 'simple' | GuidedMethod; process?: string | null; asset?: string | null; threat: string; vulnerability: string; projected?: Score; controls: Option[]; decisions: Decision[]
     history: (Score & { kind: string; justification: string; author: string })[]
     due_on: string; progress: number; origins: Source[]; commitments: {id: number; recipient: string; due_on: string}[]
@@ -137,6 +145,17 @@ export function recordState(resource: Module, entry: StateFields, today: string)
         case 'incidents': return descriptions[entry.status]
         case 'audits': return entry.starts_on > today ? 'Programada' : entry.ends_on < today ? 'Finalizada' : 'En curso'
     }
+}
+export function verificationLinks(entry: Pick<Entry, 'pending' | 'pending_controls' | 'company_id'>) {
+    if (!entry.pending) return []
+    return entry.pending_controls.map(control => {
+        const query = new URLSearchParams({
+            tab: 'aplicabilidad', company_id: String(entry.company_id), control_id: String(control.id),
+        })
+        if (control.scope_id !== null) query.set('scope_id', String(control.scope_id))
+        if (control.as_of) query.set('date', control.as_of)
+        return { ...control, href: '/controles?' + query }
+    })
 }
 export const scoped = (list: Option[] | undefined, company: number | null) =>
     (list ?? []).filter(option => !option.company_id || option.company_id === company)

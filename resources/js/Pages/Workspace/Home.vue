@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { Link, usePage, useForm, router } from '@inertiajs/vue3'
-import { ArrowUpRight, Inbox, ClipboardCheck, ShieldAlert, ListChecks, CircleAlert, Filter, Network, Target, ChevronRight, ChevronDown } from 'lucide-vue-next'
+import { ArrowUpRight, CalendarDays, Inbox, ClipboardCheck, ShieldAlert, ListChecks, CircleAlert, Filter, Network, Target, ChevronRight, ChevronDown } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TProgress from '../../Design/TProgress.vue'
+import Shortcuts from './Shared/Shortcuts.vue'
 import PageTitle from './Shared/PageTitle.vue'
 import Indicators from './Dashboard/Indicators.vue'
 import GapOverview from './Dashboard/GapOverview.vue'
@@ -20,11 +21,13 @@ type Due={id:number;action_id:number;name:string;recipient:string;due_on:string;
 
 
 const props=defineProps<{
+    perspective:string;profiles:Record<string,string>;partial:boolean
+    deliveries:{kind:string;title:string;url:string;due_on:string|null}[]
     companies:Company[];inbox:Notice[];filter:Record<string,string>;controls?:Control[];risks?:Risk[];
     today?:string;records?:Record<string,Item[]>;commitments?:Due[];indicators?:Indicator[];editable?:number[];scopes?:Record<string,{company:number;name:string}>
 }>()
 const auth=usePage().props.auth as {name:string;nav:string[];roles:string[]}
-const form=useForm({critical:props.filter.critical??'',company:props.filter.company??'',country:props.filter.country??'',scope:props.filter.scope??'',from:props.filter.from??'',until:props.filter.until??''})
+const form=useForm({perspective:props.perspective,critical:props.filter.critical??'',company:props.filter.company??'',country:props.filter.country??'',scope:props.filter.scope??'',from:props.filter.from??'',until:props.filter.until??''})
 const allowedCompanies=computed(()=>props.companies.filter(c=>!form.country || form.country===c.country))
 const scopeOptions=computed(()=>Object.entries(props.scopes??{}).filter(([,s])=>
     (!form.company||s.company===Number(form.company)) && allowedCompanies.value.some(c=>c.id===s.company)
@@ -80,9 +83,30 @@ const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias'
                 </span>
                 <ChevronDown :size="17" class="ml-auto shrink-0" :class="{'rotate-180':filtersOpen}" aria-hidden="true"/>
             </button>
+            <Link href="/mi-trabajo" class="flex items-center gap-2 rounded-lg border border-line bg-white px-4 py-2.5 font-semibold text-brand hover:border-brand">
+                <CalendarDays :size="17" aria-hidden="true"/>Mi trabajo
+            </Link>
             <Link href="/bandeja" class="flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 font-semibold text-on-brand"><Inbox :size="17"/>Ver bandeja</Link>
         </div>
     </PageTitle>
+    <Shortcuts/>
+    <section class="mb-4 flex flex-wrap items-center gap-4 rounded-panel border border-line bg-white p-4">
+        <label v-if="Object.keys(profiles).length > 1" class="flex flex-wrap items-center gap-3 font-medium">Perspectiva del panel
+            <select class="ds-input" :value="perspective" @change="router.get('/',{...filter,perspective:($event.target as HTMLSelectElement).value})">
+                <option v-for="(label,key) in profiles" :key="key" :value="key">{{label}}</option>
+            </select>
+        </label>
+        <p v-if="partial" class="text-muted">Alcance parcial · Los resultados se limitan a tus permisos.</p>
+        <div v-if="perspective==='responsable'" class="w-full">
+            <h2 class="ds-title">Mis entregas</h2>
+            <p v-if="!deliveries.length" class="text-muted">Sin pendientes personales.</p>
+            <Link v-for="item in deliveries.slice(0,5)" :key="item.kind+item.url" :href="item.url" class="block py-1 text-brand">{{item.title}} · {{item.due_on??'Sin plazo'}}</Link>
+        </div>
+        <Link v-else-if="perspective==='auditor'" class="text-brand" href="/auditorias">Revisar auditorías · {{records?.findings.length??0}} hallazgos visibles</Link>
+        <button v-else-if="perspective==='direccion'" class="text-brand" @click="selectCard('indicators')">Tendencias de {{indicators?.length??0}} indicadores</button>
+        <button v-else class="text-brand" @click="selectCard('controls')">Revisar brechas · {{pending.length}} controles por verificar</button>
+        <p v-if="filter.scope || filter.company" class="text-muted">Los datos muestran la selección. La verificación de grupo conserva todos los alcances aplicables.</p>
+    </section>
     <section v-if="!records" class="grid gap-5">
         <div v-if="auth.nav.includes('/organizacion')" class="ds-panel">
             <Network class="mb-4 text-brand"/>
@@ -92,7 +116,7 @@ const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias'
         </div>
         <div class="ds-panel">
             <h2 class="ds-title">Avisos sin leer</h2>
-            <p v-if="!inbox.length" class="ds-description">Estás al día. Aquí aparecerán las solicitudes que requieren tu atención.</p>
+            <p v-if="!inbox.length" class="ds-description">No tienes avisos sin leer. Consulta tus pendientes en Mi trabajo.</p>
             <Link v-for="m in inbox" :key="m.id" as="button" method="post" :href="'/bandeja/'+m.id+'/abrir'" :preserve-state="false"
                 class="mt-3 block w-full border-t border-line py-3 text-left font-medium wrap-anywhere hover:text-brand hover:underline">{{ m.message }}</Link>
         </div>

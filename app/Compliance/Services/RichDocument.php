@@ -85,7 +85,7 @@ final class RichDocument
             'listItem' => ['paragraph', 'orderedList', 'bulletList'],
             'table' => ['tableRow'],
             'tableRow' => ['tableCell', 'tableHeader'],
-            'tableCell','tableHeader' => ['paragraph'],
+            'tableCell','tableHeader' => ['paragraph', 'orderedList', 'bulletList'],
             default => [],
         };
         $keys = ['type', 'attrs'];

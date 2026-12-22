@@ -50,6 +50,8 @@
     .ds-sidebar-nav {
         color-scheme: dark;
         --scroll-thumb: #658590;
+        /* Deja espacio para el perfil cuando se despliega el grupo más largo. */
+        --nav-item-padding: clamp(0.1875rem, 2.5dvh - 1rem, 0.5rem);
     }
     @media (forced-colors: none) {
         /* El área de arrastre es más ancha que el indicador visible. */

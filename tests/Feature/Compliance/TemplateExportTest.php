@@ -89,7 +89,8 @@ it('antepone el control de versiones al Markdown compuesto y mantiene la fuente 
     $table = $labels."\n| --- | --- | --- | --- | --- |\n";
     expect($source)->not->toContain($labels, 'Equipo', 'Interna');
     $draft = $this->get("$url?plantilla=1")->assertOk()->getContent();
-    expect($draft)->toContain("# Vigencia y alcance\n\n".$table.'| 1 | Equipo \| &lt;Prueba&gt; | Pendiente | Pendiente | Interna |'."\n\nÁmbito obligatorio");
+    expect($draft)->toContain("# Vigencia y alcance\n\n".$table.'| 1 | Equipo \| &lt;Prueba&gt; | Pendiente | Pendiente | Interna |')
+        ->toContain("Hash del contenido · Markdown original v1 · SHA-256  \n".hash('sha256', $source)."\n\nÁmbito obligatorio");
     expect(substr_count($draft, $labels))->toBe(1);
 
     $approver = User::factory()->create(['name' => 'Aprobador de prueba'])->assignRole('oficial');
@@ -98,7 +99,8 @@ it('antepone el control de versiones al Markdown compuesto y mantiene la fuente 
     $this->travel(1)->day();
     $this->post("$url/transicion", ['action' => 'publish'])->assertValid();
     $this->actingAs($this->reader)->get("$url?plantilla=1")->assertOk()
-        ->assertSee($table.'| 1 | Equipo \| &lt;Prueba&gt; | Aprobador de prueba | 21/12/2026 | Interna |', false);
+        ->assertSee($table.'| 1 | Equipo \| &lt;Prueba&gt; | Aprobador de prueba | 21/12/2026 | Interna |', false)
+        ->assertSee(hash('sha256', $source));
     $this->get($url)->assertContent($source);
 });
 
@@ -172,6 +174,44 @@ it('aplica la revisión elegida a Word, PDF y Markdown y conserva el original y 
         $this->get($url.$suffix)->assertForbidden();
     }
 });
+
+it('conserva una emisión por formato y su huella cuando la publicación no tiene vencimiento', function (bool $designed) {
+    $data = $this->base;
+    unset($data['valid_until']);
+    if ($designed) {
+        $template = $this->postJson('/evidencias/plantillas', $this->template)->assertCreated()->json('template');
+        $data['template_revision_id'] = $template['revision_id'];
+        $data['editor_json'] = json_encode($template['body'], JSON_THROW_ON_ERROR);
+    } else {
+        $data['markdown'] = 'Revisar el alcance.';
+    }
+    $this->post('/evidencias/documentos', $data)->assertValid()->assertRedirect();
+    $version = DB::table('document_versions')->sole();
+    $url = "/evidencias/versiones/$version->id";
+    foreach (['review', 'approve', 'publish'] as $action) {
+        $this->post("$url/transicion", compact('action'))->assertValid()->assertRedirect();
+    }
+    $this->actingAs($this->reader);
+    $dates = '21/12/2026 · Sin vencimiento';
+    if ($designed) {
+        expect($this->getJson("$url/vista")->assertOk()->json('fields'))->toMatchArray(['documento.vigencia' => $dates]);
+        $this->get("$url?plantilla=1")->assertOk()->assertSee($dates, false);
+    }
+    $word = $this->get("$url/exportar/docx")->assertOk()->getContent();
+    $pdf = $this->get("$url/exportar/pdf")->assertOk()->getContent();
+    expect(DocumentArchive::entries($word)['word/document.xml'])->toContain($dates);
+    expect(templatePdfText($pdf))->toContain($dates);
+    $this->get("$url/exportar/docx")->assertContent($word);
+    $this->get("$url/exportar/pdf")->assertContent($pdf);
+    $this->assertDatabaseCount('document_issues', 2);
+    expect(DB::table('document_issues')->whereNull('valid_until')->count())->toBe(2);
+    $duplicate = DB::table('document_issues')->where('format', 'docx')->sole();
+    unset($duplicate->id);
+    expect(DB::table('document_issues')->insertOrIgnore((array) $duplicate))->toBe(0);
+    $this->getJson("$url/huellas")->assertOk()->assertJsonCount(2, 'issues')
+        ->assertJsonFragment(['sha256' => hash('sha256', $word)])
+        ->assertJsonFragment(['sha256' => hash('sha256', $pdf)]);
+})->with(['con plantilla' => [true], 'sin plantilla' => [false]]);
 
 it('conserva el título de la ficha, la leyenda del pie y los valores públicos de una versión', function () {
     $this->template['layout']['before'] = 'Contenido aprobado por {{documento.aprobador}}';

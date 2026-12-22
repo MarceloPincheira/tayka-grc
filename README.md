@@ -27,6 +27,8 @@ flowchart TB
     accDescr: La web y el programador de Laravel usan PostgreSQL y una cola Redis. Horizon entrega los avisos. La web también utiliza caché y almacenamiento privado.
     UI["Vue 3 · TypeScript<br/>Navegador"] -->|Inertia| WEB
     AI["ChatGPT o Claude<br/>Acceso opcional"] -.->|MCP · OAuth| WEB
+    LOCAL["ChatGPT Desktop, Codex CLI<br/>Claude Code o Desktop"] -.->|stdio| CLI["Conector local"]
+    CLI -.->|Sesión personal| WEB
     WEB["Laravel 13 · PHP 8.4<br/>Aplicación web"]
     SCHED["Scheduler<br/>Revisiones y plazos"]
     WORK["Horizon<br/>Entrega de avisos"]
@@ -45,10 +47,10 @@ flowchart TB
     classDef client fill:#eff5fa,stroke:#64798b,color:#10303d
     class WEB,SCHED,WORK main
     class DB,CACHE,QUEUE,FILES store
-    class UI,AI client
+    class UI,AI,LOCAL,CLI client
 ```
 
-- **Interfaz y acceso.** Inertia conecta Laravel con Vue 3 y TypeScript. La interfaz usa Tailwind CSS y PrimeVue. El [conector MCP](docs/conector-mcp.md) es opcional, viene desactivado y limita las consultas a los permisos vigentes del usuario.
+- **Interfaz y acceso.** Inertia conecta Laravel con Vue 3 y TypeScript. La interfaz usa Tailwind CSS y PrimeVue. El [conector remoto](docs/conector-mcp.md) permite consultas delegadas. El [conector local](docs/asistencia-local.md) ofrece operaciones por usuario, cliente y clasificación. Ambos son opcionales.
 - **Persistencia.** PostgreSQL conserva registros, relaciones, versiones, decisiones y bitácora. Los archivos se guardan en [almacenamiento privado](config/filesystems.php), con disco local por defecto y un adaptador S3 configurable.
 - **Trabajo en segundo plano.** Scheduler revisa plazos y vencimientos. La aplicación encola los avisos en una instancia de Redis separada de la caché. Horizon procesa cada aviso y [vuelve a comprobar su visibilidad](app/Support/DeliverNotice.php) antes de entregarlo.
 
@@ -61,7 +63,7 @@ Los nombres del diagrama corresponden a los módulos de [`app/`](app/). Las flec
 ```mermaid
 flowchart TB
     accTitle: Módulos de Tayka GRC y base de datos
-    accDescr: Identity gestiona el acceso. Workspace, Diligence, Exchange y Mcp interactúan con Risk y Compliance. Support registra eventos y entrega avisos. Los ocho módulos comparten PostgreSQL.
+    accDescr: Identity gestiona el acceso. Workspace, Diligence, Exchange y Mcp interactúan con Risk y Compliance. Support registra eventos y entrega avisos. Assistance incorpora fuentes, Review coordina revisiones y Extension gestiona continuidad, capacitación, cambios y privacidad. Los once módulos comparten PostgreSQL.
     ID["Identity<br/>Cargos y permisos"] -->|Identidad y acceso| SGSI
 
     subgraph SGSI["Operaciones del SGSI"]
@@ -69,12 +71,20 @@ flowchart TB
         W["Workspace<br/>Inventario y panel"]
         D["Diligence<br/>Cuestionarios"]
         E["Exchange<br/>Excel"]
-        M["Mcp<br/>Consultas de IA"]
+        M["Mcp<br/>Consultas remotas"]
+        A["Assistance<br/>Incorporación y MCP local"]
+        V["Review<br/>Documentos y dirección"]
+        X["Extension<br/>Continuidad, capacitación,<br/>cambios y privacidad"]
 
         W -->|Cobertura y riesgo| CORE
         D -->|Respaldos y compromisos| CORE
         E -->|Acciones y benchmarks| CORE
         M -->|Solo lectura| CORE
+        A -->|Registros confirmados| W
+        A -->|Fuentes y propuestas| CORE
+        V -->|Versiones y auditorías| CORE
+        X -->|Dependencias y cargos| W
+        X -->|Incidentes y mejoras| R
 
         subgraph CORE["Evaluación y seguimiento"]
             direction LR
@@ -92,7 +102,7 @@ flowchart TB
     classDef feature fill:#eff5fa,stroke:#64798b,color:#10303d
     class C,R core
     class ID,S,DB shared
-    class W,D,E,M feature
+    class W,D,E,M,A,V,X feature
     style CORE fill:#419d99,fill-opacity:0.10,stroke:#75909b
     style SGSI fill:#64798b,fill-opacity:0.04,stroke:#75909b
 ```
@@ -100,11 +110,14 @@ flowchart TB
 | Módulo | Responsabilidad e interacción |
 | --- | --- |
 | [`Identity`](app/Identity/) | Autentica con segundo factor y administra cuentas, empresas, personas, cargos y la matriz RACI. Los demás módulos comprueban los permisos y la vigencia de las asignaciones. |
-| [`Workspace`](app/Workspace/) | Gestiona activos, servicios, procesos, proveedores, clientes y contratos. El [panel ejecutivo](app/Workspace/Queries/DashboardQuery.php) combina la cobertura de `Compliance` y la exposición de `Risk`. También reúne indicadores, búsqueda, bandeja y comunicaciones. |
+| [`Workspace`](app/Workspace/) | Gestiona activos, servicios, procesos, proveedores, clientes y contratos. El [panel ejecutivo](app/Workspace/Queries/DashboardQuery.php) combina la cobertura de `Compliance` y la exposición de `Risk`. También reúne Mi trabajo, calendario, indicadores, búsqueda, bandeja y comunicaciones. |
 | [`Compliance`](app/Compliance/) | Relaciona marcos, controles y obligaciones con documentos y evidencias. Aporta los resultados de implementación, verificación y madurez a los demás módulos. |
 | [`Risk`](app/Risk/) | Evalúa escenarios sobre activos y procesos de `Workspace` y consulta los controles de `Compliance`. Vincula tratamientos, incidentes, auditorías, acciones y decisiones del comité. |
 | [`Diligence`](app/Diligence/) | Prepara cuestionarios y entregas a terceros. Comprueba el acceso a los respaldos de `Compliance` y vincula compromisos con acciones de `Risk`. |
 | [`Exchange`](app/Exchange/) | Exporta datos autorizados a Excel. Permite revisar lotes de acciones antes de aplicarlos en `Risk` e importar resultados de CIS Benchmarks en `Compliance`. |
+| [`Assistance`](app/Assistance/) | Recibe fuentes, prepara simulaciones y comprueba la procedencia de las altas y modificaciones. El [proceso local](connector/) consulta las operaciones que tiene autorizadas y transmite propuestas para revisión. |
+| [`Review`](app/Review/) | Conserva revisiones, comentarios y aprobaciones de documentos. Compone expedientes e informes con los datos de cumplimiento, riesgos e indicadores a los que tiene acceso el usuario. |
+| [`Extension`](app/Extension/) | Relaciona continuidad, formación, cambios y privacidad con el inventario, los cargos, los incidentes y las acciones de mejora. |
 | [`Mcp`](app/Mcp/) | Ofrece a ChatGPT y Claude consultas de solo lectura sobre controles, madurez, riesgos, documentos vigentes y solicitudes de evidencia. `Identity` permite revocar cada conexión desde el perfil. |
 | [`Support`](app/Support/) | Registra eventos de los módulos en la bitácora y entrega avisos a la bandeja de los destinatarios autorizados. |
 
@@ -161,13 +174,35 @@ La [guía del catálogo ISO](docs/catalogo-iso.md) explica los requisitos y la i
 
 | Área | Documentación |
 | --- | --- |
+| Trabajo diario | [Agenda, perspectivas, favoritos, búsqueda y edición por lote](docs/trabajo-diario.md) |
+| Ingreso de fuentes | [Carpetas, ZIP, hojas de cálculo, OCR en español y MCP local para ChatGPT, Codex y Claude](docs/asistencia-local.md) |
+| Seguimiento | [Mapa de impacto, acciones correctivas, excepciones y recertificación](docs/relaciones-eficacia.md) |
+| Auditoría y dirección | [Revisión documental, expedientes, cortes e informes](docs/revision-direccion.md) |
+| Gestión operativa | [Continuidad, capacitación, cambios y privacidad](docs/ampliaciones.md) |
 | Incorporación del SGSI | [Recorrido de incorporación y evaluación](docs/incorporacion-y-evaluacion-sgsi.md) · [Edición por módulo](docs/edicion-contextual.md) |
 | Organización | [Grupo, sociedades y servicios compartidos](docs/alcance-grupo.md) · [Titulares y reasignaciones](docs/continuidad-cargos.md) |
-| Cumplimiento | [Biblioteca, transcripción a Markdown y versiones](docs/gestion-documental.md) · [Plantillas y editor visual](docs/gestion-documental.md#diseñar-una-plantilla) · [Logo del grupo en Word y Markdown](docs/gestion-documental.md#configurar-el-logo-del-grupo) · [Controles y evidencias](docs/auditoria/cumplimiento.md) |
+| Cumplimiento | [Biblioteca, transcripción enriquecida e historial de versiones](docs/gestion-documental.md) · [Plantillas y editor visual](docs/gestion-documental.md#diseñar-una-plantilla) · [Logo del grupo en Word y Markdown](docs/gestion-documental.md#configurar-el-logo-del-grupo) · [Controles y evidencias](docs/auditoria/cumplimiento.md) |
 | Gestión del riesgo | [Riesgos, comité y debida diligencia](docs/riesgos-y-diligencia.md) · [Panel ejecutivo](docs/auditoria/panel.md) |
 | Integraciones | [Intercambio Excel](docs/intercambio.md) · [Consultas MCP con ChatGPT y Claude](docs/conector-mcp.md) |
 
 El [alcance funcional](GRC-alcance-funcional.md) conserva la numeración de las 28 funciones originales y añade las consultas delegadas de la función 29. La [matriz de trazabilidad](openspec/changes/desarrollo-completo-tayka-grc/trazabilidad.md) vincula los requisitos con sus pruebas.
+
+Las [especificaciones del roadmap](openspec/changes/roadmap-sgsi/tasks.md) enlazan los criterios de las fases 1 a 7 con su [registro de verificación](openspec/changes/roadmap-sgsi/verificacion.md).
+
+### Actualizar una instalación existente
+
+Respalda la base, los objetos privados y las claves de la instalación. Para incorporar OCR en español, vuelve a construir la imagen web. Aplica las migraciones con los servicios de la misma versión y comprueba que el programador y el procesador de avisos están activos.
+
+```sh
+docker compose build web
+docker compose up -d --wait web
+just migrate
+just build
+docker compose up -d --wait horizon scheduler
+just status
+```
+
+Las migraciones conservan los datos existentes. La carga de ejemplos sigue siendo opcional. Antes de recibir documentación, revisa los [límites de importación](docs/asistencia-local.md#operación-y-límites) y la política de retención de tu organización.
 
 ## Comandos de desarrollo
 
@@ -195,7 +230,7 @@ Con los servicios activos, ejecuta `just verify` para verificar el conjunto comp
 | `just scan-images` | Trivy sobre las cinco imágenes locales. Falla ante alertas altas o críticas o si falta un informe. |
 | `just format-check` | Formato PHP con Pint. |
 | `just test` | Pruebas de servidor con Pest en la base separada `tayka_test`. |
-| `just frontend-test` | Tipos de TypeScript y pruebas de interfaz con Vitest. |
+| `just frontend-test` | Tipos de TypeScript, pruebas de interfaz con Vitest y transporte del conector local con Node. |
 | `just browser-test` | Recorridos de Playwright en escritorio y móvil sobre la última compilación. |
 | `just verify` | Larastan, integridad del código, Pint, Pest, TypeScript, Vitest, compilación, Playwright y restauración aislada. |
 

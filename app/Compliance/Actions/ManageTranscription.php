@@ -7,7 +7,11 @@ use App\Compliance\Models\DocumentTranscription;
 use App\Compliance\Policies\DocumentPolicy;
 use App\Compliance\Services\DocumentLogo;
 use App\Compliance\Services\ExtractDocumentText;
+use App\Compliance\Services\RichDocument;
+use App\Compliance\Services\RichMarkdown;
+use App\Compliance\Services\TranscriptionSheet;
 use App\Compliance\Services\VersionVault;
+use App\Compliance\Services\WordTranscription;
 use App\Identity\Models\GroupLogo;
 use App\Models\User;
 use App\Support\Services\Audit;
@@ -17,6 +21,8 @@ use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
+ * @phpstan-import-type EditorNode from RichDocument
+ *
  * @phpstan-type Revision array{revision: int, date: string, author: string, automatic: bool, ...}
  */
 final class ManageTranscription
@@ -25,7 +31,8 @@ final class ManageTranscription
 
     private function authorize(User $user, int $id, bool $write, bool $lock = false): object
     {
-        $query = DocumentPolicy::versions()->whereNull('doc.request_id')->where('v.id', $id);
+        $query = DocumentPolicy::versions()->whereNull('doc.request_id')
+            ->whereColumn('v.company_id', 'doc.company_id')->where('v.id', $id);
         $version = ($lock ? $query->lockForUpdate() : $query)->firstOrFail();
         $user->refresh();
         if (! DocumentPolicy::download($user, $version) || ($write && ! DocumentPolicy::manage($user, $version))) {
@@ -48,6 +55,33 @@ final class ManageTranscription
         }
     }
 
+    /** @return array{EditorNode|null, string, string} */
+    private function extract(string $mime, string $bytes): array
+    {
+        if ($mime === ExtractDocumentText::DOCX) {
+            $word = WordTranscription::extract($bytes);
+            if ($word !== null) {
+                $markdown = RichMarkdown::render($word['body']);
+                VersionVault::validateMarkdown($markdown);
+
+                return [$word['body'], $markdown, 'Coteja imágenes, notas, campos y distribución con el Word original.'];
+            }
+        }
+        [$markdown, $notice] = $this->converter->extract($mime, $bytes);
+
+        return [null, $markdown, $notice];
+    }
+
+    /** @return array{EditorNode|null, string, string} */
+    private function correction(TranscriptionCorrectionData $data): array
+    {
+        $body = $data->editor_json !== null ? RichDocument::decode($data->editor_json) : null;
+        $markdown = $body === null ? ($data->markdown ?? '') : RichMarkdown::render($body);
+        VersionVault::validateMarkdown($markdown);
+
+        return [$body, $markdown, ''];
+    }
+
     public function save(User $user, int $id, ?TranscriptionCorrectionData $correction = null): int
     {
         $version = $this->authorize($user, $id, true);
@@ -55,14 +89,12 @@ final class ManageTranscription
         $base = $correction->base_revision ?? 0;
         if (! $correction) {
             abort_if(DocumentTranscription::where('version_id', $id)->exists(), 409, 'Ya existe una transcripción.');
-            [$markdown,$notice] = $this->converter->extract($version->mime, $bytes);
+            [$body, $markdown, $notice] = $this->extract($version->mime, $bytes);
         } else {
-            $markdown = $correction->markdown;
-            VersionVault::validateMarkdown($markdown);
-            $notice = '';
+            [$body, $markdown, $notice] = $this->correction($correction);
         }
 
-        return DB::transaction(function () use ($user, $id, $version, $base, $markdown, $notice) {
+        return DB::transaction(function () use ($user, $id, $version, $base, $body, $markdown, $notice) {
             $source = $this->authorize($user, $id, true, true);
             $previous = DocumentTranscription::where('version_id', $id)->latest('revision')->first();
             abort_if(($previous->revision ?? 0) !== $base || $source->sha256 !== $version->sha256 ||
@@ -72,6 +104,7 @@ final class ManageTranscription
             $record->revision = $base + 1;
             $record->source_sha256 = $source->sha256;
             $record->markdown = $markdown;
+            $record->editor_json = $body;
             $record->notice = $previous->notice ?? $notice;
             $record->author_id = $user->id;
             $record->created_at = now();
@@ -85,7 +118,8 @@ final class ManageTranscription
     /**
      * @return array{name: string, markdown: string}|array{
      *     current: (Revision&array{markdown: string, notice: ?string, ...})|null,
-     *     history: Collection<int, covariant Revision>|array{}, can_manage: bool, logo_available?: true
+     *     history: Collection<int, covariant Revision>|array{}, can_manage: bool, logo_available?: true,
+     *     sheet?: array<string, mixed>
      * }
      */
     public function read(User $user, int $id, ?int $revision = null, bool $download = false, bool $withLogo = false): array
@@ -98,7 +132,8 @@ final class ManageTranscription
         if (! $record) {
             return ['current' => null, 'history' => [], 'can_manage' => true];
         }
-        $this->original($version);
+        $bytes = $this->original($version);
+        $word = ! $download && $version->mime === ExtractDocumentText::DOCX ? WordTranscription::extract($bytes) : null;
         $logo = $download && $withLogo ? DocumentLogo::current() : null;
         $version = $this->authorize($user, $id, false);
         abort_unless(hash_equals($version->sha256, $record->source_sha256), 409);
@@ -118,15 +153,24 @@ final class ManageTranscription
                 'author' => $row->author ?? 'Cuenta eliminada',
                 'automatic' => $row->revision === 1,
             ]);
+        $notice = $record->notice;
+        if ($version->mime === ExtractDocumentText::DOCX && $word === null) {
+            $notice = 'Formato limitado. Se conserva el texto disponible. '.$notice;
+        }
         $current = $history->firstWhere('revision', $record->revision) + [
             'markdown' => $record->markdown,
-            'notice' => $record->notice,
+            // Solo la extracción automática anterior puede reconstruirse desde el original.
+            'editor_json' => $record->editor_json ?? ($record->revision === 1 ? ($word['body'] ?? null) : null),
+            'header' => $word['header'] ?? '',
+            'footer' => $word['footer'] ?? '',
+            'notice' => $notice,
         ];
         Audit::record('transcription.view', 'document_version', $id, ['revision' => $record->revision]);
 
         return [
             'current' => $current,
             'history' => $history,
+            'sheet' => TranscriptionSheet::forVersion($version, $user),
             'can_manage' => $manage,
             ...GroupLogo::configured() ? ['logo_available' => true] : [],
         ];

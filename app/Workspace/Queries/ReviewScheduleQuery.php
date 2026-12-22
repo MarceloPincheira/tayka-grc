@@ -1,0 +1,89 @@
+<?php
+
+namespace App\Workspace\Queries;
+
+use App\Compliance\Policies\DocumentPolicy;
+use App\Models\User;
+use App\Workspace\Models\OperationalEvent;
+use App\Workspace\Models\SupplierService;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+final class ReviewScheduleQuery
+{
+    /** @param list<string> $kinds
+     * @return list<array<string,mixed>> */
+    public function history(User $actor, string $source, int $id, array $kinds): array
+    {
+        $events = OperationalEvent::with('author:id,name')->where(['source' => $source, 'source_id' => $id])
+            ->whereIn('kind', $kinds)->orderByDesc('id')->get();
+        $allowed = DocumentPolicy::permitted($actor, $events->pluck('version_id'));
+        $entries = [];
+        foreach ($events as $event) {
+            $entries[] = [
+                'kind' => $event->kind, 'author' => $event->author?->name, 'date' => $event->created_at,
+                'next' => $event->next_on, 'version' => isset($allowed[$event->version_id]) ? $event->version_id : null,
+                'action' => $event->action_id && $actor->allows('view', 'actions', $event->action_id, $event->company_id) ? $event->action_id : null,
+                ...$event->details,
+            ];
+        }
+
+        return $entries;
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function services(User $actor): array
+    {
+        $rows = [];
+        $today = today()->toDateString();
+        foreach (SupplierService::visible($actor)->join('suppliers as p', 'p.id', 'supplier_services.supplier_id')
+            ->selectRaw('supplier_services.*, coalesce(p.trade_name,p.legal_name,p.name) as provider')->get() as $service) {
+            $history = $this->history($actor, 'supplier_services', $service->id, ['supplier']);
+            $active = (! $service->starts_on || $service->starts_on <= $today) && (! $service->ends_on || $service->ends_on >= $today);
+            $interval = match (mb_strtolower((string) $service->criticality)) {
+                'alta','crítica','critica','high' => 90,'media','medium' => 180,default => 365
+            };
+            $next = $history[0]['next'] ?? ($service->starts_on ? Carbon::parse($service->starts_on)->addDays($interval)->toDateString() : $today);
+            $rows[] = ['id' => $service->id, 'company_id' => $service->company_id, 'name' => $service->getAttribute('provider').' · '.$service->service,
+                'owner' => $service->owner_position_id, 'active' => $active, 'next' => $active ? min($next, $service->ends_on ?? $next) : null,
+                'events' => $history, 'editable' => $active && $actor->allows('manage', 'inventory', null, $service->company_id)];
+        }
+
+        return $rows;
+    }
+
+    /** @param Collection<int,covariant array<string,mixed>> $cells
+     * @return list<array<string,mixed>> */
+    public function exceptions(Collection $cells): array
+    {
+        $rows = [];
+        $byId = $cells->keyBy('id');
+        foreach (DB::table('risk_decisions as d')->join('risks as r', 'r.id', 'd.risk_id')
+            ->where('d.kind', 'excepcion')->where('d.status', 'vigente')
+            ->get(['d.id', 'r.company_id', 'r.name', 'r.owner_position_id', 'd.conditions', 'd.limits', 'd.compensation', 'd.review_on', 'd.expires_on']) as $row) {
+            $event = OperationalEvent::where(['source' => 'risk_decisions', 'source_id' => $row->id])->latest('id')->first();
+            $control = $event ? $byId->get($event->details['control']) : null;
+            $rows[] = [...(array) $row, 'control' => $control['code'] ?? null, 'owner' => $control['owner'] ?? null, 'documents' => $control['documents'] ?? [],
+                'unverified' => ! ($control['verified'] ?? false),
+                'review' => ! ($control['verified'] ?? false) || min($row->review_on, $row->expires_on ?? $row->review_on) <= today()->addDays(7)->toDateString()];
+        }
+
+        return $rows;
+    }
+
+    /** @return list<object> */
+    public function campaigns(): array
+    {
+        $campaigns = DB::table('access_campaigns')->orderByDesc('id')->get(['id', 'name', 'next_on']);
+        foreach ($campaigns as $campaign) {
+            $campaign->items = DB::table('access_checks as c')->join('users as u', 'u.id', 'c.user_id')
+                ->where('campaign_id', $campaign->id)->orderBy('c.id')->get(['c.grant_id', 'u.name', 'c.snapshot', 'c.reason', 'c.decision', 'c.decided_at', 'c.checked_at', 'c.decided_by', 'c.checked_by'])
+                ->each(function ($item) {
+                    $item->snapshot = json_decode($item->snapshot, true);
+                });
+        }
+
+        return $campaigns->all();
+    }
+}
