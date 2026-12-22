@@ -9,17 +9,17 @@ import TStatus from '../../../Design/TStatus.vue'
 import SelectEntry from '../Shared/SelectEntry.vue'
 import { assignmentDraft, catalogs, interval, nameOf, period, type Assignment, type Catalog, type CatalogEntry, type Directory, type Vacancy } from './organization'
 
-const props = defineProps<{ data: Directory, vacancy?: Vacancy }>()
+const props = defineProps<{ data: Directory, vacancy?: Vacancy, personId?: number }>()
 const emit = defineEmits<{ manage: [], close: [] }>()
 const catalogEditor = shallowRef<{ kind: Catalog, entry?: CatalogEntry }>()
 function selectEntry(id: number) {
     if (catalogEditor.value) form[catalogs[catalogEditor.value.kind].key] = id
 }
-const form = useForm(assignmentDraft(props.vacancy))
+const form = useForm(assignmentDraft(props.vacancy, props.personId))
 const selectedFunction = computed(() => props.data.catalogs.functions.find(item => item.id === form.function_id))
 const scope = ref<number | null>(null)
 const closing = ref<Assignment>()
-const editing = ref(!!props.vacancy)
+const editing = ref(!!props.vacancy || !!props.personId)
 const state = ref('')
 const available = computed(() => props.data.people.filter(p => !p.terminated_at && p.id !== previous.value?.person_id))
 const finish = useForm({})
@@ -38,7 +38,7 @@ function edit(item?: Assignment) {
     editing.value = true
 }
 function closeEditor() {
-    if (props.vacancy) emit('close')
+    if (props.vacancy || props.personId) emit('close')
     else editing.value = false
 }
 function save() {
@@ -90,7 +90,7 @@ function closeAssignment() {
                     <strong class="text-sm">Descripción de la función</strong>
                     <p class="mt-1 text-sm leading-6 whitespace-pre-line text-muted wrap-anywhere">{{ selectedFunction.description }}</p>
                 </div>
-                <SelectEntry v-model="form.person_id" label="Persona" :options="available" />
+                <SelectEntry v-model="form.person_id" label="Persona" :options="available" :disabled="!!personId" />
                 <label class="grid min-w-0 gap-1.5 font-medium">Inicio UTC · por defecto ahora<input v-model="form.starts_at" class="ds-input w-full min-w-0 font-normal" type="datetime-local" @input="form.clearErrors('starts_at', 'ends_at')"></label>
                 <label class="grid min-w-0 gap-1.5 font-medium">Fin UTC · opcional<input v-model="form.ends_at" class="ds-input w-full min-w-0 font-normal" type="datetime-local" @input="form.clearErrors('ends_at')"></label>
             </div>
@@ -98,7 +98,7 @@ function closeAssignment() {
             <p v-if="!available.length" class="text-muted">Para asignar un titular necesitas una ficha activa en «Personas y cuentas»{{ previous ? ' distinta de la actual' : '' }}.</p>
         </IdentityDialog>
         <CatalogEditor v-if="catalogEditor" :kind="catalogEditor.kind" :entry="catalogEditor.entry" @saved="selectEntry" @close="catalogEditor = undefined" />
-        <section v-if="!vacancy" class="ds-panel">
+        <section v-if="!vacancy && !personId" class="ds-panel">
             <header class="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <h2 class="ds-title">Historial de asignaciones</h2>
                 <div class="flex flex-wrap gap-2">

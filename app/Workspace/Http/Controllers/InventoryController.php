@@ -25,8 +25,9 @@ final class InventoryController
 {
     public function index(Request $request, InventoryPageQuery $query): Response
     {
-        $page = $query->read($request->user(), $request->input('impact'));
-        Audit::record('inventory.view', 'inventory', $page['origin'] ?? 'list');
+        $people = $request->query('tab') === 'assets' && $request->query('tipo') === 'personas';
+        $page = $query->read($request->user(), $request->input('impact'), $people);
+        Audit::record('inventory.view', 'inventory', $people ? 'personas' : ($page['origin'] ?? 'list'));
 
         return Inertia::render('Workspace/Inventory', $page);
     }

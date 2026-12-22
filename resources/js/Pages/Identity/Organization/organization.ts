@@ -16,11 +16,11 @@ export type Employment = Period & { person_id: number, company_id: number }
 export type Assignment = Employment & { area_id: number, position_id: number, function_id: number }
 export type HeldPosition = Pick<Assignment, 'company_id' | 'position_id'>
 export type Vacancy = { company_id: number | null, company: string | null, position_id: number, position: string }
-export function assignmentDraft(vacancy?: Pick<Vacancy, 'position_id' | 'company_id'>) {
+export function assignmentDraft(vacancy?: Pick<Vacancy, 'position_id' | 'company_id'>, personId?: number) {
     return {
         company_id: vacancy?.company_id ?? null, position_id: vacancy?.position_id ?? null,
         area_id: null as number | null, function_id: null as number | null,
-        person_id: null as number | null, replaces_id: null as number | null, starts_at: '', ends_at: '',
+        person_id: personId ?? null, replaces_id: null as number | null, starts_at: '', ends_at: '',
     }
 }
 export type Catalog = 'areas' | 'positions' | 'functions'
@@ -35,6 +35,21 @@ export function catalogFromQuery(value: string | null): Catalog {
 }
 export function normalize(text: string) {
     return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
+}
+export function rosterLabels(holdings: Map<number, HeldPosition[]> | undefined, companies: Entry[], positions?: Entry[]) {
+    const labels = new Map<number, string[]>()
+    if (!holdings || !positions) return labels
+    const company = new Map(companies.map(item => [item.id, item.name]))
+    const position = new Map(positions.map(item => [item.id, item.name]))
+    for (const [id, held] of holdings) {
+        labels.set(id, held.map(item => position.get(item.position_id) + ' · ' + company.get(item.company_id)))
+    }
+    return labels
+}
+export function searchRoster<T extends Entry>(people: T[], query: string, labels: Map<number, string[]>) {
+    const term = normalize(query.trim())
+    return term ? people.filter(person => normalize(person.name).includes(term)
+        || labels.get(person.id)?.some(item => normalize(item).includes(term))) : people
 }
 export function searchAfterRename(query: string, ...fields: string[]) {
     return normalize(fields.join(' ')).includes(normalize(query.trim())) ? query : ''

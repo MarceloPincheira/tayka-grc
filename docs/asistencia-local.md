@@ -111,6 +111,10 @@ Si aparece **Esperando al conector**, deja abierta la aplicación y pulsa **Actu
 3. Pulsa **Revisar fragmento**. El texto sigue en Tayka GRC. Verifica el destino, copia el pasaje exacto que quieres compartir, marca la autorización y pulsa **Autorizar envío**. Puedes cancelar la revisión.
 4. Comunica a la aplicación el número de envío que aparece en **Envíos autorizados pendientes**. Puedes cancelar la entrega mientras la aplicación no haya recogido el fragmento.
 
+Para preparar preguntas con ChatGPT o Claude, abre **Actualizar material → Preparar con ChatGPT o Claude** desde la campaña. El enlace abre la campaña seleccionada en otra pestaña. Si entras directamente a Asistencia local, elige **Material de capacitación** e indica el número de registro de la campaña. Se requiere permiso para administrar ese curso y para compartir contenido restringido. Se puede revisar el texto del material y de la presentación PDF de la versión publicada. El enlace al video, las preguntas y las listas de participantes quedan fuera de la extracción. Comprueba que las propias diapositivas tampoco contengan información que deba quedar fuera.
+
+El asistente recoge el pasaje autorizado mediante `recibir`. Pega su respuesta en **Borrador de preguntas** y sigue los [pasos de revisión del curso](ampliaciones.md#preparar-preguntas-con-chatgpt-o-claude). El asistente carece de permiso para publicar y calificar.
+
 #### Herramientas disponibles según los permisos
 
 | Herramienta | Uso y límites |

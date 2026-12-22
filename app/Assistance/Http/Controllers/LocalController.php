@@ -33,7 +33,7 @@ final class LocalController
 
     public function show(Request $request, LocalQuery $query): Response
     {
-        $params = $request->validate(['code' => 'sometimes|string|size:32', 'connection' => 'sometimes|integer|min:1', 'id' => 'sometimes|integer|min:1', 'type' => 'sometimes|string|in:revision,decision,corte,source,answer,evidence,document']);
+        $params = $request->validate(['code' => 'sometimes|string|size:32', 'connection' => 'sometimes|integer|min:1', 'id' => 'sometimes|integer|min:1', 'type' => 'sometimes|string|in:revision,decision,corte,source,answer,evidence,document,training']);
 
         return Inertia::render('Assistance/Local', $query->page($request->user(), $params));
     }

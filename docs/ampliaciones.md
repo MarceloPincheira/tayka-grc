@@ -28,13 +28,51 @@ Los expedientes requieren además permiso de consulta sobre *todos* los tratamie
 
 ## Organizar el plan anual
 
-En **Capacitación**, filtra por año de inicio para consultar el plan. Al crear una campaña define objetivo, cargo, inicio, plazo, material y requisitos. Puedes exigir asistencia, puntaje mínimo de 0 a 100 o ambos.
+Abre **Organización → Capacitación**. Si administras cursos y además tienes inscripciones, elige **Plan de capacitación** para gestionar campañas o **Mis capacitaciones** para estudiar. Si solo tienes una de esas funciones, entras directamente en la vista correspondiente.
 
-La convocatoria incorpora las personas con asignación vigente en la empresa al publicar. Seleccionar áreas y cargos incluye a quienes cumplan cualquiera de esos criterios. Al dejar ambas listas vacías se convoca a toda la empresa. Las coincidencias se deduplican por persona. Las cuentas internas habilitadas reciben un aviso por campaña una vez confirmada la operación.
+Busca por nombre del curso o empresa y filtra por empresa o año de inicio. **Volver al listado** conserva esa selección. **Limpiar filtros** recupera el listado completo. El avance del plan se calcula sobre todas las campañas que coinciden con los filtros. Una persona en tres cursos suma tres inscripciones. Los casos **Fuera de plazo** ya están incluidos en **Pendientes**.
 
-Cada participante puede confirmar la lectura. El gestor registra por separado asistencia e intentos, con sus evidencias. El puntaje se compara con el mínimo de la campaña. Al actualizar el material se mantiene cada intento con su fecha y versión. Una pantalla con una versión anterior debe actualizarse antes de registrar lectura o evaluación. La primera fecha en que se cumplen todos los requisitos habilita el certificado individual en HTML imprimible.
+### Crear una campaña
 
-El seguimiento muestra personas convocadas, asistentes, aprobadas, pendientes y vencidas por campaña, sociedad y conjunto autorizado. Las asignaciones pendientes pasan a vencidas al día siguiente del plazo. Los totales de varias campañas suman asignaciones.
+1. Revisa la [nómina y sus cargos](nomina-activos.md). Cada participante debe tener una asignación vigente. Para acceder al curso en línea y recibir el aviso necesita además una cuenta vinculada y habilitada.
+2. Pulsa **Crear campaña**. En **Campaña y participantes**, elige la empresa, el cargo responsable, el objetivo y las fechas. Por ejemplo, tras una inducción sobre incidentes la persona debería saber dónde informar una pérdida de equipo.
+3. Revisa los nombres y cargos en **Participantes**. Sin filtros se convoca a toda la empresa. Si marcas áreas o cargos basta coincidir con uno de ellos. Cada persona se inscribe una sola vez. El servidor recalcula la selección al publicar.
+4. Pulsa **Continuar**. En **Material y evaluación**, escribe las instrucciones y elige cómo acreditar el curso. Puedes adjuntar una presentación PDF de hasta 10 MB y un enlace HTTPS al video. Comprueba el acceso al video con una cuenta de participante. El video se abre en el proveedor externo y el sistema no mide el tiempo de reproducción.
+5. En **Revisar y publicar**, comprueba las preguntas, los requisitos y las personas convocadas. Pulsa **Volver** para corregir cualquier dato sin perder el material. **Publicar campaña** genera las inscripciones y el aviso a las cuentas internas habilitadas.
+
+| Modalidad | Configuración | Qué permite obtener el certificado |
+| --- | --- | --- |
+| Taller presencial | Asistencia obligatoria y puntaje vacío | El responsable registra asistencia y adjunta evidencia |
+| Curso en línea | Asistencia opcional, cuestionario y puntaje de 1 a 100 | La persona responde y alcanza el mínimo |
+| Evaluación externa | Puntaje de 0 a 100 sin cuestionario | El responsable registra la nota y su respaldo |
+| Mixta | Asistencia obligatoria más una evaluación | Se cumplen ambos requisitos |
+
+Con **Agregar pregunta** puedes preparar entre una y diez preguntas de dos a cuatro opciones distintas. Marca una respuesta correcta por pregunta. Al agregar la primera, el formulario sugiere 80 puntos si el campo está vacío. Todas pesan igual. El servidor calcula el porcentaje de aciertos y descarta la parte decimal. Si el curso exige un mínimo de 80 y hay tres preguntas, dos aciertos suman 66 puntos.
+
+### Preparar preguntas con ChatGPT o Claude
+
+1. Si ya tienes una presentación en un lote de **Incorporar SGSI**, puedes usar esa fuente antes de publicar. Para usar una campaña publicada, abre **Material y evaluación → Actualizar material → Preparar con ChatGPT o Claude**. La campaña debe tener un puntaje mínimo positivo. El enlace abre [Asistencia local](asistencia-local.md#compartir-un-fragmento-de-texto) con el curso seleccionado.
+2. Elige la conexión. Revisa el texto de la versión publicada, incluido el extraído del PDF. Para imágenes escaneadas prepara primero una transcripción revisada. Los archivos recién seleccionados en el formulario aún no están publicados. Autoriza únicamente el pasaje necesario, hasta 4000 caracteres. El proveedor puede procesar lo compartido.
+3. Indica en la aplicación el número de envío y pega la instrucción del formulario. El número permite una entrega durante 15 minutos. La entrega se bloquea si cambian la versión o los permisos.
+4. Pega el JSON en **Borrador de preguntas** y pulsa **Cargar borrador**. Comprueba la exactitud de cada enunciado y la respuesta marcada. Puedes corregir el texto y quitar preguntas. Publica cuando lo hayas revisado. Si actualizas el material, una lista nueva reemplaza el cuestionario completo. Si la dejas vacía se conserva el existente.
+
+### Seguimiento y certificado
+
+- El participante abre el curso desde el aviso o **Capacitación**. Puede estudiar el material y confirmar la lectura para dejar constancia. Desde la fecha de inicio puede responder el cuestionario. **Mi evaluación** indica cuántas preguntas ha respondido. Cada intento guarda el resultado, las respuestas elegidas y su versión en un respaldo privado. Si no alcanza el mínimo, puede intentarlo de nuevo.
+- El responsable abre **Seguimiento → Participantes**, busca por nombre o cargo y filtra por estado. Al desplegar el nombre de una persona ve sus resultados y puede registrar asistencia, revisar evidencias o descargar el certificado cuando corresponda. Una inscripción pendiente aparece **Fuera de plazo** al día siguiente del vencimiento. Se admite una finalización tardía. Para altas posteriores que coinciden con los filtros originales, utiliza **Incorporar a la campaña**. Se conserva el historial de bajas.
+- Al publicar otro material, quien sigue pendiente debe confirmar de nuevo la lectura si desea dejar constancia, y aprobar la evaluación de la versión vigente si se exige. La asistencia es de la campaña. Se conservan las aprobaciones obtenidas. Si todas las personas deben repetir el curso, crea otra campaña.
+- Al cumplir los requisitos, **Descargar certificado PDF** entrega una página con identificación, fecha y referencia `CAP-{campaña}-{inscripción}`. Quien tenga acceso puede cotejarla en la ficha. Se mantiene la ruta de HTML imprimible. El certificado registra la finalización, carece de firma digital y requiere una comprobación adicional si se quiere demostrar competencia práctica.
+
+### Validar un certificado
+
+1. Abre el curso desde **Mis capacitaciones** o despliega el nombre de la persona en **Seguimiento**. La franja **Certificado de finalización** descarga el PDF. Los enlaces **Archivo de asistencia** y **Archivo del intento** descargan evidencias por separado e indican el formato.
+2. Abre **Validar certificado**. En una copia impresa, revisa que coincidan la referencia, la persona, la empresa, el curso y la fecha, además de los 64 caracteres de **SHA-256 de los datos del certificado**. Esta huella cambia si se actualiza un nombre.
+3. Para validar una copia digital, pulsa **Seleccionar PDF para validar**. El navegador calcula la huella del archivo completo en el equipo y envía solo esos 64 caracteres. La conexión requiere HTTPS o localhost. El tamaño máximo de la copia es 10 MB.
+4. Una coincidencia indica que el archivo es idéntico a una emisión registrada para esa inscripción, incluso si los nombres actuales han cambiado. Cada descarga puede tener una huella de archivo diferente. Si no hay coincidencia, comprueba la referencia y descarga una nueva copia. Las emisiones anteriores al registro de huellas no se pueden comprobar por este método.
+
+La comprobación depende de conservar la bitácora de emisión. La huella impresa identifica los datos y la del PDF abarca todos los bytes del archivo, incluida la propia huella impresa.
+
+Para el SGSI, relaciona cada objetivo con los cargos afectados, el resultado que esperas y una forma de comprobarlo en el trabajo. La evaluación de eficacia y las evidencias que se conservan dependen del alcance y de los controles aplicables de [ISO/IEC 27001](https://www.iso.org/standard/27001).
 
 ## Autorizar un cambio
 

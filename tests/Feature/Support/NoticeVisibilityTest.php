@@ -4,8 +4,10 @@ use App\Models\User;
 use App\Risk\Actions\Committee;
 use App\Support\DeliverNotice;
 use App\Support\Services\Inbox;
+use App\Workspace\Queries\InboxQuery;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Page;
 
 beforeEach(function () {
@@ -21,7 +23,7 @@ function noticePolicy(int $company, User $reader): int
 
     return DB::table('document_versions')->insertGetId([
         'company_id' => $company, 'document_id' => $doc, 'author_id' => User::factory()->create()->id,
-        'title' => 'Datos reservados', 'number' => 1, 'status' => 'approved', 'object_key' => 'compliance/privado',
+        'title' => 'Datos reservados', 'number' => 1, 'status' => 'approved', 'object_key' => "compliance/privado-$doc",
         'sha256' => hash('sha256', 'abc'), 'bytes' => 3, 'mime' => 'text/plain', 'valid_from' => today(),
         'valid_until' => today()->addMonth(), 'created_at' => now(), 'confirmed_at' => now(),
     ]);
@@ -54,6 +56,7 @@ it('abre el destino interno del aviso y comparte la lectura idempotente con el m
     $destination = '/evidencias?view=lecturas#pendientes';
     Inbox::send($this->member->id, 'lecturas', 'Aviso de lectura', $destination);
     $id = DB::table('inbox_messages')->sole()->id;
+    $this->getJson('/bandeja/resumen')->assertJsonPath('messages.0.action', 'Abrir registro')->assertJsonMissingPath('messages.0.url');
     $this->post("/bandeja/$id/abrir", ['url' => 'https://example.invalid'])->assertRedirect($destination);
     $time = DB::table('inbox_messages')->sole()->read_at;
     expect($time)->not->toBeNull();
@@ -68,6 +71,7 @@ it('abre el destino interno del aviso y comparte la lectura idempotente con el m
 
 it('vuelve a la bandeja si el aviso carece de una ruta interna válida', function (?string $url) {
     $id = DB::table('inbox_messages')->insertGetId(['user_id' => $this->member->id, 'key' => 'personal', 'message' => 'Aviso', 'url' => $url]);
+    $this->get('/bandeja')->assertInertia(fn (Page $p) => $p->where('messages.data.0.action', null)->where('messages.data.0.url', null));
     $this->post("/bandeja/$id/abrir", ['url' => '/accesos'])->assertRedirect('/bandeja');
     expect(DB::table('inbox_messages')->sole()->read_at)->not->toBeNull();
 })->with([null, 'https://example.invalid', '//example.invalid', '/\\example.invalid', "/\n/example.invalid"]);
@@ -86,6 +90,112 @@ it('oculta los avisos del documento revocado en lista, resumen, contador y marca
     $this->post("/bandeja/$id/abrir")->assertNotFound();
     $this->getJson('/bandeja/resumen')->assertExactJson(['messages' => [], 'unread' => 0]);
     $this->assertDatabaseHas('inbox_messages', ['id' => $id, 'read_at' => null]);
+});
+
+it('abre una aprobación histórica en gestión y al publicar cambia al lector sin confirmar la lectura', function () {
+    $version = noticePolicy($this->company, $this->member);
+    $this->member->assignRole('oficial');
+    Inbox::send($this->member->id, "policy.approved.$version", 'Aprobación de versión 1', '/evidencias?view=lecturas');
+    $id = DB::table('inbox_messages')->sole()->id;
+    $target = "/evidencias?view=documentos&version_id=$version";
+    $this->get('/bandeja')->assertInertia(fn (Page $p) => $p->where('messages.data.0.url', $target)
+        ->where('messages.data.0.action', 'Publicar versión')->missing('messages.data.0.key'));
+    $this->get('/')->assertInertia(fn (Page $p) => $p->where('inbox.0.url', $target)
+        ->where('inbox.0.action', 'Publicar versión')->missing('inbox.0.key'));
+    $this->getJson('/bandeja/resumen')->assertJsonPath('messages.0.action', 'Publicar versión')
+        ->assertJsonMissingPath('messages.0.key')->assertJsonMissingPath('messages.0.url');
+    $this->post("/bandeja/$id/abrir", ['url' => '/otra'])->assertRedirect($target);
+    $this->assertDatabaseHas('document_versions', ['id' => $version, 'status' => 'approved']);
+    DB::table('document_versions')->where('id', $version)->update(['status' => 'published', 'published_at' => now(), 'reading_days' => 10]);
+    $this->post("/bandeja/$id/abrir")->assertRedirect("/evidencias?view=lecturas&reading_id=$version");
+    $this->getJson('/bandeja/resumen')->assertJsonPath('messages.0.action', 'Leer documento');
+    $this->assertDatabaseCount('document_readings', 0);
+    expect(DB::table('audit_events')->where('event', 'notice.read')->count())->toBe(1);
+});
+
+it('distingue una aprobación informativa de una lectura vigente y vuelve a comprobar el plazo', function () {
+    $version = noticePolicy($this->company, $this->member);
+    Inbox::send($this->member->id, "policy.approved.$version", 'Versión aprobada', '/evidencias?view=lecturas');
+    $id = DB::table('inbox_messages')->sole()->id;
+    $this->get('/bandeja')->assertInertia(fn (Page $p) => $p->where('messages.data.0.action', null)
+        ->where('messages.data.0.url', null)->where('messages.data.0.hint', fn ($hint) => str_contains($hint, 'publicación')));
+    $this->get('/')->assertInertia(fn (Page $p) => $p->where('inbox.0.action', null)->where('inbox.0.url', null)->has('inbox.0.hint'));
+    $this->getJson('/bandeja/resumen')->assertJsonPath('messages.0.action', null)->assertJsonMissingPath('messages.0.url')
+        ->assertJsonStructure(['messages' => [['hint']]]);
+    $this->from('/bandeja')->post("/bandeja/$id")->assertRedirect('/bandeja');
+    $this->assertDatabaseMissing('inbox_messages', ['id' => $id, 'read_at' => null]);
+    DB::table('document_versions')->update(['status' => 'published', 'published_at' => now(), 'reading_days' => 10]);
+    Inbox::send($this->member->id, "lectura.$version", 'Lectura pendiente', '/evidencias?view=lecturas');
+    $reading = DB::table('inbox_messages')->where('key', "lectura.$version")->value('id');
+    $target = "/evidencias?view=lecturas&reading_id=$version";
+    $this->get('/bandeja')->assertInertia(fn (Page $p) => $p->where('messages.data.0.url', $target)->where('messages.data.1.url', $target));
+    $this->post("/bandeja/$reading/abrir")->assertRedirect($target);
+    $this->travel(2)->months();
+    $this->post("/bandeja/$reading/abrir")->assertNotFound();
+    $this->post("/bandeja/$id/abrir")->assertRedirect('/bandeja');
+    $this->get('/bandeja')->assertInertia(fn (Page $p) => $p->has('messages.data', 1)->where('messages.data.0.action', null)->has('messages.data.0.hint'));
+});
+
+it('retira la publicación cuando se sustituye la versión y limita la revisión a su responsable', function () {
+    $version = noticePolicy($this->company, $this->member);
+    $doc = DB::table('document_versions')->sole();
+    DB::table('privilege_requests')->insert(['user_id' => $this->member->id, 'requested_by' => $this->member->id,
+        'resource' => 'document', 'resource_id' => $doc->document_id, 'company_id' => $this->company, 'action' => 'manage',
+        'status' => 'granted', 'reason' => 'Gestión documental', 'starts_at' => now(), 'ends_at' => now()->addDay()]);
+    Inbox::send($this->member->id, "policy.approved.$version", 'Versión aprobada');
+    $id = DB::table('inbox_messages')->sole()->id;
+    $this->getJson('/bandeja/resumen')->assertJsonPath('messages.0.action', 'Publicar versión');
+    unset($doc->id);
+    DB::table('document_versions')->insert(['number' => 2, 'status' => 'draft', 'object_key' => 'compliance/'.Str::uuid()] + (array) $doc);
+    $this->post("/bandeja/$id/abrir")->assertRedirect('/bandeja');
+    $due = today()->toDateString();
+    DB::table('review_schedules')->insert(['version_id' => $version, 'owner_id' => $this->member->id, 'due_on' => $due, 'days' => 30]);
+    Inbox::send($this->member->id, "revision.$version.$due.próxima", 'Revisión próxima', '/revision-documental');
+    $notice = DB::table('inbox_messages')->latest('id')->first();
+    $this->getJson('/bandeja/resumen')->assertJsonPath('messages.0.action', 'Revisar versión');
+    $this->post("/bandeja/$notice->id/abrir")->assertRedirect("/revision-documental?version_id=$version");
+    DB::table('review_schedules')->update(['owner_id' => User::factory()->create()->id]);
+    $this->post("/bandeja/$notice->id/abrir")->assertNotFound();
+});
+
+it('resuelve varias aprobaciones en un lote de consultas', function () {
+    $count = function () {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        (new InboxQuery)->page($this->member, false);
+        DB::disableQueryLog();
+
+        return count(DB::getQueryLog());
+    };
+    $first = 0;
+    foreach (range(1, 8) as $i) {
+        $version = noticePolicy($this->company, $this->member);
+        DB::table('inbox_messages')->insert(['user_id' => $this->member->id, 'key' => "policy.approved.$version", 'message' => 'Versión aprobada']);
+        if ($i === 1) {
+            $first = $count();
+        }
+    }
+    expect($count())->toBeLessThanOrEqual($first);
+});
+
+it('distingue los cambios de autenticador de otros avisos personales de perfil', function () {
+    Inbox::send($this->member->id, 'mfa-changed-2', 'Cambio de autenticador', '/perfil');
+    $id = DB::table('inbox_messages')->sole()->id;
+    $this->post("/bandeja/$id/abrir")->assertRedirect('/perfil?tab=seguridad');
+    Inbox::send($this->member->id, 'personal', 'Actualizar datos', '/perfil');
+    $this->get('/bandeja')->assertInertia(fn (Page $p) => $p->where('messages.data.0.url', '/perfil')
+        ->where('messages.data.1.url', '/perfil?tab=seguridad'));
+});
+
+it('informa del daño de un documento sin solicitud sin dirigir al listado de evidencias', function () {
+    $this->member->assignRole('oficial');
+    $version = noticePolicy($this->company, $this->member);
+    DB::table('document_versions')->update(['damaged_at' => now()]);
+    Inbox::send($this->member->id, "version.damaged.$version", 'Error de integridad', '/evidencias');
+    $this->get('/bandeja')->assertInertia(fn (Page $p) => $p->where('messages.data.0.action', null)
+        ->where('messages.data.0.url', null)->has('messages.data.0.hint'));
+    $id = DB::table('inbox_messages')->sole()->id;
+    $this->post("/bandeja/$id/abrir")->assertRedirect('/bandeja');
 });
 
 it('rechaza una entrega aplazada tras perder el acceso y no la vuelve a enviar', function () {

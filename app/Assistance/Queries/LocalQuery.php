@@ -7,6 +7,7 @@ use App\Assistance\Actions\ReviewProposals;
 use App\Assistance\Models\LocalSession;
 use App\Assistance\Policies\LocalPolicy;
 use App\Assistance\Services\SharedContent;
+use App\Extension\Policies\TrainingPolicy;
 use App\Mcp\Queries\ChatGptWebQuery;
 use App\Mcp\Services\Connector;
 use App\Models\User;
@@ -38,6 +39,9 @@ final class LocalQuery
             'content' => boolval($this->policy->classes($actor, $session, 'content')),
         ]);
         $pending = $preview = null;
+        $campaign = ($params['type'] ?? null) === 'training' && isset($params['id']) && ! isset($params['connection'])
+            ? TrainingPolicy::get($actor, (int) $params['id'], 'manage')->only(['id', 'name'])
+            : null;
         if (isset($params['code'])) {
             $device = $this->local->pending($params['code']);
             $pending = $this->policy->rule($actor, $device->client) + ['code' => $device->code, 'client' => $device->client, 'destination' => $device->destination];
@@ -49,7 +53,7 @@ final class LocalQuery
         }
         $fragments = DB::table('local_fragments')->whereIn('session_id', $sessions->pluck('id'))->whereNull('cancelled_at')->whereNull('sent_at')->where('created_at', '>', now()->subMinutes(15))->get(['id', 'session_id', 'created_at']);
 
-        return compact('accounts', 'rules', 'pending', 'connections', 'fragments', 'preview', 'admin') + [
+        return compact('campaign', 'accounts', 'rules', 'pending', 'connections', 'fragments', 'preview', 'admin') + [
             'destination' => Connector::issuer(),
             'chatgptWeb' => ChatGptWebQuery::forUser($actor),
             'proposals' => $this->proposals->visible($actor),

@@ -3,6 +3,7 @@
 use App\Extension\Http\Controllers\ChangesController;
 use App\Extension\Http\Controllers\ContinuityController;
 use App\Extension\Http\Controllers\PrivacyController;
+use App\Extension\Http\Controllers\TrainingCertificateController;
 use App\Extension\Http\Controllers\TrainingController;
 use Illuminate\Support\Facades\Route;
 
@@ -20,11 +21,16 @@ Route::prefix('continuidad')->controller(ContinuityController::class)->group(fun
 Route::prefix('capacitacion')->controller(TrainingController::class)->group(function () {
     Route::get('/', 'index');
     Route::post('/', 'create');
+    Route::get('/{id}/material/{version}/presentacion', 'presentation')->whereNumber(['id', 'version']);
+    Route::post('/{id}/nomina', 'sync')->whereNumber('id');
+    Route::post('/{id}/asignaciones/{item}/respuestas', 'answer')->whereNumber(['id', 'item']);
     Route::post('/{id}/material', 'material')->whereNumber(['id']);
     Route::post('/{id}/asignaciones/{item}/lectura', 'read')->whereNumber(['id', 'item']);
     Route::post('/{id}/asignaciones/{item}/asistencia', 'attendance')->whereNumber(['id', 'item']);
     Route::post('/{id}/asignaciones/{item}/intentos', 'attempt')->whereNumber(['id', 'item']);
-    Route::get('/{id}/asignaciones/{item}/certificado', 'certificate')->whereNumber(['id', 'item']);
+    Route::get('/{id}/asignaciones/{item}/certificado', [TrainingCertificateController::class, 'html'])->whereNumber(['id', 'item']);
+    Route::get('/{id}/asignaciones/{item}/certificado.pdf', [TrainingCertificateController::class, 'pdf'])->whereNumber(['id', 'item']);
+    Route::post('/{id}/asignaciones/{item}/certificado/verificar', [TrainingCertificateController::class, 'verify'])->whereNumber(['id', 'item']);
     Route::get('/{id}/asignaciones/{item}/asistencia', 'proof')->whereNumber(['id', 'item']);
     Route::get('/{id}/asignaciones/{item}/intentos/{event}', 'attemptProof')->whereNumber(['id', 'item', 'event']);
 });

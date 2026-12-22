@@ -140,12 +140,22 @@ it('conserva los cargos y el alcance de los permisos al cambiar de contratante y
         ->and(DB::table('assignments')->whereNull('ends_at')->count())->toBe(3)
         ->and($owner->allows('view', 'actions', null, $first))->toBeTrue()
         ->and($owner->allows('view', 'actions', null, $second))->toBeFalse();
+    $review = DB::table('inbox_messages')->where('key', 'like', "person.review.$person.%")->latest('id')->firstOrFail();
+    expect($review->url)->toBe('/accesos?tab=revisiones');
+    DB::table('inbox_messages')->where('id', $review->id)->update(['url' => '/accesos']);
+    $this->post("/bandeja/$review->id/abrir")->assertRedirect('/accesos?tab=revisiones');
     $this->post("/organizacion/cuentas/$owner->id/revisar", ['reason' => 'Mantener accesos'])->assertRedirect();
     expect($owner->refresh()->review_due_since)->toBeNull();
+    $this->post("/bandeja/$review->id/abrir")->assertRedirect('/bandeja');
     DB::table('actions')->insert(['name' => 'Revisar contratos', 'company_id' => $second, 'owner_id' => $owner->id, 'due_on' => today()]);
     DB::table('substitutions')->insert(['holder_id' => $officer->id, 'delegate_id' => $owner->id, 'starts_at' => now(), 'ends_at' => now()->addDay(), 'permissions' => '["risks"]', 'approved_at' => now()]);
     expect($owner->allows('manage', 'risks'))->toBeTrue();
     $this->post("/organizacion/personas/$person/baja", ['reason' => 'Término de contrato'])->assertRedirect();
+    $notice = DB::table('inbox_messages')->where('key', "person.terminated.$person")->sole();
+    $destination = "/organizacion?tab=personas&persona=$person";
+    expect($notice->url)->toBe($destination);
+    DB::table('inbox_messages')->where('id', $notice->id)->update(['url' => '/organizacion']);
+    $this->post("/bandeja/$notice->id/abrir")->assertRedirect($destination);
     expect(DB::table('substitutions')->value('revoked_at'))->not->toBeNull()
         ->and(DB::table('assignments')->whereNull('ends_at')->count())->toBe(0)
         ->and($owner->refresh()->allows('view', 'actions', null, $first))->toBeFalse();

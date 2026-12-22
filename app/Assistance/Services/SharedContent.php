@@ -6,9 +6,12 @@ use App\Assistance\Models\LocalSession;
 use App\Assistance\Policies\IntakePolicy;
 use App\Assistance\Policies\LocalPolicy;
 use App\Compliance\Policies\DocumentPolicy;
+use App\Compliance\Services\ExtractDocumentText;
 use App\Diligence\Models\Answer;
 use App\Diligence\Models\Questionnaire;
 use App\Diligence\Services\Backing;
+use App\Extension\Models\ExtensionProof;
+use App\Extension\Policies\TrainingPolicy;
 use App\Models\User;
 use App\Review\Queries\DocumentReview;
 use App\Review\Services\ReviewAssistant;
@@ -29,6 +32,18 @@ final class SharedContent
             $source = IntakePolicy::source($actor, $id);
             $source->bytes();
             $result = ['company_id' => IntakePolicy::batch($actor, $source->batch_id)->company_id, 'classification' => 'restricted', 'version' => $source->sha256, 'text' => implode("\n", array_column($source->details['pages'] ?? [], 'text'))];
+        } elseif ($type === 'training') {
+            $this->policy->require($actor, $session, 'content', 'restricted');
+            $campaign = TrainingPolicy::get($actor, $id, 'manage');
+            $details = $campaign->currentMaterial()->details;
+            $text = $details['material'];
+            if (isset($details['presentation_id'])) {
+                $bytes = ExtensionProof::findOrFail($details['presentation_id'])->verified();
+                abort_if($bytes === null, 409);
+                [$slides] = app(ExtractDocumentText::class)->extract(ExtractDocumentText::PDF, $bytes);
+                $text .= "\n\n".$slides;
+            }
+            $result = ['company_id' => $campaign->company_id, 'classification' => 'restricted', 'version' => (string) $campaign->version, 'text' => $text];
         } elseif ($type === 'answer') {
             $answer = Answer::findOrFail($id);
             $form = Questionnaire::findOrFail($answer->questionnaire_id);

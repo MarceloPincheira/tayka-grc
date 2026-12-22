@@ -1,5 +1,6 @@
 <?php
 
+use App\Extension\Models\ExtensionProof;
 use App\Mcp\Services\Connector;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -343,4 +344,32 @@ it('deja pendiente un cargo sin respaldo y exige repetir la revisión si cambia 
     DB::table('positions')->where('id', $this->position)->update(['name' => 'Cargo modificado']);
     $this->post($route, ['action' => 'confirm', 'revision' => $updated['revision']])->assertStatus(409);
     $this->assertDatabaseCount('processes', 0);
+});
+
+it('autoriza solo el fragmento elegido de una presentación de capacitación y revalida la versión', function () {
+    [$connection,$token] = localConsent($this->holder, ['read', 'content'], 'chatgpt');
+    $id = DB::table('training_campaigns')->insertGetId(['company_id' => $this->company, 'owner_position_id' => $this->position,
+        'name' => 'Curso de prueba', 'author_id' => $this->holder->id, 'version' => 1, 'areas' => '[]', 'positions' => '[]', 'objective' => 'Practicar',
+        'starts_on' => today(), 'due_on' => today()->addDays(7), 'attendance_required' => true]);
+    $pdf = new Dompdf\Dompdf;
+    $pdf->loadHtml('<p>Diapositiva de ensayo</p>');
+    $pdf->render();
+    $proof = ExtensionProof::store($this->holder, UploadedFile::fake()->createWithContent('curso.pdf', $pdf->output()));
+    $version = ['record_id' => $id, 'author_id' => $this->holder->id, 'details' => json_encode(['material' => 'Lectura de ejemplo', 'presentation_id' => $proof, 'quiz' => [['correct' => 'Secreto de prueba']]])];
+    DB::table('training_materials')->insert(['version' => 1] + $version);
+    $entry = $this->get("/asistencia-local?type=training&id=$id")->assertOk();
+    expect($entry->inertiaProps('campaign'))->toBe(['id' => $id, 'name' => 'Curso de prueba'])
+        ->and($entry->inertiaProps('preview'))->toBeNull();
+    $this->assertDatabaseCount('local_fragments', 0);
+    $share = ['connection' => $connection, 'type' => 'training', 'id' => $id];
+    $preview = $this->get('/asistencia-local?'.http_build_query($share))->assertOk()->inertiaProps('preview');
+    expect($preview['text'])->toContain('Diapositiva de ensayo')->and(str_contains($preview['text'], 'Secreto de prueba'))->toBeFalse();
+    foreach (['Diapositiva de ensayo', 'Lectura de ejemplo'] as $fragment) {
+        $this->post('/asistencia-local/compartir', $share + ['revision' => $preview['revision'], 'fragment' => $fragment, 'accept' => true])->assertValid()->assertRedirect();
+    }
+    $ids = DB::table('local_fragments')->orderBy('id')->pluck('id');
+    $this->withToken($token)->postJson('/api/local/tools', ['tool' => 'recibir', 'args' => ['id' => $ids[0]]])->assertOk()->assertJsonPath('fragment', 'Diapositiva de ensayo')->assertDontSee('Lectura de ejemplo');
+    DB::table('training_materials')->insert(['version' => 2] + $version);
+    DB::table('training_campaigns')->where('id', $id)->update(['version' => 2]);
+    $this->postJson('/api/local/tools', ['tool' => 'recibir', 'args' => ['id' => $ids[1]]])->assertForbidden();
 });

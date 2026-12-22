@@ -96,6 +96,7 @@ it('avisa del atraso una vez y solo el responsable puede ratificar', function ()
     $this->artisan('revision:avisar')->assertSuccessful();
     $this->artisan('revision:avisar')->assertSuccessful();
     expect(DB::table('notice_outbox')->where('key', 'like', 'revision.%')->count())->toBe(1);
+    $this->assertDatabaseHas('notice_outbox', ['url' => '/revision-documental?version_id='.$this->reviewVersion->id]);
     $this->postJson($this->reviewUrl.'/ratificar', ['text' => 'Sigue adecuado'])->assertForbidden();
     $this->actingAs($this->second)->postJson($this->reviewUrl.'/ratificar', ['text' => 'Sigue adecuado'])->assertCreated();
     $this->getJson($this->reviewUrl)->assertJsonPath('schedule.due_on', '2026-07-10')->assertSee('Sigue adecuado');
@@ -135,13 +136,13 @@ it('confirma destinatarios por sociedad, área y cargo y separa aviso general de
     foreach (['review', 'approve', 'publish'] as $action) {
         $this->post("/evidencias/versiones/$id/transicion", compact('action'))->assertValid();
     }
-    $this->assertDatabaseHas('notice_outbox', ['user_id' => $this->second->id, 'key' => "policy.approved.$id"]);
+    $this->assertDatabaseHas('notice_outbox', ['user_id' => $this->second->id, 'key' => "policy.approved.$id", 'url' => null]);
     $this->artisan('revision:avisar')->assertSuccessful();
     $this->assertDatabaseMissing('notice_outbox', ['key' => "lectura.$id"]);
     $this->travelTo('2026-06-15 10:00:00');
     $this->artisan('revision:avisar')->assertSuccessful();
     $this->getJson($url)->assertJsonPath('recipients.0.due', '2026-06-18');
-    $this->assertDatabaseHas('notice_outbox', ['user_id' => $this->reader->id, 'key' => "lectura.$id"]);
+    $this->assertDatabaseHas('notice_outbox', ['user_id' => $this->reader->id, 'key' => "lectura.$id", 'url' => "/evidencias?view=lecturas&reading_id=$id"]);
     $this->assertDatabaseMissing('notice_outbox', ['user_id' => $this->second->id, 'key' => "lectura.$id"]);
     $this->actingAs($this->reader)->getJson($url)->assertForbidden();
 });

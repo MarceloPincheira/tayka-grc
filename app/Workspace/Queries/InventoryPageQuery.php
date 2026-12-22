@@ -4,14 +4,21 @@ namespace App\Workspace\Queries;
 
 use App\Identity\Models\Company;
 use App\Identity\Models\Position;
+use App\Identity\Policies\AccessPolicy;
 use App\Models\User;
 use App\Workspace\Models\SupplierService;
+use Illuminate\Support\Collection;
 
 final class InventoryPageQuery
 {
+    public function __construct(private AccessPolicy $policy) {}
+
     /** @return array{origin: ?string, ...} */
-    public function read(User $actor, mixed $impact): array
+    public function read(User $actor, mixed $impact, bool $people = false): array
     {
+        $canViewPeople = $this->policy->isOrganizationOfficer($actor);
+        abort_if($people && ! $canViewPeople, 403);
+
         $rows = InventoryQuery::rows($actor);
         $nodes = InventoryQuery::nodes($rows);
         $allowed = Scope::companies($actor, 'inventory')->pluck('id');
@@ -40,6 +47,8 @@ final class InventoryPageQuery
         }
 
         return [
+            'canViewPeople' => $canViewPeople,
+            ...($people ? ['peopleAssets' => $this->people($allowed)] : []),
             'companies' => Company::whereKey($companyIds)->orderBy('name')->get(['id', 'name']),
             'rows' => $rows,
             'nodes' => $nodes,
@@ -54,5 +63,31 @@ final class InventoryPageQuery
             'global' => $global,
             'today' => today()->toDateString(),
         ];
+    }
+
+    /**
+     * @param  Collection<int, int>  $companies
+     * @return list<array{person_id:int, company_id:int, name:string, positions:list<string>}>
+     */
+    private function people(Collection $companies): array
+    {
+        $rows = Position::current()
+            ->join('positions as pos', 'pos.id', 'a.position_id')
+            ->whereIn('a.company_id', $companies)
+            ->distinct()
+            ->orderBy('p.name')->orderBy('a.person_id')->orderBy('a.company_id')->orderBy('pos.name')
+            ->get(['a.person_id', 'a.company_id', 'p.name', 'pos.name as position']);
+
+        $people = [];
+        foreach ($rows as $row) {
+            $key = $row->person_id.':'.$row->company_id;
+            $people[$key] ??= [
+                'person_id' => $row->person_id, 'company_id' => $row->company_id,
+                'name' => $row->name, 'positions' => [],
+            ];
+            $people[$key]['positions'][] = $row->position;
+        }
+
+        return array_values($people);
     }
 }

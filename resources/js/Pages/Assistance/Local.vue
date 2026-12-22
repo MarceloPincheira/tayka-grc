@@ -36,6 +36,7 @@ const props = defineProps<
         connections: (Grants & LocalConnection & { content: boolean })[]
         fragments: { id: number; session_id: number }[]
         proposals: Proposal[]
+        campaign: { id: number; name: string } | null
         preview: {
             id: number
             connection: number
@@ -80,7 +81,7 @@ const revoke = ref(0)
 const editing = ref(0)
 const edit = reactive({ name: '', owner_position_id: '' })
 const notice = ref('')
-const available = computed(() => props.connections.filter(canReceive))
+const available = computed(() => props.connections.filter(item => canReceive(item) && (!props.campaign || item.classes.includes('restricted'))))
 function loadRule() {
     notice.value = ''
     const saved = props.rules.find((item) => item.account === rule.account && item.client === rule.client)
@@ -248,7 +249,11 @@ function decide(p: Proposal, action: string) {
                 </div>
             </div>
         </section>
-        <ShareFragment v-if="available.length && !preview" :destinations="available" @review="router.get(route, $event)" />
+        <ShareFragment v-if="available.length && !preview" :campaign="campaign" :destinations="available" @review="router.get(route, $event)" />
+        <section v-else-if="campaign" id="compartir" class="ds-panel">
+            <h2 class="ds-title">Preparar preguntas para {{ campaign.name }}</h2>
+            <p class="ds-description">Para revisar el material necesitas una conexión activa con permiso para recibir fragmentos de clasificación restringida. También puedes escribir las preguntas directamente en Capacitación.</p>
+        </section>
         <section v-if="fragments.length" class="ds-panel grid gap-4">
             <h2 class="ds-title">Envíos autorizados pendientes</h2>
             <div v-for="item in fragments" :key="item.id" class="flex flex-wrap items-center justify-between gap-3">

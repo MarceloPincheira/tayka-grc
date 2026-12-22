@@ -5,6 +5,7 @@ import { ArrowUpRight, CalendarDays, Inbox, ClipboardCheck, ShieldAlert, ListChe
 import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TProgress from '../../Design/TProgress.vue'
+import NoticeList from './Shared/NoticeList.vue'
 import Shortcuts from './Shared/Shortcuts.vue'
 import PageTitle from './Shared/PageTitle.vue'
 import Indicators from './Dashboard/Indicators.vue'
@@ -33,6 +34,7 @@ const scopeOptions=computed(()=>Object.entries(props.scopes??{}).filter(([,s])=>
     (!form.company||s.company===Number(form.company)) && allowedCompanies.value.some(c=>c.id===s.company)
 ))
 const filtersOpen = ref(false)
+const emptyInbox = ref<HTMLElement>()
 const filterSummary = computed(() => [
     props.filter.country,
     props.companies.find(c => c.id === Number(props.filter.company))?.name,
@@ -116,9 +118,8 @@ const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias'
         </div>
         <div class="ds-panel">
             <h2 class="ds-title">Avisos sin leer</h2>
-            <p v-if="!inbox.length" class="ds-description">No tienes avisos sin leer. Consulta tus pendientes en Mi trabajo.</p>
-            <Link v-for="m in inbox" :key="m.id" as="button" method="post" :href="'/bandeja/'+m.id+'/abrir'" :preserve-state="false"
-                class="mt-3 block w-full border-t border-line py-3 text-left font-medium wrap-anywhere hover:text-brand hover:underline">{{ m.message }}</Link>
+            <p v-if="!inbox.length" ref="emptyInbox" tabindex="-1" class="ds-description">No tienes avisos sin leer. Consulta tus pendientes en Mi trabajo.</p>
+            <NoticeList :messages="inbox" class="mt-3" @empty="emptyInbox?.focus()" />
         </div>
     </section>
     <div v-else class="grid min-w-0 gap-5">

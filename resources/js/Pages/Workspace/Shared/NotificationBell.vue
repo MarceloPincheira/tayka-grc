@@ -3,7 +3,8 @@ import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { Link, usePage } from '@inertiajs/vue3'
 import { ArrowRight, Bell, BellOff, LoaderCircle, X } from 'lucide-vue-next'
 import TButton from '../../../Design/TButton.vue'
-import { dateTime, type Notice } from '../types'
+import type { Notice } from '../types'
+import NoticeList from './NoticeList.vue'
 
 const props = defineProps<{ unread: number }>()
 const page = usePage()
@@ -15,7 +16,7 @@ const open = ref(false)
 const busy = ref(false)
 const failed = ref(false)
 const count = ref(props.unread)
-const messages = ref<Omit<Notice, 'url'>[]>([])
+const messages = ref<Notice[]>([])
 let request: AbortController | undefined
 
 async function load() {
@@ -101,22 +102,7 @@ onBeforeUnmount(() => dismiss())
                 <p v-else-if="!messages.length" role="status" class="flex items-center justify-center gap-2 p-6 text-muted">
                     <BellOff aria-hidden="true" :size="17" />No tienes avisos.
                 </p>
-                <ul v-else class="divide-y divide-line">
-                    <li v-for="notice in messages" :key="notice.id">
-                        <Link as="button" method="post" :href="'/bandeja/' + notice.id + '/abrir'" :preserve-state="false"
-                            type="button"
-                            class="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-soft focus-visible:-outline-offset-2"
-                            @start="dismiss()">
-                            <span aria-hidden="true" class="mt-1.5 size-2 shrink-0 rounded-full" :class="!notice.read_at && 'bg-brand'" />
-                            <span class="min-w-0">
-                                <span class="line-clamp-2 wrap-anywhere" :class="notice.read_at ? 'text-muted' : 'font-semibold'">{{ notice.message }}</span>
-                                <span class="mt-1 block text-xs text-muted">
-                                    {{ notice.read_at ? 'Leído' : 'Sin leer' }} · {{ dateTime(notice.created_at) }}
-                                </span>
-                            </span>
-                        </Link>
-                    </li>
-                </ul>
+                <NoticeList v-else :messages compact @dismiss="dismiss" />
             </div>
             <Link href="/bandeja" class="flex items-center justify-center gap-2 rounded-b-panel border-t border-line py-3 font-semibold text-brand hover:bg-soft" @start="dismiss()">
                 Ver más <ArrowRight :size="16" aria-hidden="true" />

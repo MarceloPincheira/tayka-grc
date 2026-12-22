@@ -11,6 +11,6 @@ final class FragmentData extends Data
     /** @return array<string,string> */
     public static function rules(): array
     {
-        return ['connection' => 'required|integer|min:1', 'type' => 'required|in:source,revision,decision,corte,document,evidence,answer', 'id' => 'required|integer|min:1', 'revision' => 'required|string|size:64', 'fragment' => 'required|string|max:4000', 'accept' => 'accepted'];
+        return ['connection' => 'required|integer|min:1', 'type' => 'required|in:source,revision,decision,corte,document,evidence,answer,training', 'id' => 'required|integer|min:1', 'revision' => 'required|string|size:64', 'fragment' => 'required|string|max:4000', 'accept' => 'accepted'];
     }
 }

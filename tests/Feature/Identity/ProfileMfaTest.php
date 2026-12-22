@@ -68,6 +68,7 @@ it('conserva el factor activo hasta verificar el nuevo y entrega los códigos so
     $this->postJson('/perfil/2fa/confirmar', compact('code'))->assertInvalid('code')->assertJsonMissingPath('codes');
     $this->assertDatabaseHas('audit_events', ['event' => 'mfa.changed', 'user_id' => $user->id]);
     $this->assertDatabaseCount('notice_outbox', 1);
+    $this->assertDatabaseHas('notice_outbox', ['user_id' => $user->id, 'url' => '/perfil?tab=seguridad']);
     expect(Inbox::visible($user)->count())->toBe(1)->and(Inbox::visible($other)->count())->toBe(0);
     $stored = DB::table('audit_events')->get()->toJson().DB::table('notice_outbox')->get()->toJson().json_encode(session()->all());
     expect($stored)->not->toContain($this->base['current_password'], $key, $old, ...$codes, ...$fresh);

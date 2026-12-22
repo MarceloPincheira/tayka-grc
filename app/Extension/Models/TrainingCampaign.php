@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
+ * @property list<int|numeric-string> $positions
+ * @property list<int|numeric-string> $areas
  * @property int $company_id
  * @property string $name
  * @property int $owner_position_id
@@ -27,6 +29,11 @@ final class TrainingCampaign extends Model
     public function versions(): HasMany
     {
         return $this->hasMany(TrainingMaterial::class, 'record_id');
+    }
+
+    public function currentMaterial(): TrainingMaterial
+    {
+        return $this->versions()->where('version', $this->version)->sole();
     }
 
     /** @return HasMany<TrainingAssignment, $this> */

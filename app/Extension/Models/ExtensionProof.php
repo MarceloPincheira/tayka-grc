@@ -28,9 +28,20 @@ final class ExtensionProof extends Model
         if (! is_string($bytes) || $bytes === '') {
             throw ValidationException::withMessages(['evidence' => 'Selecciona un archivo con contenido.']);
         }
+
+        return self::storeBytes($actor, $bytes, (string) $file->extension(), (string) $file->getMimeType());
+    }
+
+    public static function text(User $actor, string $text): int
+    {
+        return self::storeBytes($actor, $text, 'txt', 'text/plain');
+    }
+
+    private static function storeBytes(User $actor, string $bytes, string $extension, string $mime): int
+    {
         $disk = Storage::disk('private');
         $key = 'extension/'.Str::uuid();
-        $proof = self::create(['extension' => $file->extension(), 'author_id' => $actor->id, 'mime' => $file->getMimeType(),
+        $proof = self::create(['extension' => $extension, 'author_id' => $actor->id, 'mime' => $mime,
             'bytes' => strlen($bytes), 'object_key' => $key, 'sha256' => hash('sha256', $bytes)]);
         DB::afterRollBack(static function () use ($disk, $key) {
             try {
@@ -62,7 +73,8 @@ final class ExtensionProof extends Model
         return $bytes !== false && strlen($bytes) === $this->bytes && hash_equals($this->sha256, hash('sha256', $bytes)) ? $bytes : null;
     }
 
-    public static function download(?int $id): Response
+    /** @param 'respaldo'|'asistencia'|'evaluacion' $prefix */
+    public static function download(?int $id, string $prefix = 'respaldo'): Response
     {
         $proof = self::find($id);
         abort_unless($proof !== null, 403);
@@ -73,6 +85,6 @@ final class ExtensionProof extends Model
         }
         Audit::record('extension.download', 'extension_proof', $id);
 
-        return response($bytes, 200, ['Content-Type' => 'application/octet-stream', 'Content-Disposition' => 'attachment; filename="respaldo-'.$id.'.'.$proof->extension.'"', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+        return response($bytes, 200, ['Content-Type' => 'application/octet-stream', 'Content-Disposition' => 'attachment; filename="'.$prefix.'-'.$id.'.'.$proof->extension.'"', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 }

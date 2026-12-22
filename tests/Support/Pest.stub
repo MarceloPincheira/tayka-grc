@@ -22,6 +22,13 @@ namespace Pest\PendingCalls;
  * @property \App\Models\User $tech
  * @property \App\Models\User $holder
  * @property \App\Models\User $reader
+ * @property \App\Models\User $student
+ * @property int $id
+ * @property string $courseUrl
+ * @property string $entry
+ * @property array<string,mixed> $job
+ * @property array<string,mixed> $course
+ * @property \Closure(array<string,mixed>=): void $publish
  * @property string $reviewUrl
  * @property object $reviewVersion
  * @property int $reviewControl
@@ -43,6 +50,8 @@ namespace Pest\PendingCalls;
  * @property int $service
  * @property int $supplier
  * @property int $extensionAction
+ * @property int $trainingAssignmentId
+ * @property \Closure(bool, ?int): string $assignTraining
  * @property array<string,mixed> $bia
  * @property array<string,mixed> $plan
  * @property array<string,mixed> $change

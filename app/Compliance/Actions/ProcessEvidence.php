@@ -151,7 +151,7 @@ final class ProcessEvidence
                 Inbox::send($user->id, "evidence.late.$task->id.$task->due_on", "Solicitud #$task->id atrasada desde el $task->due_on", "/evidencias?request_id=$task->id");
             }
             foreach ($expired as $file) {
-                Inbox::send($user->id, "evidence.expired.$file->id", "Venció el respaldo $file->title · versión $file->number", '/evidencias');
+                Inbox::send($user->id, "evidence.expired.$file->id", "Venció el respaldo $file->title · versión $file->number", "/evidencias?request_id=$file->request_id");
             }
         }
     }

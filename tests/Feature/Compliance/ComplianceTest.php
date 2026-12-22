@@ -595,6 +595,25 @@ it('asigna cargo a la solicitud pendiente y traslada acceso y avisos sin alterar
     $this->assertDatabaseHas('evidence_requests', ['period_from' => '2026-06-08', 'owner_position_id' => $this->position]);
 });
 
+it('abre la solicitud del aviso de evidencia vencida o dañada sin prometer acceso al archivo', function () {
+    $request = requestSupport($this->position, [controlDecision(controlScope($this->company), catalogEntry())]);
+    $this->actingAs($this->owner);
+    $version = sendSupport($request);
+    $this->actingAs($this->officer);
+    reviewSupport($version);
+    $this->travel(3)->days();
+    $this->artisan('cumplimiento:procesar')->assertSuccessful();
+    $target = "/evidencias?request_id=$request";
+    $this->assertDatabaseHas('notice_outbox', ['key' => "evidence.expired.$version", 'url' => $target]);
+    DB::table('document_versions')->where('id', $version)->update(['damaged_at' => now()]);
+    Inbox::send($this->officer->id, "version.damaged.$version", 'Revisar respaldo', '/evidencias');
+    foreach (["evidence.expired.$version", "version.damaged.$version"] as $key) {
+        DB::table('inbox_messages')->where('key', $key)->update(['url' => '/evidencias']);
+        $notice = DB::table('inbox_messages')->where(['user_id' => $this->officer->id, 'key' => $key])->sole();
+        $this->post("/bandeja/$notice->id/abrir")->assertRedirect($target);
+    }
+});
+
 it('conserva la responsabilidad histórica de una solicitud aprobada', function () {
     $id = requestSupport($this->position, [controlDecision(controlScope($this->company), catalogEntry())]);
     DB::table('evidence_requests')->where('id', $id)->update(['owner_id' => $this->owner->id, 'owner_position_id' => null, 'status' => 'approved']);

@@ -20,6 +20,7 @@ const params = new URL(page.url, 'https://tayka.local').searchParams
 const catalog = ref(catalogFromQuery(params.get('catalog')))
 const tab = ref(organizationTab(params, data.functional))
 const selectedPerson = ref(profileFromQuery(params, data.people, data.users))
+const assigningPerson = ref<number>()
 const holders = computed(() => data.functional ? currentHolders(data.assignments, data.people) : undefined)
 const title = computed(() => organizationTitles[tab.value])
 function selectPerson(id: number) {
@@ -107,7 +108,11 @@ function createPerson() {
     </section>
     <div v-if="tab === 'personas'" class="grid gap-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 class="ds-title">Directorio · {{ people.length }}</h2>
+            <div class="mr-auto">
+                <h2 class="ds-title">Directorio · {{ people.length }}</h2>
+                <p v-if="functional" class="ds-description">Para incorporar a alguien a la nómina, crea su ficha y asígnale un cargo.</p>
+            </div>
+            <Link v-if="functional" href="/inventario?tab=assets&tipo=personas" class="font-semibold text-brand hover:underline">Ver personas en Activos</Link>
             <TButton aria-haspopup="dialog" @click="showForm = true"><template #icon><Plus /></template>Crear ficha</TButton>
         </div>
         <IdentityDialog v-if="showForm" title="Nueva ficha personal" submit="Guardar ficha" :busy="person.processing"
@@ -120,8 +125,9 @@ function createPerson() {
             </div>
         </IdentityDialog>
         <Profiles v-if="people.length" :selected-person :people :users :companies :employments
-            :holdings="holders?.byPerson" :positions="catalogs.positions" @select="selectPerson" />
+            :holdings="holders?.byPerson" :positions="catalogs.positions" @select="selectPerson" @assign="assigningPerson = $event" />
         <p v-else class="ds-panel text-muted">Crea la primera ficha para registrar una persona. Después podrás habilitar su cuenta.</p>
+        <Assignments v-if="functional && assigningPerson" :data :person-id="assigningPerson" @close="assigningPerson = undefined" />
     </div>
     <section v-else-if="tab === 'empresas'" class="ds-panel grid gap-5">
         <div class="grid gap-4 rounded-xl bg-soft p-4" :class="{ 'xl:grid-cols-2': functional && groupLogo }">

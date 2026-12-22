@@ -39,6 +39,11 @@ final class AccessPolicy
         return $user->enabled() && $user->hasAnyRole(['oficial', 'tecnico', 'arranque']);
     }
 
+    public function isOrganizationOfficer(User $user): bool
+    {
+        return $user->enabled() && $user->hasRole('oficial');
+    }
+
     public function manageGroupLogo(User $user): bool
     {
         return $user->enabled() && $user->hasRole('oficial');

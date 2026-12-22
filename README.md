@@ -179,6 +179,8 @@ La [guía del catálogo ISO](docs/catalogo-iso.md) explica los requisitos y la i
 | Seguimiento | [Mapa de impacto, acciones correctivas, excepciones y recertificación](docs/relaciones-eficacia.md) |
 | Auditoría y dirección | [Revisión documental, expedientes, cortes e informes](docs/revision-direccion.md) |
 | Gestión operativa | [Continuidad, capacitación, cambios y privacidad](docs/ampliaciones.md) |
+| Programa de capacitación | [Nómina y activos](docs/nomina-activos.md) · [Convocar, evaluar y certificar](docs/ampliaciones.md#organizar-el-plan-anual) |
+| Custodia del SGSI | [Cotejar originales, firmar el manifiesto y verificar la migración](docs/custodia-documental.md) |
 | Incorporación del SGSI | [Recorrido de incorporación y evaluación](docs/incorporacion-y-evaluacion-sgsi.md) · [Edición por módulo](docs/edicion-contextual.md) |
 | Organización | [Grupo, sociedades y servicios compartidos](docs/alcance-grupo.md) · [Titulares y reasignaciones](docs/continuidad-cargos.md) |
 | Cumplimiento | [Biblioteca, transcripción enriquecida e historial de versiones](docs/gestion-documental.md) · [Plantillas y editor visual](docs/gestion-documental.md#diseñar-una-plantilla) · [Logo del grupo en Word y Markdown](docs/gestion-documental.md#configurar-el-logo-del-grupo) · [Controles y evidencias](docs/auditoria/cumplimiento.md) |

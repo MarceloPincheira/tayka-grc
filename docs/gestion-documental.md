@@ -1,5 +1,7 @@
 # Biblioteca documental del SGSI
 
+Antes de incorporar archivos oficiales, sigue la [guía de custodia](custodia-documental.md) para cotejar originales y preparar una referencia firmada fuera de la instalación.
+
 En el menú **Biblioteca** se abre **Mis lecturas**, con los documentos vigentes que puedes consultar. Para redactar, revisar o publicar, abre **Documentos**. Estas opciones dependen de los permisos de tu cuenta.
 
 Para trabajar con documentos de un SGSI existente, consulta el [recorrido de incorporación, evaluación y actualización local](incorporacion-y-evaluacion-sgsi.md).

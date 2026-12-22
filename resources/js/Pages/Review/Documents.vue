@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import HashValue from '../Compliance/Documents/HashValue.vue'
 import { documentPeriod } from '../Compliance/Documents/libraryContent'
-import { computed, nextTick, onUnmounted, reactive, ref } from 'vue'
-import { router } from '@inertiajs/vue3'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { router, usePage } from '@inertiajs/vue3'
 import TButton from '../../Design/TButton.vue'
 import PageTitle from '../Workspace/Shared/PageTitle.vue'
 import Suggestions from '../../Review/Suggestions.vue'
 import { compareLines, useReview, type Named, type Suggestion } from '../../Review/review'
+import { reviewDestination } from './reviewDestination'
 
 type Version = {
     id: number
@@ -69,6 +70,11 @@ type Source = { text: string; number: number; format: string }
 type Extraction = { text: string; images: string[]; notice: string }
 const props = defineProps<{ versions: Version[]; officer: boolean; actorId: number }>()
 const { request, run, error, status, busy } = useReview()
+const page = usePage()
+const initialUrl = page.url
+const destination = reviewDestination(new URL(initialUrl, window.location.origin), props.versions)
+const search = ref<HTMLInputElement>()
+const alert = ref<HTMLElement>()
 const current = ref<Detail>(),
     query = ref(''),
     focus = ref<HTMLElement>(),
@@ -101,9 +107,22 @@ const changes = computed(() =>
     comparison.value ? compareLines(comparison.value.left.text, comparison.value.right.text) : []
 )
 const dirty = computed(() => !!draft.value && local.value !== draft.value.markdown)
-let timer: ReturnType<typeof setTimeout>,
-    trigger: HTMLElement | null = null
+let timer: ReturnType<typeof setTimeout>
+let trigger: string | undefined
+onMounted(async () => {
+    if (!destination) return
+    if (destination.id !== null) return open(destination.id, true)
+    error.value = 'Esta versión no está disponible para revisión o ya no tienes acceso.'
+    clearDestination()
+    await nextTick()
+    alert.value?.focus()
+})
 onUnmounted(() => clearTimeout(timer))
+function clearDestination() {
+    if (destination && page.url === initialUrl) {
+        router.replace({ url: destination.closeUrl, preserveState: true, preserveScroll: true })
+    }
+}
 async function load(id: number, reset = false) {
     const detail = await request<Detail>(url(id))
     current.value = detail
@@ -115,13 +134,13 @@ async function load(id: number, reset = false) {
     Object.assign(schedule, detail.schedule ?? { owner_id: 0, due_on: '', days: 90 })
     Object.assign(rule, detail.rule ?? { count: 1, independent: false })
 }
-function open(id: number) {
-    trigger = document.activeElement as HTMLElement
-    run(async () => {
-        await load(id, true)
-        await nextTick()
-        focus.value?.focus()
-    })
+async function open(id: number, direct = false) {
+    trigger = direct ? undefined : 'review-version-' + id
+    await run(() => load(id, true))
+    if (error.value && direct) clearDestination()
+    await nextTick()
+    const heading = error.value ? alert.value : focus.value
+    heading?.focus()
 }
 async function close() {
     if (saving.value || (dirty.value && !confirm('Hay cambios locales pendientes. ¿Descartarlos y cerrar?'))) return
@@ -132,8 +151,10 @@ async function close() {
     comment.value = replacement.value = conclusion.value = local.value = error.value = status.value = ''
     line.value = draftLine.value = 0
     Object.assign(impact, { ref: '', owner_id: 0, text: '', required: true })
+    clearDestination()
     await nextTick()
-    trigger?.focus()
+    const returnTo = (trigger && document.getElementById(trigger)) || search.value
+    returnTo?.focus()
 }
 function attach(event: Event) {
     save('adjuntar', new FormData(event.target as HTMLFormElement))
@@ -208,12 +229,13 @@ function createVersion() {
     <PageTitle title="Revisión documental" description="Compara versiones y conserva las observaciones junto a sus fuentes.">
         <a class="font-semibold text-brand underline" href="/evidencias?view=documentos">Documentos y publicación</a>
     </PageTitle>
-    <p v-if="error" role="alert" class="ds-panel mb-3 text-danger">{{ error }}</p>
+    <p v-if="error" ref="alert" tabindex="-1" role="alert" class="ds-panel mb-3 text-danger">{{ error }}</p>
+    <p v-if="busy && !current" role="status" class="ds-panel mb-3">Abriendo la revisión…</p>
     <p v-if="status" role="status" class="ds-panel mb-3">{{ status }}</p>
     <section v-if="!current" class="ds-panel min-w-0 space-y-4">
         <label class="ds-label min-w-0 max-w-full grid gap-2">
             Buscar por título
-            <input class="ds-input block w-full min-w-0 max-w-full" v-model="query" type="search" />
+            <input ref="search" class="ds-input block w-full min-w-0 max-w-full" v-model="query" type="search" />
         </label>
         <p v-if="!filtered.length">No hay versiones que puedas revisar. Consulta la biblioteca o ajusta la búsqueda.</p>
         <article
@@ -225,7 +247,7 @@ function createVersion() {
                 <h2 class="font-semibold">{{ v.title }}</h2>
                 <p class="ds-description">Versión {{ v.number }} · {{ documentPeriod(v.valid_from, v.valid_until) }}</p>
             </div>
-            <TButton variant="secondary" :disabled="busy" @click="open(v.id)">Revisar versión</TButton>
+            <TButton :id="'review-version-' + v.id" variant="secondary" :disabled="busy" @click="open(v.id)">Revisar versión</TButton>
         </article>
     </section>
     <div

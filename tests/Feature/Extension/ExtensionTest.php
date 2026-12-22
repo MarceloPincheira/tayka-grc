@@ -110,7 +110,8 @@ it('planifica una campaña anual y conserva intentos y certificados con alcance 
     $this->post("$url/{$items[0]}/intentos", ['score' => 100, 'evidence' => extensionProof()])->assertForbidden();
     $this->get("$url/{$items[0]}/certificado")->assertForbidden();
     $this->actingAs($this->officer);
-    $this->post("$url/{$items[0]}/intentos", ['score' => 55, 'evidence' => extensionProof()])->assertValid()->assertRedirect();
+    $evaluation = UploadedFile::fake()->createWithContent('resultado.pdf', "%PDF-1.4\nEvaluación de prueba");
+    $this->post("$url/{$items[0]}/intentos", ['score' => 55, 'evidence' => $evaluation])->assertValid()->assertRedirect();
     foreach ($items as $i => $item) {
         if ($i < 8) {
             $this->post("$url/$item/asistencia", ['evidence' => extensionProof()])->assertValid()->assertRedirect();
@@ -121,7 +122,17 @@ it('planifica una campaña anual y conserva intentos y certificados con alcance 
     }
     $this->get("/capacitacion?id=$id")->assertInertia(fn (Page $p) => $p->where('totals.invited', 10)->where('totals.attended', 8)
         ->where('totals.passed', 6)->where('totals.pending', 4)->where('totals.overdue', 4)->has('detail.assignments.0.attempts', 2)
-        ->where('detail.assignments.0.attempts.0.passed', false)->where('detail.assignments.0.attempts.1.passed', true));
+        ->where('detail.assignments.0.attempts.0.passed', false)->where('detail.assignments.0.attempts.1.passed', true)
+        ->where('detail.assignments.0.attendance_format', 'TXT')->where('detail.assignments.8.attendance_format', null)
+        ->where('detail.assignments.0.attempts.0.format', 'PDF')->where('detail.assignments.0.attempts.1.format', 'TXT')
+        ->missing('detail.assignments.0.proof_id')->missing('detail.assignments.0.attempts.0.proof_id'));
+    $attempt = DB::table('training_attempts')->where('assignment_id', $items[0])->orderBy('id')->first();
+    $attendance = DB::table('training_assignments')->where('id', $items[0])->value('proof_id');
+    $this->actingAs($users[0])->get("/capacitacion?id=$id")->assertInertia(fn (Page $p) => $p->has('detail.assignments', 1)
+        ->where('detail.assignments.0.attendance_format', 'TXT')->where('detail.assignments.0.attempts.0.format', 'PDF'));
+    $this->get("$url/{$items[0]}/asistencia")->assertDownload("asistencia-$attendance.txt");
+    $this->get("$url/{$items[0]}/intentos/{$attempt->id}")->assertDownload("evaluacion-{$attempt->proof_id}.pdf");
+    $this->get("$url/{$items[1]}/intentos/{$attempt->id}")->assertForbidden();
     $this->actingAs($users[0])->get("$url/{$items[0]}/certificado")->assertDownload()->assertSee('Participante 0')->assertSee('Fábrica lunar')->assertSee('Gestión de pedidos');
     $this->get("$url/{$items[1]}/certificado")->assertForbidden();
     $this->get("$url/{$items[1]}/asistencia")->assertForbidden();

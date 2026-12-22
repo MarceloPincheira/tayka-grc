@@ -20,7 +20,7 @@ final class ReviewAlerts
                 continue;
             }
             $state = $item->due_on < today()->toDateString() ? 'atrasada' : 'próxima';
-            Inbox::send($actor->id, "revision.$v->id.$item->due_on.$state", "Revisión $state de $v->title · $item->due_on", '/revision-documental');
+            Inbox::send($actor->id, "revision.$v->id.$item->due_on.$state", "Revisión $state de $v->title · $item->due_on", "/revision-documental?version_id=$v->id");
         }
         foreach (DocumentPolicy::current()->where('v.confirmation', true)->whereIn('doc.kind', DocumentPolicy::READING_KINDS)
             ->where(fn ($q) => $q->whereNotNull('v.target_company_id')->orWhereNotNull('v.area_id')->orWhereNotNull('v.position_id'))->get() as $v) {
@@ -31,7 +31,7 @@ final class ReviewAlerts
             foreach (DocumentReview::recipients($v) as $reader) {
                 if ($reader['due'] && in_array($reader['id'], $last->details['recipients'], true)
                     && ! DB::table('document_readings')->where(['version_id' => $v->id, 'user_id' => $reader['id']])->exists()) {
-                    Inbox::send($reader['id'], "lectura.$v->id", "Confirma la lectura de $v->title antes del ".$reader['due'], '/evidencias?view=lecturas');
+                    Inbox::send($reader['id'], "lectura.$v->id", "Confirma la lectura de $v->title antes del ".$reader['due'], "/evidencias?view=lecturas&reading_id=$v->id");
                 }
             }
         }

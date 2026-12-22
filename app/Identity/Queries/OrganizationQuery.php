@@ -48,7 +48,7 @@ final class OrganizationQuery
      */
     public function data(User $actor): array
     {
-        $functional = $actor->hasRole('oficial');
+        $functional = $this->policy->isOrganizationOfficer($actor);
         $users = $this->accounts($actor, $functional);
 
         return [

@@ -95,7 +95,7 @@ final class Backing
                         return;
                     }
                     Audit::record('entrega.respaldo_modificado', 'diligence_packages', $package->id, $key);
-                    Committee::informOfficers("entrega.$package->id.$version", "Cambió la versión #$version compartida con $package->recipient. Revisa la entrega #$package->id.", "/terceros?id=$package->questionnaire_id");
+                    Committee::informOfficers("entrega.$package->id.$version", "Cambió la versión #$version compartida con $package->recipient. Revisa la entrega #$package->id.", "/terceros?id=$package->questionnaire_id&tab=entregas");
                 });
             }
         });
@@ -127,7 +127,7 @@ final class Backing
             ->eachById(function (object $row) {
                 $item = Questionnaire::findOrFail($row->questionnaire_id);
                 foreach (AnswerResponsibilities::recipients($item, $row->owner_position_id) as $user) {
-                    Inbox::send($user, "biblioteca.$row->id", "La respuesta #$row->answer_id requiere revalidación por cambios en su respaldo.", "/terceros?id=$item->id");
+                    Inbox::send($user, "biblioteca.$row->id", "La respuesta #$row->answer_id requiere revalidación por cambios en su respaldo.", "/terceros?id=$item->id#pregunta-$row->answer_id");
                 }
             }, column: 'l.id', alias: 'id');
     }

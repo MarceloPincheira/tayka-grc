@@ -17,6 +17,7 @@ export const sourceNames = {
     document: 'Documento vigente',
     corte: 'Corte de auditoría',
     answer: 'Respuesta aprobada',
+    training: 'Material de capacitación',
     evidence: 'Versión de evidencia',
 }
 
@@ -40,6 +41,10 @@ export const fragmentFields = {
     corte: {
         label: 'ID del corte',
         help: 'En «Auditoría y dirección», abre «Elegir corte» y usa el número que aparece tras # junto a la fecha.',
+    },
+    training: {
+        label: 'ID de la campaña',
+        help: 'En Organización → Capacitación, abre la campaña y copia el número que aparece junto a su nombre. Revisa el texto del material y de la presentación PDF antes de compartirlo.',
     },
     answer: {
         label: 'ID de la respuesta',

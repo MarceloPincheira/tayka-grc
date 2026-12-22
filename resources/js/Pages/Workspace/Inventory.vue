@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import AssetDraft from './Inventory/AssetDraft.vue'
 import Batch from './Inventory/Batch.vue'
+import PeopleAssets from './Inventory/PeopleAssets.vue'
+import type { PersonAsset } from './Inventory/people'
 import SavedViews from './Inventory/SavedViews.vue'
 import History from './Shared/History.vue'
 import { orderedRows,type Options } from './Shared/space'
@@ -26,6 +28,7 @@ type InventoryItem=Named & Record<string,string|number> & {evidence_ids?: number
 type GraphNode={company_id:number|null;owner_position_id?:number|null;custodian_position_id?:number|null;name:string}
 const props=defineProps<{
     companies:Company[];rows:Record<string, InventoryItem[]>; manageable:number[];global:boolean
+    canViewPeople:boolean; peopleAssets?:PersonAsset[]
     positions:Named[];staffed:Record<number,number[]>
     supplierServices:SupplierService[];today:string
     nodes:Record<string,GraphNode>;edges:{id?:number;source:string;target:string;reason:string;edit_version?:string}[];versions:(Named & {company_id:number;previewable:boolean})[]
@@ -45,6 +48,7 @@ const allowedTypes = computed(() => page.props.auth.inventoryTypes)
 const inventory = computed(() => inventorySections('assets', allowedTypes.value))
 const partners = computed(() => inventorySections('contracts', allowedTypes.value))
 const tab = ref([...inventory.value, ...partners.value].includes(initial) ? initial : inventory.value[0])
+const viewingPeople = computed(() => tab.value === 'assets' && !!props.peopleAssets)
 const thirdParty = computed(() => partners.value.includes(tab.value))
 const categories = computed(() => thirdParty.value ? partners.value : inventory.value)
 const search = ref('')
@@ -184,6 +188,10 @@ const prerequisite = computed(() => {
 })
 function openCategory(key: string) {
     if (key === tab.value && !props.origin) return
+    if (viewingPeople.value) {
+        router.get('/inventario', { tab: key })
+        return
+    }
     switchTab(key)
     router.replace({
         url: '/inventario?tab=' + key, preserveState: true, preserveScroll: true,
@@ -324,7 +332,10 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
 <template>
 <PageTitle :title="thirdParty ? 'Terceros' : 'Inventario'"
     :description="thirdParty ? 'Relaciones comerciales, servicios contratados e integraciones.' : 'Activos, servicios, procesos y sus dependencias.'">
-    <TButton v-if="canCreate" aria-haspopup="dialog" @click="createRecord">
+    <Link v-if="viewingPeople" href="/organizacion?tab=personas" class="rounded-lg bg-brand px-4 py-2.5 font-semibold text-on-brand hover:bg-brand-hover">
+        Gestionar nómina
+    </Link>
+    <TButton v-else-if="canCreate" aria-haspopup="dialog" @click="createRecord">
         <template #icon><CirclePlus/></template>Nuevo registro
     </TButton>
 </PageTitle>
@@ -334,7 +345,15 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
     <Link v-if="thirdParty && page.props.auth.nav.includes('/terceros')" href="/terceros"
         class="ml-auto flex items-center gap-1 py-3 font-semibold text-brand hover:underline">Debida diligencia <ArrowRight :size="15" aria-hidden="true"/></Link>
 </nav>
-<div class="grid min-w-0 gap-5 wrap-anywhere">
+<nav v-if="tab === 'assets' && canViewPeople" aria-label="Tipo de activo"
+    class="mb-4 flex w-fit flex-wrap gap-1 rounded-xl border border-line bg-soft p-1 text-sm font-semibold">
+    <Link href="/inventario?tab=assets" :aria-current="!viewingPeople ? 'page' : undefined"
+        class="rounded-lg px-3 py-2 text-muted hover:text-ink aria-[current=page]:bg-brand aria-[current=page]:text-on-brand">Información y sistemas</Link>
+    <Link href="/inventario?tab=assets&tipo=personas" :aria-current="viewingPeople ? 'page' : undefined"
+        class="rounded-lg px-3 py-2 text-muted hover:text-ink aria-[current=page]:bg-brand aria-[current=page]:text-on-brand">Personas</Link>
+</nav>
+<PeopleAssets v-if="viewingPeople && peopleAssets" :people="peopleAssets" :companies />
+<div v-else class="grid min-w-0 gap-5 wrap-anywhere">
     <div v-if="related" class="flex flex-wrap items-center gap-3">
         <strong>{{ related }}</strong>
         <TButton variant="ghost" size="sm" @click="clearRelated">Quitar filtro <X :size="14" aria-hidden="true"/></TButton>

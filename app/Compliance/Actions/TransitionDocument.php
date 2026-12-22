@@ -70,7 +70,7 @@ final class TransitionDocument
             if ($action === 'approve') {
                 foreach (Participants::eligible()->with('roles')->lazyById() as $reader) {
                     if (DocumentPolicy::granted($reader, $v)) {
-                        Inbox::send($reader->id, "$v->kind.approved.$id", "Aprobación de $v->title · versión $v->number", '/evidencias?view=lecturas');
+                        Inbox::send($reader->id, "$v->kind.approved.$id", "Aprobación de $v->title · versión $v->number");
                     }
                 }
             }

@@ -4,6 +4,7 @@ namespace App\Support\Services;
 
 use App\Models\User;
 use App\Support\DeliverNotice;
+use App\Support\Queries\NoticeDestinations;
 use App\Support\Queries\NoticeVisibility;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -28,18 +29,20 @@ final class Inbox
     {
         return DB::transaction(function () use ($user, $id) {
             $query = self::visible($user, id: $id);
-            $message = (clone $query)->lockForUpdate()->first(['url', 'read_at']);
+            $message = (clone $query)->lockForUpdate()->first(['key', 'url', 'read_at']);
             abort_if($message === null, 404);
             if ($message->read_at === null) {
                 $query->update(['read_at' => now()]);
                 Audit::record('notice.read', 'notice', $id);
             }
 
-            return $message->url !== null && self::internal($message->url) ? $message->url : '/bandeja';
+            NoticeDestinations::resolve($user, collect([$message]));
+
+            return $message->url ?? '/bandeja';
         });
     }
 
-    private static function internal(string $url): bool
+    public static function internal(string $url): bool
     {
         return str_starts_with($url, '/') && ! str_starts_with($url, '//')
             && ! str_contains($url, '\\') && ! preg_match('/[\x00-\x1F\x7F]/', $url);

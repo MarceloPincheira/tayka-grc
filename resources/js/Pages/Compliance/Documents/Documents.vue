@@ -251,6 +251,13 @@ function state(v:DocumentVersion){
                 <span class="text-muted">DOC-{{version.document_id}} · {{ documentPeriod(version.valid_from, version.valid_until) }}</span>
                 <span class="text-muted sm:ml-auto">Acceso al publicar · {{version.organization_wide?'Toda la organización':'Cuentas autorizadas'}}</span>
             </div>
+            <div v-if="version.can_manage && version.status==='approved' && !version.superseded && !version.damaged_at && !editingTranscript"
+                class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-soft px-4 py-3">
+                <p class="text-sm">Esta versión está aprobada y pendiente de publicación.</p>
+                <PostForm :action="'/evidencias/versiones/'+version.id+'/transicion'" submit="Publicar versión">
+                    <input type="hidden" name="action" value="publish">
+                </PostForm>
+            </div>
             <VersionHistory v-if="series" :inert="editingTranscript" :versions="series.versions" :uses="data.documentUses" :state
                 :selected="version.id" :initial="initialPanel" @view="view"/>
             <DocumentReader v-if="availability(version) === 'direct'" :key="version.status" :id="version.id" collapsible :start-expanded/>
@@ -282,9 +289,6 @@ function state(v:DocumentVersion){
                         <p v-else class="col-span-full text-muted">Al aprobar se enviará un aviso a todos los lectores. El documento estará disponible una vez publicado y vigente.</p>
                         <label>Decisión<select v-model="decision" name="action" required><option value="">Elige una opción</option><option value="approve">Aprobar</option><option value="observe">Solicitar cambios</option></select></label>
                         <label>Comentario{{decision==='observe'?' (obligatorio)':''}}<textarea name="comment" maxlength="4000" :required="decision==='observe'"/></label>
-                    </PostForm>
-                    <PostForm v-else-if="version.can_manage && version.status==='approved'" :action="'/evidencias/versiones/'+version.id+'/transicion'" submit="Publicar versión">
-                        <input type="hidden" name="action" value="publish">
                     </PostForm>
                     <details name="version-task" v-else-if="version.can_manage && version.status==='published' && !obsolete(version)">
                         <summary>Retirar versión</summary>

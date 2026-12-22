@@ -4,13 +4,16 @@ namespace App\Support\Queries;
 
 use App\Compliance\Policies\DocumentPolicy;
 use App\Compliance\Policies\EvidencePolicy;
+use App\Compliance\Queries\DocumentReadingBatch;
 use App\Compliance\Services\EvidenceNotices;
 use App\Diligence\Models\Questionnaire;
 use App\Diligence\Services\PackageArchive;
 use App\Extension\Policies\TrainingPolicy;
 use App\Identity\Models\Position;
+use App\Identity\Policies\AccessPolicy;
 use App\Models\User;
 use App\Workspace\Queries\CommunicationQuery;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -98,19 +101,14 @@ final class NoticeVisibility
 
         return match ($type) {
             'training' => TrainingPolicy::personal($user)->whereIn('id', $ids)->pluck('id', 'id'),
-            'revision' => DocumentPolicy::versions()->join('review_schedules as rs', 'rs.version_id', 'v.id')
-                ->whereIntegerInRaw('v.id', $ids)->where('rs.owner_id', $user->id)->get()
-                ->filter(fn ($v) => DocumentPolicy::manage($user, $v) && DocumentPolicy::download($user, $v))->keyBy('id'),
-            'lectura' => DocumentPolicy::current()->whereIntegerInRaw('v.id', $ids)->get()
-                ->filter(fn ($v) => ($grant = DocumentPolicy::granted($user, $v)) && DocumentPolicy::deadline($user, $v, $grant))->keyBy('id'),
+            'revision' => self::managedVersions($user)->join('review_schedules as rs', 'rs.version_id', 'v.id')
+                ->whereIntegerInRaw('v.id', $ids)->where('rs.owner_id', $user->id)->pluck('v.id', 'v.id'),
             'voto' => ! $user->hasRole('comite') ? collect() : DB::table('committee_topics')->whereIntegerInRaw('id', $ids)
                 ->whereIn('status', ['votacion', 'pendiente_criterio'])->where('deadline', '>', now())->whereNull('resolved_at')
                 ->whereJsonContains('electorate', $user->id)
                 ->whereNotIn('id', DB::table('committee_votes')->where('user_id', $user->id)->select('topic_id'))
                 ->pluck('id', 'id'),
-            'policy.approved', 'annex.approved', 'procedure.approved' => DocumentPolicy::versions()->whereIntegerInRaw('v.id', $ids)
-                ->whereNull('doc.request_id')->where('doc.kind', explode('.', $type)[0])->get()
-                ->filter(fn ($version) => DocumentPolicy::granted($user, $version) !== null)->keyBy('id'),
+            'lectura', 'policy.approved', 'annex.approved', 'procedure.approved' => self::documents($user, $type, $ids),
             'evidence.batch' => EvidencePolicy::ownedBy($user)->whereIntegerInRaw('r.schedule_id', $ids)->distinct()
                 ->get(['r.schedule_id', 'r.period_from', 'r.company_id', 'r.owner_position_id'])->keyBy(fn ($batch) => EvidenceNotices::batchKey($batch)),
             'evidence.review', 'evidence.damaged' => EvidencePolicy::ownedBy($user)->join('documents as d', 'r.id', 'd.request_id')
@@ -147,6 +145,30 @@ final class NoticeVisibility
                 })->keyBy('id'),
             default => collect(),
         };
+    }
+
+    /** Versiones documentales confirmadas que la cuenta puede gestionar y consultar. */
+    public static function managedVersions(User $user): Builder
+    {
+        return DocumentPolicy::versions()->whereNull('doc.request_id')->whereColumn('v.company_id', 'doc.company_id')
+            ->whereNotNull('v.confirmed_at')->whereNull('v.damaged_at')
+            ->when(! $user->allows('manage', 'document'), fn ($q) => $q
+                ->whereExists(AccessPolicy::scopedGrants($user, 'manage', 'document', 'v.document_id', 'v.company_id')));
+    }
+
+    /**
+     * @param  array<int,int>  $ids
+     * @return Collection<int,\stdClass>
+     */
+    private static function documents(User $user, string $type, array $ids): Collection
+    {
+        $query = $type === 'lectura' ? DocumentPolicy::current()
+            : DocumentPolicy::versions()->whereNull('doc.request_id')->where('doc.kind', explode('.', $type)[0]);
+        $versions = $query->whereColumn('v.company_id', 'doc.company_id')->whereIntegerInRaw('v.id', $ids)->get();
+        $access = new DocumentReadingBatch(collect([$user]), $versions);
+
+        return $versions->filter(fn ($version) => ($grant = $access->granted($user, $version))
+            && ($type !== 'lectura' || DocumentPolicy::deadline($user, $version, $grant, $access)))->keyBy('id');
     }
 
     /**

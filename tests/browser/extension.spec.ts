@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import { test, expect } from '@playwright/test'
 import { loginOfficer } from './auth'
 import { assignEvidenceHolder } from './assignEvidenceHolder'
@@ -56,12 +57,34 @@ test('registra un BIA, acredita asistencia, autoriza un cambio y revisa una fina
     await field('objective').fill('Aprender el protocolo')
     await field('starts_on').fill('2025-06-01')
     await field('due_on').fill('2026-06-01')
+    await button('Continuar').click()
     await field('material').fill('Solicita autorización antes de empezar.')
+    await button('Continuar').click()
     await saved('Publicar campaña',training)
     await page.locator('main summary').filter({hasText:'Titular de pruebas'}).click()
     await field('evidence').setInputFiles({name:'asistencia.txt',mimeType:'text/plain',buffer:Buffer.from('Participó en el ejercicio.')})
     await button('Registrar asistencia').click()
     await expect(page.locator('main summary').filter({hasText:'Titular de pruebas'})).toContainText('Aprobada')
+    const participant = page.locator('main details').filter({ hasText: 'Titular de pruebas' })
+    if (!(await participant.evaluate(detail => detail.hasAttribute('open')))) await participant.locator('summary').click()
+    const certificate = participant.getByRole('link', { name: /Descargar certificado PDF/ })
+    await expect(certificate).toContainText(/CAP-\d+-\d+/)
+    const ready = page.waitForEvent('download')
+    await certificate.getByText(/CAP-\d+-\d+/).click()
+    const download = await ready
+    expect(download.suggestedFilename()).toMatch(/^certificado-CAP-\d+-\d+\.pdf$/)
+    const pdf = await readFile(await download.path())
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+    await expect(participant.getByRole('link', { name: /Archivo de asistencia · TXT/ })).toHaveAttribute('href', /\/asistencia$/)
+    await participant.getByText('Validar certificado', { exact: true }).click()
+    await expect(participant.locator('code')).toHaveText(/^[a-f0-9]{64}$/)
+    const picker = participant.getByLabel('Seleccionar PDF para validar')
+    await picker.setInputFiles({ name: 'copia.pdf', mimeType: 'application/pdf', buffer: pdf })
+    await expect(participant.getByText('El PDF coincide con una emisión de este certificado.')).toBeVisible()
+    await reviewPage(page)
+    await picker.setInputFiles({ name: 'modificado.pdf', mimeType: 'application/pdf', buffer: Buffer.concat([pdf, Buffer.from('cambio')]) })
+    await expect(participant.getByText(/El PDF no coincide/)).toBeVisible()
+    await expect(participant.getByText('El PDF coincide con una emisión de este certificado.')).toHaveCount(0)
 
     const change='Reorganización '+code
     await create('/cambios','Solicitar cambio',change)

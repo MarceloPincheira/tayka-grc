@@ -193,7 +193,7 @@ final class OrganizationController
     private function officer(Request $request): User
     {
         $actor = $this->administrator($request);
-        abort_unless($actor->hasRole('oficial'), 403);
+        abort_unless($this->policy->isOrganizationOfficer($actor), 403);
 
         return $actor;
     }

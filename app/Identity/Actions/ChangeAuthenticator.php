@@ -88,7 +88,7 @@ final class ChangeAuthenticator
             ($this->generateCodes)($user);
             DB::table('sessions')->where('user_id', $user->id)->delete();
             Audit::record('mfa.changed', 'user', $user->id);
-            Inbox::send($user->id, "mfa-changed-$user->session_version", 'Se cambió tu autenticador. Si no lo hiciste, contacta con el equipo de seguridad.', '/perfil');
+            Inbox::send($user->id, "mfa-changed-$user->session_version", 'Se cambió tu autenticador. Si no lo hiciste, contacta con el equipo de seguridad.', '/perfil?tab=seguridad');
 
             return [$user->session_version, $user->recoveryCodes()];
         });
