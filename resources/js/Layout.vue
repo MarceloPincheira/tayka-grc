@@ -2,31 +2,15 @@
 import {scopeFrom,scopeHref} from './Pages/Workspace/Shared/space'
 import {ref,computed,onBeforeUnmount,nextTick,watch} from 'vue'
 import {Link,usePage,router} from '@inertiajs/vue3'
-import {PanelLeft,PanelLeftClose,PanelLeftOpen,ChevronDown,ChevronRight,Search,LogOut,Settings,X} from 'lucide-vue-next'
-import { isSearchShortcut, navigation, selectedDestination, type NavigationAccess } from './navigation'
+import {PanelLeft,PanelLeftClose,PanelLeftOpen,ChevronDown,ChevronRight,LogOut,Settings,X} from 'lucide-vue-next'
+import { navigation, selectedDestination, type NavigationAccess } from './navigation'
 import TButton from './Design/TButton.vue'
 import AppearanceMenu from './Design/AppearanceMenu.vue'
+import WorkspaceSearch from './Pages/Workspace/Shared/WorkspaceSearch.vue'
 import NotificationBell from './Pages/Workspace/Shared/NotificationBell.vue'
 const page=usePage()
 const auth=computed(()=>page.props.auth as (NavigationAccess & {name:string,photo:string|null,unread:number})|null)
 const currentPath = computed(() => page.url.split(/[?#]/)[0])
-const query = ref('')
-const searchInput = ref<HTMLInputElement>()
-const searchShortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'
-function focusSearch(event: KeyboardEvent) {
-    if (!searchInput.value || !(event.ctrlKey || event.metaKey)) return
-    const target = document.activeElement
-    const editing = target instanceof HTMLElement
-        && (target.isContentEditable || !!target.closest('input, textarea, select, [role="textbox"]'))
-    const modal = !!document.querySelector('dialog[open], [aria-modal="true"]:not([hidden])')
-    if (!isSearchShortcut(event, editing, modal)) return
-    event.preventDefault()
-    searchInput.value.focus()
-    searchInput.value.select()
-}
-watch(() => page.url, url => {
-    query.value = currentPath.value === '/buscar' ? new URL(url, window.location.origin).searchParams.get('q') ?? '' : ''
-}, { immediate: true })
 function revealCurrent() {
     const nav = drawer.value?.querySelector('nav')
     const selected = nav?.querySelector('[aria-current="page"]')
@@ -112,11 +96,9 @@ watch([activeLink, wide, drawer, compact], () => {
 }, { flush: 'post' })
 desktop.addEventListener('change', resizeMenu)
 window.addEventListener('resize', alignMenuLabels)
-window.addEventListener('keydown', focusSearch)
 onBeforeUnmount(() => {
     desktop.removeEventListener('change', resizeMenu)
     window.removeEventListener('resize', alignMenuLabels)
-    window.removeEventListener('keydown', focusSearch)
 })
 </script>
 <template>
@@ -182,7 +164,7 @@ onBeforeUnmount(() => {
 </div>
 </aside>
 </component>
-<header class="h-17 bg-white border-b border-slate-200 flex items-center px-3 sm:px-5 lg:px-9 gap-1.5 sm:gap-3 lg:gap-4">
+<header class="relative h-17 bg-white border-b border-slate-200 flex items-center px-3 sm:px-5 lg:px-9 gap-1.5 sm:gap-3 lg:gap-4">
 <TButton v-if="wide" variant="ghost" class="size-10 shrink-0 px-0!" :title="toggleLabel" :aria-label="toggleLabel"
          aria-controls="menu-principal" :aria-expanded="!compact" @click="toggleSidebar">
     <template #icon><component :is="compact ? PanelLeftOpen : PanelLeftClose" class="size-5!" /></template>
@@ -192,13 +174,7 @@ onBeforeUnmount(() => {
     <template v-if="activeGroup?.label">{{ activeGroup.label }}<ChevronRight :size="15" aria-hidden="true"/></template>
     <span class="truncate font-semibold text-ink">{{ locationLabel }}</span>
 </nav>
-<form role="search" class="mr-auto lg:mr-0 lg:max-w-sm flex min-w-0 max-w-lg flex-1 items-center gap-1 rounded-lg border border-transparent bg-soft px-1 focus-within:border-brand focus-within:bg-white focus-within:ring-2 focus-within:ring-brand/20"
-    @submit.prevent="query.trim().length>=2 && router.get('/buscar',{q:query.trim()})">
-    <input ref="searchInput" v-model="query" type="search" aria-label="Buscar en Tayka GRC" aria-keyshortcuts="Control+k Meta+k" placeholder="Buscar en Tayka GRC…" minlength="2" maxlength="100" required
-        class="h-10 min-w-0 flex-1 px-2 text-base placeholder:text-muted focus:outline-none sm:text-sm"/>
-    <kbd aria-hidden="true" class="hidden rounded border border-line bg-white px-1.5 py-0.5 font-sans text-xs text-muted sm:block">{{ searchShortcut }}</kbd>
-    <button type="submit" class="grid size-9 shrink-0 place-items-center rounded-md text-brand hover:bg-teal-50" aria-label="Buscar" title="Buscar"><Search :size="18" aria-hidden="true"/></button>
-</form>
+<WorkspaceSearch :auth="auth" @navigate="enterPage" />
 <AppearanceMenu />
 <NotificationBell :unread="auth.unread" /></header>
 <main id="contenido" ref="content" tabindex="-1" class="min-w-0 focus:outline-none [&_h1]:wrap-anywhere [&_h2]:wrap-anywhere [&_p]:wrap-anywhere p-4 md:p-8 mx-auto"

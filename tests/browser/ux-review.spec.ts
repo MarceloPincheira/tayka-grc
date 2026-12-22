@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { views } from './ux-views.mjs'
 import { loginOfficer } from './auth'
 import { reviewPage } from './reviewPage'
 
@@ -128,13 +129,17 @@ if (process.env.WORKSPACE_UX === '1') {
         page.on('pageerror', error => errors.push(page.url() + ' ' + error.message))
         await loginOfficer(page)
         const paths = await page.locator('aside nav a').evaluateAll(links => links.map(link => link.getAttribute('href')!))
-        expect(new Set(paths).size).toBe(35)
+        expect(paths).toContain('/mi-trabajo')
+        expect(new Set(paths).size).toBe(36)
         expect(paths).toContain('/evidencias?view=lecturas')
         const names: Record<string, string> = {
-            '/': 'panel', '/?view=indicadores': 'indicadores', '/buscar?q=Ejemplo': 'buscar',
+            '/': 'panel', '/mi-trabajo': 'mi-trabajo', '/?view=indicadores': 'indicadores', '/buscar?q=Ejemplo': 'buscar',
             '/evidencias?view=lecturas': 'biblioteca', '/organizacion?tab=personas': 'organizacion',
         }
-        for (const path of [...paths, '/perfil', '/buscar?q=Ejemplo']) {
+        const destinations = [...paths, '/perfil', '/buscar?q=Ejemplo']
+        const slugFor = (path: string) => names[path] ?? path.slice(1).replace('?tab=', '-')
+        expect(Object.keys(views).sort()).toEqual(destinations.map(slugFor).sort())
+        for (const path of destinations) {
             await test.step(path, async () => {
                 if (info.project.name === 'escritorio') await page.setViewportSize({ width: 1280, height: 720 })
                 const response = await page.goto(path)
@@ -148,17 +153,31 @@ if (process.env.WORKSPACE_UX === '1') {
                     await expect(page).toHaveURL(url => url.searchParams.get('company') === value)
                 }
                 if (path === '/inventario') await expect(page.locator('main')).toContainText('[Ejemplo]')
+                if (path === '/mi-trabajo' && info.project.name === 'móvil') {
+                    const task = page.getByRole('main').getByRole('link', { name: /Revisar evidencia/ }).first()
+                    await expect(task).toBeVisible()
+                    const inset = await task.evaluate(link => {
+                        const arrow = link.querySelector('svg')!
+                        return link.getBoundingClientRect().right - arrow.getBoundingClientRect().right
+                    })
+                    expect(inset, 'La flecha debe seguir a la derecha de su tarea').toBeLessThanOrEqual(16)
+                }
                 await reviewPage(page)
-                const slug = names[path] ?? path.slice(1).replace('?tab=', '-')
+                const slug = slugFor(path)
                 await page.screenshot({ path: info.outputPath(slug + '.png'), animations: 'disabled' })
                 if (info.project.name === 'escritorio') {
                     const nav = page.getByRole('navigation', { name: 'Secciones', exact: true })
-                    if (paths.includes(path)) await expect(nav.locator('[aria-current="page"]')).toBeInViewport({ ratio: 1 })
-                    await expect(nav.getByRole('link').first()).toBeInViewport({ ratio: 1 })
-                    await expect(nav.getByRole('link').last()).toBeInViewport({ ratio: 1 })
-                    await expect(page.getByRole('link', { name:'Tayka GRC' })).toBeInViewport({ratio:1})
+                    const checkMenu = async () => {
+                        if (paths.includes(path)) await expect(nav.locator('[aria-current="page"]')).toBeInViewport({ ratio: 1 })
+                        await expect(nav.getByRole('link').first()).toBeInViewport({ ratio: 1 })
+                        await expect(nav.getByRole('link').last()).toBeInViewport({ ratio: 1 })
+                        await expect(page.getByRole('link', { name: 'Tayka GRC' })).toBeInViewport({ ratio: 1 })
+                        await expect(page.locator('aside a[href="/perfil"]')).toBeInViewport({ ratio: 1 })
+                    }
+                    await checkMenu()
                     await page.setViewportSize({ width: 1440, height: 900 })
                     await reviewPage(page, false)
+                    await checkMenu()
                     await page.screenshot({ path: info.outputPath('1440', slug + '.png'), animations: 'disabled' })
                 }
             })

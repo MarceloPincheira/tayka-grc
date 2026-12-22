@@ -5,6 +5,7 @@ import { orderedRows, scopeHref } from '../../resources/js/Pages/Workspace/Share
 it('conserva el alcance al pasar del panel a los controles sin tocar enlaces específicos', () => {
     expect(scopeHref('/controles', { company: 4, scope: 5 })).toBe('/controles?company_id=4&scope_id=5')
     expect(scopeHref('/inventario', { company: 4 })).toBe('/inventario?company=4')
+    expect(scopeHref('/inventario?tab=processes', { company: 4, scope: 5 })).toBe('/inventario?tab=processes&company=4')
     expect(scopeHref('/inventario?impact=assets:5', { company: 4 })).toBe('/inventario?impact=assets:5')
     const nav = [
         '/asistencia-local',

@@ -92,9 +92,9 @@ final class Privacy
         });
     }
 
-    public function request(User $actor, int $id, SubjectRequestData $data): void
+    public function request(User $actor, int $id, SubjectRequestData $data): int
     {
-        DB::transaction(function () use ($actor, $id, $data) {
+        return DB::transaction(function () use ($actor, $id, $data) {
             $record = PrivacyPolicy::get($actor, $id);
             PrivacyPolicy::requireCases($actor, $record, $data->activities, 'manage');
             Position::require($data->owner_position_id);
@@ -103,6 +103,8 @@ final class Privacy
             Revision::require($case->wasRecentlyCreated, 'reference', 'Elige una referencia diferente.');
             $case->activities()->attach($data->activities);
             Revision::trace($actor, $record->company_id, 'privacy.opened', 'subject_request', $case->id);
+
+            return $case->id;
         });
     }
 

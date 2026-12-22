@@ -1,6 +1,6 @@
 # Experiencia de uso
 
-Consulta también los [recorridos desde el alta hasta el cierre](flujos-escritorio.md) y las capturas de las decisiones intermedias.
+Consulta la [revisión de navegación y agenda](../revision-navegacion.md), los [recorridos desde el alta hasta el cierre](flujos-escritorio.md) y las capturas de las decisiones intermedias.
 
 ## Revisión de escritorio por módulo
 
@@ -30,7 +30,7 @@ Se priorizó el trabajo en escritorio a 1280 × 720 y 1440 × 900. El criterio f
 | Perfil e ingreso | Contraseña y datos personales se editaban en la misma pantalla. | Abre Datos y foto o Seguridad. Comprueba el foco al pasar del segundo factor al código de recuperación. |
 | Búsqueda | Dos registros con el mismo nombre podían parecer duplicados. | Los resultados muestran la empresa. Afina por tipo y sociedad dentro de las primeras 100 coincidencias autorizadas. |
 
-El [recorrido de revisión](../../tests/browser/ux-review.spec.ts) usa los 26 destinos del menú del oficial con datos de ejemplo, el perfil y la búsqueda. La galería reúne 84 capturas de navegación y dos adicionales de **Biblioteca** que muestran el listado de versiones y el visor en escritorio. Las dos resoluciones de escritorio se revisan por ancho y composición. Se ejecuta axe a 1280 × 720 y, como control de regresiones, a 390 × 844. Los [casos de riesgo](../../tests/browser/risk.spec.ts), [inventario y organización](../../tests/browser/workspace.spec.ts), [perfil y avisos](../../tests/browser/personal.spec.ts) y [entregas](../../tests/browser/audit-delivery.spec.ts) comprueban operaciones adicionales. La [matriz de seguridad](seguridad.md) registra el alcance de las denegaciones.
+El [recorrido de revisión](../../tests/browser/ux-review.spec.ts) usa los 36 destinos del menú del oficial con datos de ejemplo, el perfil y la búsqueda. La galería reúne 114 capturas de navegación y dos adicionales de **Biblioteca** que muestran el listado de versiones y el visor en escritorio. Las dos resoluciones de escritorio se revisan por ancho y composición. Se ejecuta axe a 1280 × 720 y, como control de regresiones, a 390 × 844. Los [casos de riesgo](../../tests/browser/risk.spec.ts), [inventario y organización](../../tests/browser/workspace.spec.ts), [perfil y avisos](../../tests/browser/personal.spec.ts) y [entregas](../../tests/browser/audit-delivery.spec.ts) comprueban operaciones adicionales. La [matriz de seguridad](seguridad.md) registra el alcance de las denegaciones.
 
 ## Recorridos por perfil
 

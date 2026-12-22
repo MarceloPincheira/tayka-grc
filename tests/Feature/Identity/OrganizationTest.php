@@ -141,9 +141,9 @@ it('conserva los cargos y el alcance de los permisos al cambiar de contratante y
         ->and($owner->allows('view', 'actions', null, $first))->toBeTrue()
         ->and($owner->allows('view', 'actions', null, $second))->toBeFalse();
     $review = DB::table('inbox_messages')->where('key', 'like', "person.review.$person.%")->latest('id')->firstOrFail();
-    expect($review->url)->toBe('/accesos?tab=revisiones');
+    expect($review->url)->toBe("/accesos?cuenta=$owner->id");
     DB::table('inbox_messages')->where('id', $review->id)->update(['url' => '/accesos']);
-    $this->post("/bandeja/$review->id/abrir")->assertRedirect('/accesos?tab=revisiones');
+    $this->post("/bandeja/$review->id/abrir")->assertRedirect("/accesos?cuenta=$owner->id");
     $this->post("/organizacion/cuentas/$owner->id/revisar", ['reason' => 'Mantener accesos'])->assertRedirect();
     expect($owner->refresh()->review_due_since)->toBeNull();
     $this->post("/bandeja/$review->id/abrir")->assertRedirect('/bandeja');

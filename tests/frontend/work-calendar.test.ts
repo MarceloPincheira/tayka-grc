@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupTasks, period, shiftPeriod, type WorkItem } from '../../resources/js/Pages/Workspace/workCalendar'
+import { filterTasks, groupTasks, period, shiftPeriod, type WorkItem } from '../../resources/js/Pages/Workspace/workCalendar'
 
 describe('Calendario de Mi trabajo', () => {
     it('incluye el mes bisiesto completo y navega desde el último día sin saltarse febrero', () => {
@@ -28,4 +28,15 @@ describe('Calendario de Mi trabajo', () => {
         expect(groupTasks(tasks).get('2027-05-01')).toEqual(tasks.slice(0, 2))
         expect(groupTasks(tasks).get(null)).toEqual([tasks[2]])
     })
+})
+
+it('combina tipo y palabras sin acentos sin alterar la agenda ni perder las tareas sin plazo', () => {
+    const items: WorkItem[] = [
+        { kind: 'training', title: 'Inducción básica', due_on: '2027-05-01', url: '/capacitacion?id=2&scope=mine' },
+        { kind: 'approve', title: 'Inducción de personal', due_on: null, url: '/evidencias?view=documentos&version_id=1' },
+    ]
+    expect(filterTasks(items, '  INDUCCION  ', 'training')).toEqual([items[0]])
+    expect(filterTasks(items, 'personal', 'training')).toEqual([])
+    expect(filterTasks(items, 'personal induccion', '')).toEqual([items[1]])
+    expect(filterTasks(items, '', '')).toEqual(items)
 })

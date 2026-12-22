@@ -12,7 +12,7 @@ import type { Template } from './Templates/template'
 import DocumentForm from './Documents/DocumentForm.vue'
 import Documents from './Documents/Documents.vue'
 import DocumentReader from './Documents/DocumentReader.vue'
-import { documentPeriod, versionDate } from './Documents/libraryContent'
+import { documentPeriod, libraryDestination, libraryUrl, versionDate } from './Documents/libraryContent'
 import DocumentHashes from './Documents/DocumentHashes.vue'
 import WorkDialog from './Shared/WorkDialog.vue'
 import Schedules from './Evidence/Schedules.vue'
@@ -46,8 +46,15 @@ const status=ref('')
 const onlyPending=ref(false)
 const readingSearch=ref('')
 const readingKind=ref('')
-const readingId=ref(tab.value==='lecturas' && query.get('view')==='lecturas' ? query.get('reading_id') : null)
-const openedReading=computed(()=>props.readings.find(r=>String(r.id)===readingId.value))
+const readingId=ref(tab.value==='lecturas' && query.get('view')==='lecturas' ? libraryDestination(query,'lecturas',props.readings) : undefined)
+const openedReading=computed(()=>props.readings.find(r=>r.id===readingId.value))
+const missingDocument=ref(tab.value==='lecturas' && query.get('view')==='documentos' && query.has('version_id'))
+function selectReading(id?: number) {
+    readingId.value=id
+    missingDocument.value=false
+    const url=libraryUrl('lecturas',id,new URL(page.url,window.location.origin).searchParams)
+    if(page.url!==url) router.replace({url,preserveScroll:true,preserveState:true})
+}
 const batches=computed(()=>requestBatches(props.items,search.value,status.value))
 const visible=computed(()=>batches.value.flatMap(batch=>batch.visible))
 const selected=ref(Number(query.get('request_id')))
@@ -61,7 +68,8 @@ let origin: {button:HTMLElement; top:number} | undefined
 function navigate(id:string) {
     tab.value=id
     selected.value=0
-    readingId.value=null
+    readingId.value=undefined
+    missingDocument.value=false
     selectedDecision.value=undefined
     creating.value=false
     missing.value=false
@@ -159,7 +167,10 @@ const late=computed(()=>props.items.filter(i=>i.late).length)
                 <h2>Documentos vigentes</h2>
                 <p class="ds-description">Versiones publicadas para tu cuenta. En Documentos, los gestores preparan y revisan los cambios.</p>
             </div>
-            <p v-if="readingId!==null && !openedReading" class="empty" role="status">La lectura del enlace no está disponible para tu cuenta.</p>
+            <div v-if="missingDocument || (readingId!==undefined && !openedReading)" class="empty" role="status">
+                <span>{{missingDocument?'La versión del enlace no está disponible para tu cuenta.':'La lectura del enlace no está disponible para tu cuenta.'}}</span>
+                <TButton size="sm" variant="ghost" @click="navigate('lecturas')">Volver a mis lecturas</TButton>
+            </div>
             <p v-if="!readings.length" class="empty">No hay documentos publicados y vigentes para tu cuenta.</p>
             <div v-else class="flex flex-wrap items-end gap-3">
                 <div class="flex-1 basis-56 sm:max-w-md">
@@ -178,11 +189,11 @@ const late=computed(()=>props.items.filter(i=>i.late).length)
             </p>
             <article v-for="reading in shownReadings" :key="reading.id" class="flex flex-wrap items-center gap-4 border-t border-line py-4">
                 <div class="mr-auto"><h3>{{reading.title}} · v{{reading.number}}</h3><p class="ds-description">{{documentKinds[reading.kind]}} · {{ reading.valid_until ? 'Hasta ' + versionDate(reading.valid_until) : 'Sin vencimiento' }}<template v-if="reading.organization_wide"> · Toda la organización</template></p></div>
-                <TButton v-if="reading.previewable" size="sm" variant="secondary" aria-haspopup="dialog" @click="readingId=String(reading.id)">
+                <TButton v-if="reading.previewable" size="sm" variant="secondary" aria-haspopup="dialog" @click="selectReading(reading.id)">
                     <template #icon><BookOpen/></template>Leer documento
                 </TButton>
                 <a v-else :href="'/evidencias/versiones/'+reading.id"  :aria-label="'Descargar '+reading.title+' · v'+reading.number"><Download :size="16" aria-hidden="true"/>Descargar</a>
-                <TButton v-if="reading.transcribed" size="sm" variant="secondary" aria-haspopup="dialog" @click="readingId=String(reading.id)">
+                <TButton v-if="reading.transcribed" size="sm" variant="secondary" aria-haspopup="dialog" @click="selectReading(reading.id)">
                     <template #icon><BookOpen/></template>Ver transcripción
                 </TButton>
                 <TStatus v-if="reading.read_on" tone="success">Lectura del {{reading.read_on}}</TStatus>
@@ -192,7 +203,7 @@ const late=computed(()=>props.items.filter(i=>i.late).length)
                 </template>
                 <TStatus v-else tone="neutral">Sin confirmación obligatoria</TStatus>
             </article>
-            <WorkDialog v-if="openedReading" reading :title="openedReading.title+' · v'+openedReading.number" @close="navigate('lecturas')">
+            <WorkDialog v-if="openedReading" reading :title="openedReading.title+' · v'+openedReading.number" @close="selectReading()">
                 <div class="grid min-w-0 gap-4">
                     <p class="text-muted">DOC-{{openedReading.document_id}} · {{documentKinds[openedReading.kind]}} · Vigencia · {{ documentPeriod(openedReading.valid_from, openedReading.valid_until) }}</p>
                     <Transcription v-if="openedReading.transcribed" :key="openedReading.id" :id="openedReading.id" transcribed read-only/>

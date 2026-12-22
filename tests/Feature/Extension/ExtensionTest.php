@@ -192,10 +192,12 @@ it('restringe solicitudes, conserva entrega y vencimiento, y exige respaldo para
     $this->post('/privacidad', $this->activity)->assertValid()->assertRedirect();
     $id = DB::table('processing_activities')->sole()->id;
     $url = "/privacidad/$id";
-    $this->post("$url/derechos", ['reference' => 'REF-0007', 'right' => 'Acceso', 'received_on' => '2024-01-15', 'due_on' => '2024-02-15', 'owner_position_id' => $this->position, 'activities' => [$id]])->assertValid()->assertRedirect();
+    $created = $this->from("/privacidad?page=3&id=$id")->post("$url/derechos", ['reference' => 'REF-0007', 'right' => 'Acceso', 'received_on' => '2024-01-15', 'due_on' => '2024-02-15', 'owner_position_id' => $this->position, 'activities' => [$id]])->assertValid()->assertRedirect();
     $case = DB::table('subject_requests')->sole()->id;
-    $this->get("/privacidad?id=$id")->assertInertia(fn (Page $p) => $p->where('detail.requests.0.overdue', true));
-    $this->post("$url/derechos/$case", ['resolution' => 'Conceder acceso', 'reason' => 'Verificación completa', 'delivered_on' => '2024-02-17', 'evidence' => extensionProof()])->assertValid()->assertRedirect();
+    $created->assertRedirect("/privacidad?page=3&id=$id&case=$case");
+    $this->get("/privacidad?id=$id&case=$case")->assertInertia(fn (Page $p) => $p
+        ->where('detail.requests.0.overdue', true)->where('detail.selectedCase', $case));
+    $this->from("/privacidad?id=$id")->post("$url/derechos/$case", ['resolution' => 'Conceder acceso', 'reason' => 'Verificación completa', 'delivered_on' => '2024-02-17', 'evidence' => extensionProof()])->assertValid()->assertRedirect("/privacidad?id=$id&case=$case");
     $this->get("$url/derechos/$case/evidencia")->assertDownload();
     $this->post("$url/conservacion", ['version' => 1, 'category' => 'Correo', 'starts_on' => '2020-01-01', 'due_on' => '2021-01-01', 'disposition' => 'Eliminar'])->assertValid()->assertRedirect();
     $rule = DB::table('retention_rules')->sole()->id;
@@ -381,3 +383,24 @@ it('conserva los cargos del autor al momento de cada decisión y excluye cargos 
     $event = DB::table('audit_events')->where('event', 'changes.decision')->sole();
     expect(json_decode($event->changes, true))->toMatchArray(['positions' => [['id' => $this->position, 'name' => 'Coordinación']]]);
 });
+
+it('conserva la página del listado al revisar el mismo registro', function (string $path, string $input, string $table) {
+    $this->post($path, $this->{$input})->assertValid();
+    $id = DB::table($table)->sole()->id;
+    $this->from("$path?page=4&id=$id&extra=descartar")->post("$path/$id/versiones", ['version' => 1] + $this->{$input})
+        ->assertValid()->assertRedirect("$path?page=4&id=$id");
+})->with([
+    ['/continuidad', 'bia', 'business_analyses'],
+    ['/cambios', 'change', 'change_requests'],
+    ['/privacidad', 'activity', 'processing_activities'],
+]);
+
+it('descarta el contexto de otra ficha, ruta, origen o página inválida', function (string $source) {
+    $this->post('/continuidad', $this->bia)->assertValid();
+    $id = DB::table('business_analyses')->sole()->id;
+    $this->from(str_replace('{id}', (string) $id, $source))->post("/continuidad/$id/planes", $this->plan)
+        ->assertValid()->assertRedirect("/continuidad?id=$id");
+})->with([
+    '/continuidad?id=999999&page=4', '/cambios?id={id}&page=4', 'https://otro.invalid/continuidad?id={id}&page=4',
+    '/continuidad?id={id}&page=1000001', '/continuidad?id={id}&page[]=4',
+]);

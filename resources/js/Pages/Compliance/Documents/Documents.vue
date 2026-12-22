@@ -13,7 +13,7 @@ import DocumentReader from './DocumentReader.vue'
 import DocumentHashes from './DocumentHashes.vue'
 import VersionHistory from './VersionHistory.vue'
 import LibraryTitle from './LibraryTitle.vue'
-import { availability, contentLabels, documentPeriod, formatName, mayTranscribe, versionDate, type Availability, type TranscribedDraft } from './libraryContent'
+import { availability, contentLabels, documentPeriod, formatName, libraryDestination, libraryUrl, mayTranscribe, reviewLink, versionDate, type Availability, type TranscribedDraft } from './libraryContent'
 
 const Transcription = defineAsyncComponent(() => import('./Transcription.vue'))
 const props = defineProps<{ data: Evidence }>()
@@ -28,14 +28,16 @@ const editingTranscript = ref(false)
 const dirtyTranscript = ref(false)
 const versionInfo = ref<HTMLElement>()
 const contentIcons = { direct: BookOpen, transcribed: ScanText, file: File, damaged: FileWarning }
-const query = new URL(usePage().url, window.location.origin).searchParams
+const page = usePage<{ auth: { nav: string[] } }>()
+const query = new URL(page.url, window.location.origin).searchParams
 type Opening = 'history' | 'uses' | 'read' | 'transcribe'
 const opening = ref<Opening>()
 const initialPanel = computed(() => opening.value === 'history' || opening.value === 'uses' ? opening.value : undefined)
 const startExpanded = computed(() => opening.value === 'read' || opening.value === 'transcribe')
-const selected = ref(props.data.versions.find(v => v.id === Number(query.get('version_id')))?.id)
+const selected = ref(libraryDestination(query, 'documentos', props.data.versions))
 const decision = ref('')
 const version = computed(() => props.data.versions.find(v => v.id===selected.value))
+const reviewUrl = computed(() => version.value && reviewLink(version.value, page.props.auth.nav))
 const records = computed(() => {
     const grouped = new Map<number, DocumentVersion[]>()
     for (const v of props.data.versions) {
@@ -89,21 +91,22 @@ function create(item?:DocumentVersion, draft?: TranscribedDraft) {
     prior.value=item
     creating.value=true
 }
+function selectVersion(id?: number) {
+    selected.value = id
+    const url = libraryUrl('documentos', id, query)
+    if (page.url !== url) router.replace({ url, preserveScroll: true, preserveState: true })
+}
 function closeVersion() {
-    selected.value = undefined
+    selectVersion()
     editingTranscript.value = false
     dirtyTranscript.value = false
-    if (query.has('version_id')) {
-        query.delete('version_id')
-        router.replace({ url: '/evidencias?' + query.toString(), preserveScroll: true, preserveState: true })
-    }
 }
 async function view(id: number, target?: Opening) {
     if (editingTranscript.value) return
     const switching = !!version.value
     opening.value = target
     decision.value = ''
-    selected.value = id
+    selectVersion(id)
     if (switching) {
         await nextTick()
         versionInfo.value?.focus({ preventScroll: true })
@@ -146,6 +149,10 @@ function state(v:DocumentVersion){
                 <TButton v-if="data.manage" @click="create()"><template #icon><Plus/></template>Crear documento</TButton>
             </div>
         </div>
+        <p v-if="selected !== undefined && !version" class="empty" role="status">
+            La versión del enlace no está disponible para tu cuenta.
+            <TButton size="sm" variant="ghost" @click="closeVersion">Volver al listado</TButton>
+        </p>
         <div v-if="records.length" class="grid grid-cols-2 items-end gap-3 md:flex md:flex-wrap">
             <div class="col-span-full min-w-0 grow basis-56">
                 <TField v-model="search" type="search" label="Buscar documento" placeholder="Título, ID, empresa o código de control"><template #icon><Search/></template></TField>
@@ -249,6 +256,10 @@ function state(v:DocumentVersion){
             <div ref="versionInfo" tabindex="-1" class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                 <strong>{{state(version)}} · {{documentKinds[version.kind]}}</strong>
                 <span class="text-muted">DOC-{{version.document_id}} · {{ documentPeriod(version.valid_from, version.valid_until) }}</span>
+                <a v-if="reviewUrl && !editingTranscript" :href="reviewUrl" target="_blank" rel="noopener"
+                    class="font-semibold text-brand hover:underline">
+                    Abrir revisión en otra pestaña
+                </a>
                 <span class="text-muted sm:ml-auto">Acceso al publicar · {{version.organization_wide?'Toda la organización':'Cuentas autorizadas'}}</span>
             </div>
             <div v-if="version.can_manage && version.status==='approved' && !version.superseded && !version.damaged_at && !editingTranscript"

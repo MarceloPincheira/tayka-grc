@@ -53,7 +53,10 @@ final class NavigationQuery
      */
     private function destinations(User $actor, array $resources): array
     {
-        $links = ['/', '/bandeja', '/evidencias', '/accesos'];
+        $links = ['/', '/mi-trabajo', '/bandeja', '/evidencias', '/accesos'];
+        if ($actor->allows('manage', 'document')) {
+            $links[] = '/evidencias?view=plantillas';
+        }
         if (Scope::hasCompanies($actor, 'dashboard')) {
             $links[] = '/?view=indicadores';
         }
@@ -77,6 +80,7 @@ final class NavigationQuery
             $links[] = '/incorporacion';
         }
         if ($actor->hasRole('oficial') || AccessPolicy::grants($actor, 'approve', 'document')->exists()) {
+            $links[] = '/evidencias?view=documentos';
             $links[] = '/revision-documental';
         }
         if (in_array('/auditorias', $links, true)) {

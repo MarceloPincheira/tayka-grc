@@ -1,10 +1,22 @@
 import { it, expect } from 'vitest'
-import { canReceive, fragmentFields, parseColumns, setupCommand, validFragment, validSourceId } from '../../resources/js/Pages/Assistance/helpers'
+import { fragmentUrl, sourceFromLink, canReceive, fragmentFields, parseColumns, setupCommand, validFragment, validSourceId } from '../../resources/js/Pages/Assistance/helpers'
 
 it('ofrece solo conexiones completadas que pueden recibir texto', () => {
-    expect(canReceive({ connected: true, content: true })).toBe(true)
-    expect(canReceive({ connected: false, content: true })).toBe(false)
-    expect(canReceive({ connected: true, content: false })).toBe(false)
+    const active = { connected: true, content: true, restricted_content: false }
+    expect(canReceive(active)).toBe(true)
+    expect(canReceive({ ...active, connected: false })).toBe(false)
+    expect(canReceive({ ...active, content: false })).toBe(false)
+})
+
+it('comprueba el permiso efectivo de contenido restringido al cambiar de fuente manual', () => {
+    const partial = { connected: true, content: true, classes: ['restricted', 'internal'], restricted_content: false }
+    for (const type of ['source', 'training', 'decision', 'corte', 'answer'] as const) {
+        expect(canReceive(partial, type)).toBe(false)
+        expect(canReceive({ ...partial, restricted_content: true }, type)).toBe(true)
+    }
+    for (const type of ['document', 'evidence', 'revision'] as const) {
+        expect(canReceive(partial, type)).toBe(true)
+    }
 })
 
 it('orienta al registro correcto de cada fuente', () => {
@@ -44,4 +56,27 @@ it('evita mostrar comandos para destinos con credenciales, rutas o caracteres de
         'https://equipo.test/mcp', 'https://grc.test?a=2', 'https://$(id)', 'https://equipo.test\nid', '']) {
         expect(setupCommand('codex', value)).toBeNull()
     }
+})
+
+it('prepara la referencia sin enviar el archivo ni preseleccionar conexión', () => {
+    const url = fragmentUrl('source', 21)
+    expect(url).toBe('/asistencia-local?type=source&id=21#compartir')
+    expect(sourceFromLink(url)).toBe(21)
+    expect(fragmentUrl('training', 7)).toBe('/asistencia-local?type=training&id=7#compartir')
+    expect(fragmentUrl('document', 7)).toBe('/asistencia-local')
+})
+
+it('no confunde un enlace ambiguo, una autorización o una revisión con un archivo por preparar', () => {
+    for (const query of ['id=7', 'type=training&id=7', 'type=source&id=7&type=source', 'type=source&id=1e1',
+        'type=source&id=0', 'type=source&id=7&id=8', 'type=source&id=7&code=x', 'type=source&id=7&connection=4']) {
+        expect(sourceFromLink('/asistencia-local?' + query)).toBeUndefined()
+    }
+})
+
+it('limita la elección de destino del archivo a conexiones aptas para contenido restringido', () => {
+    const active = { connected: true, content: true, restricted_content: true }
+    expect(canReceive(active, 'source')).toBe(true)
+    expect(canReceive({ ...active, connected: false }, 'source')).toBe(false)
+    expect(canReceive({ ...active, content: false }, 'source')).toBe(false)
+    expect(canReceive({ ...active, restricted_content: false }, 'source')).toBe(false)
 })

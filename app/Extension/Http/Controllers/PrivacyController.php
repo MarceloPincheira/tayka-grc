@@ -11,6 +11,7 @@ use App\Extension\Data\RetentionData;
 use App\Extension\Data\RetentionDecisionData;
 use App\Extension\Data\SubjectRequestData;
 use App\Extension\Data\SubjectResponseData;
+use App\Extension\Http\RegisterRedirect;
 use App\Extension\Queries\PrivacyQuery;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,49 +31,49 @@ final class PrivacyController
     {
         $id = $action->save($request->user(), ActivityData::validateAndCreate($request->all()), $id);
 
-        return redirect("/privacidad?id=$id")->with('success', 'Registro guardado.');
+        return RegisterRedirect::saved($request, '/privacidad', $id);
     }
 
     public function assess(Request $request, Privacy $action, int $id): RedirectResponse
     {
         $action->assess($request->user(), $id, ImpactData::validateAndCreate($request->all()));
 
-        return redirect("/privacidad?id=$id")->with('success', 'Registro guardado.');
+        return RegisterRedirect::saved($request, '/privacidad', $id);
     }
 
     public function request(Request $request, Privacy $action, int $id): RedirectResponse
     {
-        $action->request($request->user(), $id, SubjectRequestData::validateAndCreate($request->all()));
+        $case = $action->request($request->user(), $id, SubjectRequestData::validateAndCreate($request->all()));
 
-        return redirect("/privacidad?id=$id")->with('success', 'Registro guardado.');
+        return RegisterRedirect::saved($request, '/privacidad', $id, $case);
     }
 
     public function respond(Request $request, Privacy $action, int $id, int $item): RedirectResponse
     {
         $action->respond($request->user(), $id, $item, SubjectResponseData::validateAndCreate($request->all()));
 
-        return redirect("/privacidad?id=$id")->with('success', 'Registro guardado.');
+        return RegisterRedirect::saved($request, '/privacidad', $id, $item);
     }
 
     public function retain(Request $request, Privacy $action, int $id): RedirectResponse
     {
         $action->retain($request->user(), $id, RetentionData::validateAndCreate($request->all()));
 
-        return redirect("/privacidad?id=$id")->with('success', 'Registro guardado.');
+        return RegisterRedirect::saved($request, '/privacidad', $id);
     }
 
     public function dispose(Request $request, Privacy $action, int $id, int $item): RedirectResponse
     {
         $action->dispose($request->user(), $id, $item, RetentionDecisionData::validateAndCreate($request->all()));
 
-        return redirect("/privacidad?id=$id")->with('success', 'Registro guardado.');
+        return RegisterRedirect::saved($request, '/privacidad', $id);
     }
 
     public function incident(Request $request, Privacy $action, int $id): RedirectResponse
     {
         $action->incident($request->user(), $id, PrivacyIncidentData::validateAndCreate($request->all()));
 
-        return redirect("/privacidad?id=$id")->with('success', 'Registro guardado.');
+        return RegisterRedirect::saved($request, '/privacidad', $id);
     }
 
     public function requestProof(Request $request, Privacy $action, int $id, int $item): Response

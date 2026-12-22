@@ -17,7 +17,7 @@ import { calendarDate, controlLink, type Indicator, type Company, type Notice } 
 
 type Cell=GapCell & {implemented:boolean;verified:boolean;history:{date:string;level:number|null;implemented:boolean}[]}
 type Control={id:number;name:string;code:string;coverage:number|null;verified:boolean;cells:Cell[]}
-type Item={id:number;name:string;date:string;status:string;progress:number|null}
+type Item={id:number;url:string;name:string;date:string;status:string;progress:number|null}
 type Due={id:number;action_id:number;name:string;recipient:string;due_on:string;internal:string;overdue:boolean}
 
 
@@ -72,7 +72,6 @@ const summaries=computed(()=>[
     {key:'indicators',name:'Indicadores',value:props.indicators?.length,icon:Target,note:'KPI, KRI y OKR'}
 ])
 const labels:Record<string,string>={incidents:'Incidentes',findings:'Hallazgos',actions:'Acciones'}
-const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias',actions:'/acciones'}
 </script>
 <template>
     <PageTitle :title="records?'Panel ejecutivo':'Resumen'" :description="records?'Estado del SGSI al '+calendarDate(filter.until || today || null):'Te damos la bienvenida, '+auth.name+'.'">
@@ -214,7 +213,7 @@ const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias'
             <section v-for="key in active==='incidents'?['incidents','findings']:['actions']" :key="key" class="ds-panel">
                 <h2 class="ds-title">{{ labels[key] }}</h2>
                 <p v-if="!records[key]?.length" class="ds-description">Sin registros para este período.</p>
-                <Link v-for="row in records[key]" :key="row.id+'-'+row.name" :href="urls[key]+'?id='+row.id" class="mt-3 flex flex-wrap items-center gap-4 border-t border-line py-3">
+                <Link v-for="row in records[key]" :key="row.url" :href="row.url" class="mt-3 flex flex-wrap items-center gap-4 border-t border-line py-3">
                     <strong class="min-w-0 wrap-anywhere grow text-brand">{{ row.name }} ↗</strong><span>{{ calendarDate(row.date) }}</span>
                     <TProgress class="min-w-40" v-if="row.progress!==null" :value="row.progress" :label="row.name"/><span v-else>{{ row.status }}</span>
                 </Link>

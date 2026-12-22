@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { Link } from '@inertiajs/vue3'
 import TStatus from '../../../Design/TStatus.vue'
 import Command from './Command.vue'
@@ -10,6 +10,10 @@ import type { Activity } from './privacy'
 const props = defineProps<{ detail: Activity }>()
 const path = computed(() => '/privacidad/' + props.detail.id)
 const categories = ref('')
+onMounted(() => {
+    const target = document.getElementById('solicitud-' + props.detail.selectedCase)
+    if (target) requestAnimationFrame(() => target.focus())
+})
 </script>
 
 <template>
@@ -38,7 +42,16 @@ const categories = ref('')
             </Command>
         </details>
         <p v-if="!detail.requests?.length" class="ds-description">Sin solicitudes disponibles.</p>
-        <article v-for="entry in detail.requests" :key="entry.id" class="grid min-w-0 gap-2 border-t border-line pt-3">
+        <article
+            v-for="entry in detail.requests"
+            :id="'solicitud-' + entry.id"
+            :key="entry.id"
+            tabindex="-1"
+            :aria-current="entry.id === detail.selectedCase ? 'true' : undefined"
+            class="grid min-w-0 scroll-mt-28 gap-2 border-t border-line pt-3"
+            :class="{ 'rounded-lg border-l-4 border-l-brand bg-soft p-4': entry.id === detail.selectedCase }"
+        >
+            <span v-if="entry.id === detail.selectedCase" class="text-sm font-semibold text-brand">Solicitud seleccionada</span>
             <h3 class="font-semibold">
                 {{ entry.reference }} · {{ entry.right }}
                 <TStatus :tone="entry.delivered_on ? 'success' : entry.overdue ? 'danger' : 'info'">

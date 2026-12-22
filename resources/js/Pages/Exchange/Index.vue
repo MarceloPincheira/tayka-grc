@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3'
-import { ArrowLeft, ArrowRight, Download, FileSpreadsheet, History, Plus, ShieldCheck, Upload } from 'lucide-vue-next'
+import { ArrowLeft, ArrowRight, Download, FileSpreadsheet, History, Plus, Search, ShieldCheck, Upload } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
+import TField from '../../Design/TField.vue'
 import TStatus from '../../Design/TStatus.vue'
 import PositionHint from '../../Design/PositionHint.vue'
 import MappingEditor from './Components/MappingEditor.vue'
 import Preview from './Components/Preview.vue'
 import WorkbookPicker from './Components/WorkbookPicker.vue'
-import type { Batch, Entry, Mapping, Plan } from './types'
+import { filterBatches, type Batch, type Entry, type Mapping, type Plan } from './types'
 
 const props = defineProps<{
     companies: Entry[], company: number | null, modules: Record<string, string>, templates: Mapping[],
@@ -18,6 +19,12 @@ const props = defineProps<{
 }>()
 const page = usePage()
 const editor = ref(false)
+const batchSearch = ref('')
+const visibleBatches = computed(() => filterBatches(props.batches, props.templates, batchSearch.value))
+function clearSearch() {
+    batchSearch.value = ''
+    document.getElementById('buscar-carga')?.focus()
+}
 const tabs = computed(() => [
     { key: 'exportar', label: 'Exportar', icon: Download },
     ...(props.canImport ? [{ key: 'acciones', label: 'Importar acciones', icon: Upload }] : []),
@@ -236,8 +243,17 @@ function importCis() {
                 <p class="mb-3 font-medium">Todavía no has cargado acciones en esta empresa.</p>
                 <TButton variant="secondary" @click="navigate('acciones')">Importar acciones</TButton>
             </div>
-            <ul v-else class="mt-4 divide-y divide-line">
-                <li v-for="item in batches" :key="item.id">
+            <div v-else class="mt-4 flex flex-wrap items-end gap-3">
+                <TField id="buscar-carga" v-model="batchSearch" type="search" label="Buscar carga" placeholder="Número o nombre de plantilla" class="min-w-0 grow">
+                    <template #icon><Search /></template>
+                </TField>
+                <TButton v-if="batchSearch" variant="ghost" @click="clearSearch">Limpiar búsqueda</TButton>
+                <p role="status" class="w-full text-muted">
+                    {{ visibleBatches.length ? visibleBatches.length + ' de ' + batches.length + ' cargas visibles' : 'No hay cargas que coincidan con tu búsqueda.' }}
+                </p>
+            </div>
+            <ul v-if="visibleBatches.length" class="mt-4 divide-y divide-line">
+                <li v-for="item in visibleBatches" :key="item.id">
                     <Link :href="'/intercambio?batch=' + item.id" class="flex items-center gap-3 rounded-lg px-2 py-4 hover:bg-soft">
                         <FileSpreadsheet :size="20" class="shrink-0 text-brand" aria-hidden="true" />
                         <div class="min-w-0 flex-1">

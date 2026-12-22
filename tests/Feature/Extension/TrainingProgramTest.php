@@ -127,3 +127,35 @@ it('evita acreditar asistencia o notas antes del inicio y registrar asistencia d
     $this->assertDatabaseCount('training_attempts', 0);
     $this->assertDatabaseCount('extension_proofs', 0);
 });
+
+it('muestra en la agenda únicamente las capacitaciones propias pendientes y vigentes', function () {
+    ($this->publish)();
+    $agenda = function (): array {
+        $items = $this->get('/mi-trabajo')->assertOk()->inertiaProps('items');
+
+        return array_values(array_filter($items, fn (array $item) => $item['kind'] === 'training'));
+    };
+    expect($agenda())->toBeEmpty();
+
+    $this->actingAs($this->student);
+    expect($agenda())->toEqual([[
+        'kind' => 'training',
+        'title' => $this->course['name'],
+        'due_on' => $this->course['due_on'],
+        'url' => "/capacitacion?id=$this->id&scope=mine",
+    ]]);
+    $this->student->assignRole('oficial');
+    DB::table('assignments')->where('person_id', $this->student->person_id)->update(['ends_at' => now()]);
+    expect($agenda())->toBeEmpty();
+    DB::table('assignments')->where('person_id', $this->student->person_id)->update(['ends_at' => null]);
+    $this->post("$this->entry/respuestas", ['version' => 1, 'answers' => [1]])->assertValid()->assertRedirect();
+    expect($agenda())->toBeEmpty();
+});
+
+it('ofrece agenda y distingue la gestión documental de la lectura', function () {
+    $manager = $this->get('/mi-trabajo')->assertOk()->inertiaProps('auth');
+    expect($manager['nav'])->toContain('/mi-trabajo', '/evidencias?view=plantillas');
+    $reader = $this->actingAs($this->student)->get('/mi-trabajo')->assertOk()->inertiaProps('auth');
+    expect($reader['nav'])->toContain('/mi-trabajo');
+    $this->assertNotContains('/evidencias?view=plantillas', $reader['nav']);
+});

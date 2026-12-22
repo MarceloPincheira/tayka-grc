@@ -51,6 +51,9 @@ export function searchRoster<T extends Entry>(people: T[], query: string, labels
     return term ? people.filter(person => normalize(person.name).includes(term)
         || labels.get(person.id)?.some(item => normalize(item).includes(term))) : people
 }
+export function rosterProfile<T extends Entry>(matches: T[], selected?: number): T | undefined {
+    return selected === undefined ? matches[0] : matches.find(item => item.id === selected)
+}
 export function searchAfterRename(query: string, ...fields: string[]) {
     return normalize(fields.join(' ')).includes(normalize(query.trim())) ? query : ''
 }
@@ -105,9 +108,11 @@ export function organizationTab(params: URLSearchParams, functional: boolean): k
     return 'personas'
 }
 export function profileFromQuery(params: URLSearchParams, people: Pick<Person, 'id'>[], users: Pick<User, 'id' | 'person_id'>[]) {
-    const id = params.has('persona')
-        ? Number(params.get('persona'))
-        : users.find(user => user.id === Number(params.get('cuenta')))?.person_id
+    const requested = [...params.getAll('persona'), ...params.getAll('cuenta')]
+    if (requested.length !== 1 || !/^[1-9]\d*$/.test(requested[0])) return
+    const key = Number(requested[0])
+    if (!Number.isSafeInteger(key)) return
+    const id = params.has('persona') ? key : users.find(user => user.id === key)?.person_id
     return people.find(person => person.id === id)?.id
 }
 
@@ -129,6 +134,10 @@ export function period(item: Period) {
     if (item.ends_at && instant(item.ends_at) <= instant(item.starts_at)) return 'Cancelada'
     if (item.ends_at && instant(item.ends_at) <= Date.now()) return 'Finalizada'
     return instant(item.starts_at) > Date.now() ? 'Programada' : 'Vigente'
+}
+export function filterAssignments(assignments: Assignment[], person: number | undefined, company: number | null, state: string) {
+    return assignments.filter(item => (person === undefined || item.person_id === person)
+        && (company === null || item.company_id === company) && (!state || period(item) === state))
 }
 export function currentHolders(assignments: Assignment[], people: Pick<Person, 'id' | 'terminated_at'>[]) {
     const active = new Set(people.filter(p => !p.terminated_at || instant(p.terminated_at) > Date.now()).map(p => p.id))

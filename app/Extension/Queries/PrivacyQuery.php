@@ -22,6 +22,7 @@ final class PrivacyQuery
         $detail = $record ? $this->detail($actor, $record) : null;
         if ($filters->case) {
             abort_unless(isset($detail['requests']) && $detail['requests']->contains('id', $filters->case), 403);
+            $detail['selectedCase'] = $filters->case;
         }
 
         return $page + ['detail' => $detail];

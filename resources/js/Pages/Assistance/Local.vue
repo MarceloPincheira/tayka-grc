@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
-import { Link, router, useForm } from '@inertiajs/vue3'
+import { Link, router, useForm, usePage } from '@inertiajs/vue3'
 import { Fingerprint, LockKeyhole, PlugZap } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
@@ -8,7 +8,7 @@ import PageTitle from '../Workspace/Shared/PageTitle.vue'
 import ConnectionSummary from './Local/ConnectionSummary.vue'
 import ConnectorSetup from './Local/ConnectorSetup.vue'
 import ShareFragment from './Local/ShareFragment.vue'
-import { canReceive, client, sourceNames, validFragment, type Client, type ChatGptWeb, type LocalConnection } from './helpers'
+import { canReceive, client, fragmentUrl, sourceFromLink, sourceNames, validFragment, type Client, type ChatGptWeb, type ContentPermission, type LocalConnection } from './helpers'
 
 type Grants = { operations: string[]; classes: string[] }
 type Rule = Grants & { account: number; client: Client }
@@ -33,7 +33,7 @@ const props = defineProps<
         rules: Rule[]
         destination: string
         pending: null | (Grants & { code: string; client: Client; destination: string })
-        connections: (Grants & LocalConnection & { content: boolean })[]
+        connections: (Grants & LocalConnection & ContentPermission)[]
         fragments: { id: number; session_id: number }[]
         proposals: Proposal[]
         campaign: { id: number; name: string } | null
@@ -81,7 +81,12 @@ const revoke = ref(0)
 const editing = ref(0)
 const edit = reactive({ name: '', owner_position_id: '' })
 const notice = ref('')
-const available = computed(() => props.connections.filter(item => canReceive(item) && (!props.campaign || item.classes.includes('restricted'))))
+const page = usePage()
+const sourceId = computed(() => sourceFromLink(page.url))
+const available = computed(() => {
+    const type = props.campaign ? 'training' : sourceId.value ? 'source' : undefined
+    return props.connections.filter(item => canReceive(item, type))
+})
 function loadRule() {
     notice.value = ''
     const saved = props.rules.find((item) => item.account === rule.account && item.client === rule.client)
@@ -197,7 +202,7 @@ function decide(p: Proposal, action: string) {
                 Autorizo un envío de este fragmento a {{ client[preview.client] }} durante los próximos 15 minutos.
             </label>
             <div class="flex flex-wrap items-center gap-3">
-                <Link class="font-semibold text-brand" :href="route">Cancelar</Link>
+                <Link class="font-semibold text-brand" :href="fragmentUrl(preview.type, preview.id)">Cancelar</Link>
                 <TButton
                     :disabled="!share.accept || !validFragment(preview.text, share.fragment)"
                     :loading="share.processing"
@@ -249,7 +254,15 @@ function decide(p: Proposal, action: string) {
                 </div>
             </div>
         </section>
-        <ShareFragment v-if="available.length && !preview" :campaign="campaign" :destinations="available" @review="router.get(route, $event)" />
+        <ShareFragment v-if="available.length && !preview" :campaign="campaign" :source-id="sourceId"
+            :destinations="available" @review="router.get(route, $event)" />
+        <section v-else-if="sourceId" id="compartir" class="ds-panel">
+            <h2 class="ds-title">Archivo de incorporación #{{ sourceId }}</h2>
+            <p class="ds-description">
+                Para revisar el texto necesitas una conexión activa con permiso para recibir fragmentos de clasificación restringida.
+                Puedes seguir trabajando en el lote sin compartir nada.
+            </p>
+        </section>
         <section v-else-if="campaign" id="compartir" class="ds-panel">
             <h2 class="ds-title">Preparar preguntas para {{ campaign.name }}</h2>
             <p class="ds-description">Para revisar el material necesitas una conexión activa con permiso para recibir fragmentos de clasificación restringida. También puedes escribir las preguntas directamente en Capacitación.</p>

@@ -71,3 +71,38 @@ it('explica la reasignación en la búsqueda y conserva el término anterior', (
 it('mantiene el destino Biblioteca al diseñar una plantilla', () => {
     expect(selectedDestination('/evidencias?view=plantillas')).toBe('/evidencias?view=lecturas')
 })
+
+it.each([
+    ['procesos', '/inventario?tab=processes'], ['servicios', '/inventario?tab=services'],
+    ['activos', '/inventario?tab=assets'], ['dependencias', '/inventario?tab=dependencias'],
+    ['plantillas', '/evidencias?view=plantillas'], ['documentos', '/evidencias?view=documentos'],
+    ['mis lecturas', '/evidencias?view=lecturas'], ['mi perfil', '/perfil'],
+    ['calendario', '/mi-trabajo'], ['nomina', '/organizacion?tab=personas'],
+    ['capacitaciones', '/capacitacion'],
+])('abre la sección precisa al buscar %s', (query, href) => {
+    const manager = { ...officer, nav: [...officer.nav, '/mi-trabajo', '/capacitacion', '/evidencias?view=plantillas'] }
+    expect(findDestinations(manager, query).map(item => item.href)).toEqual([href])
+})
+
+it('no ofrece secciones de gestión ni categorías sin permiso a quien solo consulta activos', () => {
+    const reader = { roles: [], nav: ['/', '/inventario', '/evidencias'], inventoryTypes: ['assets'] }
+    for (const query of ['plantillas', 'servicios', 'procesos', 'nomina', 'capacitaciones']) {
+        expect(findDestinations(reader, query)).toEqual([])
+    }
+    expect(findDestinations(reader, 'documentos').map(item => item.href)).toEqual(['/evidencias?view=lecturas'])
+})
+
+it('ofrece documentos a quien revisa una versión sin atribuirle la administración de plantillas', () => {
+    const reviewer = { roles: [], nav: ['/evidencias', '/evidencias?view=documentos'], inventoryTypes: [] }
+    expect(findDestinations(reviewer, 'documentos').map(item => item.href)).toEqual(['/evidencias?view=documentos'])
+    expect(findDestinations(reviewer, 'plantillas')).toEqual([])
+})
+
+it('enlaza las pestañas de Relaciones y eficacia solo para quien puede consultar el módulo', () => {
+    const access = { ...officer, nav: [...officer.nav, '/operaciones'] }
+    for (const [name, tab] of [['mapa de impacto', 'mapa'], ['revisiones', 'revisiones'], ['correcciones', 'correcciones'],
+        ['lecciones', 'lecciones'], ['cuestionarios', 'asistencia']]) {
+        expect(findDestinations(access, name).map(item => item.href)).toContain('/operaciones?tab=' + tab)
+        expect(findDestinations(officer, name).map(item => item.href)).not.toContain('/operaciones?tab=' + tab)
+    }
+})

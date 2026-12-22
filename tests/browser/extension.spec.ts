@@ -115,4 +115,31 @@ test('registra un BIA, acredita asistencia, autoriza un cambio y revisa una fina
     await page.setViewportSize({width:360,height:780})
     await expect(page.getByText('Coordinar turnos',{exact:true})).toBeVisible()
     await reviewPage(page)
+    await page.locator('main summary').filter({ hasText: 'Abrir expediente restringido' }).click()
+    await field('reference').fill('EXP-' + code)
+    await field('right').fill('Acceso')
+    await field('received_on').fill('2025-01-10')
+    await field('due_on').fill('2025-02-10')
+    await field('owner_position_id').selectOption({ label: 'OSI' })
+    const treatmentId = new URL(page.url()).searchParams.get('id')
+    await button('Registrar solicitud').click()
+    await expect(page).toHaveURL(url => url.pathname === '/privacidad'
+        && url.searchParams.get('id') === treatmentId && /^\d+$/.test(url.searchParams.get('case') ?? ''))
+    const request = page.locator('main article[aria-current=true]').filter({ hasText: 'EXP-' + code })
+    await expect(request).toHaveAttribute('id', 'solicitud-' + new URL(page.url()).searchParams.get('case'))
+    await expect(request).toBeFocused()
+    await page.reload()
+    await expect(request).toBeFocused()
+})
+
+test('ofrece volver al inicio del listado sin confundir una página vacía con el primer uso', async ({ page }) => {
+    await loginOfficer(page)
+    for (const path of ['/cambios', '/continuidad', '/privacidad']) {
+        await page.goto(path + '?page=999')
+        const main = page.locator('main')
+        await expect(main.getByText('Esta página no tiene registros.')).toBeVisible()
+        await expect(main.getByText(/agregar el primero/)).toHaveCount(0)
+        await main.getByRole('link', { name: 'Volver a la primera página' }).click()
+        await expect(page).toHaveURL(path + '?page=1')
+    }
 })

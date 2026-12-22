@@ -1,7 +1,8 @@
+import { operationTabs } from './Pages/Workspace/Operations/navigation'
 import { searchText } from './Pages/Workspace/types'
 import { organizationTab, organizationTitles } from './Pages/Identity/Organization/organization'
 import {
-    Archive, Bell, BookOpenCheck, Building2, ChartNoAxesCombined, ClipboardCheck,
+    Archive, Bell, BookOpenCheck, Building2, CalendarDays, ChartNoAxesCombined, ClipboardCheck,
     ContactRound, FileCheck2, FileSignature, FileSpreadsheet, History, KeyRound,
     Landmark, LayoutDashboard, Library, ListChecks, MessageSquareText, Network,
     Plug, ScrollText, ShieldAlert, ShieldCheck, Target, UserRoundCheck, UsersRound,
@@ -36,6 +37,7 @@ export function navigation(access: NavigationAccess): Group[] {
     return [
         {label:'', items:[
             ...item('Resumen','/',LayoutDashboard),
+            ...item('Mi trabajo','/mi-trabajo',CalendarDays),
             ...item('Bandeja','/bandeja',Bell),
             ...item('Acciones','/acciones',ClipboardCheck),
             ...item('Comunicaciones','/comunicaciones',MessageSquareText),
@@ -113,8 +115,13 @@ const aliases: Record<string, string> = {
     '/organizacion?tab=raci':'Matriz RACI',
     '/organizacion?tab=catalogos':'Funciones',
     '/controles':'Madurez GAP aplicabilidad',
-    '/evidencias?view=lecturas':'Documentos políticas procedimientos plantillas',
-    '/inventario':'Activos procesos servicios dependencias',
+    '/mi-trabajo':'Agenda calendario tareas',
+    '/organizacion?tab=personas':'Nómina usuarios colaboradores',
+    '/capacitacion':'Capacitaciones cursos formación certificados',
+    '/perfil':'Datos personales foto',
+    '/evidencias?view=lecturas':'Mis lecturas',
+    '/evidencias?view=documentos':'Políticas procedimientos',
+    '/inventario?tab=assets':'Bienes activos',
 }
 
 export function findDestinations(access: NavigationAccess, term: string) {
@@ -124,6 +131,29 @@ export function findDestinations(access: NavigationAccess, term: string) {
     if (items.some(item => item.href === '/organizacion?tab=raci')) {
         items.push({ label:'Reasignar responsabilidades', area:'Organización', href:'/organizacion?tab=reasignacion', icon:UserRoundCheck })
     }
+    if (access.nav.includes('/operaciones')) {
+        for (const [tab, label] of Object.entries(operationTabs)) {
+            items.push({ label, area:'Relaciones y eficacia', href:'/operaciones?tab='+tab, icon:Workflow })
+        }
+    }
+    if (access.nav.includes('/inventario')) {
+        const labels: Record<string, string> = { assets:'Activos', services:'Servicios', processes:'Procesos', dependencias:'Dependencias' }
+        for (const tab of inventorySections('assets', access.inventoryTypes)) {
+            items.push({ label:labels[tab], area:'Inventario', href:'/inventario?tab='+tab, icon:Archive })
+        }
+    }
+    if (access.nav.includes('/evidencias')) {
+        if (access.nav.includes('/evidencias?view=documentos') || access.nav.includes('/evidencias?view=plantillas')) {
+            items.push({ label:'Documentos', area:'Biblioteca', href:'/evidencias?view=documentos', icon:Library })
+        } else {
+            const library = items.find(item => item.href === '/evidencias?view=lecturas')
+            if (library) library.label = 'Biblioteca de documentos y lecturas'
+        }
+        if (access.nav.includes('/evidencias?view=plantillas')) {
+            items.push({ label:'Plantillas', area:'Biblioteca', href:'/evidencias?view=plantillas', icon:FileSignature })
+        }
+    }
+    items.push({ label:'Mi perfil', area:'', href:'/perfil', icon:ContactRound })
     items.push({ label:'Seguridad de la cuenta', area:'Mi perfil', href:'/perfil?tab=seguridad', icon:KeyRound })
     items.push({ label:'Conexiones de IA', area:'Mi perfil', href:'/perfil?tab=conexiones', icon:Plug })
     return items.filter(item => {

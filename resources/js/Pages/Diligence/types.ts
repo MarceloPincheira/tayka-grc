@@ -1,4 +1,4 @@
-import type { Option } from '../Risk/models'
+import { recordAnchor, type Option } from '../Risk/models'
 
 export interface Questionnaire {
     id: number; company_id: number; previous_id?: number; company: string; scope: string; title: string
@@ -32,3 +32,12 @@ export interface PageData {
     alerts: { questionnaire_id: number; recipient: string; sent_at: string; version_id: number; package_id: number }[]
 }
 export const directions = { recibido: 'Recibido de un tercero', solicitado: 'Solicitado a un tercero' }
+
+export function questionnaireTarget(hash: string, answers: Pick<Answer, 'id' | 'editable' | 'answered_at'>[], packages: Pick<Shipment, 'id'>[]) {
+    const shipment = recordAnchor(hash, 'entrega', packages)
+    if (shipment !== undefined) return { tab: 'entregas', anchor: shipment, editor: undefined }
+    const anchor = recordAnchor(hash, 'pregunta', answers)
+    const editor = answers.find(answer => answer.editable &&
+        (anchor === undefined ? !answer.answered_at : anchor === 'pregunta-' + answer.id))
+    return { tab: 'respuestas', anchor, editor: editor?.id }
+}

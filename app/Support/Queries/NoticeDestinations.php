@@ -4,6 +4,7 @@ namespace App\Support\Queries;
 
 use App\Compliance\Policies\DocumentPolicy;
 use App\Compliance\Policies\EvidencePolicy;
+use App\Diligence\Models\DeliveryPackage;
 use App\Models\User;
 use App\Support\Services\Inbox;
 use Illuminate\Support\Collection;
@@ -51,13 +52,13 @@ final class NoticeDestinations
                 'paquete', 'entrega' => DB::table('diligence_packages')->whereIntegerInRaw('id', $ids)
                     ->when($kind === 'paquete', fn ($q) => $q->where('sender_id', $actor->id)->whereNull('sent_at'),
                         fn ($q) => $q->whereNotNull('sent_at'))->pluck('questionnaire_id', 'id')
-                    ->map(fn ($id) => ["/terceros?id=$id&tab=entregas", 'Ver entregas', null])->all(),
+                    ->map(fn ($id, $package) => [DeliveryPackage::destination($id, $package), 'Ver entrega', null])->all(),
                 'biblioteca' => DB::table('diligence_library as l')->join('diligence_answers as a', 'a.id', 'l.answer_id')
                     ->whereIntegerInRaw('l.id', $ids)->get(['l.id', 'l.answer_id', 'a.questionnaire_id'])->keyBy('id')
                     ->map(fn ($row) => ["/terceros?id=$row->questionnaire_id#pregunta-$row->answer_id", 'Ver pregunta', null])->all(),
                 'person.review' => User::query()->whereIntegerInRaw('person_id', $ids)->whereNotNull('review_due_since')
-                    ->get(['person_id', 'active', 'expires_at'])->filter(fn ($user) => $user->enabled())->keyBy('person_id')
-                    ->map(fn () => ['/accesos?tab=revisiones', 'Revisar accesos', null])->all(),
+                    ->get(['id', 'person_id', 'active', 'expires_at'])->filter(fn ($user) => $user->enabled())->keyBy('person_id')
+                    ->map(fn ($user) => ["/accesos?cuenta=$user->id", 'Revisar accesos', null])->all(),
                 'person.terminated' => DB::table('people')->whereIntegerInRaw('id', $ids)->whereNotNull('terminated_at')
                     ->pluck('id', 'id')->map(fn ($id) => ["/organizacion?tab=personas&persona=$id", 'Ver persona', null])->all(),
                 default => [],

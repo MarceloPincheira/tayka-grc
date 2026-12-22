@@ -14,3 +14,6 @@ export const series = (value: string) => [
             .filter(Boolean)
     ),
 ]
+
+export const registerPage = (path: string, page: number, year?: number | null) =>
+    path + '?page=' + page + (year ? '&year=' + year : '')

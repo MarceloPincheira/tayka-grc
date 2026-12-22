@@ -7,6 +7,7 @@ import TStatus from '../../../Design/TStatus.vue'
 import PageTitle from '../../Workspace/Shared/PageTitle.vue'
 import Input from './Input.vue'
 import Command from './Command.vue'
+import { registerPage } from './rules'
 import { shortDate, type RegisterProps, type Summary } from './types'
 
 const props = defineProps<{
@@ -23,8 +24,8 @@ const editor = ref<HTMLElement>()
 const trigger = ref<HTMLElement>()
 const active = computed(() => props.book.detail)
 const company = ref(active.value?.company_id ?? 0)
-const back = computed(() => props.path + '?page=' + props.book.page + (props.book.year ? '&year=' + props.book.year : ''))
-const pageUrl = (page: number) => props.path + '?page=' + page + (props.book.year ? '&year=' + props.book.year : '')
+const pageUrl = (page: number) => registerPage(props.path, page, props.book.year)
+const back = computed(() => pageUrl(props.book.page))
 async function edit(event: MouseEvent) {
     trigger.value = event.currentTarget as HTMLElement
     company.value = active.value?.company_id ?? 0
@@ -105,7 +106,11 @@ async function cancel() {
             <slot name="summary" />
             <section class="ds-panel min-w-0">
                 <h2 class="ds-title">Registros disponibles</h2>
-                <div v-if="!book.records.length" class="mt-4 rounded-lg bg-soft p-5">
+                <div v-if="!book.records.length && book.page > 1" class="mt-4 grid gap-2 rounded-lg bg-soft p-5">
+                    <p class="font-semibold">Esta página no tiene registros.</p>
+                    <Link class="font-medium text-brand hover:underline" :href="pageUrl(1)">Volver a la primera página</Link>
+                </div>
+                <div v-else-if="!book.records.length" class="mt-4 rounded-lg bg-soft p-5">
                     <p class="font-semibold">Sin registros en este alcance</p>
                     <p v-if="book.companies.length" class="ds-description">Usa «{{ create }}» para agregar el primero.</p>
                     <Link v-else class="font-medium text-brand hover:underline" href="/accesos">Consultar mis permisos</Link>
@@ -138,8 +143,9 @@ async function cancel() {
                         </Link>
                     </li>
                 </ul>
-                <nav v-if="book.more || book.page > 1" class="mt-4 flex gap-4 font-semibold text-brand" aria-label="Páginas">
+                <nav v-if="book.more || book.page > 1" class="mt-4 flex flex-wrap items-center gap-4 font-semibold text-brand" aria-label="Páginas">
                     <Link v-if="book.page > 1" :href="pageUrl(book.page - 1)">Anterior</Link>
+                    <span aria-current="page" class="text-sm text-muted">Página {{ book.page }}</span>
                     <Link v-if="book.more" :href="pageUrl(book.page + 1)">Siguiente</Link>
                 </nav>
             </section>

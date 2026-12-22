@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import HashValue from '../Compliance/Documents/HashValue.vue'
-import { documentPeriod } from '../Compliance/Documents/libraryContent'
+import { documentPeriod, libraryUrl } from '../Compliance/Documents/libraryContent'
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { router, usePage } from '@inertiajs/vue3'
 import TButton from '../../Design/TButton.vue'
 import PageTitle from '../Workspace/Shared/PageTitle.vue'
 import Suggestions from '../../Review/Suggestions.vue'
 import { compareLines, useReview, type Named, type Suggestion } from '../../Review/review'
-import { reviewDestination } from './reviewDestination'
+import { matchesReview, reviewDestination } from './reviewDestination'
 
 type Version = {
     id: number
@@ -101,7 +101,7 @@ const origins: Record<string, string> = {
     copy: 'Copia emitida',
 }
 const url = (id?: number) => '/revision-documental/' + (id ?? current.value?.version.id)
-const filtered = computed(() => props.versions.filter((v) => v.title.toLowerCase().includes(query.value.toLowerCase())))
+const filtered = computed(() => props.versions.filter((v) => matchesReview(v, query.value)))
 const lines = computed(() => current.value?.text.split('\n') ?? [])
 const changes = computed(() =>
     comparison.value ? compareLines(comparison.value.left.text, comparison.value.right.text) : []
@@ -227,17 +227,27 @@ function createVersion() {
 </script>
 <template>
     <PageTitle title="Revisión documental" description="Compara versiones y conserva las observaciones junto a sus fuentes.">
-        <a class="font-semibold text-brand underline" href="/evidencias?view=documentos">Documentos y publicación</a>
+        <a v-if="current" class="font-semibold text-brand underline" :href="libraryUrl('documentos', current.version.id)" target="_blank" rel="noopener">
+            Ver esta versión en Biblioteca en otra pestaña
+        </a>
+        <a v-else class="font-semibold text-brand underline" :href="libraryUrl('documentos')">Documentos y publicación</a>
     </PageTitle>
     <p v-if="error" ref="alert" tabindex="-1" role="alert" class="ds-panel mb-3 text-danger">{{ error }}</p>
     <p v-if="busy && !current" role="status" class="ds-panel mb-3">Abriendo la revisión…</p>
     <p v-if="status" role="status" class="ds-panel mb-3">{{ status }}</p>
     <section v-if="!current" class="ds-panel min-w-0 space-y-4">
         <label class="ds-label min-w-0 max-w-full grid gap-2">
-            Buscar por título
-            <input ref="search" class="ds-input block w-full min-w-0 max-w-full" v-model="query" type="search" />
+            Buscar por título o código de documento
+            <input ref="search" placeholder="Ej. DOC-12" class="ds-input block w-full min-w-0 max-w-full" v-model="query" type="search" />
         </label>
-        <p v-if="!filtered.length">No hay versiones que puedas revisar. Consulta la biblioteca o ajusta la búsqueda.</p>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <p role="status" class="ds-description">
+                <template v-if="!versions.length">No hay versiones disponibles para revisar.</template>
+                <template v-else-if="!filtered.length">Sin coincidencias. Prueba otro título o código.</template>
+                <template v-else>{{ filtered.length === 1 ? '1 versión' : filtered.length + ' versiones' }}</template>
+            </p>
+            <TButton v-if="query" variant="ghost" size="sm" @click="query = ''; search?.focus()">Limpiar búsqueda</TButton>
+        </div>
         <article
             v-for="v in filtered"
             :key="v.id"
@@ -245,7 +255,7 @@ function createVersion() {
         >
             <div class="min-w-0 break-words">
                 <h2 class="font-semibold">{{ v.title }}</h2>
-                <p class="ds-description">Versión {{ v.number }} · {{ documentPeriod(v.valid_from, v.valid_until) }}</p>
+                <p class="ds-description">DOC-{{ v.document_id }} · Versión {{ v.number }} · {{ documentPeriod(v.valid_from, v.valid_until) }}</p>
             </div>
             <TButton :id="'review-version-' + v.id" variant="secondary" :disabled="busy" @click="open(v.id)">Revisar versión</TButton>
         </article>

@@ -102,7 +102,8 @@ const files = computed(() => [...new Set(props.page.answers.flatMap(a => a.versi
             </details>
         </template>
         <p v-if="!page.packages.length" class="rounded-xl bg-soft p-4 text-muted">Aún no hay paquetes disponibles para este cuestionario.</p>
-        <article v-for="p in page.packages" :key="p.id" class="grid gap-3 border-t border-line pt-4">
+        <article v-for="p in page.packages" :key="p.id" :id="'entrega-' + p.id" tabindex="-1"
+            class="grid scroll-mt-24 gap-3 border-t border-line pt-4 target:ring-2 target:ring-brand">
             <div class="flex flex-wrap items-center gap-3">
                 <h3 class="font-bold">Paquete #{{ p.id }} · {{ p.recipient }}</h3>
                 <TStatus :tone="p.sent_at ? 'success' : 'warning'">{{ p.sent_at ? 'Envío confirmado · ' + date(p.sent_at) + ' UTC' : 'Envío pendiente' }}</TStatus>

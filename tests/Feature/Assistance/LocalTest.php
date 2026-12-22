@@ -15,15 +15,16 @@ beforeEach(function () {
 });
 
 /** @param list<string> $operations
+ * @param  list<string>  $classes
  * @return array{int, string}
  */
-function localConsent(User $holder, array $operations = ['read'], string $client = 'code'): array
+function localConsent(User $holder, array $operations = ['read'], string $client = 'code', array $classes = ['restricted']): array
 {
-    $policy = ['account' => $holder->id, 'client' => $client, 'operations' => $operations, 'classes' => ['restricted']];
+    $policy = ['account' => $holder->id, 'client' => $client, 'operations' => $operations, 'classes' => $classes];
     test()->actingAs($holder)->post('/asistencia-local/reglas', $policy)->assertRedirect()->assertSessionHasNoErrors();
     $request = test()->postJson('/api/local/device', ['client' => $client])->assertCreated()->json();
     test()->get('/asistencia-local?code='.$request['code'])->assertOk()->assertSee('restricted');
-    test()->post('/asistencia-local/autorizar', ['code' => $request['code'], 'accept' => true, 'operations' => $operations, 'classes' => ['restricted']])->assertRedirect()->assertSessionHasNoErrors();
+    test()->post('/asistencia-local/autorizar', ['code' => $request['code'], 'accept' => true, 'operations' => $operations, 'classes' => $classes])->assertRedirect()->assertSessionHasNoErrors();
     $grant = test()->postJson('/api/local/token', ['secret' => $request['secret']])->assertOk()->json();
     test()->postJson('/api/local/token', ['secret' => $request['secret']])->assertUnauthorized();
 
@@ -48,7 +49,7 @@ it('distingue el canje pendiente del completado en Asistencia local y Mi perfil 
     expect(array_column($connections, 'connected', 'id'))->toBe([$active => true, $waiting => false]);
     foreach ($connections as $connection) {
         expect(array_keys($connection))->toEqualCanonicalizing([
-            'id', 'client', 'destination', 'operations', 'classes', 'expires_at', 'connected', 'content',
+            'id', 'client', 'destination', 'operations', 'classes', 'expires_at', 'connected', 'content', 'restricted_content',
         ]);
     }
 
@@ -58,6 +59,17 @@ it('distingue el canje pendiente del completado en Asistencia local y Mi perfil 
         'id' => $connection['id'], 'client' => $connection['client'], 'destination' => $connection['destination'],
         'expires_at' => $connection['expires_at'], 'connected' => $connection['connected'],
     ], $connections));
+});
+
+it('refleja el retiro parcial de contenido restringido antes de revisar un fragmento', function () {
+    [$connection] = localConsent($this->holder, ['content'], classes: ['internal', 'restricted']);
+    $destination = fn () => $this->get('/asistencia-local')->assertOk()->inertiaProps('connections.0');
+    expect($destination())->toMatchArray(['content' => true, 'restricted_content' => true]);
+    $this->post('/asistencia-local/reglas', [
+        'account' => $this->holder->id, 'client' => 'code', 'operations' => ['content'], 'classes' => ['internal'],
+    ])->assertRedirect()->assertSessionHasNoErrors();
+    expect($destination())->toMatchArray(['content' => true, 'restricted_content' => false]);
+    $this->get('/asistencia-local?type=training&id=1&connection='.$connection)->assertForbidden();
 });
 
 it('exige segundo factor y habilitación, limita herramientas por conexión y revoca sin afectar a otra', function () {

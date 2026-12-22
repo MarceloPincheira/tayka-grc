@@ -11,7 +11,7 @@ async function finishTransitions(page: Page) {
 
 test('Mi trabajo permite consultar semana y mes y volver a la agenda en móvil', async ({ page }) => {
     await loginOfficer(page)
-    await page.getByRole('link', { name: 'Mi trabajo', exact: true }).click()
+    await page.getByRole('main').getByRole('link', { name: 'Mi trabajo', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Mi trabajo', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Semana', exact: true }).click()
     await expect(page.locator('time[aria-current="date"]')).toHaveCount(1)

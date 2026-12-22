@@ -31,7 +31,7 @@ const useSuggestion = (s: Suggestion) => {
 }
 </script>
 <template>
-    <article :id="'pregunta-' + item.id" class="ds-panel grid scroll-mt-24 grid-cols-1 gap-3 target:ring-2 target:ring-brand">
+    <article :id="'pregunta-' + item.id" tabindex="-1" class="ds-panel grid scroll-mt-24 grid-cols-1 gap-3 target:ring-2 target:ring-brand">
         <div class="flex flex-wrap items-center gap-3">
             <span class="font-semibold text-brand">{{ item.code }}</span>
             <TStatus :tone="item.comparison === 'modificada' ? 'warning' : 'info'" class="capitalize">{{ item.comparison }}</TStatus>

@@ -17,7 +17,7 @@ const metrics = computed(() => {
 const format = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 }).format
 </script>
 <template>
-    <section class="ds-panel" aria-labelledby="gap-overview-title">
+    <section class="ds-panel min-w-0" aria-labelledby="gap-overview-title">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 id="gap-overview-title" class="ds-title">Análisis GAP</h2>
             <Link :href="maturityLink(filter)" class="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline">

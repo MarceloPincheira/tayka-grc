@@ -319,6 +319,11 @@ test('separa las altas de incidentes y auditorías y permite ir del listado a un
     await expect(summary).toContainText('Hallazgos abiertos')
     await summary.getByRole('button', { name: 'Revisar hallazgo pendiente' }).press('Enter')
     await expect(issue).toBeFocused()
+    const linkedAudit = new URL(page.url())
+    linkedAudit.hash = (await issue.getAttribute('id'))!
+    await page.goto(linkedAudit.href)
+    await page.reload()
+    await expect(issue).toBeFocused()
     await page.getByText('Registrar seguimiento', { exact: true }).press('Enter')
     await expect(page.getByLabel('Descripción', { exact: true })).toBeHidden()
     await expect(button('Guardar seguimiento')).toBeVisible()

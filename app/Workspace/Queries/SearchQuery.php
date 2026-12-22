@@ -146,6 +146,10 @@ final class SearchQuery
     {
         $id = $item->target_id;
 
+        if ($table === 'findings') {
+            return "/auditorias?id=$id#hallazgo-$item->id";
+        }
+
         return match ($resource) {
             'inventory' => '/inventario?impact='.$table.':'.$id,
             'evidence' => '/evidencias?request_id='.$id,

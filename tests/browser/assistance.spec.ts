@@ -9,7 +9,7 @@ test('separa la conexión activa del envío opcional y de los permisos de admini
     const server = 'https://grc.example.org'
     const connection = {
         id: 31, client: 'chatgpt', destination: server, expires_at: '2032-01-01T00:00:00Z',
-        operations: ['read', 'content'], classes: ['internal'], content: true, connected: true,
+        operations: ['read', 'content'], classes: ['internal'], content: true, restricted_content: false, connected: true,
     }
     const writes: string[] = []
     await page.route('**/asistencia-local**', async route => {
@@ -49,12 +49,20 @@ test('separa la conexión activa del envío opcional y de los permisos de admini
     await expect(destination.getByRole('option', { name: /Codex CLI/ })).toHaveCount(0)
     await destination.selectOption('31')
     const id = share.getByRole('spinbutton')
+    const review = share.getByRole('button', { name: 'Revisar fragmento' })
     await expect(id).toHaveAccessibleDescription(/archivo.*Incorporar SGSI/)
     await id.fill('7')
+    await expect(destination).toHaveAccessibleDescription(/clasificación restringida/)
+    await expect(review).toBeDisabled()
+    await source.selectOption('training')
+    await expect(id).toHaveValue('')
+    await id.fill('8')
+    await expect(share.getByRole('status')).toContainText('clasificación restringida')
+    await expect(review).toBeDisabled()
     await source.selectOption('document')
+    await expect(share.getByRole('status')).toHaveCount(0)
     await expect(id).toHaveValue('')
     await expect(id).toHaveAccessibleDescription(/versión vigente/)
-    const review = share.getByRole('button', { name: 'Revisar fragmento' })
     await expect(review).toBeDisabled()
     await id.fill('42')
     if (process.env.WORKSPACE_SNAPSHOTS) await share.screenshot({ path: info.outputPath('compartir-fragmento.png') })
@@ -88,4 +96,14 @@ test('consulta permisos del conector e inventaría un documento sin usar IA', as
     await expect(page.getByText('revision.txt').first()).toBeVisible()
     await page.getByRole('button', { name: 'Consultar fuente' }).first().click()
     await expect(page.getByText(/2026-10-11/).first()).toBeVisible()
+    const optional = page.getByRole('link', { name: /Revisar envío opcional del archivo/ })
+    const source = (await optional.innerText()).match(/#(\d+)/)![1]
+    await expect(optional).toHaveAttribute('href', '/asistencia-local?type=source&id=' + source + '#compartir')
+    await expect(optional).toHaveAttribute('target', '_blank')
+    const [local] = await Promise.all([page.waitForEvent('popup'), optional.click()])
+    await expect(local.locator('#compartir')).toContainText('Archivo de incorporación #' + source)
+    await expect(local.locator('#compartir').getByRole('spinbutton')).toHaveCount(0)
+    await expect(local.getByRole('button', { name: 'Autorizar envío' })).toHaveCount(0)
+    await local.close()
+    await expect(optional).toBeVisible()
 })

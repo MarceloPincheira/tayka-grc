@@ -192,6 +192,13 @@ it('conserva una acción desde una no conformidad con efectos separados y fecha 
     $audit = DB::table('audits')->sole()->id;
     $this->post("/auditorias/$audit/hallazgos", ['name' => 'Acceso excesivo', 'kind' => 'no_conformidad', 'versions' => [$version]])->assertRedirect()->assertValid();
     $finding = DB::table('findings')->sole()->id;
+    $url = "/auditorias?id=$audit#hallazgo-$finding";
+    $this->get('/buscar?q=Acceso%20excesivo')->assertOk()->assertInertia(
+        fn (AssertableInertia $page) => $page->where('results.0.url', $url)
+    );
+    $this->get('/')->assertOk()->assertInertia(
+        fn (AssertableInertia $page) => $page->where('records.findings.0.url', $url)
+    );
     $this->post('/acciones', $this->action + ['origin_type' => 'finding', 'origin_id' => $finding])->assertRedirect()->assertValid();
     $action = DB::table('actions')->sole()->id;
     foreach (['Menor exposición', 'Contención parcial'] as $effect) {

@@ -33,11 +33,16 @@ final class LocalQuery
         $accounts = $admin ? Scope::actors() : [];
         $rules = $admin ? DB::table('local_rules')->get()->map(fn ($row) => ['account' => $row->user_id, 'client' => $row->client, 'operations' => json_decode($row->operations, true), 'classes' => json_decode($row->classes, true)]) : [];
         $sessions = $this->sessions->forUser($actor, withPermissions: true);
-        $connections = $sessions->map(fn (LocalSession $session) => $session->only([
-            'id', 'client', 'destination', 'operations', 'classes', 'expires_at', 'connected',
-        ]) + [
-            'content' => boolval($this->policy->classes($actor, $session, 'content')),
-        ]);
+        $connections = $sessions->map(function (LocalSession $session) use ($actor) {
+            $classes = $this->policy->classes($actor, $session, 'content');
+
+            return $session->only([
+                'id', 'client', 'destination', 'operations', 'classes', 'expires_at', 'connected',
+            ]) + [
+                'content' => $classes !== [],
+                'restricted_content' => in_array('restricted', $classes, true),
+            ];
+        });
         $pending = $preview = null;
         $campaign = ($params['type'] ?? null) === 'training' && isset($params['id']) && ! isset($params['connection'])
             ? TrainingPolicy::get($actor, (int) $params['id'], 'manage')->only(['id', 'name'])

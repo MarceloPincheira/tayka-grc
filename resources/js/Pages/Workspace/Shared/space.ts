@@ -1,11 +1,13 @@
 export type Scope = { company?: string | number | null; scope?: string | number | null }
 export function scopeHref(href: string, filter: Scope) {
-    if (!['/', '/inventario', '/controles', '/operaciones'].includes(href)) return href
-    const params = new URLSearchParams()
+    const [path, query] = href.split('?')
+    if (!['/', '/inventario', '/controles', '/operaciones'].includes(path)) return href
+    const params = new URLSearchParams(query)
+    if (query && (!['/inventario','/operaciones'].includes(path) || params.size !== 1 || !params.has('tab'))) return href
     if (filter.company) params.set(href === '/controles' ? 'company_id' : 'company', String(filter.company))
     if (filter.scope && ['/', '/controles'].includes(href))
         params.set(href === '/' ? 'scope' : 'scope_id', String(filter.scope))
-    return params.size ? href + '?' + params : href
+    return params.size ? path + '?' + params : href
 }
 export function scopeFrom(url: string): Scope {
     const { pathname, searchParams: p } = new URL(url, 'https://local.test')

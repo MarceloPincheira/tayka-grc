@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Link, usePage } from '@inertiajs/vue3'
+import { Link, router, usePage } from '@inertiajs/vue3'
 import { ArrowRight, ArrowUpRight } from 'lucide-vue-next'
 import PageTitle from './Shared/PageTitle.vue'
 import TButton from '../../Design/TButton.vue'
+import { operationTabs as tabs } from './Operations/navigation'
 import { impact } from './Operations/impact'
 import type { Operations } from './Operations/types'
 import Reviews from './Operations/Reviews.vue'
@@ -12,17 +13,11 @@ import Correction from './Operations/Correction.vue'
 import { searchText } from './types'
 
 const props = defineProps<Operations>()
-const params = new URL(usePage().url, location.origin).searchParams
-const tabs = {
-    mapa: 'Mapa de impacto',
-    correcciones: 'Correcciones',
-    revisiones: 'Revisiones',
-    lecciones: 'Lecciones',
-    asistencia: 'Cuestionarios',
-}
+const page = usePage()
+const params = new URL(page.url, location.origin).searchParams
 const active = ref(params.get('tab') && Object.hasOwn(tabs, params.get('tab')!) ? params.get('tab')! : 'mapa')
 const company = ref(Number(params.get('company')) || 0)
-const selected = ref('')
+const requested = params.get('origin') ?? ''
 const term = ref('')
 const origin = ref('')
 const lessonFilter = ref('')
@@ -49,6 +44,7 @@ const scope = computed(() =>
         (k) => !company.value || !props.nodes[k].company_id || props.nodes[k].company_id === company.value
     )
 )
+const selected = ref(scope.value.includes(requested) ? requested : '')
 const filtered = computed(() =>
     scope.value.filter((k) => searchText(labels[typeOf(k)] + ' ' + props.nodes[k].name).includes(searchText(term.value)))
 )
@@ -72,6 +68,14 @@ const foundLessons = computed(() =>
 watch(company, () => {
     selected.value = ''
 })
+watch([active, company, selected], () => {
+    const query = new URLSearchParams()
+    if (active.value !== 'mapa') query.set('tab', active.value)
+    if (company.value) query.set('company', String(company.value))
+    if (selected.value && scope.value.includes(selected.value)) query.set('origin', selected.value)
+    const url = '/operaciones' + (query.size ? '?' + query : '')
+    if (url !== page.url) router.replace({ url, preserveState: true, preserveScroll: true })
+})
 </script>
 <template>
     <PageTitle
@@ -94,14 +98,14 @@ watch(company, () => {
             <section class="ds-panel min-w-0">
                 <label class="grid gap-1">
                     Empresa
-                    <select class="ds-input" v-model="company">
+                    <select class="ds-input w-full min-w-0" v-model="company">
                         <option :value="0">Grupo · alcance visible</option>
                         <option v-for="c in companies" :key="c.id" :value="c.id">{{ c.name }}</option>
                     </select>
                 </label>
                 <label class="my-3 grid gap-1">
                     Buscar origen
-                    <input v-model="term" type="search" class="ds-input" placeholder="Proveedor, activo o control" />
+                    <input v-model="term" type="search" class="ds-input w-full min-w-0" placeholder="Proveedor, activo o control" />
                 </label>
                 <p class="mb-2 text-muted">{{ filtered.length }} registros visibles</p>
                 <button

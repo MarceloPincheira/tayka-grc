@@ -107,7 +107,7 @@ final class Account
             Committee::informOfficers(
                 "person.review.$personId.".now()->timestamp,
                 "Revisa las asignaciones y permisos de {$user->name} por el cambio de organización.",
-                '/accesos?tab=revisiones',
+                "/accesos?cuenta=$user->id",
             );
         }
     }

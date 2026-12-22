@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { Link, useForm } from '@inertiajs/vue3'
 import { ArrowUpRight, Pencil, Search } from 'lucide-vue-next'
 import RecordSummary from '../../../Design/RecordSummary.vue'
@@ -8,7 +8,7 @@ import TField from '../../../Design/TField.vue'
 import TStatus from '../../../Design/TStatus.vue'
 import IdentityDialog from '../Shared/IdentityDialog.vue'
 import SelectEntry from '../Shared/SelectEntry.vue'
-import { dateTime, interval, nameOf, roles, rosterLabels, searchAfterRename, searchRoster, type Company, type Employment, type Entry, type HeldPosition, type Person, type User } from './organization'
+import { dateTime, interval, nameOf, roles, rosterLabels, rosterProfile, searchAfterRename, searchRoster, type Company, type Employment, type Entry, type HeldPosition, type Person, type User } from './organization'
 
 const props = defineProps<{
     selectedPerson?: number, people: Person[], companies: Company[], users: User[], employments: Employment[],
@@ -18,6 +18,9 @@ const emit = defineEmits<{ select: [id: number], assign: [id: number] }>()
 const search = ref('')
 const selected = ref(props.selectedPerson)
 const detail = ref<HTMLElement>()
+onMounted(() => {
+    if (props.selectedPerson) requestAnimationFrame(() => detail.value?.focus())
+})
 async function select(id: number) {
     selected.value = id
     if (id !== props.selectedPerson) emit('select', id)
@@ -56,11 +59,11 @@ const transfer = useForm({ company_id: null as number | null })
 const decision = useForm({ reason: '' })
 const labels = computed(() => rosterLabels(props.holdings, props.companies, props.positions))
 const filtered = computed(() => searchRoster(props.people, search.value, labels.value))
-const profile = computed(() => filtered.value.find(item => item.id === selected.value) ?? filtered.value[0])
+const profile = computed(() => rosterProfile(filtered.value, selected.value))
 const user = computed(() => props.users.find(item => item.person_id === profile.value?.id))
 const history = computed(() => props.employments.filter(item => item.person_id === profile.value?.id))
 const current = computed(() => history.value.find(item => !item.ends_at)?.company_id)
-const held = computed(() => labels.value.get(profile.value?.id) ?? [])
+const held = computed(() => profile.value ? labels.value.get(profile.value.id) ?? [] : [])
 const facts = computed(() => [
     { label: 'Empresa contratante', value: current.value ? nameOf(props.companies, current.value) : 'Sin empresa contratante' },
     { label: 'Cuenta', value: user.value?.email ?? 'Sin cuenta' },
@@ -142,7 +145,7 @@ function apply() {
                 <ul v-if="held.length" class="mt-2 divide-y divide-line">
                     <li v-for="label in held" :key="label" class="py-2">{{ label }}</li>
                 </ul>
-                <Link href="/organizacion?tab=asignaciones" class="mt-2 inline-block font-semibold text-brand hover:underline">Ver o cerrar asignaciones</Link>
+                <Link :href="'/organizacion?tab=asignaciones&persona=' + profile.id" class="mt-2 inline-block font-semibold text-brand hover:underline">Ver o cerrar asignaciones</Link>
             </section>
             <details class="border-t border-line pt-4">
                 <summary class="cursor-pointer font-semibold">Historia laboral · {{ history.length }}</summary>
@@ -185,6 +188,10 @@ function apply() {
                 <TField v-model="decision.reason" label="Motivo" required minlength="5" maxlength="1000" />
             </IdentityDialog>
         </article>
+        <div v-else-if="filtered.length" role="status" class="ds-panel grid justify-items-start gap-3">
+            <p>Selecciona una persona de la lista para ver su ficha.</p>
+            <TButton size="sm" variant="secondary" @click="search = ''">Limpiar búsqueda</TButton>
+        </div>
         <IdentityDialog v-if="editingId" title="Editar ficha personal" submit="Guardar cambios" :busy="correction.processing"
             :disabled="!!correction.errors.revision" :errors="correction.errors" @save="save" @close="editingId = undefined">
             <TField v-model="correction.name" label="Nombre completo" required maxlength="255" />

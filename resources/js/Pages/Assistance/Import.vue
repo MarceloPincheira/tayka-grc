@@ -6,7 +6,7 @@ import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TField from '../../Design/TField.vue'
 import PageTitle from '../Workspace/Shared/PageTitle.vue'
-import { parseColumns } from './helpers'
+import { fragmentUrl, parseColumns } from './helpers'
 
 type Named = { id: number; name: string }
 type Source = {
@@ -388,9 +388,10 @@ function decide(s: Suggestion, action: string) {
                         </div>
                     </details>
                 </article>
-                <Link v-if="preview.pages?.length" href="/asistencia-local" class="font-semibold text-brand">
-                    Revisar envío opcional de la fuente #{{ preview.id }}
-                </Link>
+                <a v-if="preview.pages?.length" :href="fragmentUrl('source', preview.id)" target="_blank" rel="noopener"
+                    class="font-semibold text-brand hover:underline">
+                    Revisar envío opcional del archivo #{{ preview.id }} en otra pestaña
+                </a>
                 <form v-if="preview.sheets?.length" class="grid gap-4" @submit.prevent="map">
                     <label class="grid gap-1">
                         Plantilla de la empresa

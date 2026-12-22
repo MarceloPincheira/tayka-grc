@@ -5,6 +5,7 @@ namespace App\Workspace\Queries;
 use App\Compliance\Policies\DocumentPolicy;
 use App\Compliance\Policies\EvidencePolicy;
 use App\Compliance\Queries\DocumentReadingBatch;
+use App\Extension\Policies\TrainingPolicy;
 use App\Identity\Models\Position;
 use App\Models\User;
 use App\Risk\Queries\RiskQuery;
@@ -25,6 +26,7 @@ final class PersonalWorkQuery
             ...$this->actions($actor),
             ...$this->deliveries($actor),
             ...$this->readings($actor),
+            ...$this->training($actor),
             ...$this->approvals($actor),
         ];
 
@@ -63,6 +65,18 @@ final class PersonalWorkQuery
 
         foreach ($requests as $request) {
             yield $this->item('submit', $request->title, $request->due_on, '/evidencias?request_id='.$request->id);
+        }
+    }
+
+    /** @return iterable<Item> */
+    private function training(User $actor): iterable
+    {
+        $courses = TrainingPolicy::personal($actor)
+            ->whereHas('assignments', fn ($q) => $q->where('person_id', $actor->person_id)->whereNull('passed_at'))
+            ->get(['id', 'name', 'due_on']);
+
+        foreach ($courses as $course) {
+            yield $this->item('training', $course->name, $course->due_on, "/capacitacion?id=$course->id&scope=mine");
         }
     }
 

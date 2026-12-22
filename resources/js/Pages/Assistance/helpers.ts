@@ -2,8 +2,28 @@ export function validFragment(source: string, value: string) {
     return !!value.trim() && value === value.trim() && value.length <= 4000 && source.includes(value)
 }
 
-export function canReceive(connection: { connected: boolean; content: boolean }) {
-    return connection.connected && connection.content
+export type ContentPermission = { connected: boolean; content: boolean; restricted_content: boolean }
+const restrictedSources = new Set<keyof typeof sourceNames>(['source', 'training', 'decision', 'corte', 'answer'])
+
+export function canReceive(connection: ContentPermission, type?: keyof typeof sourceNames) {
+    return connection.connected && connection.content &&
+        (!type || !restrictedSources.has(type) || connection.restricted_content === true)
+}
+
+export function fragmentUrl(type: string, id: number) {
+    if ((type === 'source' || type === 'training') && validSourceId(id)) {
+        return '/asistencia-local?type=' + type + '&id=' + id + '#compartir'
+    }
+    return '/asistencia-local'
+}
+
+export function sourceFromLink(url: string) {
+    const query = new URL(url, 'https://tayka.local').searchParams
+    if (query.has('code') || query.has('connection')) return
+    if (query.getAll('type').length !== 1 || query.get('type') !== 'source') return
+    const ids = query.getAll('id')
+    const id = Number(ids[0])
+    if (ids.length === 1 && validSourceId(id) && String(id) === ids[0]) return id
 }
 
 export function validSourceId(value: number | string) {
@@ -24,7 +44,7 @@ export const sourceNames = {
 export const fragmentFields = {
     source: {
         label: 'ID del archivo',
-        help: 'Busca el número junto al nombre del archivo en «Incorporar SGSI». Escribe solo los dígitos que siguen a #.',
+        help: 'En «Incorporar SGSI», abre el archivo con «Consultar fuente» para revisar el envío sin copiar el ID. También puedes escribir aquí el número del archivo que aparece después de # en «Incorporar SGSI».',
     },
     revision: {
         label: 'ID de la versión en revisión',

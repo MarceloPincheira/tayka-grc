@@ -52,3 +52,36 @@ test('crea la función en una asignación y edita la descripción desde su catá
     await field.selectOption(id)
     await expect(main.getByText(revised)).toBeVisible()
 })
+
+test('conserva la persona al consultar sus asignaciones y descarta enlaces obsoletos', async ({ page }) => {
+    await loginOfficer(page)
+    await page.setViewportSize({ width: 375, height: 790 })
+    await page.goto('/organizacion?tab=personas')
+    const main = page.locator('main')
+    await main.getByRole('button', { name: 'Crear ficha' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Nueva ficha personal' })
+    const name = 'Integrante de prueba ' + randomUUID().slice(0, 8)
+    await dialog.getByLabel('Nombre completo').fill(name)
+    await dialog.getByRole('button', { name: 'Guardar ficha' }).click()
+    await expect(main.getByRole('heading', { name })).toBeVisible()
+    await expect(page).toHaveURL(url => url.pathname === '/organizacion'
+        && url.searchParams.get('tab') === 'personas' && /^\d+$/.test(url.searchParams.get('persona') ?? ''))
+    const profile = new URL(page.url()).searchParams.get('persona')!
+    await main.getByRole('link', { name: 'Ver o cerrar asignaciones' }).click()
+    await expect(page).toHaveURL(url => url.pathname === '/organizacion'
+        && url.searchParams.get('tab') === 'asignaciones' && url.searchParams.get('persona') === profile)
+    await expect(main.getByText('Esta persona aún no tiene asignaciones.')).toBeVisible()
+    await main.getByRole('button', { name: 'Asignar titular' }).click()
+    const assignment = page.getByRole('dialog', { name: 'Asignar titular' })
+    await expect(assignment.getByRole('combobox', { name: 'Persona', exact: true })).toHaveValue(profile)
+    await assignment.getByRole('button', { name: 'Cancelar' }).click()
+    await main.getByRole('link', { name: 'Volver a la ficha' }).click()
+    await expect(main.getByRole('heading', { name })).toBeFocused()
+    for (const tab of ['personas', 'asignaciones']) {
+        await page.goto('/organizacion?tab=' + tab + '&persona=9999999')
+        await expect(main.getByText('La ficha solicitada no está disponible.')).toBeVisible()
+        await expect(main.getByRole('button', { name: /Editar ficha|Finalizar asignación/ })).toHaveCount(0)
+        await main.getByRole('link', { name: 'Volver al directorio' }).click()
+        await expect(main.getByRole('heading', { name: /Directorio/ })).toBeVisible()
+    }
+})

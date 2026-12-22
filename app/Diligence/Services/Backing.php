@@ -6,6 +6,7 @@ use App\Compliance\Policies\DocumentPolicy;
 use App\Compliance\Queries\Coverage;
 use App\Diligence\Actions\AnswerResponsibilities;
 use App\Diligence\Models\Answer;
+use App\Diligence\Models\DeliveryPackage;
 use App\Diligence\Models\Questionnaire;
 use App\Models\User;
 use App\Risk\Actions\Committee;
@@ -95,7 +96,11 @@ final class Backing
                         return;
                     }
                     Audit::record('entrega.respaldo_modificado', 'diligence_packages', $package->id, $key);
-                    Committee::informOfficers("entrega.$package->id.$version", "Cambió la versión #$version compartida con $package->recipient. Revisa la entrega #$package->id.", "/terceros?id=$package->questionnaire_id&tab=entregas");
+                    Committee::informOfficers(
+                        "entrega.$package->id.$version",
+                        "Cambió la versión #$version compartida con $package->recipient. Revisa la entrega #$package->id.",
+                        DeliveryPackage::destination($package->questionnaire_id, $package->id),
+                    );
                 });
             }
         });

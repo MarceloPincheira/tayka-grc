@@ -123,6 +123,13 @@ test('registra el alcance, consulta la cobertura, solicita evidencia y publica u
     await pending.uncheck()
     const version = (await reading.locator('form').getAttribute('action'))!.split('/').at(-2)
     expect(version).toBe(approvalId)
+    await reading.getByRole('button', { name: 'Leer documento' }).click()
+    await expect(page).toHaveURL(url => url.pathname === '/evidencias'
+        && url.searchParams.get('view') === 'lecturas' && url.searchParams.get('reading_id') === version)
+    await expect(dialog).toContainText('Normas de acceso')
+    await page.keyboard.press('Escape')
+    await expect(page).toHaveURL('/evidencias?view=lecturas')
+    await expect(page.getByLabel('Buscar documento')).toHaveValue(policy)
     await page.getByRole('button', { name: /^Notificaciones/ }).click()
     const bell = page.getByRole('region', { name: 'Notificaciones recientes' })
     await expect(bell.getByRole('button').filter({ hasText: policy })).toContainText('Leer documento')

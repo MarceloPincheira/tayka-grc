@@ -62,6 +62,7 @@ export type Activity = Summary & {
     retentions: Retention[]
     cases?: boolean
     requests?: Request[]
+    selectedCase?: number
     incidents?: Incident[]
     activities?: Item[]
     origins?: Item[]

@@ -254,7 +254,7 @@ it('conserva la evidencia original, filtra el ZIP y difiere la confirmación, lo
     $this->post("/terceros/$item->id/paquetes", $pack)->assertRedirect()->assertValid();
     $package = DB::table('diligence_packages')->sole();
     expect($package->sent_at)->toBeNull();
-    $destination = "/terceros?id=$item->id&tab=entregas";
+    $destination = "/terceros?id=$item->id&tab=entregas#entrega-$package->id";
     $this->assertDatabaseHas('notice_outbox', ['key' => "paquete.$package->id", 'url' => $destination]);
     DB::table('inbox_messages')->where('key', "paquete.$package->id")->update(['url' => "/terceros?id=$item->id"]);
     $notice = DB::table('inbox_messages')->where('key', "paquete.$package->id")->sole();

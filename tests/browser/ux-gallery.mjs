@@ -1,20 +1,9 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { views } from './ux-views.mjs'
 import { compile } from 'tailwindcss'
 
 const flows = process.argv.includes('--flujos')
 const root = 'storage/framework/testing/' + (flows ? 'ux-flows' : 'ux-review')
-const views = {
-    panel: 'Resumen', bandeja: 'Bandeja', acciones: 'Acciones', comunicaciones: 'Comunicaciones',
-    controles: 'Controles', evidencias: 'Evidencias', biblioteca: 'Biblioteca', auditorias: 'Auditorías',
-    inventario: 'Inventario', riesgos: 'Riesgos', incidentes: 'Incidentes',
-    'inventario-suppliers': 'Proveedores', 'inventario-clients': 'Clientes',
-    'inventario-contracts': 'Contratos', 'inventario-integrations': 'Integraciones', terceros: 'Debida diligencia',
-    organizacion: 'Personas y cuentas', 'organizacion-empresas': 'Empresas',
-    'organizacion-catalogos': 'Áreas y cargos', 'organizacion-asignaciones': 'Asignaciones',
-    'organizacion-raci': 'Responsabilidades', accesos: 'Accesos',
-    comite: 'Comité', indicadores: 'Indicadores', bitacora: 'Bitácora', intercambio: 'Excel',
-    perfil: 'Mi perfil', buscar: 'Búsqueda',
-}
 function capture(slug, device, wide = false) {
     const file = (wide ? '/1440/' : '/') + slug + '.png'
     const folder = readdirSync(root).find(entry => entry.endsWith('-' + device) && existsSync(root + '/' + entry + file))
@@ -111,7 +100,7 @@ const cards = flows ? flowCards() : Object.entries(views).map(([slug, title]) =>
         </div>
     </article>`
 }).join('\n')
-const title = flows ? 'Recorridos de escritorio' : 'Revisión de escritorio'
+const title = flows ? 'Recorridos de escritorio' : 'Navegación en escritorio y móvil'
 const summary = flows ? steps.flatMap(([, items]) => items).length + ' capturas' : Object.keys(views).length + ' vistas'
 const body = `<main id="inicio" class="mx-auto max-w-[1600px] p-6 font-sans text-[#102f3c]">
     <h1 class="text-3xl font-extrabold">Tayka GRC · ${title}</h1>

@@ -66,7 +66,7 @@ async function open(view: View) {
             </label>
             <label class="min-w-0">
                 Nombre de la vista
-                <input v-model.trim="name" maxlength="60" class="ds-input" />
+                <input v-model.trim="name" maxlength="60" class="ds-input w-full min-w-0" />
             </label>
             <TButton :disabled="!name" size="sm" @click="save">{{ id ? 'Actualizar vista' : 'Guardar vista' }}</TButton>
         </div>

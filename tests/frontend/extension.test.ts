@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { assessment, phase, result, series } from '../../resources/js/Pages/Extension/shared/rules'
+import { assessment, phase, registerPage, result, series } from '../../resources/js/Pages/Extension/shared/rules'
 
 it('distingue objetivos de recuperación, pérdida cero y ejercicios pendientes', () => {
     expect(result(null, 20)).toBe('Pendiente')
@@ -20,4 +20,9 @@ it('cuenta pasos por fase, incluso al revertir', () => {
 
 it('separa categorías en líneas e ignora las vacías y repetidas', () => {
     expect(series('Correo\n\n Teléfono\nCorreo ')).toEqual(['Correo','Teléfono'])
+})
+
+it('regresa a la primera página del listado conservando el año y sin el expediente', () => {
+    expect(registerPage('/privacidad', 1, 2025)).toBe('/privacidad?page=1&year=2025')
+    expect(registerPage('/cambios', 3, null)).toBe('/cambios?page=3')
 })

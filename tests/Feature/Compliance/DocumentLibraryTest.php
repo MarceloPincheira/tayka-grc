@@ -147,6 +147,7 @@ it('limita los nombres del historial a los documentos visibles para quien revisa
 
     $this->actingAs($this->reader)->get('/evidencias')->assertDontSee($this->officer->name)
         ->assertDontSee($author->email)->assertInertia(fn (Page $page) => $page->has('versions', 1)
+        ->where('auth.nav', fn ($links) => $links->contains('/evidencias?view=documentos') && ! $links->contains('/evidencias?view=plantillas'))
         ->where('versions.0.id', $version->id)->where('versions.0.author_name', $author->name)
         ->where('versions.0.approver_name', null));
 });
@@ -640,4 +641,15 @@ it('indica la disponibilidad del logo sin añadir la imagen ni cambiar la fuente
     $this->getJson($url)->assertOk()->assertJsonPath('logo_available', true)
         ->assertJsonPath('content', $this->base['markdown'])->assertDontSee('base64');
     $this->actingAs($this->reader)->getJson($url)->assertForbidden()->assertDontSee('logo_available');
+});
+
+it('ofrece revisión documental a quien gestiona una versión concreta sin darle acceso a plantillas', function () {
+    $version = libraryVersion(['kind' => 'procedure'], []);
+    libraryGrant('document', 'manage', $version->document_id, $this->company);
+    $links = $this->actingAs($this->reader)->get('/evidencias')->assertOk()->inertiaProps('auth.nav');
+    expect($links)->toContain('/revision-documental', '/evidencias?view=documentos');
+    $this->assertNotContains('/evidencias?view=plantillas', $links);
+    $this->get("/revision-documental?version_id=$version->id")->assertOk()->assertInertia(
+        fn (Page $page) => $page->where('versions.0.id', $version->id)
+    );
 });

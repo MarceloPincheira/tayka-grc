@@ -1,3 +1,9 @@
+import { matches } from '../Compliance/types'
+
+export function matchesReview(row: { document_id: number; title: string }, search: string) {
+    return matches('DOC-' + row.document_id + ' ' + row.title, search)
+}
+
 export function reviewDestination(url: URL, versions: { id: number }[]) {
     const query = new URLSearchParams(url.search)
     const requested = query.getAll('version_id')

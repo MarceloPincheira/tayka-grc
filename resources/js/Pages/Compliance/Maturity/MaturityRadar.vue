@@ -60,6 +60,6 @@ onBeforeUnmount(() => chart?.destroy())
 
 <template>
     <div class="relative h-64 min-w-0">
-        <canvas ref="canvas" role="img" aria-label="Radar de nivel actual, proyectado y objetivo. Los números corresponden a la tabla de controles." />
+        <canvas ref="canvas" class="max-w-full" role="img" aria-label="Radar de nivel actual, proyectado y objetivo. Los números corresponden a la tabla de controles." />
     </div>
 </template>

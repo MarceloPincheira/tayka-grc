@@ -223,6 +223,11 @@ final class DashboardQuery
 
             $records[$table] = $query->orderByDesc($date)->get()->map(fn ($row) => [
                 'id' => $row->audit_id ?? $row->id,
+                'url' => match ($table) {
+                    'findings' => "/auditorias?id=$row->audit_id#hallazgo-$row->id",
+                    'incidents' => "/incidentes?id=$row->id",
+                    'actions' => "/acciones?id=$row->id",
+                },
                 'name' => $row->name,
                 'status' => $row->status ?? null,
                 'date' => substr((string) $row->{$date}, 0, 10),

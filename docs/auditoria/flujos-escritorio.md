@@ -1,6 +1,6 @@
 # Flujos de trabajo en escritorio
 
-La revisión cubre los 26 destinos del menú del oficial con los datos de ejemplo, además del perfil y la búsqueda. Se probaron los recorridos principales en Chromium a 1280 × 720 y la revisión documental también a 1440 × 900. En los módulos de consulta se siguió el registro que origina la información y se comprobó el resultado tras la operación.
+Este informe recoge los recorridos iniciales de escritorio. La [revisión de navegación](../revision-navegacion.md) amplía la cobertura del menú del oficial e incluye también su perfil y la búsqueda. Se probaron los recorridos principales en Chromium a 1280 × 720 y la revisión documental también a 1440 × 900. En los módulos de consulta se siguió el registro que origina la información y se comprobó el resultado tras la operación.
 
 ## Cómo repetir la revisión
 

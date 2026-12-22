@@ -47,12 +47,15 @@ function apply(type: string | null, company: number | null) {
     <section v-if="destinations.length" aria-label="Ir a una sección" class="mb-4 flex flex-wrap items-center gap-3">
         <h2 class="text-sm font-semibold text-muted">Ir a</h2>
         <Link v-for="item in destinations" :key="item.href" :href="item.href"
-            class="flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 font-semibold text-brand hover:border-brand">
+            class="flex min-w-0 flex-wrap items-center gap-x-2 rounded-lg border border-line bg-white px-3 py-2 font-semibold wrap-anywhere text-brand hover:border-brand">
             <component :is="item.icon" :size="16" aria-hidden="true"/>
             <span v-if="item.area" class="font-normal text-muted">{{ item.area }} /</span> {{item.label}}
         </Link>
     </section>
-    <section class="ds-panel" :aria-busy="loading">
+    <p v-if="destinations.length && !pagination.total && !filtered" class="text-muted" role="status">
+        Solo se encontraron secciones. Elige una para abrirla.
+    </p>
+    <section v-else class="ds-panel" :aria-busy="loading">
         <div v-if="pagination.total || filtered" class="mb-4 flex flex-wrap items-center gap-3">
             <div class="mr-auto" role="status">
                 <h2 class="ds-title">{{ pagination.total }} {{ pagination.total === 1 ? 'resultado' : 'resultados' }}</h2>

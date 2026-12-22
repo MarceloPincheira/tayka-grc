@@ -65,3 +65,30 @@ export function documentPeriod(from: string, until: string | null) {
     const end = until ? ' al ' + versionDate(until) : ' · Sin vencimiento'
     return versionDate(from) + end
 }
+
+const identifiers = { documentos: 'version_id', lecturas: 'reading_id' } as const
+type LibraryView = keyof typeof identifiers
+
+// La ausencia de una selección es distinta de un enlace que ya no se puede abrir.
+export function libraryDestination(query: URLSearchParams, view: LibraryView, visible: { id: number }[]) {
+    const values = query.getAll(identifiers[view])
+    if (!values.length) return undefined
+    if (values.length !== 1) return null
+    return visible.find(item => String(item.id) === values[0])?.id ?? null
+}
+
+export function libraryUrl(view: LibraryView, id?: number, current?: URLSearchParams) {
+    const query = new URLSearchParams(current)
+    query.set('view', view)
+    query.delete('version_id')
+    query.delete('reading_id')
+    if (id !== undefined) query.set(identifiers[view], String(id))
+    return '/evidencias?' + query
+}
+
+export function reviewLink(version: Pick<DocumentVersion, 'id' | 'status' | 'can_manage' | 'can_approve' | 'damaged_at'>, nav: string[]) {
+    if (version.damaged_at || !nav.includes('/revision-documental')) return
+    if (version.can_manage || (version.status === 'review' && version.can_approve)) {
+        return '/revision-documental?version_id=' + version.id
+    }
+}

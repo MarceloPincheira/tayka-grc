@@ -8,6 +8,7 @@ use App\Extension\Data\ExerciseData;
 use App\Extension\Data\ExerciseResultData;
 use App\Extension\Data\ExtensionFiltersData;
 use App\Extension\Data\RecoveryPlanData;
+use App\Extension\Http\RegisterRedirect;
 use App\Extension\Queries\ContinuityQuery;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,28 +28,28 @@ final class ContinuityController
     {
         $id = $action->save($request->user(), BusinessAnalysisData::validateAndCreate($request->all()), $id);
 
-        return redirect("/continuidad?id=$id")->with('success', 'Registro guardado.');
+        return RegisterRedirect::saved($request, '/continuidad', $id);
     }
 
     public function plan(Request $request, Continuity $action, int $id): RedirectResponse
     {
         $action->plan($request->user(), $id, RecoveryPlanData::validateAndCreate($request->all()));
 
-        return redirect("/continuidad?id=$id")->with('success', 'Registro guardado.');
+        return RegisterRedirect::saved($request, '/continuidad', $id);
     }
 
     public function schedule(Request $request, Continuity $action, int $id): RedirectResponse
     {
         $action->schedule($request->user(), $id, ExerciseData::validateAndCreate($request->all()));
 
-        return redirect("/continuidad?id=$id")->with('success', 'Registro guardado.');
+        return RegisterRedirect::saved($request, '/continuidad', $id);
     }
 
     public function complete(Request $request, Continuity $action, int $id, int $item): RedirectResponse
     {
         $action->complete($request->user(), $id, $item, ExerciseResultData::validateAndCreate($request->all()));
 
-        return redirect("/continuidad?id=$id")->with('success', 'Registro guardado.');
+        return RegisterRedirect::saved($request, '/continuidad', $id);
     }
 
     public function attachment(Request $request, Continuity $action, int $id, int $item): Response

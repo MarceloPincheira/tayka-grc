@@ -1,10 +1,22 @@
+import { searchText } from './types'
+
 export type WorkItem = {
-    kind: 'action' | 'submit' | 'review' | 'approve' | 'read' | 'extension'
+    kind: 'action' | 'submit' | 'review' | 'approve' | 'read' | 'extension' | 'training'
     title: string
     due_on: string | null
     url: string
 }
 export type CalendarMode = 'month' | 'week'
+
+export function filterTasks(items: WorkItem[], query: string, kind: WorkItem['kind'] | '') {
+    const words = searchText(query).split(/\s+/).filter(Boolean)
+    if (!kind && !words.length) return items
+    return items.filter(item => {
+        if (kind && item.kind !== kind) return false
+        const title = searchText(item.title)
+        return words.every(word => title.includes(word))
+    })
+}
 
 // Las fechas del SGSI son días civiles. Usar UTC evita moverlos al cambiar de zona horaria.
 export function civilDate(day: string) {

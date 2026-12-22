@@ -20,6 +20,8 @@ const params = new URL(page.url, 'https://tayka.local').searchParams
 const catalog = ref(catalogFromQuery(params.get('catalog')))
 const tab = ref(organizationTab(params, data.functional))
 const selectedPerson = ref(profileFromQuery(params, data.people, data.users))
+const linkedPerson = computed(() => data.people.find(person => person.id === selectedPerson.value))
+const missingPerson = computed(() => (params.has('persona') || params.has('cuenta')) && !linkedPerson.value)
 const assigningPerson = ref<number>()
 const holders = computed(() => data.functional ? currentHolders(data.assignments, data.people) : undefined)
 const title = computed(() => organizationTitles[tab.value])
@@ -106,7 +108,11 @@ function createPerson() {
         <p class="mt-2 mb-4">Al finalizar se cerrará esta sesión y quedará desactivada la cuenta de arranque.</p>
         <TButton :disabled="!ready" :loading="finish.processing" @click="finish.post('/organizacion/finalizar')">Finalizar arranque</TButton>
     </section>
-    <div v-if="tab === 'personas'" class="grid gap-5">
+    <section v-if="missingPerson && (tab === 'personas' || tab === 'asignaciones')" class="ds-panel grid justify-items-start gap-3" role="status">
+        <h2 class="ds-title">La ficha solicitada no está disponible.</h2>
+        <Link href="/organizacion?tab=personas" class="font-semibold text-brand hover:underline">Volver al directorio</Link>
+    </section>
+    <div v-else-if="tab === 'personas'" class="grid gap-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="mr-auto">
                 <h2 class="ds-title">Directorio · {{ people.length }}</h2>
@@ -187,6 +193,6 @@ function createPerson() {
         </IdentityDialog>
     </section>
     <OrganizationCatalogs v-else-if="tab === 'catalogos'" :data :kind="catalog" @select="openSection('catalogos', $event)" />
-    <Assignments v-else-if="tab === 'asignaciones'" :data @manage="openSection('catalogos')" />
+    <Assignments v-else-if="tab === 'asignaciones'" :data :for-person="linkedPerson" @manage="openSection('catalogos')" />
     <Responsibilities v-else :data :tab @select="openSection" />
 </template>

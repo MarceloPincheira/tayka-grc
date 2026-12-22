@@ -161,6 +161,13 @@ export const scoped = (list: Option[] | undefined, company: number | null) =>
     (list ?? []).filter(option => !option.company_id || option.company_id === company)
 export const normalizeSearch = (value: string) =>
     value.trim().toLocaleLowerCase('es').normalize('NFD').replace(/\p{M}/gu, '')
+
+// undefined indica navegación general y null un destino explícito que ya no está disponible.
+export function recordAnchor(hash: string, kind: 'hallazgo' | 'pregunta' | 'entrega', rows: { id: number }[]) {
+    if (!hash.startsWith('#' + kind + '-')) return undefined
+    return rows.some(row => hash === '#' + kind + '-' + row.id) ? hash.slice(1) : null
+}
+
 export const date = (value?: string | null) => {
     if (!value) return 'Sin fecha'
     const [year, month, day] = value.slice(0, 10).split('-')

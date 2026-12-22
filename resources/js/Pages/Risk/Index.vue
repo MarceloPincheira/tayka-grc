@@ -21,7 +21,7 @@ import TaskForm from './Actions/TaskForm.vue'
 import TaskDialog from './Shared/TaskDialog.vue'
 import RenameTitle from './Shared/RenameTitle.vue'
 import Related from './Cases/Related.vue'
-import { canRenameRecord, date, descriptions, methods, modules, nextDeadline, normalizeSearch, recordState, severityRank, states, type Module, type Option, type Options, type Entry, type Score } from './models'
+import { canRenameRecord, date, descriptions, methods, modules, nextDeadline, normalizeSearch, recordAnchor, recordState, severityRank, states, type Module, type Option, type Options, type Entry, type Score } from './models'
 
 const props = defineProps<{
     resource: Module; options: Options; companies: Option[]; records: Entry[]; officer: boolean
@@ -62,8 +62,18 @@ function openTask(anchor: string) {
     const target = anchor === 'evaluacion' ? panel?.querySelector('summary') : panel
     target?.scrollIntoView({ block: anchor === 'evaluacion' ? 'center' : 'start' })
 }
+const missingFinding = ref(false)
 function openFromUrl() {
-    if (new URL(page.url, location.origin).hash === '#' + config.value.anchor) openTask(config.value.anchor)
+    const hash = new URL(page.url, location.origin).hash || location.hash
+    const finding = props.resource === 'audits' && active.value ? recordAnchor(hash, 'hallazgo', active.value.findings) : undefined
+    missingFinding.value = finding === null
+    if (finding !== undefined) {
+        void nextTick(() => {
+            const item = document.getElementById(finding ?? 'hallazgo-no-disponible')
+            item?.focus({ preventScroll: true })
+            item?.scrollIntoView({ block: 'start' })
+        })
+    } else if (hash === '#' + config.value.anchor) openTask(config.value.anchor)
 }
 onMounted(() => {
     if (creating.value) document.getElementById('nombre-registro')?.focus()
@@ -119,6 +129,9 @@ const styles = {
         <Link v-else-if="active || filters.control" :preserve-state="!!active" :href="config.url + (active ? controlQuery : '')" class="inline-flex items-center gap-2 justify-self-start font-medium text-brand hover:underline">
             <ArrowLeft :size="16" aria-hidden="true" /> {{ active && filters.control ? 'Impacto del control #' + filters.control : config.title }}
         </Link>
+        <p v-if="missingFinding" id="hallazgo-no-disponible" role="status" tabindex="-1" class="scroll-mt-24 rounded-lg bg-warning-soft p-3 text-warning">
+            El hallazgo del enlace ya no está disponible en esta auditoría.
+        </p>
         <header class="flex flex-wrap items-center justify-between gap-4">
             <div>
                 <p v-if="active" class="mb-1 font-semibold text-brand">{{ active.company }} · #{{ active.id }}</p>

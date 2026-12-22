@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { Head, Link, router, usePage } from '@inertiajs/vue3'
 import { ArrowLeft, ClipboardCheck, FileQuestion, Package, Plus, Search } from 'lucide-vue-next'
 import { questionnaireStep } from '../../priorities'
@@ -10,7 +10,7 @@ import TProgress from '../../Design/TProgress.vue'
 import TaskForm from '../Risk/Actions/TaskForm.vue'
 import RenameTitle from '../Risk/Shared/RenameTitle.vue'
 import { date, normalizeSearch } from '../Risk/models'
-import { directions, type PageData } from './types'
+import { directions, questionnaireTarget, type PageData } from './types'
 import ResponseEditor from './Components/ResponseEditor.vue'
 import Packages from './Components/Packages.vue'
 
@@ -18,7 +18,9 @@ const props = defineProps<PageData>()
 const active = computed(() => props.records.find(row => row.id === Number(props.selected)))
 const page = usePage()
 const current = new URL(page.url, 'https://tayka.local')
-const requested = current.searchParams.get('tab') ?? current.hash.slice(1)
+const hash = ref(current.hash || location.hash)
+const target = computed(() => questionnaireTarget(hash.value, props.answers ?? [], active.value?.reviewed_at ? props.packages : []))
+const requested = target.value.anchor !== undefined ? target.value.tab : current.searchParams.get('tab') ?? hash.value.slice(1)
 const tab = ref(requested === 'revision' || (requested === 'entregas' && active.value?.reviewed_at) ? requested : 'respuestas')
 const tabs = computed(() => [
     { key: 'respuestas', label: 'Respuestas', icon: FileQuestion },
@@ -27,6 +29,7 @@ const tabs = computed(() => [
 ])
 function navigate(key: string) {
     if (!active.value) return
+    hash.value = ''
     tab.value = key
     const url = '/terceros?id=' + active.value.id + (key === 'respuestas' ? '' : '&tab=' + key)
     if (page.url !== url) router.replace({ url, preserveState: true, preserveScroll: true })
@@ -60,10 +63,29 @@ const shown = computed(() => props.answers.filter(a =>
     (!filter.value || a.comparison === filter.value || (filter.value === 'pendiente' && !a.answered_at) || (filter.value === 'revalidar' && a.stale.length))
     && normalizeSearch([a.code, a.question, a.owner, a.area].join(' ')).includes(normalizeSearch(query.value))))
 const shownIds = computed(() => new Set(shown.value.map(item => item.id)))
-const firstPending = computed(() => {
-    const pending = shown.value.filter(a => a.editable && !a.answered_at)
-    return (pending.find(a => current.hash === '#pregunta-' + a.id) ?? pending[0])?.id
-})
+const firstPending = computed(() => query.value || filter.value
+    ? shown.value.find(a => a.editable && !a.answered_at)?.id
+    : target.value.editor)
+
+function focusTarget() {
+    const anchor = target.value.anchor
+    if (anchor === undefined || !active.value) return
+    const item = document.getElementById(anchor ?? 'destino-no-disponible')
+    item?.focus({ preventScroll: true })
+    item?.scrollIntoView({ block: 'start' })
+}
+onMounted(focusTarget)
+
+// Al crear una versión, el formulario conserva el control hasta emitir «saved».
+function followLink(deliveryId?: number) {
+    filter.value = ''
+    query.value = ''
+    hash.value = deliveryId ? '#entrega-' + deliveryId : ''
+    tab.value = deliveryId && active.value?.reviewed_at ? 'entregas' : 'respuestas'
+    creating.value = false
+    busy.value = false
+    if (deliveryId) void nextTick(focusTarget)
+}
 
 async function toggleForm(open: boolean, created = false, source: number | '' = '') {
     if (busy.value && !created) return
@@ -72,6 +94,7 @@ async function toggleForm(open: boolean, created = false, source: number | '' = 
     if (created) {
         filter.value = ''
         query.value = ''
+        hash.value = ''
         tab.value = 'respuestas'
         busy.value = false
     }
@@ -89,7 +112,7 @@ async function resetSearch() {
 <template>
     <Head :title="active?.title ?? 'Debida diligencia'" />
     <div class="grid min-w-0 grid-cols-1 gap-5 wrap-anywhere">
-        <Link v-if="active" href="/terceros" class="inline-flex items-center gap-2 font-semibold text-brand">
+        <Link v-if="active" href="/terceros" preserve-state @success="followLink()" class="inline-flex items-center gap-2 font-semibold text-brand">
             <ArrowLeft :size="16" aria-hidden="true" /> Debida diligencia
         </Link>
         <header class="flex flex-wrap items-center justify-between gap-4">
@@ -173,7 +196,7 @@ async function resetSearch() {
                 <div aria-hidden="true" class="hidden grid-cols-[2fr_1.5fr_1.3fr_9rem] gap-4 rounded-lg bg-soft px-3 py-3 text-xs font-semibold text-muted @3xl:grid">
                     <span>Cuestionario</span><span>Tercero y empresa</span><span>Alcance y período</span><span class="text-right">Estado</span>
                 </div>
-                <Link v-for="item in filtered" :key="item.id" :href="'/terceros?id=' + item.id"
+                <Link v-for="item in filtered" :key="item.id" :href="'/terceros?id=' + item.id" preserve-state @success="followLink()"
                     class="grid grid-cols-1 items-center gap-2 border-t border-line py-4 hover:bg-soft @3xl:grid-cols-[2fr_1.5fr_1.3fr_9rem] @3xl:gap-4 @3xl:px-3">
                     <div>
                         <h2 class="font-bold text-brand">{{ item.title }}</h2>
@@ -191,7 +214,7 @@ async function resetSearch() {
                 </Link>
             </div>
         </section>
-        <div v-else v-show="!creating" class="grid min-w-0 grid-cols-1 gap-4">
+        <div v-else v-show="!creating" :key="active.id" class="grid min-w-0 grid-cols-1 gap-4">
             <nav id="tareas-cuestionario" tabindex="-1" class="flex flex-wrap gap-x-4 border-b border-line" aria-label="Cuestionario">
                 <button v-for="item in tabs" :key="item.key" :aria-current="tab === item.key ? 'page' : undefined"
                     class="flex items-center gap-1.5 border-b-2 py-3 font-semibold"
@@ -200,17 +223,22 @@ async function resetSearch() {
                     <component :is="item.icon" :size="16" aria-hidden="true" />{{ item.label }}
                 </button>
             </nav>
+            <p v-if="target.anchor === null" id="destino-no-disponible" tabindex="-1" role="status" class="scroll-mt-24 rounded-lg bg-warning-soft p-3 text-warning">
+                {{ target.tab === 'entregas' ? 'La entrega' : 'La pregunta' }} del enlace ya no está disponible en este cuestionario.
+            </p>
             <section v-if="tab !== 'entregas' || alerts.length || active.previous_id" class="ds-panel grid grid-cols-1 gap-3">
                 <div v-if="tab !== 'entregas'" class="flex flex-wrap items-center justify-between gap-4">
                     <h2 class="ds-title">Respuestas confirmadas · {{ answered }} de {{ answers.length }}</h2>
                     <TProgress v-if="answers.length" class="w-52" label="Preguntas respondidas" :value="100 * answered / answers.length" />
                 </div>
-                <Link v-if="active.previous_id && records.some(r => r.id === active?.previous_id)" :href="'/terceros?id=' + active.previous_id" class="font-semibold text-brand">
+                <Link v-if="active.previous_id && records.some(r => r.id === active?.previous_id)" :href="'/terceros?id=' + active.previous_id"
+                    preserve-state @success="followLink()" class="font-semibold text-brand">
                     Ver versión anterior #{{ active.previous_id }}
                 </Link>
                 <div v-for="alert in alerts" :key="alert.package_id + '-' + alert.version_id" class="rounded-lg bg-warning-soft p-3 text-warning">
                     Cambió el respaldo #{{ alert.version_id }} que recibió {{ alert.recipient }} el {{ date(alert.sent_at) }}.
-                    <Link :href="'/terceros?id=' + alert.questionnaire_id + '&tab=entregas'" class="font-semibold underline">Ver entrega #{{ alert.package_id }}</Link>
+                    <Link :href="'/terceros?id=' + alert.questionnaire_id + '&tab=entregas#entrega-' + alert.package_id"
+                        preserve-state @success="followLink(alert.package_id)" class="font-semibold underline">Ver entrega #{{ alert.package_id }}</Link>
                 </div>
                 <div v-if="tab === 'respuestas' && answers.length > 1" class="grid grid-cols-1 items-end gap-4 sm:grid-cols-[2fr_1fr]">
                     <TField v-model="query" type="search" label="Buscar pregunta" placeholder="Código, pregunta, área o cargo"><template #icon><Search /></template></TField>
