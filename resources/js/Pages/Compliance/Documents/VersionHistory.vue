@@ -55,8 +55,9 @@ function assessment(link: DocumentUse) {
                             Ver versión
                         </TButton>
                     </div>
-                    <p class="mt-1 text-xs leading-5 text-muted">
+                    <p class="mt-1 text-xs leading-5 text-muted wrap-anywhere">
                         <time :datetime="version.created_at.slice(0,10)">{{ versionDate(version.created_at) }}</time>
+                        <template v-if="version.sgsi_group_name"> · {{ version.sgsi_group_name }}</template>
                         · Elaboró {{ version.author_name || 'Sin registrar' }} · {{ formatName(version.mime) }}
                     </p>
                     <p v-if="version.approver_name" class="text-xs leading-5 text-muted">

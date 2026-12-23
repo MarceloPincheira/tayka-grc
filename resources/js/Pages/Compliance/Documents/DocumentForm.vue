@@ -34,7 +34,8 @@ const body = ref('')
 const loadBase = computed(() => props.prior?.mime === 'text/markdown' && !props.prior.damaged_at ? props.prior.id : undefined)
 const { value: original, preview, failed, pending, retry } = useDocumentText(() => loadBase.value, true)
 const { data: hashes } = useDocumentHashes(() => preview.value?.template ? preview.value.id : undefined)
-const page = usePage<{ auth: { name: string } }>()
+const page = usePage<{ auth: { name: string; sgsiGroup: string | null } }>()
+const group = computed(() => page.props.auth.sgsiGroup)
 const classification = ref<Classification>('')
 const nextNumber = computed(() => (props.prior?.number ?? 0) + 1)
 const versionRows = computed(() => draftVersionRows(
@@ -50,7 +51,7 @@ const loadingDesign = computed(() => !!props.fromTranscription && !catalogue.val
 const options = computed(() => withLayout(catalogue.value?.templates ?? [], preview.value?.template ?? props.initialTemplate)
     .filter(item => item.kind === kind.value))
 const fields = computed(() => ({
-    ...sampleFields(title.value || 'Título del documento', catalogue.value?.group_name),
+    ...sampleFields(title.value || 'Título del documento', group.value ?? catalogue.value?.group_name),
     'documento.codigo': props.prior ? 'DOC-' + props.prior.document_id : 'Código por asignar',
     'documento.version': String(nextNumber.value),
     'documento.vigencia': documentPeriod(from.value, until.value),
@@ -120,7 +121,12 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', guard))
                 <p v-if="prior" class="ds-description">
                     Partes de la versión {{ prior.number }}. La versión vigente se conserva mientras se revisa el nuevo borrador.
                 </p>
-                <p v-else class="ds-description">Elige un título fácil de buscar y la empresa que registrará el documento.</p>
+                <p v-else-if="!group" class="ds-description">Elige un título fácil de buscar y la empresa que registrará el documento.</p>
+                <p v-if="group" class="ds-description wrap-anywhere">
+                    Esta versión se registrará en el SGSI de <strong>{{ group }}</strong>.
+                    <template v-if="prior">Se conserva la empresa de registro del documento.</template>
+                    <template v-else-if="kind !== 'procedure'">Más abajo puedes definir quién podrá leerla.</template>
+                </p>
             </div>
             <template v-if="prior">
                 <input type="hidden" name="title" :value="prior.title">
@@ -133,9 +139,9 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', guard))
                     <p class="mt-1 whitespace-pre-line">{{prior.comment}}</p>
                 </div>
             </template>
-            <div v-else class="col-span-full grid min-w-0 gap-4 md:grid-cols-[2fr_1fr_1fr]">
+            <div v-else class="col-span-full grid min-w-0 gap-4" :class="group ? 'md:grid-cols-[2fr_1fr]' : 'md:grid-cols-[2fr_1fr_1fr]'">
                 <TField v-model="title" name="title" label="Título" required maxlength="255"/>
-                <label>Empresa de registro
+                <label v-if="!group">Empresa de registro
                     <select required name="company_id">
                         <option v-for="company in data.companies" :key="company.id" :value="company.id">{{ company.name }}</option>
                     </select>

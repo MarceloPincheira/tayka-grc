@@ -43,6 +43,7 @@ const fields:Record<string,string[]>={
     integrations:['company_id','client_id','service_id','api','environment','data','operations','permissions'],dependencias:['source','target','reason']
 }
 const page = usePage<{auth: NavigationAccess}>()
+const sgsiGroup = computed(() => page.props.auth.sgsiGroup)
 const initial = props.origin?.split(':')[0] ?? new URL(page.url, window.location.origin).searchParams.get('tab') ?? ''
 const allowedTypes = computed(() => page.props.auth.inventoryTypes)
 const inventory = computed(() => inventorySections('assets', allowedTypes.value))
@@ -331,7 +332,7 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
 </script>
 <template>
 <PageTitle :title="thirdParty ? 'Terceros' : 'Inventario'"
-    :description="thirdParty ? 'Relaciones comerciales, servicios contratados e integraciones.' : 'Activos, servicios, procesos y sus dependencias.'">
+    :description="[sgsiGroup, thirdParty ? 'Relaciones comerciales, servicios contratados e integraciones.' : 'Activos, servicios, procesos y sus dependencias.'].filter(Boolean).join(' · ')">
     <Link v-if="viewingPeople" href="/organizacion?tab=personas" class="rounded-lg bg-brand px-4 py-2.5 font-semibold text-on-brand hover:bg-brand-hover">
         Gestionar nómina
     </Link>
@@ -352,7 +353,7 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
     <Link href="/inventario?tab=assets&tipo=personas" :aria-current="viewingPeople ? 'page' : undefined"
         class="rounded-lg px-3 py-2 text-muted hover:text-ink aria-[current=page]:bg-brand aria-[current=page]:text-on-brand">Personas</Link>
 </nav>
-<PeopleAssets v-if="viewingPeople && peopleAssets" :people="peopleAssets" :companies />
+<PeopleAssets v-if="viewingPeople && peopleAssets" :people="peopleAssets" :companies :sgsi-group />
 <div v-else class="grid min-w-0 gap-5 wrap-anywhere">
     <div v-if="related" class="flex flex-wrap items-center gap-3">
         <strong>{{ related }}</strong>
@@ -442,7 +443,7 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
                     <input type="search" class="ds-input w-full pl-9" v-model="search"
                         :placeholder="tab==='suppliers'?'Razón social, marca o servicio':tab==='contracts'?'Servicio, proveedor o cargo':tab==='integrations'?'API, cliente o entorno':tab==='dependencias'?'Origen, destino o motivo':fields[tab].includes('owner_position_id')?'Nombre, número o cargo':'Nombre o número'"/>
                 </label>
-                <label v-if="(hasCompany || tab==='suppliers') && companies.length > 1" class="w-full sm:w-56">
+                <label v-if="(hasCompany || tab==='suppliers') && companies.length > 1 && (!sgsiGroup || company)" class="w-full sm:w-56">
                     <span class="sr-only">{{tab==='suppliers'?'Filtrar por empresa usuaria':'Filtrar por empresa'}}</span>
                     <select v-model="company" class="ds-input w-full">
                         <option value="">{{tab==='suppliers'?'Todas las usuarias':'Todas las empresas'}}</option>

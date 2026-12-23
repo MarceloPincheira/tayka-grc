@@ -70,6 +70,10 @@ final class DocumentManifest
             'valid_from', 'valid_until', 'source_note', 'comment', 'organization_wide', 'confirmation',
             'reading_days', 'target_company_id', 'area_id', 'position_id',
         ]);
+        // Mantener idéntico el manifiesto de las versiones anteriores al SGSI común.
+        if ($version->sgsi_group_name !== null) {
+            $metadata['sgsi_group_name'] = $version->sgsi_group_name;
+        }
 
         return $this->line([
             'version_id' => $version->id, 'document_id' => $version->document_id, 'number' => $version->number,

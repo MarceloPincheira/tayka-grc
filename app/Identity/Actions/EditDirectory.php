@@ -27,7 +27,15 @@ final class EditDirectory
         DB::transaction(function () use ($actor, $data) {
             abort_unless($this->policy->administer($actor), 403);
             $before = CorporateGroup::current();
-            $next = ['name' => $data->name, 'revision' => $data->revision + 1];
+            $next = [
+                'name' => $data->name,
+                'revision' => $data->revision + 1,
+                'registration_company_id' => match ($data->shared_sgsi) {
+                    true => $data->registration_company_id,
+                    false => null,
+                    null => $before['registration_company_id'],
+                },
+            ];
             if ($data->revision === 0) {
                 $saved = CorporateGroup::query()->insertOrIgnore([
                     'id' => CorporateGroup::GROUP,
@@ -41,7 +49,7 @@ final class EditDirectory
             }
             if (! $saved) {
                 throw ValidationException::withMessages([
-                    'revision' => 'El nombre del grupo cambió. Actualiza la página antes de editar.',
+                    'revision' => 'Cambió la configuración del grupo. Actualiza la página antes de editar.',
                 ]);
             }
             Audit::record('organization.group.updated', 'corporate_group', CorporateGroup::GROUP, [

@@ -2,6 +2,7 @@
 import HashValue from '../Compliance/Documents/HashValue.vue'
 import LibraryTabs from '../Compliance/Documents/LibraryTabs.vue'
 import { documentPeriod, libraryUrl } from '../Compliance/Documents/libraryContent'
+import { documentKinds } from '../Compliance/types'
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { router, usePage } from '@inertiajs/vue3'
 import TButton from '../../Design/TButton.vue'
@@ -14,10 +15,11 @@ type Version = {
     id: number
     title: string
     number: number
-    kind: string
+    kind: keyof typeof documentKinds
     status: string
     document_id: number
     company_id: number
+    sgsi_group_name: string | null
     valid_from: string
     valid_until: string | null
     reading_days: number | null
@@ -61,6 +63,7 @@ type Detail = {
     changes: (Entry & { replacement: string | null; accepted: boolean | null })[]
     votes: { user_id: number; created_at: string; required: number }[]
     rule: { count: number; independent: boolean } | null
+    rule_company?: string
     schedule: { owner_id: number; due_on: string; days: number } | null
     reviews: Entry[]
     references: Record<string, { label: string; url: string; version: number }>
@@ -265,7 +268,11 @@ function createVersion() {
         >
             <div class="min-w-0 break-words">
                 <h2 class="font-semibold">{{ v.title }}</h2>
-                <p class="ds-description">DOC-{{ v.document_id }} · Versión {{ v.number }} · {{ documentPeriod(v.valid_from, v.valid_until) }}</p>
+                <p class="ds-description wrap-anywhere">
+                    DOC-{{ v.document_id }} · Versión {{ v.number }}
+                    <template v-if="v.sgsi_group_name"> · {{ v.sgsi_group_name }}</template>
+                    · {{ documentPeriod(v.valid_from, v.valid_until) }}
+                </p>
             </div>
             <TButton :id="'review-version-' + v.id" variant="secondary" :disabled="busy" @click="open(v.id)">Revisar versión</TButton>
         </article>
@@ -275,9 +282,12 @@ function createVersion() {
         class="grid min-w-0 grid-cols-1 gap-5 [overflow-wrap:anywhere] [&_form>*]:min-w-0 [&_textarea]:resize-y [&_button]:max-w-full"
     >
         <header class="flex flex-wrap items-center justify-between gap-2">
-            <h2 tabindex="-1" ref="focus" class="ds-title">
-                {{ current.version.title }} · Versión {{ current.version.number }}
-            </h2>
+            <div class="min-w-0">
+                <h2 tabindex="-1" ref="focus" class="ds-title">
+                    {{ current.version.title }} · Versión {{ current.version.number }}
+                </h2>
+                <p v-if="current.version.sgsi_group_name" class="ds-description">{{ current.version.sgsi_group_name }}</p>
+            </div>
             <TButton :disabled="busy || saving" variant="secondary" @click="close">Cerrar revisión</TButton>
         </header>
         <section class="ds-panel min-w-0 space-y-4">
@@ -535,9 +545,16 @@ function createVersion() {
                 decisiones se registran desde Documentos.
             </p>
             <p v-for="v in current.votes" :key="v.user_id">#{{ v.user_id }} · {{ v.created_at }}</p>
-            <form v-if="officer" class="flex flex-wrap items-end gap-3" @submit.prevent="save('regla', rule)">
+            <form v-if="officer && current.rule_company" aria-labelledby="review-rule" class="flex flex-wrap items-end gap-3 rounded-lg bg-soft p-4" @submit.prevent="save('regla', rule)">
+                <div class="min-w-0 basis-full">
+                    <h3 id="review-rule" class="font-semibold">Regla de aprobación</h3>
+                    <p class="mt-1 text-sm text-muted wrap-anywhere">
+                        Se aplica a todos los documentos de tipo <strong>{{ documentKinds[current.version.kind] }}</strong>
+                        que administra <strong>{{ current.rule_company }}</strong>.
+                    </p>
+                </div>
                 <label class="ds-label min-w-0 max-w-full">
-                    Aprobaciones por tipo y empresa
+                    Aprobaciones requeridas
                     <input
                         class="ds-input block w-full min-w-0 max-w-full"
                         type="number"

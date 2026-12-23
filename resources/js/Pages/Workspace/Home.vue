@@ -27,7 +27,7 @@ const props=defineProps<{
     companies:Company[];inbox:Notice[];filter:Record<string,string>;controls?:Control[];risks?:Risk[];
     today?:string;records?:Record<string,Item[]>;commitments?:Due[];indicators?:Indicator[];editable?:number[];scopes?:Record<string,{company:number;name:string}>
 }>()
-const auth=usePage().props.auth as {name:string;nav:string[];roles:string[]}
+const auth=usePage().props.auth as {name:string;nav:string[];roles:string[];sgsiGroup:string|null}
 const form=useForm({perspective:props.perspective,critical:props.filter.critical??'',company:props.filter.company??'',country:props.filter.country??'',scope:props.filter.scope??'',from:props.filter.from??'',until:props.filter.until??''})
 const allowedCompanies=computed(()=>props.companies.filter(c=>!form.country || form.country===c.country))
 const scopeOptions=computed(()=>Object.entries(props.scopes??{}).filter(([,s])=>
@@ -80,7 +80,7 @@ const labels:Record<string,string>={incidents:'Incidentes',findings:'Hallazgos',
                 aria-controls="filtros-panel" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">
                 <Filter :size="17" class="shrink-0"/>
                 <span>{{ filtersOpen ? 'Ocultar filtros' : 'Filtros del panel' }}
-                    <span class="block text-xs font-normal text-muted wrap-anywhere sm:ml-3 sm:inline sm:text-sm">{{ filterSummary || 'Todas las empresas y alcances' }}</span>
+                    <span class="block text-xs font-normal text-muted wrap-anywhere sm:ml-3 sm:inline sm:text-sm">{{ filterSummary || auth.sgsiGroup || 'Todas las empresas y alcances' }}</span>
                 </span>
                 <ChevronDown :size="17" class="ml-auto shrink-0" :class="{'rotate-180':filtersOpen}" aria-hidden="true"/>
             </button>
@@ -125,7 +125,7 @@ const labels:Record<string,string>={incidents:'Incidentes',findings:'Hallazgos',
         <form id="filtros-panel" @submit.prevent="form.get(active==='indicators'?'/?view=indicadores':'/', {preserveState:true, onSuccess: () => filtersOpen = false, onError: () => filtersOpen = true})"
             class="ds-panel grid-cols-1 items-end gap-3 md:grid-cols-3 2xl:grid-cols-4" :class="filtersOpen ? 'grid' : 'hidden'">
             <label class="ds-label grid min-w-0 gap-2">País<select class="ds-input" v-model="form.country" @change="form.company='';form.scope=''"><option value="">Todos</option><option v-for="c in new Set(companies.map(c=>c.country))" :key="c">{{ c }}</option></select></label>
-            <label class="ds-label grid min-w-0 grow gap-2">Empresa<select class="ds-input min-w-0" v-model="form.company" @change="form.scope=''"><option value="">Grupo</option><option v-for="c in allowedCompanies" :key="c.id" :value="c.id">{{ c.name }}</option></select></label>
+            <label v-if="!auth.sgsiGroup || form.company" class="ds-label grid min-w-0 grow gap-2">Empresa<select class="ds-input min-w-0" v-model="form.company" @change="form.scope=''"><option value="">{{auth.sgsiGroup || 'Grupo'}}</option><option v-for="c in allowedCompanies" :key="c.id" :value="c.id">{{ c.name }}</option></select></label>
             <label class="ds-label grid min-w-0 grow gap-2">Alcance<select class="ds-input min-w-0" v-model="form.scope"><option value="">Todos</option><option v-for="[id,scope] in scopeOptions" :key="id" :value="id">{{ scope.name }}</option></select></label>
             <label class="ds-label grid min-w-0 gap-2">Desde<input type="date" v-model="form.from" class="ds-input"/></label>
             <label class="ds-label grid min-w-0 gap-2">Hasta<input type="date" :min="form.from" v-model="form.until" class="ds-input"/></label>

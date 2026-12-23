@@ -24,10 +24,11 @@ export function assignmentDraft(vacancy?: Pick<Vacancy, 'position_id' | 'company
     }
 }
 export type Catalog = 'areas' | 'positions' | 'functions'
-export type CatalogEntry = Entry & { description: string | null, revision: number }
+export type CatalogEntry = Entry & { description: string | null, duties?: string | null, revision: number }
+export type PositionFunction = Pick<Assignment, 'position_id' | 'function_id'>
 export const catalogs = {
     areas: { singular: 'Área', label: 'Áreas', create: 'Nueva área', edit: 'Editar área', key: 'area_id', example: 'Seguridad de la información', hint: 'Indica qué procesos abarca el área.' },
-    positions: { singular: 'Cargo', label: 'Cargos', create: 'Nuevo cargo', edit: 'Editar cargo', key: 'position_id', example: 'Oficial de seguridad', hint: 'Resume las responsabilidades del cargo.' },
+    positions: { singular: 'Cargo', label: 'Cargos', create: 'Nuevo cargo', edit: 'Editar cargo', key: 'position_id', example: 'Oficial de seguridad', hint: 'Resume el objetivo del puesto.' },
     functions: { singular: 'Función', label: 'Funciones', create: 'Nueva función', edit: 'Editar función', key: 'function_id', example: 'Revisar accesos', hint: 'Describe la actividad, su frecuencia y el resultado esperado.' },
 } as const
 export function catalogFromQuery(value: string | null): Catalog {
@@ -59,7 +60,7 @@ export function searchAfterRename(query: string, ...fields: string[]) {
 }
 export function filterCatalog(entries: CatalogEntry[], query: string) {
     const search = normalize(query.trim())
-    return search ? entries.filter(item => normalize(item.name + ' ' + (item.description ?? '')).includes(search)) : entries
+    return search ? entries.filter(item => normalize([item.name, item.description, item.duties].join(' ')).includes(search)) : entries
 }
 export type Resource = Entry & { company_id?: number }
 export type Kind = 'suppliers' | 'assets' | 'clients'
@@ -78,7 +79,8 @@ export type Activity = Period & {
 }
 export type Pending = Entry & { owner_id: number | null, due_on: string | null, kind: string }
 export interface Directory {
-    corporateGroup: { name: string | null, revision: number }
+    corporateGroup: { name: string | null, revision: number, registration_company_id: number | null }
+    canManageGroupScope: boolean
     groupLogo: GroupLogo | null
     people: Person[]
     users: User[]
@@ -87,6 +89,7 @@ export interface Directory {
     functional: boolean
     bootstrap: boolean
     assignments: Assignment[]
+    positionFunctions: PositionFunction[]
     catalogs: Record<Catalog, CatalogEntry[]>
     resources: Record<Kind, Resource[]>
     raci: Activity[]

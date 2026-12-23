@@ -12,8 +12,10 @@ import { useDocumentText } from './documentText'
 const TemplatePage = defineAsyncComponent(() => import('../Templates/TemplatePage.vue'))
 const props = defineProps<{ id: number; collapsible?: boolean; startExpanded?: boolean }>()
 const emit = defineEmits<{ title: [name: string] }>()
-const { preview, pending, failed, unsupported, retry } = useDocumentText(() => props.id)
-watch(preview, file => emit('title', file ? file.title + ' · v' + file.number : ''))
+const { preview, previewLayout, pending, failed, unsupported, retry } = useDocumentText(() => props.id)
+watch(preview, file => emit('title', file
+    ? [file.title, 'v' + file.number, file.sgsi_group_name].filter(Boolean).join(' · ')
+    : ''))
 const error = ref('')
 const exporting = ref('')
 const includeSource = ref(false)
@@ -136,7 +138,7 @@ async function download(format: 'docx' | 'pdf' | 'md', markdownUrl?: string) {
                 <iframe v-if="pdf" title="Vista previa de impresión" class="block w-full rounded-xl"
                     :data-paper-orientation="preview.template?.layout.orientation"
                     :class="constrained ? 'h-[calc(var(--reader-height,45dvh)-2px)]' : 'h-[var(--reader-height,60dvh)]'" :src="pdf"/>
-                <TemplatePage v-else-if="preview.template && preview.editor_json" :model-value="preview.editor_json" :layout="{...preview.template.layout, ...preview.page_sections}"
+                <TemplatePage v-else-if="previewLayout && preview.editor_json" :model-value="preview.editor_json" :layout="previewLayout"
                     :fields="{...preview.fields,'documento.titulo':preview.title,'pagina.actual':'…','pagina.total':'…'}"
                     :version-rows="rowsWithHashes(preview.version_rows ?? [], hashes)" confirmed
                     :logo="preview.logo_url" label="Contenido del documento" read-only/>

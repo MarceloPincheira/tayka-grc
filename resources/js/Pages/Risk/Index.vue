@@ -27,7 +27,8 @@ const props = defineProps<{
     resource: Module; options: Options; companies: Option[]; records: Entry[]; officer: boolean
     filters: { id?: number; control?: number }; today: string
 }>()
-const page = usePage()
+const page = usePage<{ auth: { sgsiGroup: string | null } }>()
+const sgsiGroup = computed(() => page.props.auth.sgsiGroup)
 const query = computed(() => new URL(page.url, location.origin).searchParams)
 const cycle = computed(() => {
     const id = query.value.get('ciclo')
@@ -136,7 +137,7 @@ const styles = {
             <div>
                 <p v-if="active" class="mb-1 font-semibold text-brand">{{ active.company }} · #{{ active.id }}</p>
                 <h1 class="text-[32px] leading-10 font-extrabold">{{ active?.name ?? config.title }}</h1>
-                <p v-if="!active" class="ds-description">{{ filters.control ? 'Impacto del control #' + filters.control : config.hint }}</p>
+                <p v-if="!active" class="ds-description"><span v-if="sgsiGroup">{{ sgsiGroup }} · </span>{{ filters.control ? 'Impacto del control #' + filters.control : config.hint }}</p>
             </div>
             <div v-if="!active" class="flex flex-wrap items-center gap-3">
                 <Link v-if="resource === 'risks'" href="/riesgos/ciclos" class="inline-flex min-h-10 items-center gap-2 font-semibold text-brand hover:underline">
@@ -169,11 +170,12 @@ const styles = {
         </template>
         <section v-else class="ds-panel @container">
             <p v-if="saved" role="status" class="mb-4 rounded-lg bg-success-soft p-3 text-success">Registro guardado.</p>
-            <div v-if="records.length" class="grid min-w-0 grid-cols-1 items-end gap-4 @xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)]">
+            <div v-if="records.length" class="grid min-w-0 grid-cols-1 items-end gap-4"
+                :class="sgsiGroup ? '@xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : '@xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)]'">
                 <TField id="buscar-registro" label="Buscar" v-model="search" :placeholder="resource === 'risks' || resource === 'actions' ? 'Nombre, número o cargo' : 'Nombre o número'">
                     <template #icon><Search /></template>
                 </TField>
-                <label class="grid min-w-0 gap-1.5 font-medium">Empresa
+                <label v-if="!sgsiGroup" class="grid min-w-0 gap-1.5 font-medium">Empresa
                     <select class="ds-input w-full min-w-0 font-normal" v-model="entity">
                         <option value="">Todas</option>
                         <option v-for="company in new Set(records.map(item => item.company))" :key="company">{{ company }}</option>

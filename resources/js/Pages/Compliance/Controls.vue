@@ -32,7 +32,8 @@ const views = [
 const tabs = computed(() => props.manage ? views : views.filter(view=>view.id!=='benchmarks'))
 const isoTab=views.length
 const groupTab=isoTab+1
-const page=usePage()
+const page=usePage<{ auth: { sgsiGroup: string | null } }>()
+const sgsiGroup=computed(()=>page.props.auth.sgsiGroup)
 const requested=new URL(page.url,'https://tayka.local').searchParams
 const viewIndex = tabs.value.findIndex(view => view.id === requested.get('tab'))
 const tab = ref(viewIndex >= 0 ? viewIndex : !props.manage ? 0 : requested.get('tab')==='grupo' ? groupTab :
@@ -149,7 +150,7 @@ function apply(clear=false) {
         <header class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h1>Controles</h1>
-                <p class="ds-description">Seguimiento por empresa, servicio y período.</p>
+                <p class="ds-description">{{ sgsiGroup ? sgsiGroup + ' · Seguimiento por servicio y período.' : 'Seguimiento por empresa, servicio y período.' }}</p>
                 <p v-if="partial" class="mt-1 text-sm text-muted">
                     Alcance parcial · Solo puedes abrir las aplicaciones autorizadas. Los totales corresponden al grupo.
                 </p>
@@ -217,12 +218,13 @@ function apply(clear=false) {
                 <span class="text-sm font-medium wrap-anywhere text-muted">{{activeFilters.join(' · ')}}</span>
                 <TButton size="sm" variant="ghost" :disabled="loading" @click="apply(true)">Limpiar filtros</TButton>
             </div>
-            <form id="control-filters" v-show="expanded" class="grid gap-3 rounded-xl border border-line bg-white p-4 sm:grid-cols-2 xl:grid-cols-[1fr_1.3fr_1.5fr_1fr_auto] xl:items-end" @submit.prevent="apply()">
+            <form id="control-filters" v-show="expanded" class="grid gap-3 rounded-xl border border-line bg-white p-4 sm:grid-cols-2 xl:items-end"
+                :class="sgsiGroup && !filters.company_id ? 'xl:grid-cols-[1fr_1.5fr_1fr_auto]' : 'xl:grid-cols-[1fr_1.3fr_1.5fr_1fr_auto]'" @submit.prevent="apply()">
                 <label>País<select v-model="filters.country" @change="filters.company_id=undefined;filters.scope_id=undefined">
                     <option :value="undefined">Todos</option>
                     <option v-for="country in new Set(companies.map(c=>c.country))" :key="country">{{country}}</option>
                 </select></label>
-                <label>Empresa<select v-model="filters.company_id" @change="filters.scope_id=undefined">
+                <label v-if="!sgsiGroup || filters.company_id">Empresa<select v-model="filters.company_id" @change="filters.scope_id=undefined">
                     <option :value="undefined">Todas</option>
                     <option v-for="company in companiesInCountry" :key="company.id" :value="company.id">{{company.name}}</option>
                 </select></label>

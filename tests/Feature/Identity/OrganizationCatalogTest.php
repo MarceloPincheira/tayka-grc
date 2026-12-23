@@ -13,6 +13,9 @@ beforeEach(function () {
 it('crea y edita las funciones de cada entrada con la autoría de la sesión y el historial de revisiones', function (string $type) {
     $other = User::factory()->create();
     $initial = ['name' => 'Coordinación', 'description' => "Revisar solicitudes.\nInformar avances.", 'revision' => 1];
+    if ($type === 'positions') {
+        $initial['duties'] = null;
+    }
     $this->post('/organizacion/catalogos', [
         'type' => $type, 'name' => ' Coordinación ', 'description' => "  {$initial['description']}  ", 'user_id' => $other->id,
     ])->assertRedirect()->assertValid();
@@ -21,7 +24,7 @@ it('crea y edita las funciones de cada entrada con la autoría de la sesión y e
         ->hasFlash('created_catalog_entry_id', $id)->where("catalogs.$type", [['id' => $id] + $initial]));
 
     $url = "/organizacion/catalogos/$type/$id";
-    $updated = ['name' => 'Coordinación', 'description' => "Revisar solicitudes.\nDocumentar acuerdos.", 'revision' => 2];
+    $updated = ['description' => "Revisar solicitudes.\nDocumentar acuerdos.", 'revision' => 2] + $initial;
     $this->patch($url, [
         'name' => $updated['name'], 'description' => $updated['description'], 'revision' => 1, 'user_id' => $other->id,
     ])->assertRedirect()->assertValid();

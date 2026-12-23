@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3'
 import { Image, Pencil, Plus, Search } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
+import { defaultRegistrar } from '../../sharedSgsi'
 import TField from '../../Design/TField.vue'
 import SelectEntry from './Shared/SelectEntry.vue'
 import IdentityDialog from './Shared/IdentityDialog.vue'
@@ -47,12 +48,15 @@ onMounted(() => {
 })
 const company = useForm({ name: '', country: '', revision: undefined as string | undefined })
 const companyId = ref<number>()
-const group = useForm({ name: '', revision: 0 })
+const group = useForm({ name: '', revision: 0, shared_sgsi: false, registration_company_id: null as number | null })
+const documentManager = computed(() => data.companies.find(c => c.id === data.corporateGroup.registration_company_id))
 const naming = ref(false)
 const editingLogo = ref(false)
 function editGroup() {
     group.name = data.corporateGroup.name ?? ''
     group.revision = data.corporateGroup.revision
+    group.shared_sgsi = !!data.corporateGroup.registration_company_id
+    group.registration_company_id = defaultRegistrar(data.companies, data.corporateGroup.registration_company_id)
     group.clearErrors()
     naming.value = true
 }
@@ -139,10 +143,12 @@ function createPerson() {
         <div class="grid gap-4 rounded-xl bg-soft p-4" :class="{ 'xl:grid-cols-2': functional && groupLogo }">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="min-w-0">
-                    <p class="ds-label">Nombre del grupo</p>
-                    <p class="mt-1 font-semibold wrap-anywhere">{{ corporateGroup.name || 'Sin definir' }}</p>
+                    <p class="ds-label">Organización del SGSI</p>
+                    <p class="mt-1 font-semibold wrap-anywhere">{{ corporateGroup.name || 'Nombre del grupo sin definir' }}</p>
+                    <p class="mt-1 text-sm text-muted">{{ corporateGroup.registration_company_id ? 'Gestión en grupo' : 'Gestión por empresa' }}</p>
+                    <p v-if="documentManager" class="mt-1 text-sm wrap-anywhere text-muted">Administra los documentos nuevos · {{ documentManager.name }}</p>
                 </div>
-                <TButton variant="secondary" aria-haspopup="dialog" @click="editGroup">{{ corporateGroup.name ? 'Editar nombre' : 'Definir nombre' }}</TButton>
+                <TButton variant="secondary" aria-haspopup="dialog" @click="editGroup">Configurar SGSI</TButton>
             </div>
             <div v-if="functional && groupLogo" class="flex flex-wrap items-center gap-3 border-t border-line pt-4 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-4">
                 <img v-if="groupLogo.url" :src="groupLogo.url" alt="Logo del grupo" class="h-12 w-20 rounded-md border border-line bg-[#fff] object-contain p-1" />
@@ -156,18 +162,46 @@ function createPerson() {
             </div>
         </div>
         <GroupLogoEditor v-if="editingLogo && functional && groupLogo" :saved="groupLogo" @close="editingLogo = false" />
-        <IdentityDialog v-if="naming" title="Nombre del grupo" submit="Guardar nombre" :busy="group.processing"
+        <IdentityDialog v-if="naming" title="Grupo y empresas del SGSI" submit="Guardar configuración" :busy="group.processing"
+            :disabled="group.shared_sgsi && !group.registration_company_id"
             :errors="group.errors" @save="saveGroup" @close="naming = false">
-            <TField v-model="group.name" label="Nombre del grupo" required maxlength="255"
-                hint="Se mostrará en Estado de controles y se sugerirá al crear una declaración. Las versiones anteriores conservan su nombre." />
+            <TField v-model="group.name" label="Nombre del grupo" required maxlength="255" />
+            <fieldset class="grid gap-2">
+                <legend class="mb-2 font-semibold">¿Todas las empresas comparten el mismo SGSI?</legend>
+                <label class="flex cursor-pointer items-start gap-3 rounded-lg border p-3"
+                    :class="group.shared_sgsi ? 'border-brand bg-soft' : 'border-line'">
+                    <input v-model="group.shared_sgsi" type="radio" name="shared_sgsi" :value="true"
+                        aria-label="Sí, trabajar como grupo" class="mt-1 size-4 shrink-0 accent-brand" />
+                    <span><strong>Sí, trabajar como grupo</strong>
+                        <span class="mt-1 block text-sm text-muted">Verás los datos en conjunto. Las nuevas versiones llevarán el nombre del grupo.</span>
+                    </span>
+                </label>
+                <label class="flex cursor-pointer items-start gap-3 rounded-lg border p-3"
+                    :class="!group.shared_sgsi ? 'border-brand bg-soft' : 'border-line'">
+                    <input v-model="group.shared_sgsi" type="radio" name="shared_sgsi" :value="false"
+                        aria-label="No, trabajar por empresa" class="mt-1 size-4 shrink-0 accent-brand" />
+                    <span><strong>No, trabajar por empresa</strong>
+                        <span class="mt-1 block text-sm text-muted">Podrás filtrar por empresa y elegir una al crear cada documento.</span>
+                    </span>
+                </label>
+            </fieldset>
+            <div v-if="group.shared_sgsi" class="grid gap-1.5">
+                <template v-if="companies.length">
+                    <SelectEntry v-model="group.registration_company_id" :options="companies" described-by="document-manager-help"
+                        label="¿Qué empresa administrará los nuevos documentos del grupo?" />
+                    <p id="document-manager-help" class="text-sm text-muted">Los documentos nuevos usarán sus permisos y reglas de revisión.</p>
+                </template>
+                <p v-else role="status" class="text-sm text-muted">Registra la primera empresa antes de activar el SGSI común.</p>
+            </div>
+            <p class="rounded-lg bg-soft p-3 text-sm text-muted">La declaración de alcance define qué sociedades integran el SGSI. Se gestiona en Controles.</p>
         </IdentityDialog>
         <header class="flex flex-wrap items-center justify-between gap-3">
-            <h2 class="ds-title">Empresas del grupo · {{ companies.length }}</h2>
+            <h2 class="ds-title">Empresas registradas · {{ companies.length }}</h2>
             <TButton aria-haspopup="dialog" @click="openCompany()"><template #icon><Plus /></template>Registrar empresa</TButton>
         </header>
-        <p class="text-muted">La certificación corresponde al grupo. Registrar una razón social no otorga la certificación.
-            <Link v-if="functional" href="/controles?tab=grupo" class="font-semibold text-brand underline">Gestionar la declaración de alcance del grupo</Link>
-            <span v-else>El oficial de seguridad gestiona la declaración de alcance en Controles.</span>
+        <p class="text-muted">La declaración de alcance identifica a las sociedades incluidas en el SGSI. El certificado indica cuáles están certificadas.
+            <Link v-if="canManageGroupScope" href="/controles?tab=grupo" class="font-semibold text-brand underline">Gestionar la declaración de alcance del grupo</Link>
+            <span v-else>Solicita esta información a quien gestiona los controles del grupo.</span>
         </p>
         <div v-if="companies.length" class="max-w-md">
             <TField v-model="query" type="search" label="Buscar empresa" placeholder="Nombre o ubicación"><template #icon><Search /></template></TField>

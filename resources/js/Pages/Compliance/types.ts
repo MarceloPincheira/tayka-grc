@@ -81,6 +81,7 @@ export type DocumentUse = {
     assessed_on:string; period_from:string; period_until:string
 }
 export type DocumentVersion = Attachment & {
+    sgsi_group_name:string|null
     author_name:string|null; approver_name:string|null; reviewed_at:string|null
     mime:string; transcribed:boolean; previewable:boolean; source_note:string|null; organization_wide:boolean; superseded:boolean
     document_id:number; kind:keyof typeof documentKinds; status:keyof typeof stateNames; current:boolean; can_manage:boolean; can_approve:boolean
@@ -102,7 +103,7 @@ export type Evidence = {
     items:EvidenceItem[]; decisions:RequestScope[]; versions:DocumentVersion[]
     readers:Record<number,{user_id:number; granted_at:string}[]>
     documentUses: Record<number,DocumentUse[]>
-    readings:(Attachment & {document_id:number; mime:string; transcribed:boolean; previewable:boolean; organization_wide:boolean; kind:keyof typeof documentKinds; valid_from:string; valid_until:string|null; due_on:string|null; read_on:string|null})[]
+    readings:(Attachment & {document_id:number; sgsi_group_name:string|null; mime:string; transcribed:boolean; previewable:boolean; organization_wide:boolean; kind:keyof typeof documentKinds; valid_from:string; valid_until:string|null; due_on:string|null; read_on:string|null})[]
     pending:Record<number,(Name & {due_on:string})[]>
     history:Record<number,{id:number; person:string|null; reader:string|null; read_on:string; proof:string|null}[]>
 }

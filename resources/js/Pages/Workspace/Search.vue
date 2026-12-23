@@ -19,6 +19,7 @@ const props = defineProps<{
     pagination: Omit<Pagination<unknown>, 'data'> & { total: number }
 }>()
 const page = usePage<{auth: NavigationAccess}>()
+const sgsiGroup = computed(() => page.props.auth.sgsiGroup)
 const destinations = computed(() => findDestinations(page.props.auth, props.q))
 const filtered = computed(() => !!(props.filters.company || props.filters.type))
 const loading = ref(false)
@@ -43,7 +44,7 @@ function apply(type: string | null, company: number | null) {
 </script>
 
 <template>
-    <PageTitle title="Búsqueda" :description="'Resultados para «' + q + '»'" />
+    <PageTitle title="Búsqueda" :description="[sgsiGroup, 'Resultados para «' + q + '»'].filter(Boolean).join(' · ')" />
     <section v-if="destinations.length" aria-label="Ir a una sección" class="mb-4 flex flex-wrap items-center gap-3">
         <h2 class="text-sm font-semibold text-muted">Ir a</h2>
         <Link v-for="item in destinations" :key="item.href" :href="item.href"
@@ -71,7 +72,7 @@ function apply(type: string | null, company: number | null) {
                     <option v-for="type in types" :key="type.value" :value="type.value">{{ type.label }}</option>
                 </select>
             </label>
-            <label v-if="companies.length > 1 || filters.company" class="grid w-full min-w-0 gap-1 text-xs font-medium sm:w-56">Empresa
+            <label v-if="(!sgsiGroup && companies.length > 1) || filters.company" class="grid w-full min-w-0 gap-1 text-xs font-medium sm:w-56">Empresa
                 <select :value="filters.company ?? ''" :disabled="loading" class="ds-input min-w-0 font-normal"
                     @change="apply(filters.type, Number(($event.target as HTMLSelectElement).value))">
                     <option value="">Todas</option>

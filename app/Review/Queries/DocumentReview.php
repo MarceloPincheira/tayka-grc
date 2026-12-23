@@ -7,6 +7,7 @@ use App\Compliance\Policies\DocumentPolicy;
 use App\Compliance\Services\ExtractDocumentText;
 use App\Compliance\Services\Participants;
 use App\Compliance\Services\VersionVault;
+use App\Identity\Models\Company;
 use App\Models\User;
 use App\Review\Models\ReviewFile;
 use App\Review\Models\ReviewNote;
@@ -122,7 +123,8 @@ final class DocumentReview
             'draft' => $manage ? self::draft($v, $text) : null,
             'threads' => $notes->where('kind', 'comentar')->map(fn ($n) => $n->present() + ['replies' => $notes->where('thread', $n->id)->map(fn ($r) => $r->present())->values()])->values(),
             'changes' => $manage ? $notes->where('kind', 'proponer')->map(fn ($n) => $n->present())->values() : [],
-            'rule' => DB::table('review_rules')->where(['company_id' => $v->company_id, 'kind' => $v->kind])->first(),
+            'rule' => DB::table('review_rules')->where(['company_id' => $v->company_id, 'kind' => $v->kind])->first(['count', 'independent']),
+            ...($manage && $actor->hasRole('oficial') ? ['rule_company' => Company::query()->whereKey($v->company_id)->value('name')] : []),
             'votes' => DB::table('review_votes')->where('version_id', $v->id)->get(['user_id', 'created_at', 'required']),
             'schedule' => DB::table('review_schedules')->where('version_id', $v->id)->first(),
             'reviews' => $notes->where('kind', 'ratificar')->map(fn ($n) => $n->present())->values(),

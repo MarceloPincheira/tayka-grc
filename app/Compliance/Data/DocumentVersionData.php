@@ -12,7 +12,7 @@ final class DocumentVersionData extends Data
 {
     /** @param array<array-key, int|numeric-string> $reader_ids */
     public function __construct(
-        public int $company_id,
+        public ?int $company_id,
         public string $title,
         public string $kind,
         public string $valid_from,
@@ -42,7 +42,8 @@ final class DocumentVersionData extends Data
         $designed = isset($context->payload['template_revision_id']) || isset($context->payload['editor_json']);
 
         $rules = [
-            'company_id' => 'required|integer|exists:companies,id', 'document_id' => 'nullable|integer|exists:documents,id',
+            'company_id' => 'nullable|integer|exists:companies,id', 'document_id' => 'nullable|integer|exists:documents,id',
+            'sgsi_group_name' => 'missing',
             'title' => ['required', 'string', 'max:255', 'regex:/^[^\x00]+$/u'], 'kind' => 'required|in:policy,procedure,annex',
             'file' => $markdown || $designed ? 'nullable|prohibited|file' : VersionVault::FILE,
             'markdown' => $designed ? 'nullable|prohibited' : 'required_without:file|nullable|string',

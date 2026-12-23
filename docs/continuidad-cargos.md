@@ -2,9 +2,17 @@
 
 El registro conserva el cargo y la empresa del recurso. Si cambia el titular del cargo de OSI en una filial, los activos y controles de esa filial siguen bajo responsabilidad del OSI. Las firmas, revisiones, votos y actuaciones en bitácora conservan la identidad de la persona que intervino.
 
+## Definir las funciones de un cargo
+
+En [Organización → Áreas y cargos → Cargos](http://localhost:8080/organizacion?tab=catalogos&catalog=positions) abre **Nuevo cargo** o **Editar**. Escribe el nombre y, si quieres, resume el objetivo del puesto en **Descripción breve**. Pega en **Funciones del cargo** las responsabilidades que definió Recursos Humanos. Puedes guardar hasta 12 000 caracteres de texto libre con sus párrafos, viñetas y saltos de línea. Pulsa **Guardar**. Puedes buscar el cargo por una frase del texto.
+
+Si también quieres vincular una actividad para asignarla a un titular, despliega **Actividades del SGSI**. Selecciona una o varias de las disponibles o usa **Nueva función** para crear una actividad y dejarla marcada. Una función recién guardada queda disponible para otros cargos, incluso si cancelas el borrador del cargo. El texto de Recursos Humanos se conserva por separado.
+
+Al guardar el cargo se actualiza la selección. Quitar una función conserva la actividad y las asignaciones existentes. Las actividades que aparecen bajo **Solo en asignaciones** proceden del historial y puedes incluirlas al editar el cargo. En **Funciones disponibles** puedes buscar o corregir cualquier función. El nombre y la descripción se comparten entre los cargos y asignaciones que la utilizan.
+
 ## Asignar o sustituir a un titular
 
-1. En **Organización → Áreas y cargos** registra las áreas, cargos y funciones que falten. Un mismo cargo puede utilizarse en varias empresas.
+1. En **Organización → Áreas y cargos** registra las áreas y los cargos que falten. Un mismo cargo puede utilizarse en varias empresas.
 2. En **Organización → Asignaciones → Asignar titular** elige empresa, área, cargo, función, persona y vigencia. Para un relevo selecciona la sustitución desde el historial y confirma la fecha de inicio en UTC. El inicio cuenta y el instante de término queda fuera de la asignación.
 3. Revisa **Organización → Responsabilidades → Reasignar responsabilidades**. El oficial puede ver los cargos en uso sin titular vigente, agrupados por empresa. Para la RACI de clientes y proveedores se comprueba el ámbito corporativo. La misma vista identifica responsabilidades anteriores que requieren revisión.
 4. Revisa los permisos de ambas cuentas. La asignación mantiene las responsabilidades institucionales y las concesiones de acceso se controlan por separado. Si el cargo tiene varios titulares, comprueba que todos deban recibir los pendientes.
@@ -46,6 +54,7 @@ Esta revisión local complementa la [matriz de seguridad](auditoria/seguridad.md
 
 | Riesgo y referencias | Prueba y límite |
 | --- | --- |
+| Cambios de funciones sin permiso o pérdida de historial. OWASP A01, MITRE ATT&CK T1078 y CIS 6 | [Funciones de cada cargo](../tests/Feature/Identity/PositionFunctionsTest.php) comprueba autorización, vínculos duplicados, revisión concurrente, bitácora y conservación de asignaciones. [Recorrido de Cargos](../tests/browser/organization-catalogs.spec.ts) cubre el alta y la reutilización. Cada organización debe revisar qué actividades históricas incorpora al perfil de cada cargo. |
 | Acceso residual o de otra filial. OWASP A01, MITRE ATT&CK T1078 y CIS 6 | [Continuidad](../tests/Feature/Identity/ContinuityTest.php), [inventario](../tests/Feature/Workspace/InventoryAccessTest.php), [cumplimiento](../tests/Feature/Compliance) y [avisos](../tests/Feature/Support/NoticeVisibilityTest.php) comprueban vigencia, aislamiento y acceso tras el relevo. Revisar las concesiones personales independientes. |
 | Cambio indebido de titular. MITRE ATT&CK T1098, OWASP A01 y A09, CIS 6 y 8 | Las pruebas de identidad y de cumplimiento verifican denegaciones y bitácora. Revisar asignaciones múltiples y pendientes corporativos antes de la puesta en servicio. |
 | Sustitución de identificadores. OWASP A08 y CIS 16 | [Intercambio](../tests/Feature/Exchange/ExchangeTest.php) y [RACI](../tests/Feature/Identity/OrganizationTest.php) comprueban contratos y validaciones. Revisar plantillas externas antes de reutilizarlas. |

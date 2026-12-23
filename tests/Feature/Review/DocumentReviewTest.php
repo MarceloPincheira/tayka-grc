@@ -91,6 +91,42 @@ it('aplica la regla de tipo al ciclo real sin publicar ni repetir un voto', func
     $this->assertDatabaseCount('review_votes', 2);
 });
 
+it('identifica la empresa de la regla aunque cambie la administradora del grupo', function () {
+    $company = $this->reviewVersion->company_id;
+    $other = DB::table('companies')->insertGetId(['name' => 'Otra oficina', 'country' => 'CL']);
+    $group = ['name' => 'Grupo de prueba', 'shared_sgsi' => true];
+    $this->put('/organizacion/grupo', $group + ['revision' => 0, 'registration_company_id' => $company])->assertValid();
+    $this->post('/evidencias/documentos', ['title' => 'Protocolo de grupo', 'reader_ids' => [$this->reader->id]] + $this->base)->assertValid();
+    $id = DB::table('document_versions')->max('id');
+    $this->put('/organizacion/grupo', $group + ['revision' => 1, 'registration_company_id' => $other])->assertValid();
+
+    $this->getJson("/revision-documental/$id")->assertOk()
+        ->assertJsonPath('rule_company', 'Oficina de prueba')->assertJsonMissingPath('version.rule_company');
+    foreach (['review', 'approve', 'publish'] as $action) {
+        $this->post("/evidencias/versiones/$id/transicion", compact('action'))->assertValid();
+    }
+    $this->postJson("/revision-documental/$id/regla", ['count' => 2, 'independent' => true])->assertCreated();
+    $this->assertDatabaseHas('review_rules', ['company_id' => $company, 'kind' => 'procedure', 'count' => 2]);
+    $this->assertDatabaseMissing('review_rules', ['company_id' => $other]);
+    $this->actingAs($this->reader)->getJson("/revision-documental/$id")->assertForbidden();
+    $this->getJson("/evidencias/versiones/$id/vista")->assertOk()->assertDontSee('Oficina de prueba')
+        ->assertJsonMissingPath('rule_company')->assertJsonPath('sgsi_group_name', $group['name']);
+});
+
+it('reserva la empresa de la regla a quien puede editarla', function () {
+    $rule = ['count' => 2, 'independent' => true];
+    $this->postJson($this->reviewUrl.'/regla', $rule)->assertCreated();
+    $this->actingAs($this->reader)->getJson($this->reviewUrl)->assertForbidden();
+    DB::table('privilege_requests')->insert([
+        'user_id' => $this->reader->id, 'requested_by' => $this->officer->id, 'resource' => 'document', 'action' => 'manage',
+        'resource_id' => $this->reviewVersion->document_id, 'company_id' => $this->reviewVersion->company_id,
+        'status' => 'granted', 'starts_at' => now(), 'granted_at' => now(), 'reason' => 'Revisión temporal',
+    ]);
+    $this->getJson($this->reviewUrl)->assertOk()->assertJsonPath('rule.count', 2)
+        ->assertJsonMissingPath('rule_company')->assertJsonMissingPath('rule.company_id')->assertDontSee('Oficina de prueba');
+    $this->postJson($this->reviewUrl.'/regla', $rule)->assertForbidden();
+});
+
 it('avisa del atraso una vez y solo el responsable puede ratificar', function () {
     $this->postJson($this->reviewUrl.'/programar', ['owner_id' => $this->second->id, 'due_on' => '2026-06-08', 'days' => 30])->assertCreated();
     $this->artisan('revision:avisar')->assertSuccessful();

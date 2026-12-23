@@ -46,7 +46,7 @@ test('gestiona un servicio compartido y diferencia la identidad comercial de la 
     const dialog = page.getByRole('dialog')
     await loginOfficer(page)
     await page.goto('/organizacion?tab=empresas')
-    await page.getByRole('button', { name: /Definir nombre|Editar nombre/ }).click()
+    await page.getByRole('button', { name: 'Configurar SGSI' }).click()
     await dialog.getByLabel('Nombre del grupo').fill('Grupo ' + code)
     await dialog.getByRole('button', { name: 'Cancelar' }).click()
     await expect(dialog).toBeHidden()

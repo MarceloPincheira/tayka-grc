@@ -42,9 +42,11 @@ final class OrganizationController
     public function group(Request $request, EditDirectory $action): RedirectResponse
     {
         $actor = $this->administrator($request);
-        $action->renameGroup($actor, CorporateGroupData::validateAndCreate($request->only('name', 'revision')));
+        $action->renameGroup($actor, CorporateGroupData::validateAndCreate(
+            $request->only('name', 'revision', 'shared_sgsi', 'registration_company_id')
+        ));
 
-        return back()->with('success', 'Nombre del grupo actualizado.');
+        return back()->with('success', 'Configuración del grupo actualizada.');
     }
 
     public function company(Request $request, EditDirectory $action): RedirectResponse
@@ -139,9 +141,9 @@ final class OrganizationController
 
     public function catalog(Request $request, SaveCatalogEntry $action): RedirectResponse
     {
-        $this->officer($request);
-        $data = CatalogEntryData::validateAndCreate($request->only('type', 'name', 'description'));
-        $id = $action->execute($data);
+        $actor = $this->officer($request);
+        $data = CatalogEntryData::validateAndCreate($request->only('type', 'name', 'description', 'duties', 'function_ids'));
+        $id = $action->execute($data, $actor);
         Inertia::flash('created_catalog_entry_id', $id);
 
         return back()->with('success', 'Catálogo actualizado.');
@@ -149,11 +151,11 @@ final class OrganizationController
 
     public function updateCatalog(Request $request, string $type, int $id, SaveCatalogEntry $action): RedirectResponse
     {
-        $this->officer($request);
+        $actor = $this->officer($request);
         $request->validate(['type' => 'missing', 'id' => 'missing']);
         $action->execute(CatalogEntryData::validateAndCreate([
-            'type' => $type, 'id' => $id, ...$request->only('name', 'description', 'revision'),
-        ]));
+            'type' => $type, 'id' => $id, ...$request->only('name', 'description', 'revision', 'duties', 'function_ids'),
+        ]), $actor);
 
         return back()->with('success', 'Cambios guardados en el catálogo.');
     }

@@ -57,6 +57,9 @@ final class WordDocument
                 'alignment' => $logo->alignment, 'width' => $logo->width * 72 / 96, 'height' => $logo->height * 72 / 96,
             ]);
         }
+        if ($document->groupName !== null) {
+            $this->section->addText($document->groupName, ['size' => 10, 'color' => '526775'], ['keepNext' => true]);
+        }
         $this->section->addTitle($document->title, 0);
         $this->section->addText($document->dates, ['size' => 10, 'color' => '526775'], ['spaceAfter' => 220, 'keepNext' => true]);
         $this->blocks($document->body);

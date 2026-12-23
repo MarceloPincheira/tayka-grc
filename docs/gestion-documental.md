@@ -2,7 +2,14 @@
 
 Antes de incorporar archivos oficiales, sigue la [guía de custodia](custodia-documental.md) para cotejar originales y preparar una referencia firmada fuera de la instalación.
 
-En el menú **Biblioteca** se abre **Mis lecturas**, con los documentos vigentes que puedes consultar. Para redactar, revisar o publicar, abre **Documentos**. Estas opciones dependen de los permisos de tu cuenta.
+Abre **Cumplimiento → Biblioteca**. Verás las pestañas disponibles para tu cuenta.
+
+- **Mis lecturas** reúne las versiones vigentes que puedes consultar y las lecturas que debes confirmar.
+- **Documentos** reúne políticas, procedimientos y anexos. Aquí se crean versiones y se consulta su vigencia e historial. Una versión publicada y vigente puede asociarse a la evaluación de varios controles.
+- **Revisión documental** permite comparar versiones, consultar fuentes y dejar observaciones. Desde el enlace de un aviso llegarás a la versión indicada. Si hay cambios locales, puedes cancelar la salida y esperar a que se guarden.
+- **Plantillas** permite preparar el diseño que compartirán los documentos del mismo tipo.
+
+Si activaste el [SGSI común](alcance-grupo.md), la nueva versión guarda el nombre de grupo que tenía al crearla. Se utiliza en su ficha y en las exportaciones Word y PDF del contenido editable. Las versiones anteriores a esta función conservan el comportamiento de sus plantillas. Los archivos originales y las copias ya emitidas permanecen intactos. La distribución y la confirmación de lectura se definen por separado.
 
 Para trabajar con documentos de un SGSI existente, consulta el [recorrido de incorporación, evaluación y actualización local](incorporacion-y-evaluacion-sgsi.md).
 
@@ -96,7 +103,7 @@ Abre **Ver versión** y consulta **Vista previa PDF** para comprobar la paginaci
 ## Crear una política o un procedimiento
 
 1. En **Documentos**, busca el título o el identificador. Si la ficha ya existe, abre **Nueva versión** para mantener el historial.
-2. Para dar de alta una ficha, pulsa **Crear documento**. Indica título, empresa de registro y tipo. El oficial gestiona las políticas y los anexos. Las personas autorizadas también pueden gestionar procedimientos.
+2. Para dar de alta una ficha, pulsa **Crear documento**. Indica título y tipo. En el modo por empresa elige también la empresa de registro. En el modo común verás el nombre del grupo. El oficial gestiona las políticas y los anexos. Las personas autorizadas también pueden gestionar procedimientos.
 3. Para redactar sin plantilla, elige **Sin plantilla · Markdown** en **Editor visual**. Selecciona el texto para aplicar **Negrita** o **Cursiva**. Usa **Encabezado** para cada sección, **Lista** para requisitos y **Numeración** para pasos. Puedes deshacer y rehacer cambios.
 4. Para crear una tabla, pulsa **Tabla**, elige las columnas y las filas de datos y pulsa **Insertar tabla**. La primera fila contiene los encabezados. Al seleccionar una celda aparecen opciones para modificar filas y columnas. También puedes pegar un rango rectangular con tabulaciones entre columnas y una línea por fila.
 5. Anota el origen o el motivo del cambio. Esta nota es interna y queda fuera de las copias exportadas. Indica cuándo comienza la vigencia y revisa la distribución antes de guardar.

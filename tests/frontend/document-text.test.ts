@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 import { useDocumentText } from '../../resources/js/Pages/Compliance/Documents/documentText'
+import { blankTemplate, sheetText } from '../../resources/js/Pages/Compliance/Templates/template'
 
 function preview(id: number, mime = 'text/markdown') {
     const body = { id, title: 'Política', number: 2, mime, content: '# Versión ' + id }
@@ -8,6 +9,25 @@ function preview(id: number, mime = 'text/markdown') {
 }
 
 afterEach(() => vi.unstubAllGlobals())
+
+it('aplica la identidad de grupo solo a la vista continua y mantiene las franjas del editor', async () => {
+    const template = blankTemplate()
+    template.layout.before = 'Aviso de lectura'
+    const sections = { header: 'Manual interno' }
+    const fields = { 'grupo.nombre': 'Grupo de Prueba' }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({
+        id: 3, title: 'Manual', number: 1, content: 'Contenido', mime: 'text/markdown',
+        template, page_sections: sections, fields, display_before: '{{grupo.nombre}}\nAviso de lectura',
+    })))
+    const scope = effectScope()
+    const reader = scope.run(() => useDocumentText(() => 3))!
+    await vi.waitFor(() => expect(reader.pending.value).toBe(false))
+    expect(reader.previewLayout.value?.header).toBe('Manual interno')
+    expect(sheetText(reader.previewLayout.value!.before, fields)).toBe('Grupo de Prueba\nAviso de lectura')
+    expect(reader.preview.value?.template?.layout).toEqual(template.layout)
+    expect(reader.preview.value?.page_sections).toEqual(sections)
+    scope.stop()
+})
 
 it('consulta solo la vista autorizada y descarta el texto al cerrar la ficha', async () => {
     const request = vi.fn().mockResolvedValue(preview(3))

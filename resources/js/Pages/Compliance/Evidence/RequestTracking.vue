@@ -13,7 +13,7 @@ import {
     type Batch, type RequestFilters,
 } from './requestBatches'
 
-const props = defineProps<{ items: EvidenceItem[]; today: string; batches: Batch[]; count: number; needsControl: boolean }>()
+const props = defineProps<{ items: EvidenceItem[]; today: string; batches: Batch[]; count: number; needsControl: boolean; sgsiGroup: string | null }>()
 defineEmits<{ detail: [id: number, event: MouseEvent] }>()
 const search = defineModel<string>('search', { required: true })
 const status = defineModel<string>('status', { required: true })
@@ -81,8 +81,8 @@ function clear() {
             <p role="status" class="text-muted sm:ml-auto sm:pb-2">{{ count === 1 ? '1 solicitud' : count + ' solicitudes' }}</p>
         </div>
         <div v-show="expanded" :id="filtersId" class="ds-panel grid gap-4">
-            <div class="grid gap-3 sm:grid-cols-3">
-                <label>Empresa
+            <div class="grid gap-3" :class="sgsiGroup ? 'sm:grid-cols-2' : 'sm:grid-cols-3'">
+                <label v-if="!sgsiGroup">Empresa
                     <select v-model="filters.company">
                         <option :value="undefined">Todas</option>
                         <option v-for="[id, name] in companies" :key="id" :value="id">{{ name }}</option>

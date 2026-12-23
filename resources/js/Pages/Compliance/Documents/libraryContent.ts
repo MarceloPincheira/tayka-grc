@@ -1,7 +1,11 @@
 import type { JSONContent } from '@tiptap/core'
-import type { DocumentVersion } from '../types'
+import type { DocumentVersion, Name } from '../types'
 
 export type TranscribedDraft = { body: JSONContent; revisionId: number }
+
+export function documentIdentity(version: Pick<DocumentVersion, 'company_id' | 'sgsi_group_name'>, companies: Name[]) {
+    return version.sgsi_group_name ?? companies.find(company => company.id === version.company_id)?.name
+}
 
 export const contentLabels = {
     direct: 'Lectura directa',

@@ -37,11 +37,11 @@ final class OrganizationQuery
 
     /**
      * @return array{
-     *     corporateGroup:array{name:?string, revision:int},
+     *     corporateGroup:array{name:?string, revision:int,registration_company_id:?int},
      *     groupLogo:array{url:?string, alignment:string, width:int, revision:int}|null,
      *     people:DirectoryRows, companies:DirectoryRows, employments:DirectoryRows,
-     *     users:Collection<int, AccountRow>, functional:bool, bootstrap:bool,
-     *     catalogs:array<string, Collection<int, CatalogEntry>>, resources:array<string, DirectoryRows>,
+     *     users:Collection<int, AccountRow>, functional:bool, bootstrap:bool, canManageGroupScope:bool,
+     *     catalogs:array<string, Collection<int, CatalogEntry>>, positionFunctions:DirectoryRows|array{}, resources:array<string, DirectoryRows>,
      *     assignments:DirectoryRows|array{}, raci:DirectoryRows|array{},
      *     pending:DirectoryRows|array{}, vacancies:DirectoryRows|array{}
      * }
@@ -53,6 +53,7 @@ final class OrganizationQuery
 
         return [
             'corporateGroup' => CorporateGroup::current(),
+            'canManageGroupScope' => $actor->allows('manage', 'control'),
             'groupLogo' => $functional ? GroupLogo::settings() : null,
             'people' => DB::table('people')
                 ->orderBy('name')
@@ -68,6 +69,8 @@ final class OrganizationQuery
             'functional' => $functional,
             'bootstrap' => $actor->hasRole('arranque'),
             'catalogs' => $functional ? $this->catalogs() : [],
+            'positionFunctions' => $functional ? DB::table('position_functions')
+                ->orderBy('position_id')->orderBy('function_id')->get(['position_id', 'function_id']) : [],
             'assignments' => $functional ? DB::table('assignments')->latest('id')->get() : [],
             'raci' => $functional ? DB::table('raci')->latest('id')->get() : [],
             'resources' => $functional ? $this->raciResources() : [],
@@ -81,9 +84,13 @@ final class OrganizationQuery
     {
         $catalogs = [];
         foreach (CatalogEntry::TYPES as $type) {
+            $fields = ['id', 'name', 'description', 'revision'];
+            if ($type === 'positions') {
+                $fields[] = 'duties';
+            }
             $catalogs[$type] = CatalogEntry::forType($type)
                 ->orderBy('name')
-                ->get(['id', 'name', 'description', 'revision']);
+                ->get($fields);
         }
 
         return $catalogs;

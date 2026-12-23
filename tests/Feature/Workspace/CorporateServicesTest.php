@@ -1,5 +1,6 @@
 <?php
 
+use App\Identity\Models\CorporateGroup;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Page;
@@ -31,6 +32,54 @@ function corporateInventoryGrant(User $reader, int $company, string $action): vo
     ])->assertValid();
     test()->post('/accesos/'.DB::table('privilege_requests')->sole()->id.'/aprobar')->assertValid();
 }
+
+it('activa el SGSI común, conserva su custodia al editar el nombre y vuelve al modo por empresa', function () {
+    $url = '/organizacion/grupo';
+    $group = ['name' => 'Consorcio del Faro', 'revision' => 0, 'shared_sgsi' => true,
+        'registration_company_id' => $this->base['south']];
+    $this->get('/organizacion')->assertInertia(fn (Page $p) => $p->where('auth.sgsiGroup', null));
+    $this->put($url, $group)->assertValid();
+    $this->get('/organizacion')->assertInertia(fn (Page $p) => $p
+        ->where('corporateGroup.registration_company_id', $this->base['south'])
+        ->where('auth.sgsiGroup', 'Consorcio del Faro'));
+    $this->put($url, ['name' => 'Grupo del Faro', 'revision' => 1])->assertValid();
+    expect(CorporateGroup::sharedSgsi())
+        ->toBe(['name' => 'Grupo del Faro', 'company_id' => $this->base['south']]);
+    $this->actingAs($this->reader)->get('/evidencias')->assertInertia(fn (Page $p) => $p
+        ->where('auth.sgsiGroup', 'Grupo del Faro')->missing('auth.registration_company_id'));
+    $this->actingAs($this->officer)->put($url, ['revision' => 2, 'shared_sgsi' => false] + $group)->assertValid();
+    expect(CorporateGroup::sharedSgsi())->toBeNull();
+    expect(DB::table('audit_events')->where('event', 'organization.group.updated')->count())->toBe(3);
+    $this->get('/organizacion')->assertInertia(fn (Page $p) => $p
+        ->where('corporateGroup.registration_company_id', null)->where('auth.sgsiGroup', null));
+});
+
+it('protege la configuración común ante cambios sin permiso, sin empresa o con revisión antigua', function () {
+    $url = '/organizacion/grupo';
+    $data = ['name' => 'Consorcio del Faro', 'revision' => 0, 'shared_sgsi' => true];
+    $valid = $data + ['registration_company_id' => $this->base['north']];
+    $this->actingAs($this->reader)->putJson($url, $valid)->assertForbidden();
+    $this->actingAs($this->officer)->putJson($url, $data)->assertInvalid('registration_company_id');
+    $this->putJson($url, $data + ['registration_company_id' => 999999])->assertInvalid('registration_company_id');
+    $this->put($url, $valid)->assertValid();
+    $this->putJson($url, ['shared_sgsi' => false] + $data)->assertInvalid('revision');
+    $this->assertDatabaseHas('corporate_groups', ['registration_company_id' => $this->base['north'], 'revision' => 1]);
+    expect(DB::table('audit_events')->where('event', 'organization.group.updated')->count())->toBe(1);
+});
+
+it('ofrece el acceso a la declaración en Empresas solo con gestión global de controles', function () {
+    $this->reader->assignRole('tecnico');
+    $grant = DB::table('privilege_requests')->insertGetId([
+        'user_id' => $this->reader->id, 'requested_by' => $this->officer->id,
+        'resource' => 'control', 'action' => 'manage', 'company_id' => $this->base['north'],
+        'status' => 'granted', 'starts_at' => now(), 'reason' => 'Gestión de alcance de prueba',
+    ]);
+    $this->actingAs($this->reader)->get('/organizacion?tab=empresas')->assertInertia(fn (Page $p) => $p
+        ->where('canManageGroupScope', false)->missing('declarations'));
+    DB::table('privilege_requests')->where('id', $grant)->update(['company_id' => null]);
+    $this->get('/organizacion?tab=empresas')->assertInertia(fn (Page $p) => $p
+        ->where('functional', false)->where('canManageGroupScope', true)->missing('declarations'));
+});
 
 it('mantiene el nombre actual del grupo independiente de sociedades y declaraciones', function () {
     $this->post('/controles/declaraciones', [

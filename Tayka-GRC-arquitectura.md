@@ -10,6 +10,10 @@ Este diseño cubre las **28 funciones** del [alcance funcional](./GRC-alcance-fu
 
 [Topología](#1-topología) · [Módulos](#2-módulos-y-responsabilidades) · [Código](#3-organización-del-código) · [Accesos](#4-identidad-y-accesos) · [Datos](#5-datos-y-evidencias) · [Procesos](#6-procesos-en-segundo-plano) · [Calidad](#7-calidad-y-entrega) · [Pendientes](#8-decisiones-abiertas)
 
+La [configuración de Empresas](docs/alcance-grupo.md) permite presentar un SGSI común sin cambiar el alcance certificado. La empresa de registro configurada determina la custodia de los documentos nuevos. Cada versión común conserva el nombre del grupo que tenía al guardarse. Los enlaces acotados y los permisos por empresa siguen vigentes.
+
+Las [funciones se gestionan desde el cargo](docs/continuidad-cargos.md). El texto libre del puesto se conserva junto a la descripción breve. Las actividades reutilizables del SGSI se vinculan de forma opcional. La asignación conserva el trabajo de la persona durante su período y sus permisos se administran por separado.
+
 ## 1. Topología
 
 Docker Compose coordina los servicios de la instalación. La aplicación web, los procesos que ejecutan trabajos y el programador de tareas comparten el código de Laravel y se ejecutan en contenedores separados. El almacenamiento documental reside en un bucket de nube.
@@ -228,7 +232,7 @@ GitHub Actions coordinará las verificaciones del repositorio. La revisión de s
 | Continuidad | Retención, frecuencia de respaldo, tiempos de recuperación y prueba de restauración conjunta de base de datos y objetos. |
 | Operación | Capacidad de workers, reintentos y alertas por cola. Procedimiento de custodia y caducidad de la recuperación de emergencia. |
 | Desarrollo | Fijar versiones compatibles, plasmar las convenciones acordadas en `AGENTS.md` y configurar el pipeline. |
-| Alcance funcional | Detallar campos de la declaración de aplicabilidad y la matriz legal, separar catálogos de áreas, cargos y funciones y resolver el voto del candidato a suplente cuando se presente el caso. |
+| Alcance funcional | Detallar campos de la declaración de aplicabilidad y la matriz legal, decidir qué funciones históricas incorporar al perfil de cada cargo y resolver el voto del candidato a suplente cuando se presente el caso. |
 
 **Función 29.** El [conector de consultas](docs/conector-mcp.md) usa Laravel MCP sobre HTTP y Laravel Passport con clientes confidenciales preinscritos, código de autorización y PKCE S256. Fortify protege la sesión de consentimiento. Cada petición de ChatGPT o Claude requiere un token Bearer y una conexión vigente para el mismo usuario, cliente y recurso. Los permisos se resuelven en las políticas del dominio. La integración viene desactivada y Tayka GRC funciona sin los asistentes. Quedan pendientes la política de tratamiento de datos por proveedor, el seguimiento de costos y la revisión previa a cualquier envío de contenido o incorporación de evidencias.
 

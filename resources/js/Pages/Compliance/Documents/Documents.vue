@@ -13,7 +13,7 @@ import DocumentReader from './DocumentReader.vue'
 import DocumentHashes from './DocumentHashes.vue'
 import VersionHistory from './VersionHistory.vue'
 import LibraryTitle from './LibraryTitle.vue'
-import { availability, contentLabels, documentPeriod, formatName, libraryDestination, libraryUrl, mayTranscribe, reviewLink, versionDate, type Availability, type TranscribedDraft } from './libraryContent'
+import { availability, contentLabels, documentIdentity, documentPeriod, formatName, libraryDestination, libraryUrl, mayTranscribe, reviewLink, versionDate, type Availability, type TranscribedDraft } from './libraryContent'
 
 const Transcription = defineAsyncComponent(() => import('./Transcription.vue'))
 const props = defineProps<{ data: Evidence }>()
@@ -50,10 +50,10 @@ const records = computed(() => {
         const last = versions[0]
         const current = versions.find(v => v.current)
         const uses = versions.flatMap(v => props.data.documentUses[v.id] ?? [])
-        const company = nameFor(props.data.companies, last.company_id)
-        const terms = [last.title, documentKinds[last.kind], 'DOC-'+last.document_id, company, ...uses.map(u=>u.code)].join(' ')
+        const identity = documentIdentity(last, props.data.companies)
+        const terms = [last.title, documentKinds[last.kind], 'DOC-'+last.document_id, identity, ...uses.map(u=>u.code)].join(' ')
         const content = availability(last)
-        return { last, current, content, versions, uses, terms, company }
+        return { last, current, content, versions, uses, terms, identity }
     })
 })
 const series = computed(() => records.value.find(row => row.last.document_id===version.value?.document_id))
@@ -156,7 +156,7 @@ function state(v:DocumentVersion){
         </p>
         <div v-if="records.length" class="grid grid-cols-2 items-end gap-3 md:flex md:flex-wrap">
             <div class="col-span-full min-w-0 grow basis-56">
-                <TField v-model="search" type="search" label="Buscar documento" placeholder="Título, ID, empresa o código de control"><template #icon><Search/></template></TField>
+                <TField v-model="search" type="search" label="Buscar documento" placeholder="Título, ID, grupo, empresa o control"><template #icon><Search/></template></TField>
             </div>
             <label class="min-w-0">Tipo
                 <select v-model="kind">
@@ -192,7 +192,7 @@ function state(v:DocumentVersion){
                 <span class="text-right">Acciones</span>
             </div>
             <ul class="divide-y divide-line">
-                <li v-for="{last,current,content,versions,company,uses} in files" :key="last.document_id"
+                <li v-for="{last,current,content,versions,identity,uses} in files" :key="last.document_id"
                     class="library-grid grid min-w-0 items-center gap-3 py-4">
                     <div class="min-w-0 max-xl:col-span-full">
                         <h3 class="text-sm" :aria-label="last.title">
@@ -200,7 +200,7 @@ function state(v:DocumentVersion){
                         </h3>
                         <p class="mt-1 text-xs leading-5 text-muted [overflow-wrap:anywhere]">
                             DOC-{{ last.document_id }} · v{{ last.number }} · {{ documentKinds[last.kind] }} · {{ formatName(last.mime) }}
-                            <template v-if="data.companies.length"> · {{ company }}</template>
+                            <template v-if="identity"> · {{ identity }}</template>
                         </p>
                         <div v-if="versions.length > 1 || uses.length" class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-brand">
                             <button type="button" aria-haspopup="dialog" class="inline-flex min-h-6 items-center gap-1 hover:underline"
@@ -256,6 +256,7 @@ function state(v:DocumentVersion){
         <article :key="version.id" class="grid min-w-0 grid-cols-1 gap-4">
             <div ref="versionInfo" tabindex="-1" class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                 <strong>{{state(version)}} · {{documentKinds[version.kind]}}</strong>
+                <span v-if="version.sgsi_group_name" class="min-w-0 wrap-anywhere">{{ version.sgsi_group_name }}</span>
                 <span class="text-muted">DOC-{{version.document_id}} · {{ documentPeriod(version.valid_from, version.valid_until) }}</span>
                 <a v-if="reviewUrl && !editingTranscript" :href="reviewUrl" target="_blank" rel="noopener"
                     class="font-semibold text-brand hover:underline">

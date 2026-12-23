@@ -27,7 +27,8 @@ const Transcription = defineAsyncComponent(() => import('./Documents/Transcripti
 const TemplateLibrary=defineAsyncComponent(()=>import('./Templates/TemplateLibrary.vue'))
 const picked=shallowRef<Template>()
 const props=defineProps<Evidence>()
-const page=usePage<{ auth: { nav: string[] } }>()
+const page=usePage<{ auth: { nav: string[]; sgsiGroup:string|null } }>()
+const sgsiGroup=computed(()=>page.props.auth.sgsiGroup)
 const query=new URL(page.url,'https://tayka.local').searchParams
 const canList=computed(()=>!!(props.manage || props.versions.length || page.props.auth.nav.includes('/evidencias?view=documentos')))
 const tabs=computed(()=>[
@@ -107,7 +108,7 @@ function requestCreated() {
     navigate('solicitudes')
 }
 const pending=computed(()=>props.readings.filter(item=>item.due_on&&!item.read_on).length)
-const shownReadings=computed(()=>props.readings.filter(item=>(!readingKind.value || item.kind===readingKind.value) && (!onlyPending.value || (item.due_on&&!item.read_on)) && matches(item.title,readingSearch.value)))
+const shownReadings=computed(()=>props.readings.filter(item=>(!readingKind.value || item.kind===readingKind.value) && (!onlyPending.value || (item.due_on&&!item.read_on)) && matches([item.title,item.sgsi_group_name].join(' '),readingSearch.value)))
 const remaining=computed(()=>props.items.filter(i=>i.status==='open' || i.status==='observed').length)
 const inReview=computed(()=>props.items.filter(i=>i.status==='review').length)
 </script>
@@ -119,7 +120,7 @@ const inReview=computed(()=>props.items.filter(i=>i.status==='review').length)
                 <h1>{{ title }}</h1>
                 <p v-if="tab==='lecturas'" class="ds-description">{{pending===1?'1 lectura por confirmar':pending+' lecturas por confirmar'}}</p>
                 <p v-else-if="library" class="ds-description">Consulta las versiones y la vigencia de los documentos del SGSI.</p>
-                <p v-else class="ds-description">{{remaining===1?'1 entrega pendiente':remaining+' entregas pendientes'}} · {{inReview}} en revisión</p>
+                <p v-else class="ds-description"><span v-if="sgsiGroup">{{ sgsiGroup }} · </span>{{remaining===1?'1 entrega pendiente':remaining+' entregas pendientes'}} · {{inReview}} en revisión</p>
             </div>
             <TButton v-if="tab==='solicitudes' && decisions.length" @click="creating=true"><template #icon><Plus/></template>Solicitar evidencia</TButton>
         </header>
@@ -132,7 +133,7 @@ const inReview=computed(()=>props.items.filter(i=>i.status==='review').length)
         <template v-if="tab==='solicitudes'">
             <p v-if="missing" class="empty" role="status">La solicitud o el control del enlace no está disponible para tu cuenta.</p>
             <RequestTracking v-model:search="search" v-model:status="status" v-model:filters="filters"
-                :items :today :batches :count="visible.length" :needs-control="officer && !decisions.length" @detail="detail"/>
+                :items :today :batches :count="visible.length" :needs-control="officer && !decisions.length" :sgsi-group @detail="detail"/>
             <RequestDetail v-if="review" v-bind="review" :total="visible.length" :today :positions :staffed @move="detail" @close="closeDetail"/>
             <RequestForm v-else-if="creating && decisions.length" :positions :staffed :decisions :initial="selectedDecision" @saved="requestCreated" @close="navigate('solicitudes')"/>
         </template>
@@ -162,7 +163,15 @@ const inReview=computed(()=>props.items.filter(i=>i.status==='review').length)
                 <TButton variant="ghost" @click="readingSearch='';readingKind='';onlyPending=false">Limpiar filtros</TButton>
             </p>
             <article v-for="reading in shownReadings" :key="reading.id" class="flex flex-wrap items-center gap-4 border-t border-line py-4">
-                <div class="mr-auto"><h3>{{reading.title}} · v{{reading.number}}</h3><p class="ds-description">{{documentKinds[reading.kind]}} · {{ reading.valid_until ? 'Hasta ' + versionDate(reading.valid_until) : 'Sin vencimiento' }}<template v-if="reading.organization_wide"> · Toda la organización</template></p></div>
+                <div class="mr-auto min-w-0 wrap-anywhere">
+                    <h3>{{reading.title}} · v{{reading.number}}</h3>
+                    <p class="ds-description">
+                        {{documentKinds[reading.kind]}}
+                        <template v-if="reading.sgsi_group_name"> · {{reading.sgsi_group_name}}</template>
+                        · {{ reading.valid_until ? 'Hasta ' + versionDate(reading.valid_until) : 'Sin vencimiento' }}
+                        <template v-if="reading.organization_wide"> · Toda la organización</template>
+                    </p>
+                </div>
                 <TButton v-if="reading.previewable" size="sm" variant="secondary" aria-haspopup="dialog" @click="selectReading(reading.id)">
                     <template #icon><BookOpen/></template>Leer documento
                 </TButton>
@@ -179,7 +188,11 @@ const inReview=computed(()=>props.items.filter(i=>i.status==='review').length)
             </article>
             <WorkDialog v-if="openedReading" reading :title="openedReading.title+' · v'+openedReading.number" @close="selectReading()">
                 <div class="grid min-w-0 gap-4">
-                    <p class="text-muted">DOC-{{openedReading.document_id}} · {{documentKinds[openedReading.kind]}} · Vigencia · {{ documentPeriod(openedReading.valid_from, openedReading.valid_until) }}</p>
+                    <p class="text-muted wrap-anywhere">
+                        DOC-{{openedReading.document_id}} · {{documentKinds[openedReading.kind]}}
+                        <template v-if="openedReading.sgsi_group_name"> · {{ openedReading.sgsi_group_name }}</template>
+                        · Vigencia · {{ documentPeriod(openedReading.valid_from, openedReading.valid_until) }}
+                    </p>
                     <Transcription v-if="openedReading.transcribed" :key="openedReading.id" :id="openedReading.id" transcribed read-only/>
                     <DocumentReader v-else-if="openedReading.previewable" :id="openedReading.id"/>
                     <template v-else>

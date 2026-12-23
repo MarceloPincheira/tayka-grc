@@ -7,7 +7,7 @@ import TField from '../../../Design/TField.vue'
 import { filterPeople, type PersonAsset } from './people'
 import type { Company } from '../types'
 
-const props = defineProps<{ people: PersonAsset[], companies: Company[] }>()
+const props = defineProps<{ people: PersonAsset[], companies: Company[], sgsiGroup?: string | null }>()
 const company = ref('')
 const query = ref('')
 const names = computed(() => new Map(props.companies.map(item => [item.id, item.name])))
@@ -23,11 +23,11 @@ const count = computed(() => new Set(rows.value.map(item => item.person_id)).siz
             </h2>
             <p class="ds-description">Cada persona aparece una vez por empresa donde ejerce un cargo vigente. Para actualizar la nómina, edita su ficha en Organización.</p>
         </header>
-        <div v-if="people.length" class="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
+        <div v-if="people.length" class="grid items-end gap-3" :class="sgsiGroup ? 'sm:grid-cols-[1fr_auto]' : 'sm:grid-cols-[1fr_1fr_auto]'">
             <TField v-model="query" type="search" label="Buscar persona o cargo" autocomplete="off">
                 <template #icon><Search /></template>
             </TField>
-            <label class="grid min-w-0 gap-1.5 text-sm font-medium">Empresa de ejercicio
+            <label v-if="!sgsiGroup" class="grid min-w-0 gap-1.5 text-sm font-medium">Empresa de ejercicio
                 <select v-model="company" class="ds-input w-full min-w-0 font-normal">
                     <option value="">Todas las empresas</option>
                     <option v-for="item in companies" :key="item.id" :value="String(item.id)">{{ item.name }}</option>

@@ -78,6 +78,7 @@ final class DocumentLibraryQuery
                 'document_id' => $version->document_id,
                 'number' => $version->number,
                 'title' => $version->title,
+                'sgsi_group_name' => $version->sgsi_group_name,
                 'kind' => $version->kind,
                 'mime' => $version->mime,
                 'transcribed' => $version->transcribed,

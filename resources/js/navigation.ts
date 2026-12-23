@@ -9,7 +9,7 @@ import {
     Workflow, type LucideIcon,
 } from 'lucide-vue-next'
 
-export type NavigationAccess = { nav: string[]; roles: string[]; inventoryTypes: string[] }
+export type NavigationAccess = { nav: string[]; roles: string[]; inventoryTypes: string[]; sgsiGroup?: string | null }
 type Item = { label: string; href: string; icon: LucideIcon }
 type Group = { label: string; icon?: LucideIcon; items: Item[] }
 

@@ -200,7 +200,7 @@ final class DocumentPolicy
     public static function summary(object $version): array
     {
         return array_intersect_key((array) $version, array_flip([
-            'id', 'document_id', 'request_id', 'company_id', 'title', 'kind', 'number', 'author_id', 'status', 'comment',
+            'id', 'document_id', 'request_id', 'company_id', 'sgsi_group_name', 'title', 'kind', 'number', 'author_id', 'status', 'comment',
             'valid_from', 'valid_until', 'published_at', 'reviewed_at', 'reviewer_id', 'created_at', 'obsolete_at', 'damaged_at',
             'target_company_id', 'area_id', 'position_id', 'confirmation', 'reading_days', 'bytes', 'mime',
         ]));

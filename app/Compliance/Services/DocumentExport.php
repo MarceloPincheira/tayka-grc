@@ -25,6 +25,8 @@ final readonly class DocumentExport
 {
     public string $title;
 
+    public ?string $groupName;
+
     public string $identity;
 
     public string $dates;
@@ -66,6 +68,7 @@ final readonly class DocumentExport
         };
         $status = self::label($version);
         $this->title = $version->title;
+        $this->groupName = $version->sgsi_group_name ?? null;
         $this->identity = "$kind $version->document_id     /     Versión $version->number     /     $status";
         $prefix = $version->valid_until === null ? 'Vigente desde el ' : 'Período de vigencia del ';
         $this->dates = $prefix.self::validityPeriod($version->valid_from, $version->valid_until);

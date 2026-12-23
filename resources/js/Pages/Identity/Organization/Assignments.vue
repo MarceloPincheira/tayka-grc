@@ -7,6 +7,7 @@ import IdentityDialog from '../Shared/IdentityDialog.vue'
 import CatalogEditor from './CatalogEditor.vue'
 import TStatus from '../../../Design/TStatus.vue'
 import SelectEntry from '../Shared/SelectEntry.vue'
+import { functionChoices } from './positionFunctions'
 import { assignmentDraft, catalogs, filterAssignments, interval, nameOf, period, type Assignment, type Catalog, type CatalogEntry, type Directory, type Person, type Vacancy } from './organization'
 
 const props = defineProps<{ data: Directory, vacancy?: Vacancy, personId?: number, forPerson?: Person }>()
@@ -17,6 +18,7 @@ function selectEntry(id: number) {
 }
 const form = useForm(assignmentDraft(props.vacancy, props.personId))
 const selectedFunction = computed(() => props.data.catalogs.functions.find(item => item.id === form.function_id))
+const choices = computed(() => functionChoices(props.data.catalogs.functions, props.data.positionFunctions, form.position_id))
 const scope = ref<number | null>(null)
 const closing = ref<Assignment>()
 const editing = ref(!!props.vacancy || !!props.personId)
@@ -75,7 +77,24 @@ function closeAssignment() {
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <SelectEntry v-model="form.company_id" label="Empresa" :options="data.companies" :disabled="!!previous || !!vacancy?.company_id" />
                 <div v-for="(meta, kind) in catalogs" :key="kind" class="grid min-w-0 content-start gap-1">
-                    <SelectEntry v-model="form[meta.key]" :label="meta.singular" :options="data.catalogs[kind]" :disabled="!!previous || (!!vacancy && kind === 'positions')" />
+                    <template v-if="kind === 'functions'">
+                        <label class="grid min-w-0 content-start gap-1.5 font-medium">
+                            Función
+                            <select v-model="form.function_id" required :disabled="!!previous" class="ds-input w-full min-w-0 truncate font-normal disabled:bg-soft">
+                                <option :value="null" disabled>Seleccionar…</option>
+                                <optgroup v-if="choices.defined.length" label="Funciones del cargo">
+                                    <option v-for="item in choices.defined" :key="item.id" :value="item.id">{{ item.name }}</option>
+                                </optgroup>
+                                <optgroup v-if="choices.others.length" :label="choices.defined.length ? 'Otras funciones' : 'Funciones disponibles'">
+                                    <option v-for="item in choices.others" :key="item.id" :value="item.id">{{ item.name }}</option>
+                                </optgroup>
+                            </select>
+                        </label>
+                        <p v-if="form.position_id && !previous && (!choices.defined.length || choices.others.some(item => item.id === form.function_id))" class="text-xs text-muted">
+                            {{ choices.defined.length ? 'Esta función solo se usará en la asignación.' : 'El cargo todavía no tiene funciones definidas. Puedes elegir una para esta asignación.' }}
+                        </p>
+                    </template>
+                    <SelectEntry v-else v-model="form[meta.key]" :label="meta.singular" :options="data.catalogs[kind]" :disabled="!!previous || (!!vacancy && kind === 'positions')" />
                     <div v-if="!previous && (!vacancy || kind !== 'positions')" class="flex flex-wrap gap-1">
                         <TButton variant="ghost" size="sm" aria-haspopup="dialog" :disabled="form.processing" @click="catalogEditor = { kind }">
                             <template #icon><Plus /></template>{{ meta.create }}
@@ -97,7 +116,7 @@ function closeAssignment() {
             <p v-if="!data.companies.length" class="text-muted">Registra una empresa en «Empresas» antes de asignar un titular.</p>
             <p v-if="!available.length" class="text-muted">Para asignar un titular necesitas una ficha activa en «Personas y cuentas»{{ previous ? ' distinta de la actual' : '' }}.</p>
         </IdentityDialog>
-        <CatalogEditor v-if="catalogEditor" :kind="catalogEditor.kind" :entry="catalogEditor.entry" @saved="selectEntry" @close="catalogEditor = undefined" />
+        <CatalogEditor v-if="catalogEditor" :data :kind="catalogEditor.kind" :entry="catalogEditor.entry" @saved="selectEntry" @close="catalogEditor = undefined" />
         <section v-if="!vacancy && !personId" class="ds-panel">
             <header class="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <h2 class="ds-title">Historial de asignaciones</h2>

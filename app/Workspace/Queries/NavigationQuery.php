@@ -3,6 +3,7 @@
 namespace App\Workspace\Queries;
 
 use App\Extension\Queries\ExtensionNavigation;
+use App\Identity\Models\CorporateGroup;
 use App\Identity\Models\PrivilegeRequest;
 use App\Identity\Models\ProfilePhoto;
 use App\Identity\Policies\AccessPolicy;
@@ -37,6 +38,7 @@ final class NavigationQuery
 
         return [
             'nav' => $this->destinations($actor, $grants->pluck('resource')->all()),
+            'sgsiGroup' => CorporateGroup::sharedSgsi()['name'] ?? null,
             'inventoryTypes' => $canViewAll ? AccessPolicy::INVENTORY_TYPES : $categories->values()->all(),
             'id' => $actor->id,
             'name' => $actor->name,
