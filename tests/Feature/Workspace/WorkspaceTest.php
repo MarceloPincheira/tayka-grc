@@ -18,7 +18,7 @@ beforeEach(function () {
 it('recorre causas y dependencias sin perder el origen ante ciclos', function () {
     $base = ['company_id' => $this->company, 'owner_position_id' => $this->position];
     foreach (['services' => 'Identidad', 'processes' => 'Ingreso', 'assets' => 'Identidades'] as $type => $name) {
-        $this->post('/inventario/'.$type, $base + ['name' => $name, 'kind' => 'Información', 'custodian_position_id' => $this->position, 'sensitivity' => 'Alta', 'criticality' => 'Alta'])->assertSessionHasNoErrors();
+        $this->post('/inventario/'.$type, $base + ['name' => $name, 'kind' => 'Información', 'custodian_position_id' => $this->position, 'sensitivity' => 'Confidencial', 'criticality' => 'Alta'])->assertSessionHasNoErrors();
     }
     $nodes = collect(['assets', 'services', 'processes'])->map(fn ($t) => $t.':'.DB::table($t)->value('id'));
     foreach ([0, 1, 2] as $i) {

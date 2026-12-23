@@ -24,7 +24,7 @@ export function inventorySections(tab: string, types: string[]) {
     if (Object.hasOwn(partners, tab)) {
         return Object.keys(partners).filter(key => types.includes(partners[key][2]))
     }
-    return [...['assets','services','processes'].filter(key => types.includes(key)), 'dependencias']
+    return ['assets','processes'].filter(key => types.includes(key))
 }
 
 export function navigation(access: NavigationAccess): Group[] {
@@ -136,7 +136,7 @@ export function findDestinations(access: NavigationAccess, term: string) {
         }
     }
     if (access.nav.includes('/inventario')) {
-        const labels: Record<string, string> = { assets:'Activos', services:'Servicios', processes:'Procesos', dependencias:'Dependencias' }
+        const labels: Record<string, string> = { assets:'Activos', processes:'Procesos' }
         for (const tab of inventorySections('assets', access.inventoryTypes)) {
             items.push({ label:labels[tab], area:'Inventario', href:'/inventario?tab='+tab, icon:Archive })
         }

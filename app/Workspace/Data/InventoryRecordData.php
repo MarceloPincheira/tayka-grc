@@ -2,15 +2,17 @@
 
 namespace App\Workspace\Data;
 
+use App\Workspace\Models\Asset;
 use App\Workspace\Policies\InventoryPolicy;
 use App\Workspace\Queries\InventoryQuery;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
+use Illuminate\Validation\Rules\In;
 use Illuminate\Validation\Rules\Unique;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Support\Validation\ValidationContext;
 
-/** @phpstan-type FieldRules array<string, string|list<string|Unique|Exists>> */
+/** @phpstan-type FieldRules array<string, string|list<string|Unique|Exists|In>> */
 final class InventoryRecordData extends Data
 {
     public function __construct(
@@ -46,7 +48,7 @@ final class InventoryRecordData extends Data
     }
 
     /** @return FieldRules */
-    public static function fields(string $type, int $company, ?int $exceptId = null): array
+    public static function fields(string $type, int $company, ?int $exceptId = null, ?object $existing = null): array
     {
         abort_unless(in_array($type, InventoryQuery::ENTITIES, true), 404);
         $base = ['company_id' => 'required|integer|exists:companies,id'];
@@ -67,7 +69,12 @@ final class InventoryRecordData extends Data
             Rule::exists('services', 'id')->where('company_id', $company)]];
 
         return match ($type) {
-            'assets' => $base + $name + ['kind' => 'required|in:Información,Sistema', 'sensitivity' => $text, 'criticality' => $text],
+            'assets' => $base + $name + [
+                'kind' => ['required', 'string', Rule::exists('asset_codings', 'name')->where(fn ($query) => $query->where('active', true)
+                    ->orWhere('name', $existing->kind ?? null))],
+                'sensitivity' => ['required', 'string', Rule::in([...Asset::SENSITIVITY, $existing->sensitivity ?? ''])],
+                'criticality' => ['required', 'string', Rule::in([...Asset::CRITICALITY, $existing->criticality ?? ''])],
+            ],
             'services','processes' => $base + $name,
             'clients' => $name,
             'suppliers' => $name + ['legal_name' => 'nullable|string|max:180', 'trade_name' => 'nullable|string|max:180'],

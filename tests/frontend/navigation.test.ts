@@ -10,7 +10,7 @@ it('separa las áreas por tarea y las filtra antes de mostrar sus grupos', () =>
     const groups = navigation(officer)
     expect(groups.find(g => g.label === 'Terceros')?.items.map(i => i.label)).toEqual(['Proveedores','Clientes','Contratos','Integraciones','Debida diligencia'])
     expect(groups.find(g => g.label === 'Organización')?.items.map(i => i.label)).toEqual(['Personas y cuentas','Empresas','Áreas y cargos','Asignaciones','Responsabilidades','Accesos'])
-    expect(inventorySections('assets', officer.inventoryTypes)).toEqual(['assets','services','processes','dependencias'])
+    expect(inventorySections('assets', officer.inventoryTypes)).toEqual(['assets','processes'])
     expect(inventorySections('contracts', ['contracts'])).toEqual(['suppliers','contracts'])
     const restricted = navigation({...officer,roles:[],nav:['/', '/evidencias','/inventario','/accesos'],inventoryTypes:['assets']})
     expect(restricted.every(g => g.items.length)).toBe(true)
@@ -88,8 +88,8 @@ it('mantiene el destino Biblioteca al diseñar una plantilla', () => {
 })
 
 it.each([
-    ['procesos', '/inventario?tab=processes'], ['servicios', '/inventario?tab=services'],
-    ['activos', '/inventario?tab=assets'], ['dependencias', '/inventario?tab=dependencias'],
+    ['procesos', '/inventario?tab=processes'],
+    ['activos', '/inventario?tab=assets'],
     ['plantillas', '/evidencias?view=plantillas'], ['documentos', '/evidencias?view=documentos'],
     ['mis lecturas', '/evidencias?view=lecturas'], ['mi perfil', '/perfil'],
     ['calendario', '/mi-trabajo'], ['nomina', '/organizacion?tab=personas'],
@@ -120,4 +120,14 @@ it('enlaza las pestañas de Relaciones y eficacia solo para quien puede consulta
         expect(findDestinations(access, name).map(item => item.href)).toContain('/operaciones?tab=' + tab)
         expect(findDestinations(officer, name).map(item => item.href)).not.toContain('/operaciones?tab=' + tab)
     }
+})
+
+it('retira la pestaña Servicios del inventario y de las sugerencias de navegación', () => {
+    expect(inventorySections('assets', officer.inventoryTypes)).not.toContain('services')
+    expect(findDestinations(officer, 'servicios').map(item => item.href)).not.toContain('/inventario?tab=services')
+})
+
+it('centra el Inventario en los registros y retira Dependencias de la navegación', () => {
+    expect(inventorySections('assets', officer.inventoryTypes)).not.toContain('dependencias')
+    expect(findDestinations(officer, 'dependencias').map(item => item.href)).not.toContain('/inventario?tab=dependencias')
 })

@@ -36,8 +36,8 @@ test('evalúa y simula un riesgo, eleva el asunto y revisa un cuestionario de te
     await inventory.getByLabel('Propietario').selectOption({ label: 'OSI' })
     await inventory.getByLabel('Custodio').selectOption({ label: 'CTO' })
     await inventory.getByLabel('Tipo').selectOption({ label: 'Sistema' })
-    await inventory.getByLabel('Sensibilidad').fill('Restringida')
-    await inventory.getByLabel('Criticidad').fill('Alta')
+    await inventory.getByLabel('Sensibilidad').selectOption('Restringida')
+    await inventory.getByLabel('Criticidad').selectOption('Alta')
     await button('Guardar registro').click()
     await expect(page.locator('strong').filter({ hasText: asset }).first()).toBeVisible()
 

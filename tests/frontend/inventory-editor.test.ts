@@ -19,7 +19,6 @@ describe('edición contextual del inventario', () => {
         expect(editDraft('integrations', record)).toEqual({
             api: 'Consulta', environment: 'Pruebas', permissions: 'Lectura', data: 'Claves', operations: 'Listar',
         })
-        expect(editDraft('dependencias', record)).toEqual({ reason: 'Conectividad' })
         expect(editDraft('suppliers', record)).toEqual({})
     })
 

@@ -152,3 +152,75 @@ it('permite el mismo nombre en otra sociedad sin dejar que el cliente elija el �
     $this->patchJson($url, $input + ['fields' => ['name' => 'Conectividad']])->assertRedirect()->assertValid();
     $this->assertDatabaseHas('services', ['id' => $row->id, 'company_id' => $this->company, 'name' => 'Conectividad']);
 });
+
+it('deriva el código desde el tipo y conserva las clasificaciones históricas al corregir el activo', function () {
+    $id = $this->base['assets'];
+    $serial = str_pad((string) $id, 4, '0', STR_PAD_LEFT);
+    $url = "/inventario/assets/$id";
+    DB::table('assets')->where('id', $id)->update(['sensitivity' => 'Reservada', 'criticality' => 'Urgente']);
+    $row = $this->get('/inventario')->viewData('page')['props']['rows']['assets'][0];
+    expect($row->code ?? null)->toBe('SIS-'.$serial);
+    foreach (['sensitivity', 'criticality'] as $field) {
+        $this->patchJson($url, ['edit_version' => $row->edit_version, 'fields' => [$field => 'Valor arbitrario']])
+            ->assertInvalid("fields.$field");
+    }
+    $this->patchJson($url, [
+        'edit_version' => $row->edit_version,
+        'fields' => ['kind' => 'Información', 'sensitivity' => 'Reservada', 'criticality' => 'Urgente'],
+    ])->assertValid();
+    $updated = $this->get('/inventario')->viewData('page')['props']['rows']['assets'][0];
+    expect($updated->code)->toBe('INF-'.$serial)
+        ->and($updated->sensitivity)->toBe('Reservada')
+        ->and($updated->criticality)->toBe('Urgente');
+    $this->assertDatabaseHas('dependencies', ['source' => 'assets:'.$id]);
+
+    $input = ['company_id' => $this->company, 'name' => 'Registro nuevo', 'kind' => 'Sistema',
+        'sensitivity' => 'Inventada', 'criticality' => 'Inventada',
+        'owner_position_id' => $this->position, 'custodian_position_id' => $this->position];
+    $this->postJson('/inventario/assets', $input)->assertInvalid(['sensitivity', 'criticality']);
+});
+
+it('mantiene las codificaciones corporativas y conserva el código de las que están en uso', function () {
+    $catalog = '/inventario/codificaciones';
+    $this->post($catalog, ['name' => 'Conjunto de datos', 'prefix' => 'dat'])->assertValid()->assertRedirect();
+    $coding = DB::table('asset_codings')->where('name', 'Conjunto de datos')->sole();
+    expect($coding->prefix)->toBe('DAT');
+    $this->postJson($catalog, ['name' => 'Otro tipo', 'prefix' => 'dat'])->assertInvalid('prefix');
+    $this->postJson($catalog, ['name' => 'Otro tipo', 'prefix' => 'act'])->assertInvalid('prefix');
+    $this->patch("$catalog/$coding->id", ['name' => $coding->name, 'prefix' => 'ARC', 'active' => true])->assertValid();
+    $this->assertDatabaseHas('asset_codings', ['id' => $coding->id, 'prefix' => 'ARC']);
+    $this->patch("$catalog/$coding->id", ['name' => $coding->name, 'prefix' => 'DAT', 'active' => true])->assertValid();
+    $input = ['name' => 'Boletín', 'kind' => $coding->name, 'company_id' => $this->company,
+        'owner_position_id' => $this->position, 'custodian_position_id' => $this->position,
+        'sensitivity' => 'Interna', 'criticality' => 'Media'];
+    $this->post('/inventario/assets', $input)->assertValid();
+    $row = $this->get('/inventario')->viewData('page')['props']['rows']['assets'][0];
+    expect($row->code)->toStartWith('DAT-');
+    $this->patchJson("$catalog/$coding->id", ['name' => $coding->name, 'prefix' => 'CAM', 'active' => true])->assertInvalid('prefix');
+    $this->patchJson("$catalog/$coding->id", ['name' => 'Otro nombre', 'prefix' => 'DAT', 'active' => true])->assertInvalid('name');
+    $this->patch("$catalog/$coding->id", ['name' => $coding->name, 'prefix' => 'DAT', 'active' => false])->assertValid();
+    $this->postJson('/inventario/assets', array_replace($input, ['name' => 'Boletín nuevo']))->assertInvalid('kind');
+    $this->patchJson("/inventario/assets/$row->id", ['edit_version' => $row->edit_version, 'fields' => ['name' => 'Boletín actualizado']])->assertValid();
+    $this->assertDatabaseHas('assets', ['id' => $row->id, 'kind' => $coding->name]);
+    DB::table('privilege_requests')->insert($this->request);
+    $this->actingAs($this->reader)->postJson($catalog, ['name' => 'Tipo excluido', 'prefix' => 'EXC'])->assertForbidden();
+});
+
+it('registra un servicio como activo con código propio', function () {
+    $input = ['name' => 'Atención técnica', 'kind' => 'Servicio', 'company_id' => $this->company,
+        'owner_position_id' => $this->position, 'custodian_position_id' => $this->position,
+        'sensitivity' => 'Interna', 'criticality' => 'Alta'];
+    $this->post('/inventario/assets', $input)->assertValid()->assertRedirect();
+    $row = $this->get('/inventario')->viewData('page')['props']['rows']['assets'][0];
+    expect($row->kind)->toBe('Servicio')
+        ->and($row->code)->toBe('SER-'.str_pad((string) $row->id, 4, '0', STR_PAD_LEFT));
+    $this->assertDatabaseHas('assets', ['id' => $row->id] + $input);
+});
+
+it('redirige los enlaces de la pestaña Dependencias y conserva el recorrido del registro', function () {
+    $id = $this->base['assets'];
+    $this->get('/inventario?tab=dependencias')->assertRedirect('/inventario');
+    $props = $this->get("/inventario?impact=assets:$id")->assertOk()->viewData('page')['props'];
+    expect($props['origin'])->toBe("assets:$id");
+    expect($props['impact'][0]['name'])->toBe('Servicio');
+});

@@ -109,7 +109,7 @@ final class IntakeRecords
             'legal_obligations' => LegalData::rules(),
             'risks' => ['method' => 'required|in:asset,simple,process'] + RiskData::rules(),
             'supplier_services' => ['supplier_id' => 'required|integer|min:1', 'service' => 'required|string|max:255', 'owner_position_id' => 'required|integer|min:1', 'starts_on' => 'sometimes|date_format:Y-m-d', 'ends_on' => 'sometimes|date_format:Y-m-d|after_or_equal:starts_on', 'criticality' => 'sometimes|string|max:255', 'evaluation' => 'sometimes|string|max:4000'],
-            default => InventoryRecordData::fields($module, $company, $id),
+            default => InventoryRecordData::fields($module, $company, $id, $target),
         };
         $check = Validator::make($values + ['company_id' => $company], $rules);
         if ($check->fails()) {

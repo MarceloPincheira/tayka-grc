@@ -11,6 +11,7 @@ use App\Workspace\Data\InventoryEvidenceData;
 use App\Workspace\Data\InventoryReassignmentData;
 use App\Workspace\Data\InventoryRecordData;
 use App\Workspace\Data\InventoryTerminationData;
+use App\Workspace\Models\AssetCoding;
 use App\Workspace\Models\PersonalEntry;
 use App\Workspace\Policies\InventoryPolicy;
 use App\Workspace\Queries\InventoryQuery;
@@ -25,6 +26,9 @@ final class InventoryRegistration
     {
         return DB::transaction(function () use ($actor, $item) {
             abort_unless($actor->allows('manage', 'inventory', null, $item->company_id), 403);
+            if ($item->type === 'assets') {
+                AssetCoding::requireActive($item->kind, 'kind');
+            }
             $data = $item->recordFields();
             $positions = array_intersect_key($data, InventoryPolicy::positionFields($item->type));
             foreach ($positions as $field => $position) {
@@ -68,6 +72,9 @@ final class InventoryRegistration
             $changes = array_diff_assoc($editable, (array) $record);
             if (! $changes) {
                 return;
+            }
+            if ($table === 'assets' && isset($changes['kind'])) {
+                AssetCoding::requireActive($changes['kind'], 'fields.kind');
             }
             try {
                 DB::table($table)->where('id', $edit->id)->update($changes + ['updated_at' => now()]);

@@ -40,8 +40,8 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
     await expect(form.getByText(/Sin titular vigente en esta empresa/)).toBeVisible()
     await form.getByLabel('Custodio (cargo)').selectOption({ label: 'CTO' })
     await form.getByLabel('Tipo').selectOption({ label: 'Sistema' })
-    await form.getByLabel('Sensibilidad').fill('Restringida')
-    await form.getByLabel('Criticidad').fill('Alta')
+    await form.getByLabel('Sensibilidad').selectOption('Restringida')
+    await form.getByLabel('Criticidad').selectOption('Alta')
     await form.getByRole('button', { name: 'Guardar registro' }).click()
     const record = page.locator('details').filter({ has: page.getByText(asset, { exact: true }) })
     const find = page.getByRole('searchbox', { name: 'Buscar en Activos' })
@@ -188,7 +188,7 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
         if (path === '/evidencias?view=lecturas') {
             await expect(page.locator('aside nav a[aria-current="page"]')).toHaveText('Biblioteca')
             await expect(page.getByRole('heading', { name: 'Documentos vigentes' })).toBeVisible()
-            await expect(page.getByRole('button', { name: 'Revisión documental', exact: true })).toBeVisible()
+            await expect(page.getByRole('button', { name: 'Documentos', exact: true })).toBeVisible()
         }
         await reviewPage(page, Boolean(process.env.WORKSPACE_A11Y))
         if (process.env.WORKSPACE_SNAPSHOTS) {

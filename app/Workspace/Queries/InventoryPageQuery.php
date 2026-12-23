@@ -6,6 +6,8 @@ use App\Identity\Models\Company;
 use App\Identity\Models\Position;
 use App\Identity\Policies\AccessPolicy;
 use App\Models\User;
+use App\Workspace\Models\Asset;
+use App\Workspace\Models\AssetCoding;
 use App\Workspace\Models\SupplierService;
 use Illuminate\Support\Collection;
 
@@ -32,6 +34,12 @@ final class InventoryPageQuery
             ->intersect($allowed)
             ->values();
         $global = $actor->allows('manage', 'inventory');
+        $codings = AssetCoding::query()->select('id', 'name', 'prefix', 'active')->orderBy('name')
+            ->when($global, fn ($query) => $query->withExists('assets as in_use'))->get();
+        $prefixes = $codings->pluck('prefix', 'name');
+        foreach ($rows['assets'] as $asset) {
+            $asset->code = Asset::code($asset->id, $prefixes->get($asset->kind ?? ''));
+        }
         $edges = InventoryQuery::edges($rows, $nodes);
         InventoryQuery::prepareEditing($rows, $edges, $nodes, $manageable, $global);
 
@@ -51,6 +59,11 @@ final class InventoryPageQuery
             ...($people ? ['peopleAssets' => $this->people($allowed)] : []),
             'companies' => Company::whereKey($companyIds)->orderBy('name')->get(['id', 'name']),
             'rows' => $rows,
+            'assetCodings' => $global ? $codings : ($manageable->isEmpty() ? [] : $codings->where('active', true)->values()),
+            'assetOptions' => [
+                'sensitivity' => Asset::SENSITIVITY,
+                'criticality' => Asset::CRITICALITY,
+            ],
             'nodes' => $nodes,
             'edges' => $edges,
             'origin' => $origin,

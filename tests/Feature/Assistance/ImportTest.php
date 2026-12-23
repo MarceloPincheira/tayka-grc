@@ -88,7 +88,7 @@ it('registra ocho destinos con cargo y referencias autorizadas, conserva procede
     $scope = DB::table('control_scopes')->insertGetId(['company_id' => $this->company, 'service' => 'Operación', 'period_from' => '2026-01-01', 'period_until' => '2026-12-31', 'processes' => 'A', 'stakeholders' => 'B', 'needs' => 'C']);
     $decision = DB::table('control_decisions')->insertGetId(['scope_id' => $scope, 'control_id' => $control, 'edition_id' => $edition, 'applicable' => true, 'justification' => 'Prueba', 'created_at' => now(), 'author_id' => $this->officer->id]);
     $data = [
-        'assets' => ['name' => 'Activo A', 'kind' => 'Sistema', 'sensitivity' => 'Alta', 'criticality' => 'Alta', 'owner_position_id' => $this->position, 'custodian_position_id' => $this->position],
+        'assets' => ['name' => 'Activo A', 'kind' => 'Sistema', 'sensitivity' => 'Confidencial', 'criticality' => 'Alta', 'owner_position_id' => $this->position, 'custodian_position_id' => $this->position],
         'suppliers' => ['name' => 'Proveedor de prueba'],
         'clients' => ['name' => 'Entidad simulada'],
         'controls' => ['code' => 'A-2', 'name' => 'Nueva medida', 'framework' => 'annex', 'edition' => '2026'],

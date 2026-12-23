@@ -25,7 +25,9 @@ final class InventoryEditData extends Data
         $keys = InventoryPolicy::CORRECTIONS[$type];
         $rules = $type === 'dependencias'
             ? InventoryDependencyData::rules()
-            : InventoryRecordData::fields($type, (int) $context->payload['company_id'], $context->payload['id']);
+            : InventoryRecordData::fields(
+                $type, (int) $context->payload['company_id'], $context->payload['id'], $context->payload['current_asset'] ?? null,
+            );
         $validation = [
             'edit_version' => 'required|string|size:64',
             'fields' => ['required', 'array:'.implode(',', $keys)],

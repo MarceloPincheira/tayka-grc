@@ -9,6 +9,8 @@ use App\Workspace\Queries\InventoryQuery;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/inventario', [InventoryController::class, 'index']);
+Route::post('/inventario/codificaciones', [InventoryController::class, 'coding']);
+Route::patch('/inventario/codificaciones/{id}', [InventoryController::class, 'coding'])->whereNumber('id');
 Route::post('/inventario/dependencias', [InventoryController::class, 'link']);
 Route::prefix('inventario/proveedores/{supplier}')->whereNumber(['supplier', 'service'])->controller(InventoryController::class)->group(function () {
     Route::patch('/', 'identify');

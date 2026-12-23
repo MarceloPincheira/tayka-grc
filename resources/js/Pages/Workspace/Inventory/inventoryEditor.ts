@@ -5,7 +5,6 @@ const editable: Record<string, string[]> = {
     clients: ['name'],
     contracts: ['service', 'criticality', 'evaluation'],
     integrations: ['api', 'environment', 'data', 'operations', 'permissions'],
-    dependencias: ['reason'],
 }
 
 export function editDraft(type: string, record: Record<string, unknown>): Record<string, string> {
@@ -15,5 +14,9 @@ export function editDraft(type: string, record: Record<string, unknown>): Record
 export const editTitle: Record<string, string> = {
     assets: 'Editar activo', services: 'Editar servicio', processes: 'Editar proceso',
     clients: 'Editar cliente', contracts: 'Editar contrato', integrations: 'Editar integración',
-    dependencias: 'Editar dependencia', suppliers: 'Identidad del proveedor',
+    suppliers: 'Identidad del proveedor',
 }
+
+export type AssetCoding = { id: number; name: string; prefix: string; active: boolean; in_use?: boolean }
+
+export type InventoryEdge = { id?: number; source: string; target: string; reason: string; edit_version?: string }
