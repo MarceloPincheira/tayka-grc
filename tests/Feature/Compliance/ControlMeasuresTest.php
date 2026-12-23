@@ -77,6 +77,83 @@ function startMeasureTest(stdClass $context): string
     return "/controles/medidas/$id/pruebas";
 }
 
+it('vincula una medida probada desde otra empresa sin copiar pruebas ni cambiar el historial', function () {
+    $context = measureContext();
+    $context->measure['decision_ids'] = [$context->first];
+    $runUrl = startMeasureTest($context);
+    $this->post($runUrl, $context->execution)->assertValid()->assertRedirect();
+    $id = DB::table('control_measures')->soleValue('id');
+    $url = "/controles/medidas/$id/vincular";
+    $target = "/controles?tab=cobertura&company_id=$context->south";
+    $this->travelTo('2026-06-07 12:00');
+    $option = ['id' => $id, 'name' => $context->measure['name'], 'owner' => 'Responsable de continuidad',
+        'procedure' => $context->measure['procedure'], 'interval_days' => 30, 'first_due_on' => '2026-06-05'];
+    $this->get($target)->assertInertia(fn (Page $page) => $page
+        ->where('measures', [])->where('measureOptions', [$option]));
+    $this->from($target)->post($url, ['decision_id' => $context->second])->assertValid()->assertRedirect($target);
+    $this->get($target)->assertInertia(fn (Page $page) => $page
+        ->has('measures', 1)->has('measures.0.applications', 1)
+        ->where('measures.0.id', $id)->where('measures.0.editable', false)
+        ->where('measures.0.applications.0.decision_id', $context->second)
+        ->where('measures.0.applications.0.linked_on', '2026-06-07')
+        ->where('measures.0.applications.0.next_due_on', '2026-06-07')
+        ->where('measures.0.applications.0.runs', []));
+    $this->get($target.'&date=2026-06-06')->assertInertia(fn (Page $page) => $page
+        ->where('measures', [])->where('measureOptions', []));
+    $this->get('/controles?date=2026-06-06')->assertInertia(fn (Page $page) => $page
+        ->has('measures.0.applications', 1)->where('measures.0.applications.0.linked_on', null)
+        ->where('measures.0.applications.0.decision_id', $context->first)->has('measures.0.applications.0.runs', 1));
+    $this->postJson($runUrl, ['decision_id' => $context->second] + $context->execution)->assertInvalid('performed_on');
+    $this->postJson($url, ['decision_id' => $context->second])->assertInvalid('decision_id');
+    $this->assertDatabaseCount('control_measures', 1);
+    $this->assertDatabaseCount('control_measure_decisions', 2);
+    $this->assertDatabaseCount('control_measure_runs', 1);
+    $event = DB::table('audit_events')->where('event', 'measure.linked')->sole();
+    expect($event->user_id)->toBe($context->lead->id)
+        ->and($event->object_id)->toBe((string) $id)
+        ->and(json_decode($event->changes, true)['decision_id'])->toBe($context->second);
+});
+
+it('vincula una medida sin adelantar el vencimiento ni permitir reemplazos de aplicaciones', function () {
+    $context = measureContext();
+    $measure = ['decision_ids' => [$context->first]] + $context->measure;
+    $this->post('/controles/medidas', $measure)->assertValid();
+    $id = DB::table('control_measures')->soleValue('id');
+    $this->post("/controles/medidas/$id/vincular", ['decision_id' => $context->third])->assertValid()->assertRedirect();
+    $this->postJson("/controles/medidas/$id", $measure)->assertInvalid('decision_ids');
+    $this->get('/controles')->assertInertia(fn (Page $page) => $page
+        ->has('measures.0.applications', 2)
+        ->where('measures.0.applications.1.next_due_on', '2026-06-05')
+        ->where('measures.0.applications.1.linked_on', '2026-06-01'));
+});
+
+it('deniega el vínculo de una medida sin autorización o sin origen o destino vigente', function () {
+    $context = measureContext();
+    $this->post('/controles/medidas', ['decision_ids' => [$context->first]] + $context->measure)->assertValid();
+    $id = DB::table('control_measures')->soleValue('id');
+    $url = "/controles/medidas/$id/vincular";
+    $body = ['decision_id' => $context->second];
+    DB::table('privilege_requests')->insert(['action' => 'manage', 'resource' => 'control', 'company_id' => $context->south,
+        'user_id' => $context->reader->id, 'requested_by' => $context->lead->id, 'reason' => 'Gestión local',
+        'starts_at' => now(), 'status' => 'granted']);
+    $this->actingAs($context->reader)->get('/controles')->assertInertia(fn (Page $page) => $page
+        ->where('measureOptions', [])->where('measures', []));
+    $this->postJson($url, $body)->assertForbidden();
+    $this->actingAs($context->lead)->postJson('/controles/medidas/999999/vincular', $body)->assertNotFound();
+    foreach ([$context->first, $context->excluded, 999999, 'invalido', null] as $invalid) {
+        $this->postJson($url, ['decision_id' => $invalid])->assertInvalid('decision_id');
+    }
+    DB::table('control_scopes')->where('company_id', $context->south)->update(['period_until' => '2026-06-01']);
+    $this->travelTo('2026-06-02 13:00');
+    $this->postJson($url, $body)->assertInvalid('decision_id');
+    DB::table('control_scopes')->where('company_id', $context->south)->update(['period_until' => '2026-12-31']);
+    DB::table('control_scopes')->where('company_id', $context->north)->update(['period_until' => '2026-06-01']);
+    $this->get('/controles')->assertInertia(fn (Page $page) => $page->where('measureOptions', []));
+    $this->postJson($url, $body)->assertInvalid('decision_id');
+    $this->assertDatabaseCount('control_measure_decisions', 1);
+    $this->assertDatabaseMissing('audit_events', ['event' => 'measure.linked']);
+});
+
 it('comparte una medida y limita los alcances visibles según concesiones y filtros', function () {
     $context = measureContext();
     $this->post('/controles/medidas', $context->measure)->assertValid()->assertRedirect();

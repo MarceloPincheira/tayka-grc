@@ -264,7 +264,7 @@ function apply(clear=false) {
         <Catalog v-else :data="props" :benchmarks="tab===6" :iso="tab===isoTab"
             @scope="registration={mode:'scope'}" @decide="registration={mode:'decide',editionId:$event}"/>
         <ApplicabilityDialog v-if="manage && registration" v-bind="registration" :data="props" @close="registration=undefined"/>
-        <GroupControlPanel v-if="groupRow && !cell" :row="groupRow" :group-name="groupName" :companies="groupCompanies" :restore-id="returningEntry" @close="closeGroup" @open="openEntry"/>
+        <GroupControlPanel v-if="groupRow && !cell" :row="groupRow" :measures="measures" :group-name="groupName" :companies="groupCompanies" :restore-id="returningEntry" @close="closeGroup" @open="openEntry"/>
         <ControlPanel v-if="cell" :key="cell.id" :cell :data="props" @close="closeEntry"/>
     </div>
 </template>

@@ -28,7 +28,7 @@ test('consulta el control consolidado y después una sociedad', async ({ page },
     const group = page.getByRole('dialog', { name: /NX-ACC/ })
     await expect(group.getByText('Estado consolidado de los alcances aplicables registrados')).toBeVisible()
     await expect(group.getByText('Detalle por empresa y servicio')).toBeVisible()
-    await expect(group.getByText('Medida implementada')).toBeVisible()
+    await expect(group.getByText('Medidas en la última evaluación')).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
     await reviewPage(page)
     if (process.env.WORKSPACE_SNAPSHOTS === '1') await page.screenshot({ path: info.outputPath('control-grupo.png') })

@@ -18,6 +18,9 @@ import RequestForm from '../Evidence/RequestForm.vue'
 import RequestDetail from '../Evidence/RequestDetail.vue'
 import { requestBatches, reviewPosition } from '../Evidence/requestBatches'
 import ControlRequests from './ControlRequests.vue'
+import ControlMeasureList from '../Measures/ControlMeasureList.vue'
+import MeasureTaskDialog from '../Measures/MeasureTaskDialog.vue'
+import type { MeasureTask } from '../Measures/controlMeasures'
 import WorkDialog from '../Shared/WorkDialog.vue'
 
 const props = defineProps<{ cell: Cell, data: Controls }>()
@@ -39,9 +42,7 @@ const review = computed(() => reviewPosition(requests.value, requestId.value))
 const summary = computed(() => props.cell.evidence_summary)
 const documents = computed(() => linkedDocuments(props.cell.history))
 const policyTitles = computed(() => new Map(props.data.policies.map(policy => [policy.id, policy.title + ' · v' + policy.number])))
-const measures = computed(() => props.data.measures.flatMap(measure => measure.applications
-    .filter(application => application.decision_id === props.cell.id)
-    .map(application => ({ measure, application }))))
+const measureTask = ref<MeasureTask>()
 const requestPrimary = computed(() => actions.value.primary === 'request' && !!decision.value)
 const editor = ref<'assign' | 'assess' | 'reuse'>()
 const dirty = ref(false)
@@ -64,6 +65,18 @@ function select(index: number) {
     active.value = (index + tabs.length) % tabs.length
     saved.value = ''
     document.getElementById(id + '-tab-' + active.value)?.focus()
+}
+
+async function finishMeasure(message = '') {
+    const task = measureTask.value
+    if (!task) return
+    const key = 'measure' in task ? task.mode + '-' + task.measure.id : task.mode
+    measureTask.value = undefined
+    saved.value = message
+    await nextTick()
+    const trigger = document.querySelector<HTMLButtonElement>(`dialog[open] [data-measure-task="${key}"]`)
+    if (message) result.value?.focus()
+    else (trigger ?? document.getElementById(id + '-tab-1'))?.focus()
 }
 
 async function returnToControl(created = false) {
@@ -110,6 +123,8 @@ async function finish(success: boolean) {
         :positions="work.positions" :staffed="work.staffed" @close="returnToControl()" @saved="returnToControl(true)"/>
     <RequestDetail v-else-if="review" v-bind="review" embedded :total="requests.length" :today="data.today"
         :positions="work.positions" :staffed="work.staffed" @move="requestId=$event" @close="returnToControl()"/>
+    <MeasureTaskDialog v-else-if="measureTask" :task="measureTask" :data :cell
+        @close="finishMeasure()" @saved="finishMeasure($event)"/>
     <WorkDialog v-else panel :title="cell.code+' · '+cell.name" :dirty @close="$emit('close')">
         <template #header>
             <div class="flex flex-wrap items-center justify-between gap-3 px-5 pb-3 sm:px-7">
@@ -210,23 +225,16 @@ async function finish(success: boolean) {
                             <p v-if="latest?.current_level == null" class="text-muted">Sin evaluar · Fuera del promedio de madurez</p>
                             <AssessmentLevels v-if="latest" :assessment="latest"/>
                         </section>
-                        <div class="grid gap-1 border-t border-line pt-3">
-                            <p class="ds-label">Medida implementada</p>
-                            <p class="whitespace-pre-line font-semibold">{{ cell.measure || 'Sin evaluación registrada' }}</p>
-                        </div>
                         <AssessmentFiles v-if="latest" :assessment="latest" :evidence="cell.documents" :policies="data.policies"/>
                         <TButton v-if="actions.assess && actions.primary !== 'assess'" :id="id+'-assess'" variant="secondary"
                             class="justify-self-start" @click="editor='assess'">
                             <template #icon><Plus/></template>Nueva evaluación
                         </TButton>
-                        <section v-if="measures.length" class="grid gap-2">
-                            <h3>Medidas y pruebas</h3>
-                            <div v-for="{measure, application} in measures" :key="measure.id" class="rounded-lg border border-line p-3">
-                                <p class="font-semibold">{{ measure.name }}</p>
-                                <p class="text-sm text-muted">{{ measure.owner }} · Próxima prueba {{ versionDate(application.next_due_on) }}</p>
-                                <p class="mt-1 whitespace-pre-line">{{ measure.procedure }}</p>
-                            </div>
-                        </section>
+                        <ControlMeasureList :data :cell @task="measureTask=$event" @request="select(2)"/>
+                        <details v-if="latest?.measure" class="border-t border-line pt-3">
+                            <summary class="cursor-pointer font-semibold text-brand">Medidas en la última evaluación</summary>
+                            <p class="mt-2 whitespace-pre-line wrap-anywhere">{{ latest.measure }}</p>
+                        </details>
                     </template>
                     <p v-else class="text-muted">El control está excluido de este alcance.</p>
                 </template>
@@ -294,7 +302,9 @@ async function finish(success: boolean) {
                     <p v-if="!cell.history.length" class="text-muted">Sin evaluaciones anteriores.</p>
                     <section v-for="a in cell.history" :key="a.id" class="grid gap-3 border-t border-line pt-3">
                         <p class="ds-label">{{ versionDate(a.created_at) }} · Edición {{ a.edition }} · {{ controlOwner(a) }}</p>
-                        <p class="font-semibold">{{ a.implemented ? 'Implementado' : 'En proceso' }} · {{ a.measure }}</p>
+                        <p class="font-semibold">{{ a.implemented ? 'Implementado' : 'En proceso' }}</p>
+                        <p v-if="a.measure" class="whitespace-pre-line wrap-anywhere">{{ a.measure }}</p>
+                        <p v-else class="text-sm text-muted">Sin medidas vinculadas al evaluar.</p>
                         <AssessmentLevels :assessment="a"/>
                         <AssessmentFiles :assessment="a" :evidence="cell.documents" :policies="data.policies"/>
                     </section>

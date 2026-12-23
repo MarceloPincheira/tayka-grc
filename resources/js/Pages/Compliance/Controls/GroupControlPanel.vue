@@ -2,12 +2,13 @@
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { ChevronRight } from 'lucide-vue-next'
 import { controlOwner } from './coverageView'
+import { commonMeasures } from './assessment'
 import { versionDate } from '../Documents/libraryContent'
 import TStatus from '../../../Design/TStatus.vue'
 import WorkDialog from '../Shared/WorkDialog.vue'
-import type { Row } from '../types'
+import type { Controls, Row } from '../types'
 
-const props = defineProps<{ row: Row, groupName: string, companies: { id: number, name: string }[], restoreId?: number }>()
+const props = defineProps<{ row: Row, measures: Controls['measures'], groupName: string, companies: { id: number, name: string }[], restoreId?: number }>()
 defineEmits<{ close: [], open: [id: number] }>()
 const detail = ref<HTMLDetailsElement>()
 onMounted(() => {
@@ -42,7 +43,8 @@ const sharedMaturity = computed(() => {
     return cells.every(c => c.history[0]?.current_level === first.current_level && c.history[0]?.target_level === first.target_level)
         ? { current: first.current_level, target: first.target_level, gap: first.target_level - first.current_level } : null
 })
-const sharedMeasure = computed(() => {
+const linked = computed(() => commonMeasures(props.measures, props.row.cells.filter(c => c.applicable).map(c => c.id)))
+const previousMeasures = computed(() => {
     const applicable = props.row.cells.filter(c => c.applicable)
     const measures = applicable.map(c => c.history[0]?.measure?.trim() || '')
     return complete.value && measures.length && measures[0] && measures.every(item => item === measures[0]) ? measures[0] : ''
@@ -86,7 +88,7 @@ const sharedMeasure = computed(() => {
                 <ChevronRight :size="17" class="shrink-0" aria-hidden="true"/>
             </button>
         </details>
-        <p v-if="sharedOwner || sharedReview || sharedJustification || sharedMaturity || sharedMeasure" class="mt-5 text-xs text-muted">Datos coincidentes en los alcances visibles.</p>
+        <p v-if="sharedOwner || sharedReview || sharedJustification || sharedMaturity || linked.length || previousMeasures" class="mt-5 text-xs text-muted">Datos coincidentes en los alcances visibles.</p>
         <dl v-if="sharedOwner || sharedReview" class="mt-5 flex flex-wrap gap-x-8 gap-y-3">
             <div v-if="sharedOwner"><dt class="ds-label">Cargo responsable</dt><dd class="font-semibold">{{ sharedOwner }}</dd></div>
             <div v-if="sharedReview"><dt class="ds-label">Próxima revisión</dt><dd class="font-semibold">{{ versionDate(sharedReview) }}</dd></div>
@@ -103,9 +105,15 @@ const sharedMeasure = computed(() => {
                 <div><dt class="ds-label">Brecha</dt><dd class="font-semibold">{{ sharedMaturity.gap }}</dd></div>
             </dl>
         </section>
-        <section v-if="sharedMeasure" class="mt-5">
-            <h3 class="font-semibold">Medida implementada</h3>
-            <p class="mt-1">{{ sharedMeasure }}</p>
+        <section v-if="linked.length" class="mt-5">
+            <h3 class="font-semibold">Medidas compartidas</h3>
+            <ul class="mt-2 grid gap-1">
+                <li v-for="measure in linked" :key="measure.id" class="wrap-anywhere">{{ measure.name }} · {{ measure.owner }}</li>
+            </ul>
+        </section>
+        <section v-else-if="previousMeasures" class="mt-5">
+            <h3 class="font-semibold">Medidas en la última evaluación</h3>
+            <p class="mt-1 whitespace-pre-line wrap-anywhere">{{ previousMeasures }}</p>
         </section>
         <section v-if="sharedEvidence.length" class="mt-5">
             <h3 class="font-semibold">Evidencia compartida</h3>

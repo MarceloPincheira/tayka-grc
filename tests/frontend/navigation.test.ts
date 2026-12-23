@@ -45,6 +45,28 @@ it('encuentra tareas específicas sin sugerir secciones administrativas ocultas'
     expect(paths('título de registro ajeno')).toEqual([])
 })
 
+it('agrupa la revisión en Biblioteca sin perder el enlace de versión ni el buscador', () => {
+    const access = { ...officer, nav: [...officer.nav, '/evidencias?view=documentos', '/revision-documental'] }
+    const menu = navigation(access).flatMap(group => group.items.map(item => item.href))
+    expect(menu).toContain('/evidencias?view=lecturas')
+    expect(menu).not.toContain('/revision-documental')
+    expect(selectedDestination('/revision-documental?version_id=12', access.nav)).toBe('/evidencias?view=lecturas')
+    expect(findDestinations(access, 'revisión documental')).toMatchObject([
+        { label: 'Revisión documental', href: '/revision-documental', area: 'Biblioteca' },
+    ])
+    expect(findDestinations(access, 'anexos')).toMatchObject([{ href: '/evidencias?view=documentos' }])
+})
+
+it('respeta el acceso de lectura y conserva una revisión sin biblioteca', () => {
+    const reader = { ...officer, roles: [], nav: ['/evidencias'] }
+    for (const term of ['revisión documental', 'plantillas', 'anexos']) {
+        expect(findDestinations(reader, term)).toEqual([])
+    }
+    const review = { ...reader, nav: ['/revision-documental'] }
+    expect(selectedDestination('/revision-documental', review.nav)).toBe('/revision-documental')
+    expect(findDestinations(review, 'revisión documental')).toMatchObject([{ href: '/revision-documental' }])
+})
+
 it('construye enlaces de responsabilidades solo para entidades identificables', () => {
     expect(pendingRecordUrl('Acción',7)).toBe('/acciones?id=7')
     expect(pendingRecordUrl('Riesgo',7)).toBe('/riesgos?id=7')

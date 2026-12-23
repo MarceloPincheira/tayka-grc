@@ -3,6 +3,8 @@ import { computed, onMounted, ref } from 'vue'
 import PositionField from '../../../Design/PositionField.vue'
 import TButton from '../../../Design/TButton.vue'
 import { assessmentDraft } from './assessment'
+import { measuresForControl } from '../Measures/controlMeasures'
+import { versionDate } from '../Documents/libraryContent'
 import { maturityLevels, maturityScale } from '../Maturity/maturityScale'
 import PostForm from '../Evidence/PostForm.vue'
 import type { Cell, Controls } from '../types'
@@ -20,6 +22,8 @@ const operation = {
     reuse: { title: 'Reutilizar respaldo', path: 'reutilizar', submit: 'Vincular evidencia' },
 }[props.mode]
 const latest = computed(() => props.cell.history[0])
+const measures = computed(() => measuresForControl(props.data.measures, props.cell.id))
+const historical = computed(() => props.data.filters.date && props.data.filters.date !== props.data.today)
 const availableEvidence = computed(() => props.cell.documents.filter(file => file.available_today))
 const draft = ref(assessmentDraft(latest.value, availableEvidence.value, props.data.policies))
 const rating = computed(() => draft.value.detailed || draft.value.current_level !== '' || draft.value.target_level !== '')
@@ -48,11 +52,20 @@ onMounted(() => title.value?.focus())
             </label>
             <template v-else>
                 <p v-if="latest" class="col-span-full text-muted">Revisa la última evaluación. Al guardar se añadirá una nueva al historial.</p>
-                <p v-if="data.filters.date && data.filters.date!==data.today" class="col-span-full text-muted">La consulta usa otra fecha. La evaluación se registrará con fecha de hoy, {{data.today}}.</p>
                 <label>Implementación<select name="implemented"><option value="0">En proceso</option><option value="1" :selected="cell.implemented">Implementado</option></select></label>
                 <PositionField :positions="data.positions" :staffed="data.staffed" :company-id="cell.company_id" :value="cell.owner_position_id"/>
-                <label :class="{'col-span-full':draft.detailed}">Medida implementada<textarea v-model="draft.measure" name="measure" required maxlength="4000"/></label>
-                <label v-if="!draft.detailed">Justificación<textarea v-model="draft.justification" name="justification" required maxlength="4000"/></label>
+                <section class="col-span-full grid gap-2 rounded-lg border border-line bg-soft p-3">
+                    <h4 class="font-semibold">Medidas vinculadas<span v-if="historical && data.filters.date"> al {{ versionDate(data.filters.date) }}</span></h4>
+                    <ul v-if="measures.length" class="grid gap-1">
+                        <li v-for="{ measure } in measures" :key="measure.id" class="wrap-anywhere">
+                            {{ measure.name }} <span class="text-muted">· {{ measure.owner }}</span>
+                        </li>
+                    </ul>
+                    <p v-else class="text-sm text-muted">Sin medidas vinculadas. Puedes guardar la evaluación.</p>
+                    <p v-if="historical" class="text-sm text-muted">La evaluación se guardará con la fecha y las medidas de hoy, {{ versionDate(data.today) }}.</p>
+                    <p v-else-if="data.manage" class="text-sm text-muted">Para agregar o vincular medidas, vuelve a Implementación.</p>
+                </section>
+                <label v-if="!draft.detailed" class="col-span-full">Justificación<textarea v-model="draft.justification" name="justification" required maxlength="4000"/></label>
                 <label class="col-span-full">Documento asociado<select v-model="draft.document_version_id" name="document_version_id">
                     <option value="">Sin documento</option><option v-for="p in data.policies" :key="p.id" :value="p.id">{{p.title}} · v{{p.number}}</option>
                 </select></label>

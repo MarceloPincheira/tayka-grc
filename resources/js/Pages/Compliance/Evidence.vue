@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed,defineAsyncComponent,nextTick,ref,shallowRef,watch} from 'vue'
 import {Head,usePage,router} from '@inertiajs/vue3'
-import {Plus,Search,Download,ListChecks,BookOpen,Files,CalendarDays,LayoutTemplate,Settings2} from 'lucide-vue-next'
+import {Plus,Search,Download,ListChecks,BookOpen,CalendarDays,Settings2} from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
 import TStatus from '../../Design/TStatus.vue'
@@ -11,6 +11,7 @@ import {requestBatches,reviewPosition,type RequestFilters} from './Evidence/requ
 import type { Template } from './Templates/template'
 import DocumentForm from './Documents/DocumentForm.vue'
 import Documents from './Documents/Documents.vue'
+import LibraryTabs from './Documents/LibraryTabs.vue'
 import DocumentReader from './Documents/DocumentReader.vue'
 import { documentPeriod, libraryDestination, libraryUrl, versionDate } from './Documents/libraryContent'
 import DocumentHashes from './Documents/DocumentHashes.vue'
@@ -26,20 +27,22 @@ const Transcription = defineAsyncComponent(() => import('./Documents/Transcripti
 const TemplateLibrary=defineAsyncComponent(()=>import('./Templates/TemplateLibrary.vue'))
 const picked=shallowRef<Template>()
 const props=defineProps<Evidence>()
-const page=usePage()
+const page=usePage<{ auth: { nav: string[] } }>()
 const query=new URL(page.url,'https://tayka.local').searchParams
-const allTabs=computed(()=>[
+const canList=computed(()=>!!(props.manage || props.versions.length || page.props.auth.nav.includes('/evidencias?view=documentos')))
+const tabs=computed(()=>[
     {id:'solicitudes',label:'Seguimiento',icon:ListChecks},
-    {id:'lecturas',label:'Mis lecturas',icon:BookOpen},
-    ...(props.manage||props.versions.length?[{id:'documentos',label:'Documentos',icon:Files}]:[]),
-    ...(props.manage?[{id:'plantillas',label:'Plantillas',icon:LayoutTemplate}]:[]),
     ...(props.officer?[{id:'programaciones',label:'Programaciones',icon:CalendarDays},{id:'reglas',label:'Reglas de revisión',icon:Settings2}]:[]),
 ])
-const tab=ref(query.has('decision_id')||query.has('request_id')?'solicitudes':
-    allTabs.value.find(t=>t.id===query.get('view'))?.id??(query.get('view')==='documentos'?'lecturas':'solicitudes'))
 const inLibrary=(id:string)=>id==='lecturas'||id==='documentos'||id==='plantillas'
+function initialView() {
+    if (query.has('decision_id') || query.has('request_id')) return 'solicitudes'
+    const id = query.get('view') ?? ''
+    if (id === 'documentos' && !canList.value || id === 'plantillas' && !props.manage) return 'lecturas'
+    return inLibrary(id) || tabs.value.some(view => view.id === id) ? id : 'solicitudes'
+}
+const tab=ref(initialView())
 const library=computed(()=>inLibrary(tab.value))
-const tabs=computed(()=>allTabs.value.filter(t=>inLibrary(t.id)===library.value))
 const title=computed(()=>library.value?'Biblioteca documental':'Evidencias')
 const search=ref('')
 const status=ref('')
@@ -66,6 +69,7 @@ const missing=ref((query.has('request_id') || query.has('decision_id')) && !revi
 let origin: {button:HTMLElement; top:number} | undefined
 
 function navigate(id:string) {
+    if (id === 'revision') return router.visit('/revision-documental')
     tab.value=id
     selected.value=0
     readingId.value=undefined
@@ -113,12 +117,14 @@ const inReview=computed(()=>props.items.filter(i=>i.status==='review').length)
         <header class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h1>{{ title }}</h1>
-                <p v-if="library" class="ds-description">{{pending===1?'1 lectura por confirmar':pending+' lecturas por confirmar'}}</p>
+                <p v-if="tab==='lecturas'" class="ds-description">{{pending===1?'1 lectura por confirmar':pending+' lecturas por confirmar'}}</p>
+                <p v-else-if="library" class="ds-description">Consulta las versiones y la vigencia de los documentos del SGSI.</p>
                 <p v-else class="ds-description">{{remaining===1?'1 entrega pendiente':remaining+' entregas pendientes'}} · {{inReview}} en revisión</p>
             </div>
             <TButton v-if="tab==='solicitudes' && decisions.length" @click="creating=true"><template #icon><Plus/></template>Solicitar evidencia</TButton>
         </header>
-        <nav v-if="tabs.length>1" :aria-label="library?'Vistas de biblioteca':'Vistas de evidencias'">
+        <LibraryTabs v-if="library" :active="tab" :documents="canList" :templates="manage" @select="navigate"/>
+        <nav v-else-if="tabs.length>1" aria-label="Vistas de evidencias">
             <button v-for="view in tabs" :key="view.id" :aria-current="tab===view.id?'page':undefined" @click="navigate(view.id)">
                 <component :is="view.icon" :size="16" class="hidden shrink-0 sm:block" aria-hidden="true"/>{{view.label}}
             </button>
@@ -133,7 +139,7 @@ const inReview=computed(()=>props.items.filter(i=>i.status==='review').length)
         <section v-else-if="tab==='lecturas'" class="ds-panel grid gap-4">
             <div>
                 <h2>Documentos vigentes</h2>
-                <p class="ds-description">Versiones publicadas para tu cuenta. En Documentos, los gestores preparan y revisan los cambios.</p>
+                <p class="ds-description">Aquí puedes leer las políticas, procedimientos y anexos publicados para tu cuenta.</p>
             </div>
             <div v-if="missingDocument || (readingId!==undefined && !openedReading)" class="empty" role="status">
                 <span>{{missingDocument?'La versión del enlace no está disponible para tu cuenta.':'La lectura del enlace no está disponible para tu cuenta.'}}</span>

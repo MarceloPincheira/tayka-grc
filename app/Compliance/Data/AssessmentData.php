@@ -10,8 +10,8 @@ final class AssessmentData extends Data
     public function __construct(
         public int $owner_position_id,
         public bool $implemented,
-        public string $measure,
         public string $justification,
+        public ?string $measure = null,
         public ?int $current_level = null,
         public ?int $target_level = null,
         public ?int $document_version_id = null,
@@ -35,7 +35,7 @@ final class AssessmentData extends Data
             'owner_position_id' => 'required|integer|min:1',
             'owner_id' => 'missing',
             'implemented' => 'required|boolean',
-            'measure' => 'required|string|max:4000',
+            'measure' => 'nullable|string|max:4000',
             'justification' => 'required|string|max:4000',
             'detailed' => 'sometimes|boolean',
             'current_level' => "$rating|$level",

@@ -6,8 +6,9 @@ import TField from '../../../Design/TField.vue'
 import TStatus from '../../../Design/TStatus.vue'
 import MeasureExecution from './MeasureExecution.vue'
 import MeasureForm from './MeasureForm.vue'
-import PostForm from '../Evidence/PostForm.vue'
-import { availableForTest, nextReview, resultLabel, type ControlMeasure } from './controlMeasures'
+import MeasureHistory from './MeasureHistory.vue'
+import { documentPeriod, versionDate } from '../Documents/libraryContent'
+import { executionWindow, nextReview, type ControlMeasure } from './controlMeasures'
 import { matches, type Cell, type Controls } from '../types'
 
 const props = defineProps<{ data: Controls }>()
@@ -58,7 +59,7 @@ const entries = computed(() => {
                 <span class="ml-2 font-normal text-muted">{{measure.owner}} · Cada {{measure.interval_days}} días</span>
                 <span class="mt-2 flex flex-wrap items-center gap-3 text-xs">
                     <span class="text-muted">{{links.length===1?'1 aplicación':links.length+' aplicaciones'}}</span>
-                    <TStatus :tone="due < date ? 'warning' : 'neutral'">{{due < date ? 'Revisión vencida' : 'Próxima revisión'}} · {{due}}</TStatus>
+                    <TStatus :tone="due < date ? 'warning' : 'neutral'">{{due < date ? 'Revisión vencida' : 'Próxima revisión'}} · {{versionDate(due)}}</TStatus>
                     <TStatus v-if="pending" tone="info">{{pending}} por revisar</TStatus>
                 </span>
             </summary>
@@ -72,62 +73,32 @@ const entries = computed(() => {
                     <li v-for="(step,i) in measure.steps" :key="i">{{step}}</li>
                 </ol>
             </div>
-            <div v-for="{cell,runs,next_due_on} in links" :key="cell.id" class="mt-4 grid gap-3 border-b border-line pb-4 last:border-0">
+            <div v-for="{cell,runs,next_due_on,linked_on} in links" :key="cell.id" class="mt-4 grid gap-3 border-b border-line pb-4 last:border-0">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <button class="text-left font-semibold wrap-anywhere text-brand hover:underline" @click="$emit('open',cell.id)">
                             {{cell.code}} · {{cell.name}}
                         </button>
                         <p>{{cell.company}} · {{cell.service}}</p>
-                        <p class="text-xs text-muted">{{cell.period_from}} al {{cell.period_until}}</p>
+                        <p class="text-xs text-muted">{{documentPeriod(cell.period_from, cell.period_until)}}</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-3">
                         <span :class="next_due_on < date ? 'text-warning' : 'text-muted'">
-                            {{next_due_on < date ? 'Vencida' : 'Próxima revisión'}} · {{next_due_on}}
+                            {{next_due_on < date ? 'Vencida' : 'Próxima revisión'}} · {{versionDate(next_due_on)}}
                         </span>
                         <TStatus v-if="!runs.length" tone="neutral">Sin evaluar</TStatus>
                         <template v-if="current && cell.editable">
-                            <TButton v-if="cell.documents.some(f=>f.available_today)" variant="secondary" size="sm"
+                            <TButton v-if="executionWindow(cell, data.today, linked_on).available" variant="secondary" size="sm"
                                 @click="execution={measure,cell}">Registrar prueba</TButton>
                             <a v-else-if="cell.requestable" :href="'/evidencias?decision_id='+cell.id">Solicitar evidencia</a>
                             <span v-else class="text-sm text-muted">Falta evidencia aprobada y vigente.</span>
                         </template>
                     </div>
                 </div>
-                <details v-for="run in runs" :key="run.id" class="rounded-lg border border-line p-3">
-                    <summary class="cursor-pointer">
-                        Prueba del {{run.performed_on}}
-                        <TStatus class="ml-1" :tone="run.results.includes('fail') ? 'danger' : 'success'">{{resultLabel(run.results)}}</TStatus>
-                        <TStatus class="ml-1" :tone="run.approved === null ? 'warning' : 'neutral'">
-                            {{run.approved === null ? 'Por revisar' : run.approved ? 'Registro aprobado' : 'Registro rechazado'}}
-                        </TStatus>
-                    </summary>
-                    <p class="text-sm text-muted">Ejecutó {{run.author}}</p>
-                    <ol class="my-3 list-decimal space-y-1 pl-5">
-                        <li v-for="(result,i) in run.results" :key="i">{{measure.steps[i]}} · <strong>{{resultLabel([result])}}</strong></li>
-                    </ol>
-                    <p class="whitespace-pre-line">{{run.notes}}</p>
-                    <a v-if="run.version_id" :href="'/evidencias/versiones/'+run.version_id">Evidencia #{{run.version_id}}</a>
-                    <p v-else class="text-muted">Evidencia sin acceso de lectura.</p>
-                    <div v-if="run.approved !== null" class="mt-3 rounded-lg bg-soft p-3">
-                        <p class="text-sm text-muted">Revisó {{run.reviewer}} · {{run.reviewed_on}}</p>
-                        <p class="whitespace-pre-line">{{run.comment}}</p>
-                    </div>
-                    <PostForm v-else-if="run.can_review" class="mt-4" :action="'/controles/pruebas/'+run.id+'/revisar'" submit="Guardar revisión">
-                        <label>Revisión del registro
-                            <select name="approved" required>
-                                <option value="">Elige una opción</option>
-                                <option v-if="cell.documents.some(f=>f.id===run.version_id && availableForTest(f,run.performed_on))" value="1">Aprobar registro</option>
-                                <option value="0">Rechazar registro</option>
-                            </select>
-                        </label>
-                        <label>Motivo<textarea name="comment" required maxlength="4000"></textarea></label>
-                        <p class="col-span-full text-sm text-muted">Aprobar el registro actualiza la próxima revisión y conserva el resultado de cada paso. Se requiere evidencia vigente.</p>
-                    </PostForm>
-                </details>
+                <MeasureHistory :measure :cell :runs :allow-review="current"/>
             </div>
         </details>
     </article>
-    <MeasureForm v-if="editing!==undefined" :measure="editing" :cells :positions="data.positions" :today="data.today" @close="editing=undefined"/>
-    <MeasureExecution v-if="execution" v-bind="execution" :today="data.today" @close="execution=undefined"/>
+    <MeasureForm v-if="editing!==undefined" :measure="editing" :cells :positions="data.positions" :today="data.today" @close="editing=undefined" @saved="editing=undefined"/>
+    <MeasureExecution v-if="execution" v-bind="execution" :today="data.today" @close="execution=undefined" @saved="execution=undefined"/>
 </template>

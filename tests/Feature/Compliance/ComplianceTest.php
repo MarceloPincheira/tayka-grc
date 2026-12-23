@@ -112,6 +112,42 @@ function reviewSupport(int $version, bool $approved = true): void
     ])->assertRedirect()->assertSessionHasNoErrors();
 }
 
+it('evalúa sin duplicar la medida y conserva el texto histórico y los requisitos de madurez', function () {
+    $decision = controlDecision(controlScope($this->company), catalogEntry());
+    measureControl($decision, $this->position);
+    $url = "/controles/decisiones/$decision/evaluaciones";
+    $input = ['implemented' => false, 'owner_position_id' => $this->position, 'justification' => 'Plan en curso'];
+    $this->post($url, $input)->assertValid()->assertRedirect();
+    $this->post($url, $input + ['current_level' => 2, 'target_level' => 3])->assertInvalid('version_id');
+    $this->post($url, ['justification' => ''] + $input)->assertInvalid('justification');
+    $this->actingAs($this->owner)->post($url, $input)->assertForbidden();
+    $this->actingAs($this->officer)->get('/controles')->assertInertia(fn (Page $page) => $page
+        ->has('matrix.0.cells.0.history', 2)
+        ->where('matrix.0.cells.0.history.0.measure', '')
+        ->where('matrix.0.cells.0.history.1.measure', 'Redundancia')
+        ->where('measures', []));
+});
+
+it('evalúa con los nombres del alcance y conserva su fotografía al cambiar una medida', function () {
+    $scope = controlScope($this->company);
+    $decision = controlDecision($scope, catalogEntry());
+    $other = controlDecision($scope, catalogEntry('A.2'));
+    $base = ['procedure' => 'Probar restauración', 'steps' => ['Verificar copia'], 'interval_days' => 7,
+        'first_due_on' => '2026-06-05', 'owner_position_id' => $this->position];
+    foreach (['Copias' => $decision, 'Restauración' => $decision, 'Inventario' => $other] as $name => $id) {
+        $this->post('/controles/medidas', $base + ['name' => $name, 'decision_ids' => [$id]])->assertValid();
+    }
+    $url = "/controles/decisiones/$decision/evaluaciones";
+    $input = ['implemented' => true, 'owner_position_id' => $this->position, 'justification' => 'Prueba verificada'];
+    $this->post($url, $input + ['measure' => 'Descripción del navegador'])->assertValid()->assertRedirect();
+    $first = DB::table('control_measures')->where('name', 'Copias')->value('id');
+    $this->post("/controles/medidas/$first", $base + ['name' => 'Copias diarias', 'decision_ids' => [$decision]])->assertValid();
+    $this->post($url, $input)->assertValid()->assertRedirect();
+    $this->get('/controles')->assertInertia(fn (Page $page) => $page
+        ->where('matrix.0.cells.0.history.0.measure', "Copias diarias\nRestauración")
+        ->where('matrix.0.cells.0.history.1.measure', "Copias\nRestauración"));
+});
+
 it('integra solicitudes iniciadas y respaldos vigentes sin duplicar correcciones ni reutilizaciones', function () {
     $scope = controlScope($this->company);
     $first = controlDecision($scope, catalogEntry());

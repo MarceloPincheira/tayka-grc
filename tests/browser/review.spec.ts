@@ -1,6 +1,14 @@
 import { test, expect } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
-import { loginOfficer } from './auth'
+import { loginOfficer, loginReader } from './auth'
+
+test('la cuenta de lectura solo accede a sus lecturas en Biblioteca', async ({ page }) => {
+    await loginReader(page)
+    await page.goto('/evidencias?view=lecturas')
+    await expect(page.getByRole('heading', { name: 'Documentos vigentes' })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^(Revisión documental|Documentos|Plantillas)$/ })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Revisión documental', exact: true })).toHaveCount(0)
+})
 
 test('recupera el autoguardado, comenta un original y conserva un corte en pantalla estrecha',async({page})=>{
     test.setTimeout(90000)
@@ -28,9 +36,9 @@ test('recupera el autoguardado, comenta un original y conserva un corte en panta
     await form.locator('[name=ends_on]').fill('2099-01-01')
     await form.getByRole('button',{name:'Registrar auditoría',exact:true}).click()
     await expect(form).toBeHidden()
-    await page.setViewportSize({width:390,height:844})
+    if (test.info().project.name === 'móvil') await page.setViewportSize({width:390,height:844})
     await page.goto('/revision-documental')
-    await expect(page.getByRole('heading',{name:'Revisión documental',exact:true})).toBeVisible()
+    await expect(page.getByRole('heading',{name:'Biblioteca documental',exact:true})).toBeVisible()
     await page.getByLabel('Buscar por título').fill(title)
     const version = (await button('Revisar versión').getAttribute('id'))!.replace('review-version-', '')
     const row = page.getByRole('article').filter({ hasText: title })
@@ -47,15 +55,58 @@ test('recupera el autoguardado, comenta un original y conserva un corte en panta
     await button('Comentar').click()
     await expect(page.getByText(/¿Revisar plazo/)).toBeVisible()
     await button('Cerrar revisión').click()
+    await page.clock.install()
     await page.goto('/revision-documental?version_id=' + version)
     await expect(page.getByRole('heading', { name: title + ' · Versión 1' })).toBeFocused()
+    const tabs = page.getByRole('navigation', { name: 'Vistas de biblioteca' })
+    const documents = tabs.getByRole('button', { name: 'Documentos', exact: true })
+    const review = tabs.getByRole('button', { name: 'Revisión documental', exact: true })
+    await expect(review).toHaveAttribute('aria-current', 'page')
+    if (test.info().project.name === 'escritorio') {
+        await expect(page.getByRole('link', { name: 'Biblioteca', exact: true })).toHaveAttribute('aria-current', 'page')
+    }
+    const markdown = page.getByLabel('Texto en Markdown')
+    const releaseSave = Promise.withResolvers<void>()
+    await page.route('**/revision-documental/' + version + '/guardar', async route => {
+        await releaseSave.promise
+        await route.continue()
+    }, { times: 1 })
+    const changed = 'Texto de trabajo actualizado'
+    // Controlar el autoguardado permite probar por separado el borrador pendiente y el envío en curso.
+    await page.clock.pauseAt(new Date(Date.now() + 60_000))
+    try {
+        await markdown.fill(changed)
+        let confirmed = false
+        page.once('dialog', async question => {
+            confirmed = question.type() === 'confirm'
+            await question.dismiss()
+        })
+        await documents.press('Enter')
+        expect(confirmed).toBe(true)
+        await expect(page).toHaveURL('/revision-documental?version_id=' + version)
+        await expect(markdown).toHaveValue(changed)
+        await page.clock.runFor(1000)
+        await expect(documents).toBeDisabled()
+    } finally {
+        releaseSave.resolve()
+        await page.clock.resume()
+    }
+    await expect(page.getByText(/Guardado · /)).toBeVisible()
+    await expect(documents).toBeEnabled()
     await button('Cerrar revisión').click()
     await expect(page).toHaveURL('/revision-documental')
     await expect(page.getByLabel('Buscar por título')).toBeFocused()
     await page.getByLabel('Buscar por título').fill(title)
     await button('Revisar versión').click()
-    await expect(page.getByLabel('Texto en Markdown')).toHaveValue('Texto de trabajo')
+    await expect(markdown).toHaveValue(changed)
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth ? [] : [document.documentElement.scrollWidth,...Array.from(document.querySelectorAll('main *')).filter(el=>el.getBoundingClientRect().right>innerWidth).map(el=>[el.tagName,el.className,el.getBoundingClientRect().right])])).toEqual([])
+    await documents.click()
+    await expect(page).toHaveURL('/evidencias?view=documentos')
+    await expect(documents).toHaveAttribute('aria-current', 'page')
+    await review.click()
+    await expect(page).toHaveURL('/revision-documental')
+    await expect(review).toHaveAttribute('aria-current', 'page')
+    await page.setViewportSize({width:390,height:844})
     await page.goto('/revision-direccion')
     await page.getByLabel('Buscar auditoría').fill(audit)
     await button('Abrir auditoría').click()

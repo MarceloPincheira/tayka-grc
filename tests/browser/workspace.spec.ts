@@ -172,10 +172,11 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
     await expect(page.getByRole('heading', { name: 'Panel ejecutivo' })).toBeVisible()
     const paths = await page.locator('aside nav a').evaluateAll(links => links.map(link => link.getAttribute('href')!))
     expect(paths).toContain('/mi-trabajo')
-    expect(paths).toHaveLength(36)
+    expect(paths).toHaveLength(35)
+    expect(paths).not.toContain('/revision-documental')
     const destinations = paths.map(path => path.split('?')[0])
     expect(destinations).toEqual(expect.arrayContaining([
-        '/operaciones', '/asistencia-local', '/incorporacion', '/revision-documental', '/revision-direccion',
+        '/operaciones', '/asistencia-local', '/incorporacion', '/revision-direccion',
         '/continuidad', '/capacitacion', '/cambios', '/privacidad',
     ]))
     expect(new Set(paths).size).toBe(paths.length)
@@ -187,6 +188,7 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
         if (path === '/evidencias?view=lecturas') {
             await expect(page.locator('aside nav a[aria-current="page"]')).toHaveText('Biblioteca')
             await expect(page.getByRole('heading', { name: 'Documentos vigentes' })).toBeVisible()
+            await expect(page.getByRole('button', { name: 'Revisión documental', exact: true })).toBeVisible()
         }
         await reviewPage(page, Boolean(process.env.WORKSPACE_A11Y))
         if (process.env.WORKSPACE_SNAPSHOTS) {

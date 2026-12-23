@@ -24,6 +24,7 @@ Route::prefix('controles')->group(function () {
     Route::post('decisiones', [ControlController::class, 'decide']);
     Route::post('medidas', [ControlMeasureController::class, 'store']);
     Route::post('medidas/{id}', [ControlMeasureController::class, 'update'])->whereNumber('id');
+    Route::post('medidas/{id}/vincular', [ControlMeasureController::class, 'link'])->where('id', '[1-9][0-9]{0,17}');
     Route::post('medidas/{id}/pruebas', [ControlMeasureController::class, 'run'])->whereNumber('id');
     Route::post('pruebas/{id}/revisar', [ControlMeasureController::class, 'review'])->whereNumber('id');
     Route::post('decisiones/{id}/cargo', [ControlController::class, 'assignOwner'])->whereNumber('id');

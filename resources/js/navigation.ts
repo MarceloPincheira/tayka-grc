@@ -47,7 +47,7 @@ export function navigation(access: NavigationAccess): Group[] {
             ...item('Controles','/controles',BookOpenCheck),
             ...item('Evidencias','/evidencias',FileCheck2),
             ...item('Biblioteca','/evidencias?view=lecturas',Library,allowed('/evidencias')),
-            ...item('Revisión documental','/revision-documental',FileSignature),
+            ...item('Revisión documental','/revision-documental',FileSignature,allowed('/revision-documental') && !allowed('/evidencias')),
             ...item('Auditorías','/auditorias',ScrollText),
         ]},
         {label:'Activos y riesgos', icon:ChartNoAxesCombined, items:[
@@ -87,11 +87,12 @@ export function navigation(access: NavigationAccess): Group[] {
     ].filter(group => group.items.length > 0)
 }
 
-export function selectedDestination(url: string) {
+export function selectedDestination(url: string, nav?: string[]) {
     const {pathname, searchParams: params} = new URL(url,'https://tayka.local')
     const view = params.get('view')
     const tab = params.get('tab') ?? ''
     if (pathname === '/' && view === 'indicadores') return '/?view=indicadores'
+    if (pathname === '/revision-documental' && (!nav || nav.includes('/evidencias'))) return '/evidencias?view=lecturas'
     if (pathname === '/evidencias' && !params.has('request_id') && !params.has('decision_id')
         && (view === 'lecturas' || view === 'documentos' || view === 'plantillas')) return '/evidencias?view=lecturas'
     if (pathname === '/inventario') {
@@ -120,7 +121,7 @@ const aliases: Record<string, string> = {
     '/capacitacion':'Capacitaciones cursos formación certificados',
     '/perfil':'Datos personales foto',
     '/evidencias?view=lecturas':'Mis lecturas',
-    '/evidencias?view=documentos':'Políticas procedimientos',
+    '/evidencias?view=documentos':'Políticas procedimientos anexos',
     '/inventario?tab=assets':'Bienes activos',
 }
 
@@ -143,6 +144,9 @@ export function findDestinations(access: NavigationAccess, term: string) {
         }
     }
     if (access.nav.includes('/evidencias')) {
+        if (access.nav.includes('/revision-documental')) {
+            items.push({ label:'Revisión documental', area:'Biblioteca', href:'/revision-documental', icon:FileSignature })
+        }
         if (access.nav.includes('/evidencias?view=documentos') || access.nav.includes('/evidencias?view=plantillas')) {
             items.push({ label:'Documentos', area:'Biblioteca', href:'/evidencias?view=documentos', icon:Library })
         } else {

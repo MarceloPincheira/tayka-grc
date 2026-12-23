@@ -47,7 +47,13 @@ test('consulta el control por secciones, protege el borrador y vuelve al filtro'
         Object.assign(json.props, {
             evidenceWork: { items, decisions: [{ id: cell.id, label: cell.name, ...period }], staffed: {}, positions: [] },
             policies: [{ id: 66, number: 2, title: 'Política de archivo' }],
-            manage: false, can_committee: false, can_risk: false,
+            manage: false, can_committee: false, can_risk: false, measureOptions: [],
+            measures: [{
+                id: 7, name: 'Custodia de expedientes', owner: assessment.owner, owner_position_id: null,
+                procedure: 'Comprobar la recepción', steps: ['Verificar el registro de ingreso'],
+                editable: false, interval_days: 10, first_due_on: '2026-02-02',
+                applications: [{ decision_id: readonly.id, linked_on: null, next_due_on: '2026-02-02', runs: [] }],
+            }],
             matrix: [{ ...control, cells: [cell, readonly] }], obligations: [], staffed: {}, positions: [{ id: 5, name: assessment.owner }],
         })
         await route.fulfill({ response, json })
@@ -104,6 +110,7 @@ test('consulta el control por secciones, protege el borrador y vuelve al filtro'
     await expect(dialog.getByRole('link', { name: 'Acceso sin autorización' })).toHaveAttribute('href', '/riesgos?id=70')
     await tab('Historial').click()
     await expect(dialog.getByRole('tabpanel')).toContainText('Faltan revisiones')
+    await expect(dialog.getByRole('tabpanel')).toContainText('Revisar permisos')
     await tab('Resumen').click()
     await dialog.getByText('Justificación de aplicabilidad', { exact: true }).click()
     await expect(dialog.getByRole('tabpanel')).toContainText('Acceso a registros')
@@ -111,6 +118,9 @@ test('consulta el control por secciones, protege el borrador y vuelve al filtro'
     await tab('Resumen').click()
     await assess.click()
     await expect(tab('Resumen')).toBeHidden()
+    await expect(dialog.locator('[name=measure]')).toHaveCount(0)
+    await expect(dialog).toContainText('Sin medidas vinculadas')
+    await expect(dialog).not.toContainText('Custodia de expedientes')
     await expect(dialog.getByRole('button', { name: 'Guardar evaluación' })).toBeInViewport({ ratio: 1 })
     if (process.env.WORKSPACE_SNAPSHOTS) await page.screenshot({ path: info.outputPath('formulario.png') })
     const field = dialog.getByLabel('Nivel actual')
@@ -134,7 +144,8 @@ test('consulta el control por secciones, protege el borrador y vuelve al filtro'
     await tab('Implementación').click()
     await expect(summary).toContainText('Sin evaluar')
     await expect(summary.locator('dd')).toHaveCount(0)
-    await expect(dialog.getByRole('button', { name: /Nueva evaluación|Asignar cargo/ })).toHaveCount(0)
+    await expect(dialog).toContainText('Custodia de expedientes')
+    await expect(dialog.getByRole('button', { name: /Nueva evaluación|Asignar cargo|Agregar medida|Vincular medida|Editar medida|Registrar prueba/ })).toHaveCount(0)
     await tab('Evidencias').click()
     await expect(requests.getByRole('button', { name: /Inventario del archivo/ })).toBeVisible()
     await expect(requests).toContainText('Pendiente')
@@ -170,6 +181,8 @@ test('consulta el control por secciones, protege el borrador y vuelve al filtro'
     await origin.click()
     await dialog.getByRole('button', { name: /Portal/ }).click()
     await expect(dialog).toContainText('Consulta al 01/02/2026')
+    await tab('Implementación').click()
+    await expect(dialog.getByRole('button', { name: /Agregar medida|Vincular medida|Registrar prueba/ })).toHaveCount(0)
     await assess.click()
     await field.fill('2')
     warning = ''

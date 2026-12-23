@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import HashValue from '../Compliance/Documents/HashValue.vue'
+import LibraryTabs from '../Compliance/Documents/LibraryTabs.vue'
 import { documentPeriod, libraryUrl } from '../Compliance/Documents/libraryContent'
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { router, usePage } from '@inertiajs/vue3'
@@ -70,7 +71,7 @@ type Source = { text: string; number: number; format: string }
 type Extraction = { text: string; images: string[]; notice: string }
 const props = defineProps<{ versions: Version[]; officer: boolean; actorId: number }>()
 const { request, run, error, status, busy } = useReview()
-const page = usePage()
+const page = usePage<{ auth: { nav: string[] } }>()
 const initialUrl = page.url
 const destination = reviewDestination(new URL(initialUrl, window.location.origin), props.versions)
 const search = ref<HTMLInputElement>()
@@ -142,8 +143,16 @@ async function open(id: number, direct = false) {
     const heading = error.value ? alert.value : focus.value
     heading?.focus()
 }
+function canLeave() {
+    return !saving.value && (!dirty.value || confirm('Hay cambios locales pendientes. ¿Descartarlos y cerrar?'))
+}
+function switchView(view: string) {
+    if (!canLeave()) return
+    clearTimeout(timer)
+    router.visit('/evidencias?view=' + view, { onCancel: autosave, onError: autosave })
+}
 async function close() {
-    if (saving.value || (dirty.value && !confirm('Hay cambios locales pendientes. ¿Descartarlos y cerrar?'))) return
+    if (!canLeave()) return
     clearTimeout(timer)
     current.value = undefined
     comparison.value = transcription.value = target.value = undefined
@@ -226,16 +235,17 @@ function createVersion() {
 }
 </script>
 <template>
-    <PageTitle title="Revisión documental" description="Compara versiones y conserva las observaciones junto a sus fuentes.">
-        <a v-if="current" class="font-semibold text-brand underline" :href="libraryUrl('documentos', current.version.id)" target="_blank" rel="noopener">
+    <PageTitle title="Biblioteca documental" description="Compara versiones y conserva las observaciones junto a sus fuentes.">
+        <a v-if="current && page.props.auth.nav.includes('/evidencias')" class="font-semibold text-brand underline" :href="libraryUrl('documentos', current.version.id)" target="_blank" rel="noopener">
             Ver esta versión en Biblioteca en otra pestaña
         </a>
-        <a v-else class="font-semibold text-brand underline" :href="libraryUrl('documentos')">Documentos y publicación</a>
     </PageTitle>
+    <LibraryTabs active="revision" :saving class="mb-5" @select="switchView"/>
     <p v-if="error" ref="alert" tabindex="-1" role="alert" class="ds-panel mb-3 text-danger">{{ error }}</p>
     <p v-if="busy && !current" role="status" class="ds-panel mb-3">Abriendo la revisión…</p>
     <p v-if="status" role="status" class="ds-panel mb-3">{{ status }}</p>
     <section v-if="!current" class="ds-panel min-w-0 space-y-4">
+        <h2 class="font-display text-xl font-bold">Revisión documental</h2>
         <label class="ds-label min-w-0 max-w-full grid gap-2">
             Buscar por título o código de documento
             <input ref="search" placeholder="Ej. DOC-12" class="ds-input block w-full min-w-0 max-w-full" v-model="query" type="search" />

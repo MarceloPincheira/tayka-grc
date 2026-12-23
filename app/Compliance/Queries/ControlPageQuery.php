@@ -43,6 +43,7 @@ final class ControlPageQuery
             'evidenceWork' => $this->evidence->work($actor, $cells->pluck('id')->all()),
             ...Coverage::metrics($matrix),
             'measures' => ControlMeasureQuery::forControls($actor, $cells, $filters->cutoff($today)),
+            'measureOptions' => ControlMeasureQuery::options($actor, $filters->cutoff($today)),
             'obligations' => ControlDocumentQuery::obligations($actor, $cells->pluck('id')->all()),
             'positions' => $editable ? Position::options() : [],
             'staffed' => $editable ? Position::staffed($editableCompanies->values()->all()) : [],

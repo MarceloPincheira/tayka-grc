@@ -20,11 +20,18 @@ export function controlActions(cell: Decision, { manage, today, filters }: Pick<
 
 type Previous = Pick<Cell['history'][number],
     'current_level' | 'projected_level' | 'target_level' | 'projected_reason' | 'target_reason' |
-    'measure' | 'justification' | 'version_id' | 'document_version_id'>
+    'justification' | 'version_id' | 'document_version_id'>
+
+export function commonMeasures<T extends { applications: { decision_id: number }[] }>(measures: T[], decisions: number[]) {
+    if (!decisions.length) return []
+    return measures.filter(measure => {
+        const linked = new Set(measure.applications.map(entry => entry.decision_id))
+        return decisions.every(id => linked.has(id))
+    })
+}
 
 export function assessmentDraft(previous: Previous | undefined, evidence: { id: number }[], policies: { id: number }[]) {
     return {
-        measure: previous?.measure ?? '',
         detailed: previous?.projected_level != null,
         justification: previous?.justification ?? '',
         projected_reason: previous?.projected_reason ?? '',

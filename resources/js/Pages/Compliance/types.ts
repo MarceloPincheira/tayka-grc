@@ -47,6 +47,8 @@ export type Controls = {
     evidenceWork:Pick<Evidence, 'items' | 'decisions' | 'positions' | 'staffed'>
     partial?: boolean
     measures: import('./Measures/controlMeasures').ControlMeasure[]
+    measureOptions: Pick<import('./Measures/controlMeasures').ControlMeasure,
+        'id' | 'name' | 'owner' | 'procedure' | 'interval_days' | 'first_due_on'>[]
     declarations:GroupDeclaration[]
     corporateName?:string|null
     company_id?:number; manage:boolean; today:string; companies:Company[]; scopes:Scope[]; matrix:Row[]; positions:Name[]; staffed:Record<number,number[]>

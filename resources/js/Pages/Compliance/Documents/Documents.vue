@@ -141,7 +141,8 @@ function state(v:DocumentVersion){
     <section class="ds-panel grid gap-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-                <h2>Control documental</h2>
+                <h2>Políticas, procedimientos y anexos</h2>
+                <p class="ds-description">Al evaluar un control puedes asociar una versión publicada y vigente.</p>
                 <p role="status" class="ds-description">{{files.length===1?'1 documento':files.length+' documentos'}} · {{files.filter(r=>r.current).length}} con versión vigente</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">

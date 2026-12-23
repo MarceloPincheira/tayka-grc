@@ -5,6 +5,36 @@ import { reviewPage } from './reviewPage'
 
 // bin/review-ux prepara su propia base y un oficial con contenido de ejemplo.
 if (process.env.WORKSPACE_UX === '1') {
+    test('reúne documentos y revisión en Biblioteca', async ({ page }, info) => {
+        test.skip(info.project.name !== 'escritorio')
+        await loginOfficer(page)
+        await page.goto('/evidencias?view=documentos')
+        const tabs = page.getByRole('navigation', { name: 'Vistas de biblioteca' })
+        const documents = tabs.getByRole('button', { name: 'Documentos', exact: true })
+        const review = tabs.getByRole('button', { name: 'Revisión documental' })
+        const heading = page.getByRole('heading', { name: 'Políticas, procedimientos y anexos' })
+        for (const width of [1440, 375]) {
+            await page.setViewportSize({ width, height: 900 })
+            await expect(heading).toBeVisible({ timeout: 3000 })
+            await expect(page.getByText(/Al evaluar un control.*publicada y vigente/)).toBeVisible()
+            await expect(documents).toHaveAttribute('aria-current', 'page')
+            await expect(page.getByRole('link', { name: 'Revisión documental', exact: true })).toHaveCount(0)
+            await reviewPage(page)
+            await page.screenshot({ path: info.outputPath('documentos-' + width + '.png') })
+            await review.click()
+            await expect(page).toHaveURL('/revision-documental')
+            await expect(review).toHaveAttribute('aria-current', 'page')
+            await expect(page.getByRole('heading', { name: 'Biblioteca documental' })).toBeVisible()
+            await expect(page.getByLabel('Buscar por título o código de documento')).toBeVisible()
+            if (width > 1000) await expect(page.getByRole('link', { name: 'Biblioteca', exact: true })).toHaveAttribute('aria-current', 'page')
+            await reviewPage(page)
+            await page.screenshot({ path: info.outputPath('revision-' + width + '.png') })
+            await documents.click()
+            await expect(page).toHaveURL('/evidencias?view=documentos')
+            await expect(heading).toBeVisible()
+        }
+    })
+
     test('conserva el borrador y la tabla del editor visual al cambiar de tema', async ({ page }, info) => {
         test.skip(info.project.name !== 'escritorio')
         await page.setViewportSize({ width: 1440, height: 900 })
@@ -78,6 +108,7 @@ if (process.env.WORKSPACE_UX === '1') {
         await expect(dialog).toContainText('Nexo Norte')
         await expect(dialog).toContainText('Consulta al ' + cutoff.split('-').reverse().join('/'))
         await dialog.getByRole('tab', { name: 'Implementación' }).click()
+        await expect(dialog.getByRole('button', { name: /Agregar medida|Vincular medida|Editar medida|Registrar prueba/ })).toHaveCount(0)
         await expect(summary).toBeInViewport({ ratio: 1 })
         await expect(summary).toContainText('Cada permiso elevado cuenta con una justificación vigente.')
         await expect(summary.locator('dd')).toHaveText(['4 de 5', '5 de 5', '1'])
@@ -131,13 +162,14 @@ if (process.env.WORKSPACE_UX === '1') {
         await loginOfficer(page)
         const paths = await page.locator('aside nav a').evaluateAll(links => links.map(link => link.getAttribute('href')!))
         expect(paths).toContain('/mi-trabajo')
-        expect(new Set(paths).size).toBe(36)
+        expect(new Set(paths).size).toBe(35)
+        expect(paths).not.toContain('/revision-documental')
         expect(paths).toContain('/evidencias?view=lecturas')
         const names: Record<string, string> = {
             '/': 'panel', '/mi-trabajo': 'mi-trabajo', '/?view=indicadores': 'indicadores', '/buscar?q=Ejemplo': 'buscar',
             '/evidencias?view=lecturas': 'biblioteca', '/organizacion?tab=personas': 'organizacion',
         }
-        const destinations = [...paths, '/perfil', '/buscar?q=Ejemplo']
+        const destinations = [...paths, '/revision-documental', '/perfil', '/buscar?q=Ejemplo']
         const slugFor = (path: string) => names[path] ?? path.slice(1).replace('?tab=', '-')
         expect(Object.keys(views).sort()).toEqual(destinations.map(slugFor).sort())
         for (const path of destinations) {
