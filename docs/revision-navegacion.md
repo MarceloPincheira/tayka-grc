@@ -13,7 +13,7 @@ La opción **Mi trabajo** está junto a Resumen. Reúne lo que te corresponde ha
 | Bandeja | Abre un aviso pendiente por cambio de organización. | Accesos muestra la cuenta que debes revisar. «Registrar revisión» sigue requiriendo tu decisión. |
 | Biblioteca | Abre una versión anterior, recarga y abre Aprobaciones e impacto cuando esté disponible. | La versión abierta coincide con la URL y con la información de aprobaciones e impacto. Un enlace obsoleto ofrece una salida. |
 | Incorporar SGSI | Abre la revisión de un fragmento desde un archivo. | Asistencia local conserva el archivo de origen. La preparación es opcional y exige autorización antes de compartir el contenido. |
-| Relaciones y eficacia | Selecciona empresa y origen, cambia a Revisiones y recarga. | Al volver al mapa, se conserva el origen dentro del alcance disponible. |
+| Impacto y revisiones | Abre el mapa desde un activo y sigue un aviso de revisión. | El mapa parte de la ficha y el aviso abre el registro autorizado. |
 | Auditorías | Localiza un hallazgo por su nombre en la búsqueda o en Resumen. | El enlace lleva al hallazgo dentro de la auditoría. |
 | Debida diligencia | Filtra cuestionarios, abre una pregunta ya respondida o una entrega y regresa al listado. | Se destaca la pregunta o entrega elegida y se conservan los filtros durante ese recorrido. |
 | Privacidad, Cambios y Continuidad | Abre un registro desde una página posterior y guarda una modificación en datos de prueba. | La acción vuelve al registro y conserva la página de origen. Las solicitudes de privacidad se enfocan individualmente. |

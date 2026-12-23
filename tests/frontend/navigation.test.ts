@@ -113,15 +113,11 @@ it('ofrece documentos a quien revisa una versión sin atribuirle la administraci
     expect(findDestinations(reviewer, 'plantillas')).toEqual([])
 })
 
-it('enlaza las pestañas de Relaciones y eficacia solo para quien puede consultar el módulo', () => {
+it('retira Relaciones y eficacia del menú y del buscador', () => {
     const access = { ...officer, nav: [...officer.nav, '/operaciones'] }
-    for (const [name, tab] of [['mapa de impacto', 'mapa'], ['revisiones', 'revisiones'], ['correcciones', 'correcciones'],
-        ['lecciones', 'lecciones'], ['cuestionarios', 'asistencia']]) {
-        expect(findDestinations(access, name).map(item => item.href)).toContain('/operaciones?tab=' + tab)
-        expect(findDestinations(officer, name).map(item => item.href)).not.toContain('/operaciones?tab=' + tab)
-    }
+    expect(navigation(access).flatMap(group => group.items).map(item => item.href)).not.toContain('/operaciones')
+    expect(findDestinations(access, 'mapa de impacto')).toEqual([])
 })
-
 it('retira la pestaña Servicios del inventario y de las sugerencias de navegación', () => {
     expect(inventorySections('assets', officer.inventoryTypes)).not.toContain('services')
     expect(findDestinations(officer, 'servicios').map(item => item.href)).not.toContain('/inventario?tab=services')

@@ -32,7 +32,7 @@ function save() {
             <TField v-model="form.prefix" label="Prefijo" required maxlength="6" :readonly="coding?.in_use" />
         </div>
         <p v-if="coding?.in_use" class="text-sm text-muted">Hay activos que usan este código. Puedes pausar su uso en nuevos registros.</p>
-        <p v-else class="text-sm text-muted">Usa de dos a seis letras. Tayka añade el guion y el número del activo.</p>
+        <p v-else class="text-sm text-muted">Usa de dos a seis letras. El código incluye el guion y el número del activo.</p>
         <label v-if="coding" class="flex items-center gap-2">
             <input v-model="form.active" type="checkbox" class="accent-brand" />
             Disponible para seleccionar

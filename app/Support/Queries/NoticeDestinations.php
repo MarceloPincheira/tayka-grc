@@ -24,7 +24,8 @@ final class NoticeDestinations
             $key = $message->key;
             unset($message->key);
             if (preg_match('/^(policy\.approved|annex\.approved|procedure\.approved|evidence\.expired|version\.damaged|'
-                .'person\.review|person\.terminated|paquete|entrega|biblioteca|lectura|revision|training)\.(\d+)(?:\.|$)/', $key, $parts)) {
+                .'person\.review|person\.terminated|paquete|entrega|biblioteca|lectura|revision|training|'
+                .'operacion\.(?:excepcion|proveedor|accesos|accion))\.(\d+)(?:\.|$)/', $key, $parts)) {
                 $kind = match ($parts[1]) {
                     'policy.approved', 'annex.approved', 'procedure.approved' => 'approval',
                     'evidence.expired', 'version.damaged' => 'request',
@@ -49,6 +50,13 @@ final class NoticeDestinations
             $targets = match ($kind) {
                 'approval' => self::approvals($actor, $ids),
                 'request' => self::requests($actor, $ids),
+                'operacion.excepcion' => $actor->hasRole('oficial') ? DB::table('risk_decisions')->where('kind', 'excepcion')
+                    ->whereIntegerInRaw('id', $ids)->pluck('risk_id', 'id')
+                    ->map(fn ($risk, $id) => ["/riesgos?id=$risk&excepcion=$id", 'Revisar excepción', null])->all() : [],
+                'operacion.proveedor' => $actor->hasRole('oficial') ? DB::table('supplier_services')->whereIntegerInRaw('id', $ids)
+                    ->pluck('supplier_id', 'id')->map(fn ($supplier, $id) => ["/inventario?tab=suppliers&proveedor=$supplier&reevaluar=$id", 'Reevaluar servicio', null])->all() : [],
+                'operacion.accesos' => $actor->hasAnyRole(['oficial', 'comite']) ? DB::table('access_campaigns')->whereIntegerInRaw('id', $ids)
+                    ->pluck('id', 'id')->map(fn ($id) => ["/accesos?campana=$id", 'Abrir campaña', null])->all() : [],
                 'paquete', 'entrega' => DB::table('diligence_packages')->whereIntegerInRaw('id', $ids)
                     ->when($kind === 'paquete', fn ($q) => $q->where('sender_id', $actor->id)->whereNull('sent_at'),
                         fn ($q) => $q->whereNotNull('sent_at'))->pluck('questionnaire_id', 'id')
@@ -69,6 +77,7 @@ final class NoticeDestinations
                     'lectura' => ["/evidencias?view=lecturas&reading_id=$id", 'Leer documento', null],
                     'revision' => ["/evidencias?view=documentos&version_id=$id&panel=aprobaciones", 'Revisar versión', null],
                     'training' => ["/capacitacion?id=$id&scope=mine", 'Abrir curso', null],
+                    'operacion.accion' => ["/acciones?id=$id&panel=seguimiento", 'Revisar acción vencida', null],
                     default => $targets[$id] ?? [null, null, $kind === 'person.review'
                         ? 'Ya no hay una revisión de accesos pendiente.' : 'El registro ya no está disponible.'],
                 };

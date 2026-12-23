@@ -39,14 +39,14 @@ test('el buscador abre la pestaña sugerida y conserva la búsqueda de registros
     await expect(main.getByRole('button', { name: 'Plantillas', exact: true })).toHaveAttribute('aria-current', 'page')
 })
 
-test('los campos del inventario y del mapa caben en sus paneles a 320 px', async ({ page }) => {
+test('los campos del panel y del inventario caben en sus paneles a 320 px', async ({ page }) => {
     await loginOfficer(page)
     await page.setViewportSize({ width: 390, height: 844 })
     await page.locator('main canvas').first().waitFor()
     await page.evaluate(() => document.fonts.ready)
     await page.setViewportSize({ width: 320, height: 735 })
     expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
-    for (const url of ['/', '/inventario', '/operaciones']) {
+    for (const url of ['/', '/inventario', '/accesos?panel=campanas']) {
         await page.goto(url)
         await expect(page.locator('main h1').first()).toBeVisible()
         await reviewPage(page, false)

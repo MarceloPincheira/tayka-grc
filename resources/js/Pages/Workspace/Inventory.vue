@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ContextPanel from './Operations/ContextPanel.vue'
 import AssetDraft from './Inventory/AssetDraft.vue'
 import AssetCodingEditor from './Inventory/AssetCodingEditor.vue'
 import DependencyEditor from './Inventory/DependencyEditor.vue'
@@ -48,6 +49,7 @@ const fields:Record<string,string[]>={
     integrations:['company_id','client_id','service_id','api','environment','data','operations','permissions']
 }
 const page = usePage<{auth: NavigationAccess}>()
+const operationsQuery = computed(() => new URL(page.url, window.location.origin).searchParams)
 const sgsiGroup = computed(() => page.props.auth.sgsiGroup)
 const initial = props.origin?.split(':')[0] ?? new URL(page.url, window.location.origin).searchParams.get('tab') ?? ''
 const allowedTypes = computed(() => page.props.auth.inventoryTypes)
@@ -547,6 +549,8 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
                     @click="dependencyEditor=edge">Editar vínculo</TButton>
             </template>
         </div>
+        <ContextPanel :key="origin" kind="impacto" :source="origin.split(':')[0]" :id="Number(origin.split(':')[1])"
+            label="Mapa de impacto entre módulos" class="mt-4" :auto="operationsQuery.get('panel') === 'impacto'" />
     </section>
     <section class="ds-panel">
         <div class="mb-4 flex flex-wrap items-center gap-3">
@@ -587,7 +591,7 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
                 <label v-if="tab==='assets' && row.edit_version" class="absolute left-2 top-3 z-10 p-1">
                     <input v-model="selected" type="checkbox" :value="row.id" :aria-label="'Seleccionar '+row.name"/>
                 </label>
-                <details class="group" :class="{'pl-7':tab==='assets' && row.edit_version}">
+                <details class="group" :open="tab==='suppliers' && Number(operationsQuery.get('proveedor')) === row.id ? true : undefined" :class="{'pl-7':tab==='assets' && row.edit_version}">
                 <summary class="flex min-h-12 flex-wrap items-center gap-3 py-3 pl-3 hover:bg-soft group-open:bg-soft"
                     :class="[columns,{'md:grid':hasCompany},(hasCompany ? manageable.length : global) ? 'pr-24':'pr-3']">
                     <span class="flex items-center gap-2">

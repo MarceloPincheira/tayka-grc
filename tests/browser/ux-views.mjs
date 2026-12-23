@@ -1,7 +1,7 @@
 export const views = {
     panel: 'Resumen', 'mi-trabajo': 'Mi trabajo', bandeja: 'Bandeja', acciones: 'Acciones', comunicaciones: 'Comunicaciones',
     controles: 'Controles', evidencias: 'Evidencias', biblioteca: 'Biblioteca',
-    auditorias: 'Auditorías', inventario: 'Inventario', riesgos: 'Riesgos', operaciones: 'Relaciones y eficacia',
+    auditorias: 'Auditorías', inventario: 'Inventario', riesgos: 'Riesgos',
     continuidad: 'Continuidad', incidentes: 'Incidentes',
     'inventario-suppliers': 'Proveedores', 'inventario-clients': 'Clientes',
     'inventario-contracts': 'Contratos', 'inventario-integrations': 'Integraciones', terceros: 'Debida diligencia',

@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { inject, ref } from 'vue'
 import { router } from '@inertiajs/vue3'
 import TButton from '../../../Design/TButton.vue'
+import { refreshOperations } from './context'
 
 const props = defineProps<{ path: string; label: string }>()
+const refresh = inject(refreshOperations, null)
 const busy = ref(false)
 const message = ref('')
 const errors = ref<Record<string, string[]>>({})
@@ -36,7 +38,8 @@ async function submit(event: SubmitEvent) {
         })
         if (response.ok) {
             message.value = 'Registro guardado.'
-            router.reload()
+            if (refresh) await refresh()
+            else router.reload()
         } else if (response.status === 422) {
             errors.value = (await response.json()).errors
             message.value = 'Revisa los campos indicados.'

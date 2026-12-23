@@ -1,4 +1,3 @@
-import { operationTabs } from './Pages/Workspace/Operations/navigation'
 import { searchText } from './Pages/Workspace/types'
 import { organizationTab, organizationTitles } from './Pages/Identity/Organization/organization'
 import {
@@ -52,7 +51,6 @@ export function navigation(access: NavigationAccess): Group[] {
         {label:'Activos y riesgos', icon:ChartNoAxesCombined, items:[
             ...item('Inventario','/inventario',Archive),
             ...item('Riesgos','/riesgos',ChartNoAxesCombined),
-            ...item('Relaciones y eficacia','/operaciones',Workflow),
             ...item('Continuidad','/continuidad',ShieldCheck),
             ...item('Incidentes','/incidentes',ShieldAlert),
         ]},
@@ -129,11 +127,6 @@ export function findDestinations(access: NavigationAccess, term: string) {
     const items = navigation(access).flatMap(group => group.items.map(item => ({ ...item, area:group.label })))
     if (items.some(item => item.href === '/organizacion?tab=raci')) {
         items.push({ label:'Reasignar responsabilidades', area:'Organización', href:'/organizacion?tab=reasignacion', icon:UserRoundCheck })
-    }
-    if (access.nav.includes('/operaciones')) {
-        for (const [tab, label] of Object.entries(operationTabs)) {
-            items.push({ label, area:'Relaciones y eficacia', href:'/operaciones?tab='+tab, icon:Workflow })
-        }
     }
     if (access.nav.includes('/inventario')) {
         const labels: Record<string, string> = { assets:'Activos', processes:'Procesos' }

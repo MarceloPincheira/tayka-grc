@@ -87,9 +87,6 @@ final class NavigationQuery
         if (in_array('/auditorias', $links, true)) {
             $links[] = '/revision-direccion';
         }
-        if (array_intersect($links, ['/inventario', '/riesgos', '/controles', '/auditorias', '/comite', '/terceros', '/incidentes', '/acciones'])) {
-            $links[] = '/operaciones';
-        }
 
         return [...$links, ...app(ExtensionNavigation::class)->paths($actor)];
     }

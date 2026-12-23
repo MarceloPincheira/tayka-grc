@@ -2,8 +2,10 @@
 import { states, type Reviews, type Option } from './types'
 import RecordForm from './RecordForm.vue'
 import Timeline from './Timeline.vue'
+const exception = Number(new URLSearchParams(window.location.search).get('excepcion'))
 defineProps<
     Reviews & {
+        part: 'services' | 'exceptions' | 'overdue' | 'campaigns'
         officer: boolean
         companies: Option[]
         proofs: Record<number, Option[]>
@@ -12,13 +14,13 @@ defineProps<
 >()
 </script>
 <template>
-    <section class="ds-panel">
+    <section v-if="part === 'services'">
         <h2 class="ds-title">Reevaluación de proveedores</h2>
         <p class="ds-description">
             Cada servicio mantiene su propio calendario por empresa. Las relaciones finalizadas conservan el historial.
         </p>
         <p v-if="!services.length" class="mt-3 text-muted">Sin servicios visibles.</p>
-        <details v-for="service in services" :key="service.id" class="mt-3 border-t border-line pt-3">
+        <details v-for="service in services" :key="service.id" class="mt-3 border-t border-line pt-3" :open="services.length === 1">
             <summary class="cursor-pointer font-semibold text-brand">
                 {{ service.name }} · {{ companies.find((c) => c.id === service.company_id)?.name }} ·
                 {{ service.next ?? 'Fuera de vigencia' }}
@@ -62,10 +64,10 @@ defineProps<
             </div>
         </details>
     </section>
-    <section v-if="officer" class="ds-panel">
+    <section v-if="part === 'exceptions' && officer">
         <h2 class="ds-title">Excepciones y compensaciones</h2>
         <p v-if="!exceptions.length" class="ds-description">Sin excepciones vigentes.</p>
-        <details v-for="e in exceptions" :key="e.id" class="mt-3 border-t border-line pt-3">
+        <details v-for="e in exceptions" :key="e.id" class="mt-3 border-t border-line pt-3" :open="exceptions.length === 1 || exception === e.id">
             <summary class="cursor-pointer font-semibold text-brand">
                 {{ e.name }} · {{ e.review ? 'Revisar' : 'Con respaldo' }} · {{ e.expires_on ?? 'Sin vencimiento' }}
             </summary>
@@ -97,13 +99,13 @@ defineProps<
             </div>
         </details>
     </section>
-    <section v-if="officer" class="ds-panel">
+    <section v-if="part === 'overdue' && officer">
         <h2 class="ds-title">Acciones vencidas</h2>
         <p class="ds-description">
             La notificación solo se envía cuando confirmas el escalamiento a una persona con acceso.
         </p>
         <p v-if="!overdue.length" class="mt-3 text-muted">Sin acciones vencidas.</p>
-        <details v-for="row in overdue" :key="row.id" class="mt-3 border-t border-line pt-3">
+        <details v-for="row in overdue" :key="row.id" class="mt-3 border-t border-line pt-3" open>
             <summary class="cursor-pointer font-semibold text-brand">{{ row.name }} · {{ row.due_on }}</summary>
             <Timeline :events="row.events" />
             <RecordForm :path="'escalar/' + row.id" label="Confirmar decisión">
@@ -128,7 +130,7 @@ defineProps<
             </RecordForm>
         </details>
     </section>
-    <section v-if="officer || campaigns.length" class="ds-panel">
+    <section v-if="part === 'campaigns' && (officer || campaigns.length)">
         <h2 class="ds-title">Recertificación de accesos</h2>
         <p class="mb-3 text-muted">
             La decisión no modifica permisos. Ejecuta los cambios en Accesos y vuelve aquí para comprobar el resultado.
@@ -143,7 +145,7 @@ defineProps<
                 <input type="date" name="next" class="ds-input" required />
             </label>
         </RecordForm>
-        <details v-for="campaign in campaigns" :key="campaign.id" class="mt-3 border-t border-line pt-3">
+        <details v-for="campaign in campaigns" :key="campaign.id" class="mt-3 border-t border-line pt-3" :open="campaigns.length === 1">
             <summary class="cursor-pointer font-semibold text-brand">
                 {{ campaign.name }} · {{ campaign.items.length }} concesiones · {{ campaign.next_on }}
             </summary>

@@ -16,6 +16,8 @@ use Illuminate\Database\Query\Builder;
  */
 final class PersonalWorkQuery
 {
+    public function __construct(private ReviewScheduleQuery $schedule) {}
+
     /** @return list<Item> */
     public function pending(User $actor): array
     {
@@ -28,6 +30,7 @@ final class PersonalWorkQuery
             ...$this->readings($actor),
             ...$this->training($actor),
             ...$this->approvals($actor),
+            ...$this->reviews($actor),
         ];
 
         usort($items, fn ($a, $b) => [
@@ -121,6 +124,14 @@ final class PersonalWorkQuery
         $extensions = EvidencePolicy::pendingExtensions($actor)->get(['r.id', 'r.title']);
         foreach ($extensions as $request) {
             yield $this->item('extension', $request->title, null, '/evidencias?request_id='.$request->id);
+        }
+    }
+
+    /** @return iterable<Item> */
+    private function reviews(User $actor): iterable
+    {
+        foreach ($this->schedule->pending($actor) as $item) {
+            yield $this->item('operational_review', $item['title'], $item['due_on'], $item['url']);
         }
     }
 

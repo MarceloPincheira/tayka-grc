@@ -17,6 +17,7 @@ Route::prefix('espacio')->controller(PersonalSpaceController::class)->group(func
 
 Route::prefix('operaciones')->controller(OperationsController::class)->group(function () {
     Route::get('/', 'index');
+    Route::get('/contexto/{kind}/{id}', 'context')->whereNumber('id');
     Route::post('/campanas', 'start');
     Route::post('/campanas/{campaign}/{grant}', 'decide')->whereNumber(['campaign', 'grant']);
     Route::post('/campanas/{campaign}/{grant}/comprobar', 'verify')->whereNumber(['campaign', 'grant']);

@@ -6,6 +6,7 @@ import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TField from '../../Design/TField.vue'
 import { ArrowLeft, ClipboardCheck, ListFilter, Plus } from 'lucide-vue-next'
+import ContextPanel from '../Workspace/Operations/ContextPanel.vue'
 import IdentityDialog from './Shared/IdentityDialog.vue'
 import SelectEntry from './Shared/SelectEntry.vue'
 import { dateTime, grantStatus, interval, nameOf, roles as roleNames, type Account, type Entry, type Period } from './Organization/organization'
@@ -20,6 +21,9 @@ const props = defineProps<{
     users: Account[], companies: Entry[], requests: Grant[], resources: string[], roles: string[], actions: Record<string, string[]>,
     companyOnly: string[], inventoryTypes: string[],
 }>()
+const operationalPage = usePage<{ auth: { roles: string[] } }>()
+const operationalQuery = computed(() => new URLSearchParams(operationalPage.url.split('?')[1] ?? ''))
+const campaign = computed(() => Number(operationalQuery.value.get('campana')) || 0)
 const names: Record<string, string> = {
     ...roleNames, inventory: 'Inventario', dashboard: 'Indicadores', diligence: 'Debida diligencia', exchange: 'Intercambio Excel',
     communication: 'Comunicaciones', audit_events: 'Bitácora', control: 'Controles', document: 'Documentos', evidence: 'Evidencias',
@@ -138,6 +142,9 @@ function available(item: Grant) {
         </TButton>
         <Link v-else-if="admin" href="/organizacion" class="font-semibold text-brand">Crear una cuenta en Organización</Link>
     </header>
+    <ContextPanel v-if="operationalPage.props.auth.roles.some(role => role === 'oficial' || role === 'comite')" :key="campaign"
+        kind="campanas" :id="campaign" label="Campañas de revisión de accesos" class="mb-5"
+        :auto="campaign > 0 || operationalQuery.get('panel') === 'campanas'" />
     <nav v-if="reviews.length" aria-label="Accesos" class="mb-5 flex flex-wrap gap-x-5 border-b border-line">
         <button class="flex items-center gap-1.5 border-b-2 py-3 font-semibold" :class="!reviewing ? 'border-brand text-brand' : 'border-transparent text-muted'"
             :aria-current="!reviewing ? 'page' : undefined" @click="reviewing = false">

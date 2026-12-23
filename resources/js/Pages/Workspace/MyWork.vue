@@ -10,7 +10,7 @@ import { civilDate, filterTasks, groupTasks, period, shiftPeriod, weekOffset, ty
 const props = defineProps<{ items: WorkItem[]; today: string }>()
 const modes = { agenda: 'Agenda', week: 'Semana', month: 'Mes' }
 const kinds = {
-    training: 'Capacitación pendiente',
+    training: 'Capacitación pendiente', operational_review: 'Revisión de seguimiento',
     action: 'Acción asignada', submit: 'Entregar evidencia', review: 'Revisar evidencia',
     extension: 'Resolver prórroga', read: 'Confirmar lectura', approve: 'Aprobar documento',
 }

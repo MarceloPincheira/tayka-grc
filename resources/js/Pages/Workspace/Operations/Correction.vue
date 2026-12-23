@@ -4,21 +4,21 @@ import { Link } from '@inertiajs/vue3'
 import { states, type Failure, type Option } from './types'
 import RecordForm from './RecordForm.vue'
 import Timeline from './Timeline.vue'
-defineProps<{ item: Failure; positions: Option[]; proofs: Option[]; actions: Option[] }>()
+defineProps<{ item: Failure; positions: Option[]; proofs: Option[]; actions: Option[]; atAction?: boolean }>()
 const method = ref('why')
 const steps = ref(1)
 const link = ref('')
 </script>
 <template>
-    <article class="ds-panel grid gap-3 wrap-anywhere">
-        <h2 class="ds-title">{{ item.control }} · {{ item.name }}</h2>
-        <p>{{ states[item.state] }} · {{ item.date }} · {{ item.period }}</p>
-        <p>Pasos incumplidos · {{ item.steps.join(' · ') }}</p>
+    <article class="grid gap-3 wrap-anywhere">
+        <h3 v-if="!atAction" class="ds-title">{{ item.control }} · {{ item.name }}</h3>
+        <p>{{ states[item.state] }}<template v-if="!atAction"> · {{ item.date }} · {{ item.period }}</template></p>
+        <p v-if="!atAction">Pasos incumplidos · {{ item.steps.join(' · ') }}</p>
         <a v-if="item.version" :href="'/evidencias/versiones/' + item.version" class="text-brand underline">
             Prueba de origen #{{ item.version }}
         </a>
         <Timeline :events="item.events" />
-        <Link v-if="item.action_id" :href="'/acciones?id=' + item.action_id" class="font-semibold text-brand">
+        <Link v-if="item.action_id && !atAction" :href="'/acciones?id=' + item.action_id" class="font-semibold text-brand">
             Acción #{{ item.action_id }} · Ver responsable y vincular riesgos
         </Link>
         <p v-if="!item.editable" class="text-muted">La gestión de correcciones requiere permiso sobre las acciones.</p>
@@ -47,7 +47,7 @@ const link = ref('')
                 </label>
             </template>
         </RecordForm>
-        <template v-else>
+        <template v-else-if="atAction">
             <p v-if="!proofs.length" class="text-muted">Se necesita un respaldo vigente de la misma empresa.</p>
             <details
                 v-for="mode in ['causa', item.state === 'pending' || item.state === 'reopened' ? 'ejecutar' : 'verificar']"

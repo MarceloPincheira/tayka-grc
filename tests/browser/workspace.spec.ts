@@ -172,11 +172,12 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
     await expect(page.getByRole('heading', { name: 'Panel ejecutivo' })).toBeVisible()
     const paths = await page.locator('aside nav a').evaluateAll(links => links.map(link => link.getAttribute('href')!))
     expect(paths).toContain('/mi-trabajo')
-    expect(paths).toHaveLength(35)
+    expect(paths).toHaveLength(34)
     expect(paths).not.toContain('/revision-documental')
+    expect(paths).not.toContain('/operaciones')
     const destinations = paths.map(path => path.split('?')[0])
     expect(destinations).toEqual(expect.arrayContaining([
-        '/operaciones', '/asistencia-local', '/incorporacion', '/revision-direccion',
+        '/asistencia-local', '/incorporacion', '/revision-direccion',
         '/continuidad', '/capacitacion', '/cambios', '/privacidad',
     ]))
     expect(new Set(paths).size).toBe(paths.length)

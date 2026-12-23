@@ -9,15 +9,36 @@ use App\Workspace\Actions\RecertifyAccess;
 use App\Workspace\Data\OperationData;
 use App\Workspace\Queries\OperationsQuery;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
-use Inertia\Response;
 
 final class OperationsController
 {
-    public function index(Request $request, OperationsQuery $query): Response
+    public function index(Request $request, OperationsQuery $query): RedirectResponse
     {
-        return Inertia::render('Workspace/Operations', $query->read($request->user()));
+        $origin = $request->query('origin');
+        if (is_string($origin) && preg_match('/^[a-z_]+:[1-9][0-9]*(?::[1-9][0-9]*)?$/D', $origin)) {
+            $impact = $query->impact($request->user(), $origin);
+            $url = $impact['nodes'][$origin]['url'];
+
+            return redirect($url.(str_contains($url, '?') ? '&' : '?').'panel=impacto');
+        }
+
+        return redirect(match ($request->query('tab')) {
+            'correcciones' => '/acciones',
+            'revisiones' => '/accesos?panel=campanas',
+            'lecciones' => '/incidentes',
+            'asistencia' => '/terceros',
+            default => '/inventario',
+        });
+    }
+
+    public function context(Request $request, OperationsQuery $query, string $kind, int $id): JsonResponse
+    {
+        $source = $request->query('source', '');
+        abort_unless(is_string($source), 404);
+
+        return response()->json($query->context($request->user(), $kind, $id, $source), 200, ['Cache-Control' => 'private, no-store']);
     }
 
     public function record(Request $request, CorrectiveWork $work, OperationalReview $review, string $operation, int $id): JsonResponse

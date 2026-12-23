@@ -72,7 +72,7 @@ final class OperationalReview
         if ($data['escalate']) {
             $target = User::findOrFail($data['recipient']);
             abort_unless($target->allows('view', 'actions', $id, $action->company_id), 404);
-            Inbox::send($target->id, "operacion.accion.$id.$action->due_on", 'Se solicitó tu intervención en una acción vencida.', "/acciones?id=$id");
+            Inbox::send($target->id, "operacion.accion.$id.$action->due_on", 'Se solicitó tu intervención en una acción vencida.', "/acciones?id=$id&panel=seguimiento");
         }
 
         return [$action->company_id, 'actions'];

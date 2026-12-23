@@ -17,6 +17,7 @@ import CreateRecord from './Cases/CreateRecord.vue'
 import RiskDetail from './Cases/RiskDetail.vue'
 import Cases from './Cases/Cases.vue'
 import ActionDetail from './Actions/ActionDetail.vue'
+import ContextPanel from '../Workspace/Operations/ContextPanel.vue'
 import TaskForm from './Actions/TaskForm.vue'
 import TaskDialog from './Shared/TaskDialog.vue'
 import RenameTitle from './Shared/RenameTitle.vue'
@@ -165,6 +166,13 @@ const styles = {
             <RiskDetail v-if="resource === 'risks'" :entry="active" :options="options" :today="today" :officer="officer" />
             <ActionDetail v-else-if="resource === 'actions'" :entry="active" :options="options" :today="today" />
             <Cases v-else :entry="active" :options="options" :officer="officer" :audit="resource === 'audits'" :today="today" />
+            <ContextPanel :key="'impacto-' + resource + active.id" kind="impacto" :id="active.id" :source="resource"
+                label="Mapa de impacto" :auto="query.get('panel') === 'impacto'" />
+            <ContextPanel v-if="resource !== 'risks'" :key="resource + active.id" :kind="resource === 'actions' ? 'acciones' : resource === 'audits' ? 'auditorias' : 'incidentes'"
+                :id="active.id" :label="resource === 'actions' ? 'Corrección, escalamiento y lecciones' : 'Lecciones aprendidas'"
+                :auto="query.get('panel') === 'seguimiento'" />
+            <ContextPanel v-if="resource === 'risks' && officer" :key="'excepcion-' + active.id" kind="riesgos" :id="active.id"
+                label="Excepciones y compensaciones" :auto="query.has('excepcion')" />
             <Related v-if="resource !== 'audits'" :entry="active" :officer="officer" :kind="resource === 'actions' ? 'action' : resource === 'risks' ? 'risk' : 'incident'"
                 :company="active.company_id" :actionable="active.actionable" />
         </template>

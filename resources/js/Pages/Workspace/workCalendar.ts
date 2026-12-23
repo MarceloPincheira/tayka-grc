@@ -1,7 +1,7 @@
 import { searchText } from './types'
 
 export type WorkItem = {
-    kind: 'action' | 'submit' | 'review' | 'approve' | 'read' | 'extension' | 'training'
+    kind: 'action' | 'submit' | 'review' | 'approve' | 'read' | 'extension' | 'training' | 'operational_review'
     title: string
     due_on: string | null
     url: string

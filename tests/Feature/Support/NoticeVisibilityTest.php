@@ -5,6 +5,7 @@ use App\Risk\Actions\Committee;
 use App\Support\DeliverNotice;
 use App\Support\Services\Inbox;
 use App\Workspace\Queries\InboxQuery;
+use App\Workspace\Queries\PersonalWorkQuery;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -293,4 +294,19 @@ it('muestra auditorías solo durante el período autorizado o con permiso intern
     $check(true);
     $this->travel(1)->hour();
     $check(false);
+});
+
+it('abre campañas de accesos desde avisos anteriores de revisiones', function () {
+    $officer = User::factory()->create()->assignRole('oficial');
+    $id = DB::table('access_campaigns')->insertGetId([
+        'name' => 'Revisión trimestral', 'created_by' => $officer->id, 'next_on' => today(),
+    ]);
+    Inbox::send($officer->id, "operacion.accesos.$id", 'Corresponde iniciar una revisión.', '/operaciones?tab=revisiones');
+    $notice = DB::table('inbox_messages')->where('user_id', $officer->id)->soleValue('id');
+    $this->actingAs($officer)->post("/bandeja/$notice/abrir")->assertRedirect("/accesos?campana=$id");
+    $this->get('/operaciones?tab=revisiones')->assertRedirect('/accesos?panel=campanas');
+    $pending = app(PersonalWorkQuery::class)->pending($officer);
+    expect(collect($pending)->firstWhere('kind', 'operational_review'))->toMatchArray([
+        'title' => 'Revisión de accesos · Revisión trimestral', 'url' => "/accesos?campana=$id",
+    ]);
 });

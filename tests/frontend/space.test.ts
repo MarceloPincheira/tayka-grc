@@ -13,7 +13,6 @@ it('conserva el alcance al pasar del panel a los controles sin tocar enlaces esp
         '/cambios',
         '/capacitacion',
         '/privacidad',
-        '/operaciones',
         '/incorporacion',
         '/revision-direccion',
     ]

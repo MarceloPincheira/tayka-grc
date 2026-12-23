@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useId } from 'vue'
-import { Link, router } from '@inertiajs/vue3'
+import { Link, router, usePage } from '@inertiajs/vue3'
 import { FilePlus2, Plus, UserPlus } from 'lucide-vue-next'
 import RecordSummary from '../../../Design/RecordSummary.vue'
 import TButton from '../../../Design/TButton.vue'
@@ -22,6 +22,7 @@ import ControlMeasureList from '../Measures/ControlMeasureList.vue'
 import MeasureTaskDialog from '../Measures/MeasureTaskDialog.vue'
 import type { MeasureTask } from '../Measures/controlMeasures'
 import WorkDialog from '../Shared/WorkDialog.vue'
+import ContextPanel from '../../Workspace/Operations/ContextPanel.vue'
 
 const props = defineProps<{ cell: Cell, data: Controls }>()
 defineEmits<{ close: [] }>()
@@ -31,6 +32,8 @@ const evaluationTitle = computed(() => assessmentTitle(latest.value))
 const actions = computed(() => controlActions(props.cell, props.data))
 const tabs = ['Resumen', 'Implementación', 'Evidencias', 'Documentos', 'Riesgos', 'Historial']
 const active = ref(0)
+const operationPage = usePage<{ auth: { roles: string[] } }>()
+const operationQuery = computed(() => new URL(operationPage.url, window.location.origin).searchParams)
 const work = computed(() => props.data.evidenceWork)
 const creating = ref(false)
 const requestId = ref(0)
@@ -189,6 +192,9 @@ async function finish(success: boolean, evidence = false) {
                 class="mt-4 grid gap-4">
                 <p v-if="saved" ref="result" role="status" tabindex="-1" class="rounded-lg bg-success-soft p-3 text-success">{{ saved }}</p>
                 <template v-if="active === 0">
+                    <ContextPanel kind="impacto" source="decision" :id="cell.id" label="Mapa de impacto"
+                        :auto="operationQuery.get('panel') === 'impacto'" />
+                    <ContextPanel v-if="operationPage.props.auth.roles.includes('oficial')" kind="control" :id="cell.id" label="Excepciones compensadas por este control" />
                     <div v-if="cell.applicable" class="flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <h3>Respaldo del control</h3>

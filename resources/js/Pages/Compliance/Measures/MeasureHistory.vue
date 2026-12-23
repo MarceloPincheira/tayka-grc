@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import TStatus from '../../../Design/TStatus.vue'
+import ContextPanel from '../../Workspace/Operations/ContextPanel.vue'
 import { versionDate } from '../Documents/libraryContent'
 import PostForm from '../Evidence/PostForm.vue'
 import type { Cell } from '../types'
@@ -37,5 +38,6 @@ defineProps<{ measure: ControlMeasure; cell: Cell; runs: MeasureRun[]; allowRevi
             <label>Motivo<textarea name="comment" required maxlength="4000"></textarea></label>
             <p class="col-span-full text-sm text-muted">Aprobar el registro actualiza la próxima revisión y conserva el resultado de cada paso. Se requiere evidencia vigente.</p>
         </PostForm>
+        <ContextPanel v-if="run.approved && run.results.includes('fail')" kind="prueba" :id="run.id" label="Acción correctiva" class="mt-3" />
     </details>
 </template>

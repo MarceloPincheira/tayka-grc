@@ -47,7 +47,7 @@ final class Treatment
                 ]);
             }
             if ($data->progress === 100 && DB::table('corrective_runs')->where('action_id', $id)->exists()) {
-                throw ValidationException::withMessages(['progress' => 'Una corrección requiere verificación independiente en Relaciones y eficacia.']);
+                throw ValidationException::withMessages(['progress' => 'Una corrección requiere verificación independiente en el seguimiento de la acción.']);
             }
             Position::require($data->owner_position_id);
             $changes = $data->only('progress', 'owner_position_id', 'due_on')->toArray();

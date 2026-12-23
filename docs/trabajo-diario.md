@@ -34,7 +34,7 @@ Los filtros de empresa y tipo se aplican a todos los resultados autorizados. Cad
 
 En **Resumen → Perspectiva del panel**, elige una vista habilitada para tu cuenta. El oficial puede empezar por las brechas de control. Dirección llega a indicadores, auditoría a los hallazgos y la persona responsable a sus entregas. La selección cambia la prioridad de la información. Los permisos y las asignaciones vigentes determinan qué datos se consultan.
 
-La navegación lateral conserva la empresa entre Resumen, Inventario, Controles y Relaciones y eficacia. El servicio se conserva entre Resumen y Controles, que comparten el identificador del alcance. Al filtrar una sociedad en Controles, la verificación del grupo sigue considerando todas las aplicaciones pertinentes. El aviso **Alcance parcial** indica que no puedes abrir todas las aplicaciones. Un resultado local favorable por sí solo es insuficiente para dar por cubierto el grupo.
+La navegación lateral conserva la empresa entre Resumen, Inventario y Controles. El servicio se conserva entre Resumen y Controles, que comparten el identificador del alcance. Al filtrar una sociedad en Controles, la verificación del grupo sigue considerando todas las aplicaciones pertinentes. El aviso **Alcance parcial** indica que no puedes abrir todas las aplicaciones. Un resultado local favorable por sí solo es insuficiente para dar por cubierto el grupo.
 
 ## Volver a una consulta
 

@@ -60,10 +60,10 @@ final class QuestionnaireAssistant
     }
 
     /** @return list<array<string,mixed>> */
-    public function visible(User $actor): array
+    public function visible(User $actor, ?int $answerId = null): array
     {
         $items = [];
-        foreach (AnswerProposal::where('user_id', $actor->id)->latest('id')->get() as $proposal) {
+        foreach (AnswerProposal::where('user_id', $actor->id)->when($answerId !== null, fn ($query) => $query->where('answer_id', $answerId))->latest('id')->get() as $proposal) {
             $answer = $this->context($actor, $proposal->answer_id, $proposal->sources);
             if (! $answer) {
                 continue;

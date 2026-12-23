@@ -73,7 +73,7 @@ it('previsualiza, reasigna solo elementos sin cambios y evita reiterar el lote',
 it('no escala automáticamente y conserva una sola notificación por decisión explícita', function () {
     $recipient = User::factory()->create()->assignRole('oficial');
     $action = DB::table('actions')->insertGetId(['company_id' => $this->company, 'name' => 'Obligación', 'owner_position_id' => DB::table('positions')->insertGetId(['name' => 'Responsable']), 'due_on' => today()->subWeek()]);
-    $this->get('/operaciones')->assertInertia(fn (Page $p) => $p->where('overdue.0.id', $action));
+    $this->getJson("/operaciones/contexto/acciones/$action")->assertOk()->assertJsonPath('overdue.0.id', $action);
     $this->assertDatabaseCount('notice_outbox', 0);
     $data = ['recipient' => $recipient->id, 'reason' => 'Gestión anterior sin respuesta', 'escalate' => true];
     $this->postJson("/operaciones/escalar/$action", $data)->assertOk();
@@ -100,7 +100,7 @@ it('recertifica la concesión sin autorrevisión ni confirmar una baja solo soli
     $this->postJson("/operaciones/campanas/$campaign/$grant/comprobar")->assertConflict();
     DB::table('privilege_requests')->where('id', $other)->update(['status' => 'revoked']);
     $this->postJson("/operaciones/campanas/$campaign/$grant/comprobar")->assertOk();
-    $this->get('/operaciones')->assertInertia(fn (Page $p) => $p->where('campaigns.0.items.0.decision', 'revoke')->has('campaigns.0.items.0.checked_at'));
+    $this->getJson("/operaciones/contexto/campanas/$campaign")->assertOk()->assertJsonPath('campaigns.0.items.0.decision', 'revoke')->assertJsonStructure(['campaigns' => [['items' => [['checked_at']]]]]);
 });
 
 it('limita el mapa a las acciones de la empresa concedida y conserva su historial real', function () {
@@ -157,15 +157,16 @@ it('aplica una lección previa y al perder el acceso esconde sus referencias y e
     $this->postJson("/operaciones/leccion/$first", $data + ['action' => $first])->assertOk();
     $previous = DB::table('operational_events')->soleValue('id');
     $this->postJson("/operaciones/leccion/$second", $data + ['action' => $second, 'prior' => $previous])->assertOk();
-    $this->get('/operaciones')->assertInertia(fn (Page $p) => $p->has('lessons', 2)
-        ->where('lessons.0.prior', $previous)->where('lessons.0.responsible', 'Gestión de procesos'));
+    $this->getJson("/operaciones/contexto/acciones/$second")->assertOk()->assertJsonCount(1, 'lessons')
+        ->assertJsonPath('lessons.0.prior', $previous)->assertJsonPath('lessons.0.responsible', 'Gestión de procesos');
     $reader = User::factory()->create();
     DB::table('privilege_requests')->insert([
         'user_id' => $reader->id, 'requested_by' => $this->officer->id, 'resource' => 'actions',
         'resource_id' => $second, 'company_id' => $this->company,
         'action' => 'manage', 'reason' => 'Seguimiento', 'status' => 'granted', 'starts_at' => now(),
     ]);
-    $this->actingAs($reader)->get('/operaciones')->assertInertia(fn (Page $p) => $p->has('lessons', 1)
-        ->missing('lessons.0.prior')->missing('nodes.actions:'.$first));
+    $this->actingAs($reader)->getJson("/operaciones/contexto/acciones/$second")->assertOk()->assertJsonCount(1, 'lessons')
+        ->assertJsonMissingPath('lessons.0.prior');
+    $this->getJson("/operaciones/contexto/acciones/$first")->assertNotFound();
     $this->postJson("/operaciones/leccion/$second", $data + ['action' => $second, 'prior' => $previous])->assertNotFound();
 });
