@@ -13,7 +13,7 @@ it('reserva el primer nivel de cada módulo para las páginas públicas de Inert
         'Extension/Changes', 'Extension/Continuity', 'Extension/Privacy', 'Extension/Training',
         'Identity/Access', 'Identity/Challenge', 'Identity/Login', 'Identity/McpConsent',
         'Identity/Mfa', 'Identity/Organization', 'Identity/Profile',
-        'Review/Direction', 'Review/Documents',
+        'Review/Direction',
         'Risk/Committee', 'Risk/Cycle', 'Risk/Cycles', 'Risk/Index',
         'Workspace/Audit', 'Workspace/Communication', 'Workspace/Home',
         'Workspace/Inbox', 'Workspace/Inventory', 'Workspace/MyWork', 'Workspace/Operations', 'Workspace/Search',

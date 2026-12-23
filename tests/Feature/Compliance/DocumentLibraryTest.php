@@ -647,9 +647,10 @@ it('ofrece revisión documental a quien gestiona una versión concreta sin darle
     $version = libraryVersion(['kind' => 'procedure'], []);
     libraryGrant('document', 'manage', $version->document_id, $this->company);
     $links = $this->actingAs($this->reader)->get('/evidencias')->assertOk()->inertiaProps('auth.nav');
-    expect($links)->toContain('/revision-documental', '/evidencias?view=documentos');
+    expect($links)->toContain('/evidencias?view=documentos');
+    $this->assertNotContains('/revision-documental', $links);
     $this->assertNotContains('/evidencias?view=plantillas', $links);
-    $this->get("/revision-documental?version_id=$version->id")->assertOk()->assertInertia(
-        fn (Page $page) => $page->where('versions.0.id', $version->id)
-    );
+    $this->get("/revision-documental?version_id=$version->id")
+        ->assertRedirect("/evidencias?view=documentos&version_id=$version->id&panel=aprobaciones");
+    $this->getJson("/revision-documental/$version->id/aprobaciones")->assertOk()->assertJsonStructure(['votes', 'references']);
 });

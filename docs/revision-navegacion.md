@@ -11,7 +11,7 @@ La opción **Mi trabajo** está junto a Resumen. Reúne lo que te corresponde ha
 | Capacitación | Con la cuenta convocada, abre el curso desde Mi trabajo. | Vas a tu propia evaluación. El curso desaparece de la agenda cuando cumples los requisitos de aprobación. |
 | Personas y cuentas | Abre una ficha, filtra por otra persona y vuelve a limpiar la búsqueda. Entra en sus asignaciones. | La ficha vinculada no se sustituye silenciosamente. Las asignaciones muestran la persona elegida. |
 | Bandeja | Abre un aviso pendiente por cambio de organización. | Accesos muestra la cuenta que debes revisar. «Registrar revisión» sigue requiriendo tu decisión. |
-| Biblioteca | Abre una versión anterior, recarga y sigue el enlace a Revisión documental cuando esté disponible. | La versión abierta, la URL y el destino de revisión coinciden. Un enlace obsoleto ofrece una salida. |
+| Biblioteca | Abre una versión anterior, recarga y abre Aprobaciones e impacto cuando esté disponible. | La versión abierta coincide con la URL y con la información de aprobaciones e impacto. Un enlace obsoleto ofrece una salida. |
 | Incorporar SGSI | Abre la revisión de un fragmento desde un archivo. | Asistencia local conserva el archivo de origen. La preparación es opcional y exige autorización antes de compartir el contenido. |
 | Relaciones y eficacia | Selecciona empresa y origen, cambia a Revisiones y recarga. | Al volver al mapa, se conserva el origen dentro del alcance disponible. |
 | Auditorías | Localiza un hallazgo por su nombre en la búsqueda o en Resumen. | El enlace lleva al hallazgo dentro de la auditoría. |

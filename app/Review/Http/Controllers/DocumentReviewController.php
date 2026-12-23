@@ -8,18 +8,29 @@ use App\Review\Policies\ReviewPolicy;
 use App\Review\Queries\DocumentReview;
 use App\Support\Services\Audit;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Inertia\Inertia;
 
 final class DocumentReviewController
 {
-    public function index(Request $request): \Inertia\Response
+    public function index(Request $request): RedirectResponse
+    {
+        $query = ['view' => 'documentos'];
+        $version = $request->query('version_id');
+        if (is_string($version) && preg_match('/^[1-9][0-9]*$/D', $version)) {
+            $query += ['version_id' => $version, 'panel' => 'aprobaciones'];
+        }
+
+        return redirect('/evidencias?'.http_build_query($query));
+    }
+
+    public function approvals(Request $request, int $id): JsonResponse
     {
         $actor = $request->user();
-        $versions = DocumentReview::visible($actor);
+        $version = ReviewPolicy::version($actor, $id);
 
-        return Inertia::render('Review/Documents', ['versions' => $versions, 'officer' => $actor->hasRole('oficial'), 'actorId' => $actor->id]);
+        return response()->json(DocumentReview::approvals($actor, $version), 200, ['Cache-Control' => 'private, no-store']);
     }
 
     public function show(Request $request, int $id): JsonResponse

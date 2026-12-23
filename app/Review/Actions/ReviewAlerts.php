@@ -20,7 +20,8 @@ final class ReviewAlerts
                 continue;
             }
             $state = $item->due_on < today()->toDateString() ? 'atrasada' : 'próxima';
-            Inbox::send($actor->id, "revision.$v->id.$item->due_on.$state", "Revisión $state de $v->title · $item->due_on", "/revision-documental?version_id=$v->id");
+            Inbox::send($actor->id, "revision.$v->id.$item->due_on.$state", "Revisión $state de $v->title · $item->due_on",
+                "/evidencias?view=documentos&version_id=$v->id&panel=aprobaciones");
         }
         foreach (DocumentPolicy::current()->where('v.confirmation', true)->whereIn('doc.kind', DocumentPolicy::READING_KINDS)
             ->where(fn ($q) => $q->whereNotNull('v.target_company_id')->orWhereNotNull('v.area_id')->orWhereNotNull('v.position_id'))->get() as $v) {

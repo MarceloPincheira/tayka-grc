@@ -1,38 +1,7 @@
-import { diffArrays } from 'diff'
 import { ref } from 'vue'
 
 export function evolution(left: number | null, right: number | null, oldMethod: string, newMethod: string) {
     return left == null || right == null || oldMethod !== newMethod ? null : Math.round((right - left) * 100) / 100
-}
-
-type Difference = { section: string; before: string | null; after: string | null; oldLine: number; newLine: number }
-export function compareLines(before: string, after: string) {
-    const rows: Difference[] = []
-    const changes = diffArrays(before.split('\n'), after.split('\n'), { maxEditLength: 3000 })
-    if (!changes) return [{section:'Cotejo completo por volumen',before,after,oldLine:1,newLine:1}]
-    let section = 'Inicio', oldLine = 1, newLine = 1
-    const locate = (line: string) => {
-        const heading = line.match(/^#{1,6}\s+(.+)/)
-        if (heading) section = heading[1]
-    }
-    for (let i=0;i<changes.length;i++) {
-        const change = changes[i]
-        if (!change.added && !change.removed) {
-            change.value.forEach(locate)
-            oldLine += change.value.length
-            newLine += change.value.length
-            continue
-        }
-        const removed = change.removed ? change.value : []
-        const added = change.added ? change.value : changes[i+1]?.added ? changes[++i].value : []
-        for(let j=0;j<Math.max(removed.length,added.length);j++) {
-            locate(added[j] ?? removed[j])
-            rows.push({section,before:removed[j]??null,after:added[j]??null,oldLine,newLine})
-            if(removed[j]!=null) oldLine++
-            if(added[j]!=null) newLine++
-        }
-    }
-    return rows
 }
 
 export function useReview() {

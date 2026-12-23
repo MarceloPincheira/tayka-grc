@@ -8,3 +8,11 @@
 
 ## 3. Verificación
 - [x] 3.1 Ejecutar regresiones aisladas, verificar la interfaz y documentar evidencia, seguridad y límites.
+
+## 4. Selector de controles
+- [x] 4.1 Especificar el rótulo y comprobar en rojo la vista y la distinción entre alcances.
+- [x] 4.2 Implementar el selector y verificar la solicitud desde la ficha y desde Seguimiento.
+
+## 5. Controles en Programaciones
+- [x] 5.1 Especificar y reproducir en rojo la presentación y la búsqueda por nombre del control.
+- [x] 5.2 Reutilizar el formato del selector y comprobar que la programación conserva la pausa y reanudación.

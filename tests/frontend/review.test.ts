@@ -1,13 +1,7 @@
 import { scopeSignature, type Snapshot } from '../../resources/js/Review/direction'
 import { expect, it } from 'vitest'
-import { compareLines, evolution } from '../../resources/js/Review/review'
+import { evolution } from '../../resources/js/Review/review'
 
-it('distingue el plazo modificado, el párrafo eliminado y la sección añadida', () => {
-    const lines = compareLines('# Plazo\nDiez días\nQuitar\n# Final', '# Plazo\nCinco días\n# Final\nNuevo')
-    expect(lines).toContainEqual(expect.objectContaining({ section:'Plazo', before:'Diez días', after:'Cinco días' }))
-    expect(lines).toContainEqual(expect.objectContaining({ before:'Quitar', after:null }))
-    expect(lines).toContainEqual(expect.objectContaining({ section:'Final', before:null, after:'Nuevo' }))
-})
 it('compara solo valores de igual alcance y metodología', () => {
     expect(evolution(60,80,'5','5')).toBe(20)
     expect(evolution(8,16,'3','5')).toBeNull()

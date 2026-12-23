@@ -69,7 +69,7 @@ test('consulta el control por secciones, protege el borrador y vuelve al filtro'
     const dialog = page.getByRole('dialog', { name: /FC-10/ })
     await dialog.getByRole('button', { name: /Portal/ }).click()
     const tab = (name: string) => dialog.getByRole('tab', { name })
-    const assess = dialog.getByRole('button', { name: 'Nueva evaluación' })
+    const assess = dialog.getByRole('button', { name: 'Reevaluar madurez' })
     const summary = dialog.getByRole('region', { name: 'Madurez del control' })
     await expect(tab('Resumen')).toHaveAttribute('aria-selected', 'true')
     await expect(dialog.locator('form')).toHaveCount(0)
@@ -118,13 +118,19 @@ test('consulta el control por secciones, protege el borrador y vuelve al filtro'
     await tab('Resumen').click()
     await assess.click()
     await expect(tab('Resumen')).toBeHidden()
+    await expect(dialog).toContainText('matriz de Madurez')
     await expect(dialog.locator('[name=measure]')).toHaveCount(0)
     await expect(dialog).toContainText('Sin medidas vinculadas')
     await expect(dialog).not.toContainText('Custodia de expedientes')
     await expect(dialog.getByRole('button', { name: 'Guardar evaluación' })).toBeInViewport({ ratio: 1 })
     if (process.env.WORKSPACE_SNAPSHOTS) await page.screenshot({ path: info.outputPath('formulario.png') })
     const field = dialog.getByLabel('Nivel actual')
-    await field.fill('1')
+    await expect(field.getByRole('option')).toHaveText([
+        'Selecciona un nivel', '0 · Incompleto', '1 · Ejecutado', '2 · Gestionado',
+        '3 · Establecido', '4 · Predecible', '5 · Innovador',
+    ])
+    await field.selectOption('1')
+    await expect(dialog).toContainText('Se realizan las actividades y se consigue el resultado previsto.')
     page.once('dialog', question => question.dismiss())
     await page.keyboard.press('Escape')
     await expect(field).toHaveValue('1')
@@ -145,7 +151,7 @@ test('consulta el control por secciones, protege el borrador y vuelve al filtro'
     await expect(summary).toContainText('Sin evaluar')
     await expect(summary.locator('dd')).toHaveCount(0)
     await expect(dialog).toContainText('Custodia de expedientes')
-    await expect(dialog.getByRole('button', { name: /Nueva evaluación|Asignar cargo|Agregar medida|Vincular medida|Editar medida|Registrar prueba/ })).toHaveCount(0)
+    await expect(dialog.getByRole('button', { name: /Nueva evaluación|Reevaluar madurez|Asignar cargo|Agregar medida|Vincular medida|Editar medida|Registrar prueba/ })).toHaveCount(0)
     await tab('Evidencias').click()
     await expect(requests.getByRole('button', { name: /Inventario del archivo/ })).toBeVisible()
     await expect(requests).toContainText('Pendiente')
@@ -184,7 +190,7 @@ test('consulta el control por secciones, protege el borrador y vuelve al filtro'
     await tab('Implementación').click()
     await expect(dialog.getByRole('button', { name: /Agregar medida|Vincular medida|Registrar prueba/ })).toHaveCount(0)
     await assess.click()
-    await field.fill('2')
+    await field.selectOption('2')
     warning = ''
     page.once('dialog', async question => {
         warning = question.message()

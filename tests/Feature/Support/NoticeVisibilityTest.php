@@ -153,7 +153,7 @@ it('retira la publicación cuando se sustituye la versión y limita la revisión
     Inbox::send($this->member->id, "revision.$version.$due.próxima", 'Revisión próxima', '/revision-documental');
     $notice = DB::table('inbox_messages')->latest('id')->first();
     $this->getJson('/bandeja/resumen')->assertJsonPath('messages.0.action', 'Revisar versión');
-    $this->post("/bandeja/$notice->id/abrir")->assertRedirect("/revision-documental?version_id=$version");
+    $this->post("/bandeja/$notice->id/abrir")->assertRedirect("/evidencias?view=documentos&version_id=$version&panel=aprobaciones");
     DB::table('review_schedules')->update(['owner_id' => User::factory()->create()->id]);
     $this->post("/bandeja/$notice->id/abrir")->assertNotFound();
 });

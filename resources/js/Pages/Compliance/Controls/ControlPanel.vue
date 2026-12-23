@@ -5,7 +5,7 @@ import { FilePlus2, Plus, UserPlus } from 'lucide-vue-next'
 import RecordSummary from '../../../Design/RecordSummary.vue'
 import TButton from '../../../Design/TButton.vue'
 import TStatus from '../../../Design/TStatus.vue'
-import { controlActions } from './assessment'
+import { assessmentTitle, controlActions } from './assessment'
 import AssessmentFiles from '../Maturity/AssessmentFiles.vue'
 import AssessmentLevels from '../Maturity/AssessmentLevels.vue'
 import ControlEditor from './ControlEditor.vue'
@@ -27,6 +27,7 @@ const props = defineProps<{ cell: Cell, data: Controls }>()
 defineEmits<{ close: [] }>()
 const id = useId()
 const latest = computed(() => props.cell.history[0])
+const evaluationTitle = computed(() => assessmentTitle(latest.value))
 const actions = computed(() => controlActions(props.cell, props.data))
 const tabs = ['Resumen', 'Implementación', 'Evidencias', 'Documentos', 'Riesgos', 'Historial']
 const active = ref(0)
@@ -38,6 +39,14 @@ const requests = computed(() => requestBatches(work.value.items.filter(item => i
     '', '', {}, props.data.today).flatMap(batch => batch.visible))
 const pending = computed(() => requests.value.filter(item => item.status !== 'approved'))
 const approved = computed(() => requests.value.filter(item => item.status === 'approved'))
+const deliveries = computed(() => pending.value.filter(item => item.can_submit &&
+    (item.status === 'open' || item.status === 'observed')))
+const evidenceDestination = computed(() => {
+    if (deliveries.value.length === 1) return '/evidencias?request_id=' + deliveries.value[0].id
+    if (!deliveries.value.length && decision.value && actions.value.request) {
+        return '/evidencias?decision_id=' + decision.value.id
+    }
+})
 const review = computed(() => reviewPosition(requests.value, requestId.value))
 const summary = computed(() => props.cell.evidence_summary)
 const documents = computed(() => linkedDocuments(props.cell.history))
@@ -99,7 +108,7 @@ const stopGuard = router.on('before', ({ detail: { visit } }) => {
 })
 onBeforeUnmount(stopGuard)
 
-async function finish(success: boolean) {
+async function finish(success: boolean, evidence = false) {
     if (!success && !confirmDiscard()) return
     saved.value = ''
     if (success) {
@@ -114,6 +123,7 @@ async function finish(success: boolean) {
     dirty.value = false
     await nextTick()
     if (success) result.value?.focus()
+    else if (evidence) select(2)
     else document.getElementById(trigger)?.focus()
 }
 </script>
@@ -141,13 +151,13 @@ async function finish(success: boolean) {
                         <template #icon><FilePlus2/></template>Solicitar evidencia
                     </TButton>
                     <TButton v-else-if="actions.primary === 'assess'" :id="id+'-assess'" @click="editor='assess'">
-                        <template #icon><Plus/></template>Nueva evaluación
+                        <template #icon><Plus/></template>{{ evaluationTitle }}
                     </TButton>
                 </template>
             </div>
         </template>
         <ControlEditor v-if="editor" :mode="editor" :cell :data :reusable
-            @dirty="dirty=true" @cancel="finish(false)" @saved="finish(true)"/>
+            @dirty="dirty=true" @cancel="finish(false)" @evidence="finish(false, true)" @saved="finish(true)"/>
         <template v-else>
             <RecordSummary :facts="[
                 { label: 'Cargo responsable', value: controlOwner(cell) },
@@ -222,13 +232,14 @@ async function finish(success: boolean) {
                                 <h3>Madurez del control</h3>
                                 <span v-if="latest" class="text-muted">Evaluación del {{ versionDate(latest.created_at) }}</span>
                             </div>
+                            <p class="text-sm text-muted">El nivel actual y el objetivo de este alcance alimentan la matriz de Madurez.</p>
                             <p v-if="latest?.current_level == null" class="text-muted">Sin evaluar · Fuera del promedio de madurez</p>
                             <AssessmentLevels v-if="latest" :assessment="latest"/>
                         </section>
                         <AssessmentFiles v-if="latest" :assessment="latest" :evidence="cell.documents" :policies="data.policies"/>
                         <TButton v-if="actions.assess && actions.primary !== 'assess'" :id="id+'-assess'" variant="secondary"
                             class="justify-self-start" @click="editor='assess'">
-                            <template #icon><Plus/></template>Nueva evaluación
+                            <template #icon><Plus/></template>{{ evaluationTitle }}
                         </TButton>
                         <ControlMeasureList :data :cell @task="measureTask=$event" @request="select(2)"/>
                         <details v-if="latest?.measure" class="border-t border-line pt-3">
@@ -241,11 +252,21 @@ async function finish(success: boolean) {
                 <template v-else-if="active === 2">
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <h3>Solicitudes de evidencia</h3>
-                        <TButton v-if="decision && actions.request && !requestPrimary" variant="secondary" aria-haspopup="dialog" @click="creating=true">
-                            <template #icon><FilePlus2/></template>{{ pending.length ? 'Solicitar otra evidencia' : 'Solicitar evidencia' }}
-                        </TButton>
+                        <div class="flex flex-wrap gap-2">
+                            <Link v-if="evidenceDestination" :href="evidenceDestination"
+                                class="ds-action inline-flex min-h-10 items-center gap-2 rounded-lg border border-line px-4 py-2 text-sm font-semibold text-brand hover:bg-soft">
+                                <FilePlus2 :size="16" aria-hidden="true"/>Agregar evidencia
+                            </Link>
+                            <TButton v-if="decision && actions.request && !requestPrimary" variant="secondary" aria-haspopup="dialog" @click="creating=true">
+                                <template #icon><FilePlus2/></template>{{ pending.length ? 'Solicitar otra evidencia' : 'Solicitar evidencia' }}
+                            </TButton>
+                        </div>
                     </div>
-                    <p v-if="decision && actions.request" class="text-sm text-muted">
+                    <p v-if="deliveries.length > 1" class="text-sm text-muted">Elige la solicitud que corresponde al archivo que quieres adjuntar.</p>
+                    <p v-else-if="evidenceDestination && !deliveries.length" class="text-sm text-muted">
+                        Para adjuntar un archivo, crea primero la solicitud de este alcance. La evidencia queda disponible para evaluar después de su aprobación.
+                    </p>
+                    <p v-else-if="decision && actions.request" class="text-sm text-muted">
                         Al solicitar evidencia puedes programar entregas periódicas.
                     </p>
                     <p v-if="data.filters.date && data.filters.date !== data.today" class="text-sm text-muted">

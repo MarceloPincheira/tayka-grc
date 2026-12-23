@@ -193,6 +193,7 @@ it('integra el trabajo del control respetando alcance, titular y permiso de ver 
     $url = "/controles?tab=cobertura&decision_id=$decision";
     $this->get("/controles?scope_id=$scope")->assertInertia(fn (Page $page) => $page
         ->has('evidenceWork.decisions', 1)->where('evidenceWork.decisions.0.id', $decision)
+        ->where('evidenceWork.decisions.0.control_label', 'A.1 · Control A.1')
         ->has('evidenceWork.items', 1)->where('evidenceWork.items.0.id', $request)
         ->where('evidenceWork.items.0.control_url', $url)->where('evidenceWork.items.0.is_mine', false)
         ->missing('evidenceWork.items.0.owner_id'));

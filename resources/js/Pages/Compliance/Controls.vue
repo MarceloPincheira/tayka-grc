@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {computed,nextTick,ref} from 'vue'
 import {Head,router,usePage} from '@inertiajs/vue3'
-import {Search,Plus,ChevronRight,BookOpen,Building2,SlidersHorizontal,Grid2X2,ListChecks,Scale,ChartNoAxesCombined,ClipboardCheck,Library,ShieldCheck} from 'lucide-vue-next'
+import {Search,Plus,ChevronRight,BookOpen,Building2,SlidersHorizontal,Grid2X2,ListChecks,Scale,ChartNoAxesCombined,Library} from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import ControlStatusTable from './Controls/ControlStatusTable.vue'
 import {versionDate} from './Documents/libraryContent'
@@ -13,40 +13,41 @@ import {coverageName, controlDestination} from './Controls/coverageView'
 import Catalog from './Catalog/Catalog.vue'
 import GroupDeclarations from './Scope/GroupDeclarations.vue'
 import Maturity from './Maturity/Maturity.vue'
-import ControlMeasures from './Measures/ControlMeasures.vue'
 import {filterObligations,validityLabels,type LegalValidity} from './Legal/legalMatrix'
 import LegalMatrix from './Legal/LegalMatrix.vue'
 import {matches,nameFor,type Controls,type Row} from './types'
 import './compliance.css'
 
 const props=defineProps<Controls>()
-const views = [
+const tabs = [
     {id:'cobertura', label:'Estado de controles', icon:Grid2X2},
     {id:'aplicabilidad', label:'Aplicabilidad', icon:ListChecks},
     {id:'legal', label:'Matriz legal', icon:Scale},
     {id:'madurez', label:'Madurez', icon:ChartNoAxesCombined},
-    {id:'medidas', label:'Medidas', icon:ClipboardCheck},
     {id:'marcos', label:'Marcos y alcances', icon:Library},
-    {id:'benchmarks', label:'Benchmarks', icon:ShieldCheck},
 ]
-const tabs = computed(() => props.manage ? views : views.filter(view=>view.id!=='benchmarks'))
-const isoTab=views.length
+const marcosTab=tabs.findIndex(view=>view.id==='marcos')
+const isoTab=tabs.length
 const groupTab=isoTab+1
 const page=usePage<{ auth: { sgsiGroup: string | null } }>()
 const sgsiGroup=computed(()=>page.props.auth.sgsiGroup)
 const requested=new URL(page.url,'https://tayka.local').searchParams
-const viewIndex = tabs.value.findIndex(view => view.id === requested.get('tab'))
-const tab = ref(viewIndex >= 0 ? viewIndex : !props.manage ? 0 : requested.get('tab')==='grupo' ? groupTab :
+const requestedTab=requested.get('tab')
+const benchmarkOpen=ref(props.manage && requestedTab==='benchmarks')
+const viewIndex = tabs.findIndex(view => view.id === requestedTab)
+const tab = ref(benchmarkOpen.value ? marcosTab : requestedTab==='medidas' ? 0 :
+    viewIndex >= 0 ? viewIndex : !props.manage ? 0 : requestedTab==='grupo' ? groupTab :
     requested.get('catalog')==='iso' || (!props.scopes.length && props.editions.some(e=>e.iso)) ? isoTab : 0)
 function openTab(index:number) {
     missingDestination.value=false
+    if (index!==marcosTab) benchmarkOpen.value=false
     tab.value=index
     const url=new URL(page.url,'https://tayka.local')
     url.searchParams.delete('decision_id')
     if(index===isoTab) url.searchParams.set('catalog','iso')
     else url.searchParams.delete('catalog')
     if(index===isoTab) url.searchParams.delete('tab')
-    else url.searchParams.set('tab',index===groupTab ? 'grupo' : views[index].id)
+    else url.searchParams.set('tab',index===groupTab ? 'grupo' : tabs[index].id)
     const path=url.pathname+url.search
     if(page.url!==path) router.replace({url:path,preserveScroll:true,preserveState:true})
 }
@@ -139,7 +140,7 @@ function apply(clear=false) {
         search.value=''
         if(tab.value===2) legalValidity.value='all'
     }
-    router.get('/controles',{...filters.value,tab:views[tab.value].id},{preserveState:true,preserveScroll:true,
+    router.get('/controles',{...filters.value,tab:tabs[tab.value].id},{preserveState:true,preserveScroll:true,
         onSuccess(){expanded.value=false;filters.value={...props.filters}},
         onStart(){loading.value=true},onFinish(){loading.value=false},onNetworkError(){failed.value=true},onHttpException(){failed.value=true}})
 }
@@ -172,7 +173,7 @@ function apply(clear=false) {
             El control del enlace no está disponible para tu cuenta o período.
             <button type="button" class="font-semibold underline" @click="replaceDestination()">Descartar aviso</button>
         </p>
-        <section v-if="tab<5" class="ds-panel grid grid-cols-1 gap-4">
+        <section v-if="tab<marcosTab" class="ds-panel grid grid-cols-1 gap-4">
             <div class="flex flex-wrap items-end gap-3">
                 <div v-if="tab<2" class="mr-auto w-full lg:w-auto">
                     <h2>{{tab?'Declaración de aplicabilidad (SoA)':groupName}}</h2>
@@ -194,10 +195,6 @@ function apply(clear=false) {
                 <div v-if="tab===3" class="mr-auto">
                     <h2>Madurez por control</h2>
                     <p class="ds-description">{{props.filters.date||today}} · Elige un control para consultar o registrar su evaluación.</p>
-                </div>
-                <div v-else-if="tab===4" class="mr-auto">
-                    <h2>Medidas y pruebas</h2>
-                    <p class="ds-description">{{props.filters.date||today}} · Cada empresa y servicio conserva su propio resultado y fecha de revisión.</p>
                 </div>
                 <div v-else :class="tab===2?'w-full sm:min-w-56 sm:flex-1':'flex-1 sm:max-w-xs lg:min-w-56'">
                     <TField v-model="search" type="search" :label="tab===2?'Buscar obligación':'Buscar por código o nombre'" :placeholder="tab===2?'Norma, artículo, obligación o control':'Buscar control'"><template #icon><Search/></template></TField>
@@ -240,7 +237,6 @@ function apply(clear=false) {
             <fieldset :disabled="loading" :aria-busy="loading" aria-label="Resultados de controles" class="grid grid-cols-1 gap-4 disabled:opacity-60">
                 <LegalMatrix ref="legalMatrix" v-if="tab===2" :cells="legalCells" :preferred="cells[0]?.id" :filtered="!!search || legalValidity!=='all'" :obligations :positions :staffed :manage @open="selected=$event"/>
                 <Maturity v-else-if="tab===3" :maturity :matrix :key="JSON.stringify(props.filters)" @open="selected=$event" @open-group="groupControl=$event"/>
-                <ControlMeasures v-else-if="tab===4" :data="props" :key="JSON.stringify(props.filters)" @open="selected=$event"/>
                 <p v-else-if="!rows.length" class="empty">
                     <template v-if="search || activeFilters.length">Sin coincidencias. Cambia la búsqueda o limpia los filtros.</template>
                     <template v-else-if="manage">Registra la aplicabilidad de un control para ver su cobertura.
@@ -263,7 +259,7 @@ function apply(clear=false) {
             </fieldset>
         </section>
         <GroupDeclarations v-else-if="manage && tab===groupTab" :companies :declarations :corporate-name="corporateName"/>
-        <Catalog v-else :data="props" :benchmarks="tab===6" :iso="tab===isoTab"
+        <Catalog v-else :data="props" :benchmark-open="benchmarkOpen" :iso="tab===isoTab"
             @scope="registration={mode:'scope'}" @decide="registration={mode:'decide',editionId:$event}"/>
         <ApplicabilityDialog v-if="manage && registration" v-bind="registration" :data="props" @close="registration=undefined"/>
         <GroupControlPanel v-if="groupRow && !cell" :row="groupRow" :measures="measures" :group-name="groupName" :companies="groupCompanies" :restore-id="returningEntry" @close="closeGroup" @open="openEntry"/>

@@ -45,26 +45,19 @@ it('encuentra tareas específicas sin sugerir secciones administrativas ocultas'
     expect(paths('título de registro ajeno')).toEqual([])
 })
 
-it('agrupa la revisión en Biblioteca sin perder el enlace de versión ni el buscador', () => {
-    const access = { ...officer, nav: [...officer.nav, '/evidencias?view=documentos', '/revision-documental'] }
+it('ubica la gestión documental en Biblioteca y respeta los permisos de lectura', () => {
+    const access = { ...officer, nav: [...officer.nav, '/evidencias?view=documentos'] }
     const menu = navigation(access).flatMap(group => group.items.map(item => item.href))
     expect(menu).toContain('/evidencias?view=lecturas')
     expect(menu).not.toContain('/revision-documental')
-    expect(selectedDestination('/revision-documental?version_id=12', access.nav)).toBe('/evidencias?view=lecturas')
-    expect(findDestinations(access, 'revisión documental')).toMatchObject([
-        { label: 'Revisión documental', href: '/revision-documental', area: 'Biblioteca' },
-    ])
+    expect(selectedDestination('/evidencias?view=documentos&version_id=12&panel=aprobaciones')).toBe('/evidencias?view=lecturas')
+    expect(findDestinations(access, 'revisión documental')).toEqual([])
     expect(findDestinations(access, 'anexos')).toMatchObject([{ href: '/evidencias?view=documentos' }])
-})
 
-it('respeta el acceso de lectura y conserva una revisión sin biblioteca', () => {
     const reader = { ...officer, roles: [], nav: ['/evidencias'] }
-    for (const term of ['revisión documental', 'plantillas', 'anexos']) {
+    for (const term of ['plantillas', 'anexos']) {
         expect(findDestinations(reader, term)).toEqual([])
     }
-    const review = { ...reader, nav: ['/revision-documental'] }
-    expect(selectedDestination('/revision-documental', review.nav)).toBe('/revision-documental')
-    expect(findDestinations(review, 'revisión documental')).toMatchObject([{ href: '/revision-documental' }])
 })
 
 it('construye enlaces de responsabilidades solo para entidades identificables', () => {

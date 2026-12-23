@@ -4,19 +4,16 @@ Los criterios están en [revisión documental](../openspec/changes/roadmap-sgsi/
 
 ## Revisar una versión
 
-1. En **Documentos** crea la versión con su vigencia. Para una política o anexo, elige el plazo de lectura, la sociedad, el área y el cargo que correspondan. En la pestaña [Biblioteca → Revisión documental](http://localhost:8080/revision-documental), busca el título y pulsa **Revisar versión**. El gestor ve su historial. El aprobador ve las versiones en revisión que puede examinar.
-2. En **Fuentes de la versión** descarga la fuente inicial, asocia Word, Markdown o PDF y distingue la procedencia. Cada archivo adicional conserva autor, fecha y huella SHA-256. Se rechaza una segunda carga del mismo formato y procedencia. Para el PDF original firmado indica firmante y fecha declarados. Los datos de firma se conservan para cotejo humano, sin validación externa. Las copias emitidas desde Documentos siguen disponibles por separado.
-3. Usa **Transcribir en local** para revisar el contenido antes de pasarlo al borrador. Word conserva las tablas recuperables y marca las imágenes en el texto. Para PDF se presenta el texto con columnas y la página renderizada como referencia de la ubicación de tablas, numeración e imágenes. Si falla la recuperación, coteja la zona indicada con la descarga íntegra. Las vistas admiten hasta ocho páginas ilustradas por PDF o doce imágenes PNG/JPEG por Word, de hasta 1 MiB cada una. El texto admite hasta 256 KiB. Una conversión parcial requiere cotejo manual.
-4. Para **Comparar versiones**, elige otra edición de la misma ficha. El servidor comprueba ambos permisos antes de leer el contenido. Cada diferencia muestra la sección y las líneas de origen y destino. Los comentarios anclan el número de línea y el fragmento de la fuente. Las respuestas y la resolución quedan con esa versión.
-5. Los gestores comparten un borrador en Markdown sobre la versión seleccionada. Espera el mensaje de guardado antes de salir. Si otra sesión lo cambia, copia el texto de la ventana, recupera la revisión del servidor y concilia las diferencias. La revisión anterior no puede sobrescribir la nueva. Para proponer una inserción conserva la línea y agrega texto. Para eliminarla deja la sustitución vacía. Se conserva la decisión individual. Si cambia la revisión, revisa y propone otra vez. **Crear nueva versión en borrador** inicia una edición independiente sin publicar.
-6. El oficial configura el número de aprobaciones y la exclusión del autor por empresa y tipo. Antes de guardar, revisa la empresa que aparece en la regla. Es la que administra ese documento y puede diferir de la elegida para los documentos nuevos del grupo. La primera aprobación fija la regla para esa versión y huella. Los votos se registran en el circuito de Documentos. Una versión que alcanza el umbral queda aprobada y todavía requiere publicación. Si no se configuró regla, se conserva el circuito previo de una aprobación.
-7. Asigna responsable, fecha e intervalo. El programador ejecuta `revision:avisar` cada hora y avisa de la proximidad desde siete días antes y del atraso una vez por destinatario y vencimiento. Ratificar calcula la próxima fecha a partir del día de revisión. La vigencia documental permanece intacta.
-8. Para una distribución dirigida, el oficial revisa y confirma las personas con acceso y pertenencia vigente. Si cambia el conjunto entre la consulta y la confirmación, vuelve a abrir la ficha. El programador comprueba la publicación, vigencia, pertenencia, disponibilidad y lecturas antes de avisar. El plazo individual usa la fecha más tardía entre publicación, inicio de vigencia, acceso y pertenencia. La aprobación conserva su aviso general.
-9. En **Impacto de la modificación**, revisa los controles, riesgos y obligaciones vinculados a la fuente actual o a una anterior. Indica el responsable, la necesidad de revisión y el motivo. La evaluación histórica conserva su respaldo.
+En [Biblioteca → Documentos](http://localhost:8080/evidencias?view=documentos), elige **Ver versión** y abre **Aprobaciones e impacto**. Los avisos de revisión abren esta sección en la versión correspondiente.
+
+- **Aprobaciones** muestra los votos registrados. El oficial puede definir cuántos se requieren y si el autor puede votar. La regla se aplica por tipo de documento y empresa administradora. La primera aprobación fija la regla para la versión. Registra tu voto con las acciones de decisión del modal. Cuando se alcanza el umbral, la versión queda lista para publicar.
+- **Revisión periódica** permite asignar responsable, fecha e intervalo. El responsable puede registrar su conclusión y programar la siguiente fecha. El sistema avisa desde siete días antes del vencimiento y permite revisar la vigencia en el mismo modal.
+- Para una **distribución dirigida**, el oficial confirma quién debe leer la versión según su empresa, área y cargo. El plazo de cada lectura considera la publicación, la vigencia, el acceso y la pertenencia.
+- En **Impacto de la modificación** consulta los controles, riesgos y obligaciones vinculados. Si gestionas el documento, indica quién revisará cada referencia y por qué.
 
 ## Comprobar una descarga
 
-En **Biblioteca → Documentos → Ver versión**, abre **Huellas SHA-256**. También puedes consultar las huellas en la lectura y en **Revisión documental → Fuentes de la versión**. Usa **Copiar** junto al valor que corresponde a tu archivo.
+En **Biblioteca → Documentos → Ver versión**, abre **Huellas SHA-256**. También puedes consultar las huellas desde la vista de lectura. Usa **Copiar** junto al valor que corresponde a tu archivo.
 
 | Archivo que quieres comprobar | Referencia que debes comparar |
 | --- | --- |
@@ -24,7 +21,6 @@ En **Biblioteca → Documentos → Ver versión**, abre **Huellas SHA-256**. Tam
 | Documento redactado en Tayka GRC | **Hash del contenido** del Markdown original. Un cambio de presentación puede mantener intacto ese texto. |
 | Word o PDF exportado | **Hash del archivo emitido** del formato, fecha y número de emisión que descargaste. Si elegiste ZIP, extrae el archivo y comprueba el Word o PDF interior. |
 | Markdown con logo o plantilla | **Hash del archivo emitido** marcado como **Esta sesión**. Cópialo antes de cerrar la ficha. |
-| Adjunto adicional | **Hash del adjunto** en la revisión de esa versión. |
 
 Si subes un Word o PDF y descargas el original, usa **Hash del contenido**. Al [usar la transcripción en una nueva versión](gestion-documental.md#transcribir-un-word-o-pdf), las copias que exportes desde ella tendrán sus propias huellas. Puedes exportar tanto el Markdown subido como el redactado en el editor.
 

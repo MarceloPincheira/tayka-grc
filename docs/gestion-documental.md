@@ -6,7 +6,7 @@ Abre **Cumplimiento → Biblioteca**. Verás las pestañas disponibles para tu c
 
 - **Mis lecturas** reúne las versiones vigentes que puedes consultar y las lecturas que debes confirmar.
 - **Documentos** reúne políticas, procedimientos y anexos. Aquí se crean versiones y se consulta su vigencia e historial. Una versión publicada y vigente puede asociarse a la evaluación de varios controles.
-- **Revisión documental** permite comparar versiones, consultar fuentes y dejar observaciones. Desde el enlace de un aviso llegarás a la versión indicada. Si hay cambios locales, puedes cancelar la salida y esperar a que se guarden.
+- **Aprobaciones e impacto**, en **Ver versión**, reúne los votos, la revisión periódica y las referencias afectadas. Los avisos enlazan a la versión correspondiente.
 - **Plantillas** permite preparar el diseño que compartirán los documentos del mismo tipo.
 
 Si activaste el [SGSI común](alcance-grupo.md), la nueva versión guarda el nombre de grupo que tenía al crearla. Se utiliza en su ficha y en las exportaciones Word y PDF del contenido editable. Las versiones anteriores a esta función conservan el comportamiento de sus plantillas. Los archivos originales y las copias ya emitidas permanecen intactos. La distribución y la confirmación de lectura se definen por separado.
@@ -198,7 +198,7 @@ Tayka GRC presenta los documentos Markdown con formato y tablas. También muestr
 
 Pulsa **Historial** en la fila o despliega **Historial de cambios** al principio de la ficha. La cronología empieza por la versión más reciente. **En pantalla** identifica la que estás consultando. **Vigente** identifica la publicación aplicable hoy. Puedes abrir otra edición con **Ver versión** y volver al listado con tus filtros.
 
-Cada entrada reúne la fecha de creación, el elaborador, el formato y la nota registrada. Si se aprobó, se indica el aprobador y la fecha disponible. Las diferencias de formato, vigencia y acceso se calculan entre versiones consecutivas visibles. Para contrastar el texto, usa **Revisión documental**. En **Ver controles** se agrupan las evaluaciones vinculadas a cada versión. El historial de correcciones de una transcripción se consulta dentro de la transcripción.
+Cada entrada reúne la fecha de creación, el elaborador, el formato y la nota registrada. Si se aprobó, se indica el aprobador y la fecha disponible. Las diferencias de formato, vigencia y acceso se calculan entre versiones consecutivas visibles. Puedes abrir cada versión del historial para consultar su contenido. En **Ver controles** se agrupan las evaluaciones vinculadas a cada versión. El historial de correcciones de una transcripción se consulta dentro de la transcripción.
 
 ## Configurar el logo del grupo
 

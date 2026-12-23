@@ -69,6 +69,8 @@ Para guardar plantillas, cargar, corregir, aplicar o revertir acciones se requie
 
 ## CIS Benchmarks
 
+En **Controles → Marcos y alcances → CIS Benchmarks** puedes consultar, registrar e importar pruebas por activo.
+
 La importación exige administración de Intercambio Excel en la empresa, administración corporativa de controles y consulta de su inventario. **Descargar plantilla de pruebas** entrega estas siete columnas en orden.
 
 | Encabezado | Valor |

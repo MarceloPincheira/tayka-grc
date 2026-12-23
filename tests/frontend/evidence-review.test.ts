@@ -105,11 +105,27 @@ it('diferencia las que puedo revisar de todas las que esperan revisión', () => 
 
 it('fija solo el alcance de origen en la ficha y conserva la selección libre en Seguimiento', () => {
     const decisions = requests.slice(0, 2).map(item => ({
-        id: item.decision_id, label: item.code, company_id: item.company_id, control_id: item.id,
+        id: item.decision_id, label: item.code, control_label: item.code, scope_label: item.service, company_id: item.company_id, control_id: item.id,
         scope_id: item.id, period_from: item.period_from, period_until: item.period_until,
     }))
     expect(requestScopes(decisions, 2, true)).toMatchObject([{ id: 2, required: true }, { id: 1, required: false }])
     expect(requestScopes(decisions, 2)).toMatchObject([{ id: 2, required: false }, { id: 1, required: false }])
     expect(requestScopes(decisions, 3, true)).toEqual([])
     expect(decisions[0].id).toBe(1)
+})
+
+it('muestra el alcance y el período solo cuando hacen falta para distinguir opciones', () => {
+    const decisions = requests.slice(0, 4).map((item, index) => ({
+        id: index + 1, label: item.code, control_label: index === 0 ? 'A.5.1 · Políticas' : 'A.5.2 · Funciones',
+        scope_label: index === 3 ? 'Filial Sur · Nómina' : 'Filial Norte · Nómina',
+        company_id: item.company_id, control_id: index === 0 ? 1 : 2,
+        scope_id: index + 1, period_from: item.period_from, period_until: item.period_until,
+    }))
+    expect(decisions).toHaveLength(4)
+    expect(requestScopes(decisions)).toMatchObject([
+        { scopeDetail: '', showPeriod: false },
+        { scopeDetail: 'Filial Norte · Nómina', showPeriod: true },
+        { scopeDetail: 'Filial Norte · Nómina', showPeriod: true },
+        { scopeDetail: 'Filial Sur · Nómina', showPeriod: false },
+    ])
 })

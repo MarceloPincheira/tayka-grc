@@ -22,6 +22,10 @@ type Previous = Pick<Cell['history'][number],
     'current_level' | 'projected_level' | 'target_level' | 'projected_reason' | 'target_reason' |
     'justification' | 'version_id' | 'document_version_id'>
 
+export function assessmentTitle(previous?: Pick<Previous, 'current_level'>) {
+    return previous?.current_level != null ? 'Reevaluar madurez' : 'Nueva evaluación'
+}
+
 export function commonMeasures<T extends { applications: { decision_id: number }[] }>(measures: T[], decisions: number[]) {
     if (!decisions.length) return []
     return measures.filter(measure => {

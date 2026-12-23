@@ -93,8 +93,8 @@ test('corrige una política observada, confirma la lectura y retira la versión 
     await dialog.getByText('Retirar versión').click()
     await button('Marcar como obsoleta').click()
     await expect(dialog).toContainText('Obsoleta · Política')
-    const review = await dialog.getByRole('link', { name: 'Abrir revisión en otra pestaña' }).getAttribute('href')
-    const selected = new URL(review!, page.url()).searchParams.get('version_id')
+    await expect(page).toHaveURL(/version_id=\d+/)
+    const selected = new URL(page.url()).searchParams.get('version_id')
     expect(selected).toMatch(/^\d+$/)
     await expect(page).toHaveURL(url => url.pathname === '/evidencias'
         && url.searchParams.get('view') === 'documentos' && url.searchParams.get('version_id') === selected)
@@ -111,7 +111,7 @@ test('corrige una política observada, confirma la lectura y retira la versión 
     await expect(reading).toHaveCount(0)
 })
 
-async function createRequest(page: Page, review: 'separada' | 'autoaprobación') {
+async function createRequest(page: Page, review: 'separada' | 'autoaprobación', fromEvidenceLink = false) {
     const { dialog, field, button } = controls(page)
     const id = randomUUID().slice(0, 8)
     const company = 'Sociedad de ensayo ' + id
@@ -144,11 +144,24 @@ async function createRequest(page: Page, review: 'separada' | 'autoaprobación')
     await dialog.getByRole('button', { name: new RegExp(service) }).click()
     await dialog.getByRole('tab', { name: 'Implementación' }).click()
     await dialog.getByRole('button', { name: 'Nueva evaluación' }).click()
-    await expect(field('current_level')).toBeDisabled()
+    await expect(field('current_level')).toHaveCount(0)
+    await expect(field('version_id')).toHaveCount(0)
+    await expect(button('Guardar evaluación')).toBeEnabled()
     await expect(dialog).toContainText('necesitas una evidencia aprobada')
-    await dialog.getByRole('button', { name: 'Cancelar' }).click()
-    await dialog.getByRole('tab', { name: 'Evidencias' }).click()
-    await dialog.getByRole('button', { name: 'Solicitar evidencia' }).click()
+    await button('Ir a Evidencias').click()
+    await expect(dialog.getByRole('tab', { name: 'Evidencias' })).toBeFocused()
+    if (fromEvidenceLink) {
+        const add = dialog.getByRole('link', { name: 'Agregar evidencia', exact: true })
+        await expect(add).toBeVisible({ timeout: 3000 })
+        await add.click()
+        await expect(page).toHaveURL(/\/evidencias\?decision_id=\d+/)
+        await expect(dialog.getByRole('heading', { name: 'Solicitar evidencia', exact: true })).toBeVisible()
+        const scope = dialog.getByRole('checkbox', { name: new RegExp(service) })
+        await expect(scope).toBeChecked()
+        await expect(scope).toBeDisabled()
+    } else {
+        await dialog.getByRole('button', { name: 'Solicitar evidencia' }).click()
+    }
     await expect(field('period_from')).toHaveAttribute('min', today)
     await expect(field('period_until')).toHaveAttribute('max', '2099-12-31')
     await expect(dialog.locator('input[type=checkbox]:checked')).toBeInViewport()
@@ -156,12 +169,24 @@ async function createRequest(page: Page, review: 'separada' | 'autoaprobación')
     await field('owner_position_id').selectOption({ label: 'OSI' })
     for (const name of ['period_from', 'period_until', 'due_on']) await field(name).fill(today)
     await button('Crear solicitud').click()
-    await expect(dialog.getByRole('button', { name: new RegExp(title) })).toBeVisible()
-    await expect(page).toHaveURL(url => url.pathname === '/controles')
-    await page.goto('/evidencias?view=solicitudes')
+    if (fromEvidenceLink) {
+        await expect(dialog).toBeHidden()
+    } else {
+        await expect(dialog.getByRole('button', { name: new RegExp(title) })).toBeVisible()
+        await expect(page).toHaveURL(url => url.pathname === '/controles')
+        await page.goto('/evidencias?view=solicitudes')
+    }
     await page.getByLabel('Buscar solicitud').fill(title)
     await page.getByRole('button', { name: /Ver detalle de solicitud/ }).click()
     await expect(page).toHaveURL(/request_id=/)
+    if (fromEvidenceLink) {
+        const request = page.url()
+        await dialog.getByRole('link', { name: 'Abrir control' }).click()
+        await dialog.getByRole('tab', { name: 'Evidencias' }).click()
+        await dialog.getByRole('link', { name: 'Agregar evidencia', exact: true }).click()
+        await expect(page).toHaveURL(request)
+        await expect(dialog.getByRole('button', { name: 'Presentar evidencia' })).toBeVisible()
+    }
     return { id, company, service, title, code, today, row }
 }
 
@@ -187,7 +212,7 @@ async function createScope(page: Page, company: string, service: string, code: s
     return today
 }
 
-test('agrega una medida, la prueba desde el control y la vincula a otro servicio sin copiar resultados', async ({ page }) => {
+test('agrega una medida, la prueba desde el control y la vincula a otro servicio sin copiar resultados', async ({ page, browser }) => {
     const { dialog, field, button, attach } = controls(page)
     const { id, company, service, title, code, today } = await createRequest(page, 'autoaprobación')
     const name = 'Comprobación documental ' + id
@@ -253,6 +278,8 @@ test('agrega una medida, la prueba desde el control y la vincula a otro servicio
     const outcome = dialog.getByRole('region', { name: 'Medidas y pruebas' }).locator('dl')
     const date = today.split('-').reverse().join('/')
     await expect(outcome.locator('dd')).toHaveText([date, 'No conforme', 'Por revisar', date])
+    await expect(dialog).toContainText('Otra persona autorizada debe revisar')
+    await expect(dialog.getByRole('button', { name: 'Guardar revisión' })).toHaveCount(0)
     await outcome.scrollIntoViewIfNeeded()
     await checkWidth(dialog)
     await snapshot(page, 'ficha-con-medida')
@@ -292,20 +319,27 @@ test('agrega una medida, la prueba desde el control y la vincula a otro servicio
     await button('Ver evidencias').click()
     await expect(tab('Evidencias')).toHaveAttribute('aria-selected', 'true')
 
-    await page.goto('/controles?tab=medidas')
-    await page.getByLabel('Buscar medida').fill(name)
-    const entry = page.locator('article').filter({ hasText: name })
-    await expect(entry).toHaveCount(1)
-    await expect(entry).toContainText('2 aplicaciones')
-    await entry.locator('summary').first().click()
-    await expect(entry).toContainText(service)
-    await expect(entry).toContainText(other)
-    await expect(entry).toContainText('1 por revisar')
+    const reviewer = await browser.newPage()
+    try {
+        await loginReviewer(reviewer)
+        await reviewer.goto(origin.href)
+        const review = reviewer.getByRole('dialog')
+        await review.getByRole('tab', { name: 'Implementación' }).click()
+        const entry = review.locator('article').filter({ hasText: name })
+        await entry.getByText('Procedimiento e historial de pruebas (1)', { exact: true }).click()
+        await entry.locator('summary').filter({ hasText: 'Prueba del' }).click()
+        await entry.getByLabel('Revisión del registro').selectOption('1')
+        await entry.getByLabel('Motivo').fill('El registro refleja el resultado de la prueba.')
+        await entry.getByRole('button', { name: 'Guardar revisión' }).click()
+        await expect(entry).toContainText('Registro aprobado')
+    } finally {
+        await reviewer.close()
+    }
 })
 
 test('resuelve una prórroga, corrige la evidencia y verifica el control y su obligación legal', async ({ page }) => {
     const { dialog, field, button, save, attach } = controls(page)
-    const { id, company, service, title, code, today, row } = await createRequest(page, 'autoaprobación')
+    const { id, company, service, title, code, today, row } = await createRequest(page, 'autoaprobación', true)
     await dialog.getByText('Registrar seguimiento o solicitar una prórroga').click()
     await field('kind').selectOption('extension')
     await field('date').fill('2099-01-02')
@@ -355,10 +389,10 @@ test('resuelve una prórroga, corrige la evidencia y verifica el control y su ob
     await field('implemented').selectOption('1')
     await expect(dialog).toContainText('Sin medidas vinculadas')
     await field('justification').fill('Registro disponible y completo')
-    await field('current_level').fill('0')
+    await field('current_level').selectOption('0')
     await expect(field('target_level')).toHaveAttribute('required', '')
     await expect(field('version_id')).toHaveAttribute('required', '')
-    await field('target_level').fill('3')
+    await field('target_level').selectOption('3')
     await field('version_id').selectOption({ label: title + ' · v2' })
     await expect(field('measure')).toHaveCount(0)
     await button('Guardar evaluación').click()
@@ -369,12 +403,12 @@ test('resuelve una prórroga, corrige la evidencia y verifica el control y su ob
     await snapshot(page, 'control-verificado')
     const maturity = dialog.getByRole('region', { name: 'Madurez del control' })
     await expect(maturity.locator('dd')).toHaveText(['0 de 5', '3 de 5', '3'])
-    await dialog.getByRole('button', { name: 'Nueva evaluación' }).click()
+    await dialog.getByRole('button', { name: 'Reevaluar madurez' }).click()
     await expect(field('current_level')).toHaveValue('0')
     await expect(field('target_level')).toHaveValue('3')
     await expect(field('justification')).toHaveValue('Registro disponible y completo')
     await expect(field('version_id').locator('option:checked')).toHaveText(title + ' · v2')
-    await field('current_level').fill('3')
+    await field('current_level').selectOption('3')
     await field('justification').fill('Objetivo alcanzado')
     await button('Guardar evaluación').click()
     await expect(maturity.locator('dd')).toHaveText(['3 de 5', '3 de 5', '0'])
@@ -386,7 +420,7 @@ test('resuelve una prórroga, corrige la evidencia y verifica el control y su ob
     await expect(dialog).toContainText(service)
     await dialog.getByRole('tab', { name: 'Implementación' }).click()
     await expect(maturity).toContainText('Objetivo alcanzado')
-    await dialog.getByRole('button', { name: 'Nueva evaluación' }).click()
+    await dialog.getByRole('button', { name: 'Reevaluar madurez' }).click()
     await expect(field('current_level')).toHaveValue('3')
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
@@ -485,7 +519,8 @@ test('vincula una salvaguarda CIS con ISO y registra el resultado de un benchmar
     await page.reload()
     await expect(page.getByText('A.5.1 ↔ ' + code, { exact: true })).toBeVisible()
 
-    await button('Benchmarks').click()
+    const benchmarks = page.locator('summary').filter({ hasText: 'CIS Benchmarks' })
+    await benchmarks.click()
     await button('Registrar prueba').click()
     await expect(field('asset_id')).toHaveValue('')
     await expect(field('result')).toHaveValue('')
@@ -500,8 +535,9 @@ test('vincula una salvaguarda CIS con ISO y registra el resultado de un benchmar
     await checkWidth(dialog)
     await save('Registrar resultado')
     await page.reload()
+    await benchmarks.click()
     await page.getByLabel('Buscar pruebas').fill(id)
-    const row = page.getByRole('row').filter({ hasText: id })
+    const row = page.getByRole('region', { name: 'Pruebas registradas' }).getByRole('row').filter({ hasText: id })
     await expect(row).toContainText('Lectura Norte · Archivo regional Norte')
     await expect(row).toContainText('Fallo')
     await snapshot(page, 'prueba-cis')

@@ -4,15 +4,26 @@ import TField from '../../../Design/TField.vue'
 import PositionField from '../../../Design/PositionField.vue'
 import TStatus from '../../../Design/TStatus.vue'
 import PostForm from './PostForm.vue'
+import { describeControlScopes } from './requestBatches'
 import {versionDate} from '../Documents/libraryContent'
 import {matches,pauseReasons,type Evidence} from '../types'
 
 const props=defineProps<Pick<Evidence,'schedules'|'positions'|'staffed'|'decisions'>>()
-const decisionLabel=(id:number)=>props.decisions.find(d=>d.id===Number(id))?.label??'Alcance no disponible'
-const search=ref('')
-const paused=ref(false)
-const visible=computed(()=>props.schedules.filter(s=>(!paused.value || s.paused_reason) &&
-    matches([s.title,s.owner,s.creator,...s.decision_ids.map(decisionLabel)].join(' '),search.value)))
+const unavailableScope = 'Alcance no disponible'
+const search = ref('')
+const paused = ref(false)
+const decisionsById = computed(() => new Map(props.decisions.map(scope => [scope.id, scope])))
+const programs = computed(() => props.schedules.map(schedule => {
+    const ids = schedule.decision_ids.map(Number)
+    const authorized = ids.map(id => decisionsById.value.get(id)).filter(scope => scope !== undefined)
+    const scopes = new Map(describeControlScopes(authorized).map(scope => [scope.id, scope]))
+    return { ...schedule, controls: ids.map(id => ({ id, scope: scopes.get(id) })) }
+}))
+const visible = computed(() => programs.value.filter(schedule => {
+    if (paused.value && !schedule.paused_reason) return false
+    const controls = schedule.controls.map(({ scope }) => scope ? scope.control_label + ' ' + scope.label : unavailableScope)
+    return matches([schedule.title, schedule.owner, schedule.creator, ...controls].join(' '), search.value)
+}))
 </script>
 
 <template>
@@ -38,7 +49,14 @@ const visible=computed(()=>props.schedules.filter(s=>(!paused.value || s.paused_
             <div class="grid gap-3">
                 <p>Responsable · {{s.owner}}. Se repite cada {{s.interval_days}} días.</p>
                 <p>Autorizada por {{s.creator??'una cuenta sin identificar'}}.</p>
-                <ul class="grid gap-2 text-muted"><li v-for="id in s.decision_ids" :key="id">{{decisionLabel(id)}}</li></ul>
+                <ul class="grid gap-2">
+                    <li v-for="{ id, scope } in s.controls" :key="id" class="min-w-0 wrap-anywhere">
+                        {{ scope?.control_label ?? unavailableScope }}
+                        <span v-if="scope?.scopeDetail" class="block text-sm text-muted">
+                            {{ scope.scopeDetail }}<template v-if="scope.showPeriod"> · {{ versionDate(scope.period_from) }} al {{ versionDate(scope.period_until) }}</template>
+                        </span>
+                    </li>
+                </ul>
                 <PostForm v-if="s.paused_reason" :action="'/evidencias/programaciones/'+s.id" submit="Autorizar y reanudar" :disabled="!positions.length">
                     <input type="hidden" name="action" value="resume">
                     <p class="col-span-full">{{pauseReasons[s.paused_reason]}} Al reanudar autorizas con tu cuenta las solicitudes desde el período indicado. Se conservan las entregas y asignaciones anteriores.</p>

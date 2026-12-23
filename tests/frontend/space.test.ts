@@ -15,7 +15,6 @@ it('conserva el alcance al pasar del panel a los controles sin tocar enlaces esp
         '/privacidad',
         '/operaciones',
         '/incorporacion',
-        '/revision-documental',
         '/revision-direccion',
     ]
     expect(

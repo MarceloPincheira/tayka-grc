@@ -9,7 +9,7 @@ import WorkDialog from '../Shared/WorkDialog.vue'
 import IsoCatalog from './IsoCatalog.vue'
 import PostForm from '../Evidence/PostForm.vue'
 import TextInput from '../Shared/TextInput.vue'
-const props=defineProps<{data: Controls; benchmarks:boolean; iso:boolean}>()
+const props=defineProps<{data: Controls; benchmarkOpen:boolean; iso:boolean}>()
 const dialogs={catalog:'Añadir edición',equivalent:'Vincular controles',manual:'Registrar prueba',upload:'Importar pruebas'}
 const dialog=ref<keyof typeof dialogs>()
 const selection=ref('annex')
@@ -31,26 +31,6 @@ const code=(id:number)=>controls.value.find(item=>item.control_id===id)?.code
 </script>
 <template>
     <IsoCatalog v-if="iso && data.manage" :editions="data.editions" @decide="emit('decide',$event)"/>
-    <section v-else-if="benchmarks" class="ds-panel grid gap-5">
-        <div class="flex flex-wrap items-center gap-3">
-            <h2 class="mr-auto">CIS Benchmarks</h2>
-            <TButton variant="secondary" :disabled="!data.assets.length" @click="dialog='upload'">Importar Excel</TButton>
-            <TButton :disabled="!data.assets.length" @click="dialog='manual'"><template #icon><Plus/></template>Registrar prueba</TButton>
-        </div>
-        <p v-if="!data.assets.length" class="text-muted">Para registrar o importar pruebas necesitas al menos un activo disponible en Inventario.</p>
-        <TField v-if="data.benchmarks.length" v-model="benchmarkSearch" type="search" label="Buscar pruebas" placeholder="Empresa, activo, tecnología, perfil, versión, fuente o resultado"/>
-        <div v-if="visibleBenchmarks.length" class="matrix-scroll" tabindex="0" role="region" aria-label="Pruebas registradas">
-            <table class="record-table sm:min-w-[46rem]">
-                <thead><tr><th>Activo</th><th>Tecnología</th><th>Perfil y versión</th><th>Fecha</th><th>Fuente</th><th>Resultado</th></tr></thead>
-                <tbody><tr v-for="test in visibleBenchmarks" :key="test.id">
-                    <td>{{assetName(test.asset_id)}}</td><td data-label="Tecnología">{{test.technology}}</td><td data-label="Perfil y versión">{{test.profile}} · {{test.version}}</td>
-                    <td data-label="Fecha"><time :datetime="test.tested_on">{{test.tested_on}}</time></td><td data-label="Fuente">{{test.source}}</td><td data-label="Resultado" class="whitespace-nowrap">{{resultNames[test.result]}}</td>
-                </tr></tbody>
-            </table>
-        </div>
-        <p v-else-if="benchmarkSearch" class="empty" role="status">Sin coincidencias. Cambia la búsqueda.</p>
-        <p v-else-if="data.assets.length" class="empty">Aún no hay pruebas. Selecciona un activo del inventario al registrar la primera.</p>
-    </section>
     <template v-else>
         <section v-if="data.manage" class="ds-panel grid gap-5">
             <div class="flex flex-wrap items-center gap-3">
@@ -107,6 +87,28 @@ const code=(id:number)=>controls.value.find(item=>item.control_id===id)?.code
                 <p class="text-muted">Excluidas · {{group.excluded.join(', ')||'Ninguna'}}</p>
             </article>
         </section>
+        <details v-if="data.manage" :open="benchmarkOpen" class="ds-panel">
+            <summary class="cursor-pointer font-semibold text-brand">CIS Benchmarks</summary>
+            <section aria-label="Pruebas CIS Benchmarks" class="mt-4 grid gap-5">
+                <div class="flex flex-wrap items-center gap-3">
+                    <TButton variant="secondary" :disabled="!data.assets.length" @click="dialog='upload'">Importar Excel</TButton>
+                    <TButton :disabled="!data.assets.length" @click="dialog='manual'"><template #icon><Plus/></template>Registrar prueba</TButton>
+                </div>
+                <p v-if="!data.assets.length" class="text-muted">Para registrar o importar pruebas necesitas al menos un activo disponible en Inventario.</p>
+                <TField v-if="data.benchmarks.length" v-model="benchmarkSearch" type="search" label="Buscar pruebas" placeholder="Empresa, activo, tecnología, perfil, versión, fuente o resultado"/>
+                <div v-if="visibleBenchmarks.length" class="matrix-scroll" tabindex="0" role="region" aria-label="Pruebas registradas">
+                    <table class="record-table sm:min-w-[46rem]">
+                        <thead><tr><th>Activo</th><th>Tecnología</th><th>Perfil y versión</th><th>Fecha</th><th>Fuente</th><th>Resultado</th></tr></thead>
+                        <tbody><tr v-for="test in visibleBenchmarks" :key="test.id">
+                            <td>{{assetName(test.asset_id)}}</td><td data-label="Tecnología">{{test.technology}}</td><td data-label="Perfil y versión">{{test.profile}} · {{test.version}}</td>
+                            <td data-label="Fecha"><time :datetime="test.tested_on">{{test.tested_on}}</time></td><td data-label="Fuente">{{test.source}}</td><td data-label="Resultado" class="whitespace-nowrap">{{resultNames[test.result]}}</td>
+                        </tr></tbody>
+                    </table>
+                </div>
+                <p v-else-if="benchmarkSearch" class="empty" role="status">Sin coincidencias. Cambia la búsqueda.</p>
+                <p v-else-if="data.assets.length" class="empty">Aún no hay pruebas. Selecciona un activo del inventario al registrar la primera.</p>
+            </section>
+        </details>
     </template>
     <WorkDialog v-if="dialog" :title="dialogs[dialog]" @close="dialog=undefined">
         <PostForm v-if="dialog==='catalog'" action="/controles" submit="Guardar edición" @saved="dialog=undefined">

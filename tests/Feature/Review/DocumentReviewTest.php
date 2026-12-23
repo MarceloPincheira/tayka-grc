@@ -26,6 +26,19 @@ beforeEach(function () {
     $this->reviewUrl = '/revision-documental/'.$this->reviewVersion->id;
 });
 
+it('abre la configuración desde Biblioteca y limita sus datos a la versión autorizada', function () {
+    $id = $this->reviewVersion->id;
+    $this->get('/revision-documental')->assertRedirect('/evidencias?view=documentos');
+    $this->get("/revision-documental?version_id=$id")
+        ->assertRedirect("/evidencias?view=documentos&version_id=$id&panel=aprobaciones");
+    $this->getJson("$this->reviewUrl/aprobaciones")->assertOk()
+        ->assertJsonPath('rule_company', 'Oficina de prueba')
+        ->assertJsonMissingPath('text')->assertJsonMissingPath('draft')
+        ->assertJsonMissingPath('files')->assertJsonMissingPath('threads')
+        ->assertJsonMissingPath('changes')->assertJsonMissingPath('suggestions');
+    $this->actingAs($this->reader)->getJson("$this->reviewUrl/aprobaciones")->assertForbidden();
+});
+
 it('preserva los tres formatos, transcribe en local y bloquea originales alterados', function () {
     $url = $this->reviewUrl;
     foreach (['docx', 'pdf'] as $ext) {
@@ -132,7 +145,7 @@ it('avisa del atraso una vez y solo el responsable puede ratificar', function ()
     $this->artisan('revision:avisar')->assertSuccessful();
     $this->artisan('revision:avisar')->assertSuccessful();
     expect(DB::table('notice_outbox')->where('key', 'like', 'revision.%')->count())->toBe(1);
-    $this->assertDatabaseHas('notice_outbox', ['url' => '/revision-documental?version_id='.$this->reviewVersion->id]);
+    $this->assertDatabaseHas('notice_outbox', ['url' => '/evidencias?view=documentos&version_id='.$this->reviewVersion->id.'&panel=aprobaciones']);
     $this->postJson($this->reviewUrl.'/ratificar', ['text' => 'Sigue adecuado'])->assertForbidden();
     $this->actingAs($this->second)->postJson($this->reviewUrl.'/ratificar', ['text' => 'Sigue adecuado'])->assertCreated();
     $this->getJson($this->reviewUrl)->assertJsonPath('schedule.due_on', '2026-07-10')->assertSee('Sigue adecuado');

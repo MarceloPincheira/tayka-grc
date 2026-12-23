@@ -67,7 +67,7 @@ final class NoticeDestinations
                 $message = $messages[$index];
                 [$message->url, $message->action, $message->hint] = match ($kind) {
                     'lectura' => ["/evidencias?view=lecturas&reading_id=$id", 'Leer documento', null],
-                    'revision' => ["/revision-documental?version_id=$id", 'Revisar versión', null],
+                    'revision' => ["/evidencias?view=documentos&version_id=$id&panel=aprobaciones", 'Revisar versión', null],
                     'training' => ["/capacitacion?id=$id&scope=mine", 'Abrir curso', null],
                     default => $targets[$id] ?? [null, null, $kind === 'person.review'
                         ? 'Ya no hay una revisión de accesos pendiente.' : 'El registro ya no está disponible.'],

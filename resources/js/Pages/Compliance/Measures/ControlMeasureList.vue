@@ -86,8 +86,8 @@ const entries = computed(() => measuresForControl(props.data.measures, props.cel
                 </div>
             </dl>
             <p v-if="pending && date === data.today" class="text-sm text-muted">
-                <template v-if="application.runs.some(run => run.can_review)">Para revisar, abre la pestaña Medidas y despliega esta medida y la prueba pendiente.</template>
-                <template v-else>Otra persona autorizada debe revisar el registro desde la pestaña Medidas.</template>
+                <template v-if="application.runs.some(run => run.can_review)">Para revisar el registro, abre el historial de pruebas de esta medida.</template>
+                <template v-else>Otra persona autorizada debe revisar el registro desde este historial.</template>
             </p>
             <div v-if="actions.execute && !hasEvidence" class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-soft px-3 py-2">
                 <p class="min-w-0 flex-1 basis-60 text-sm text-muted">Para registrar la prueba necesitas evidencia aprobada y vigente que cubra la fecha de ejecución.</p>
@@ -100,7 +100,7 @@ const entries = computed(() => measuresForControl(props.data.measures, props.cel
                     <ol class="list-decimal pl-5">
                         <li v-for="(step, i) in measure.steps" :key="i">{{ step }}</li>
                     </ol>
-                    <MeasureHistory :measure :cell :runs="application.runs"/>
+                    <MeasureHistory :measure :cell :runs="application.runs" :allow-review="date === data.today"/>
                 </div>
             </details>
         </article>

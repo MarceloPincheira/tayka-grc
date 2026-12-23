@@ -4,7 +4,7 @@ La evaluación obliga a volver a escribir la medida que ya se gestiona con proce
 
 ## What Changes
 
-- Reunir alta, reutilización y pruebas de las medidas en Implementación. Mantener el acceso transversal a Medidas.
+- Reunir alta, reutilización, pruebas y revisión de las medidas en Implementación. Integrar CIS Benchmarks en Marcos y alcances.
 - Sustituir la descripción obligatoria por referencias visibles a las medidas del alcance y conservar los textos de evaluaciones previas.
 - Fechar las nuevas vinculaciones y separar las pruebas de cada empresa, servicio y período.
 

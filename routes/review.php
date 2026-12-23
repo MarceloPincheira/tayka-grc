@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('revision-documental')->controller(DocumentReviewController::class)->where(['id' => '[0-9]+', 'file' => '[0-9]+', 'other' => '[0-9]+'])->group(function () {
     Route::get('/', 'index');
     Route::get('{id}', 'show');
+    Route::get('{id}/aprobaciones', 'approvals');
     Route::get('{id}/comparar/{other}', 'compare');
     Route::get('{id}/{kind}/{file}', 'download')->whereIn('kind', ['archivos', 'emisiones']);
     Route::post('{id}/{operation}', 'save');

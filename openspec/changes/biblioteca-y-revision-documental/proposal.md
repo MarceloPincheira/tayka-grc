@@ -5,13 +5,13 @@ En Cumplimiento la separación entre Biblioteca y Revisión documental oculta qu
 ## What Changes
 
 - Identificar políticas, procedimientos y anexos en Documentos y aclarar qué versión se puede asociar al evaluar un control.
-- Integrar la revisión como pestaña de Biblioteca, manteniendo enlaces, buscador y permisos.
+- Reunir aprobaciones, revisión periódica e impacto en el modal de la versión y retirar la vista independiente.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `navegacion-biblioteca` reúne las vistas de lectura, gestión, revisión y plantillas disponibles para cada cuenta.
+- `navegacion-biblioteca` reúne las vistas de lectura, gestión y plantillas disponibles para cada cuenta.
 
 ### Modified Capabilities
 

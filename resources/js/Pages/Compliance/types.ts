@@ -95,7 +95,10 @@ export type EvidenceItem = Period & {
     due_on:string; original_due_on:string; late:boolean; can_submit:boolean; can_follow:boolean; can_review:boolean; versions:(DocumentVersion & {valid_until:string})[]
     events:{id:number; note:string; kind:keyof typeof eventNames; can_decide:boolean; date:string|null; created_at:string; approved:boolean|null; comment:string|null}[]
 }
-export type RequestScope = Period & {id:number; label:string; company_id:number; control_id:number; scope_id:number}
+export type RequestScope = Period & {
+    id: number; label: string; control_label: string; scope_label: string
+    company_id: number; control_id: number; scope_id: number
+}
 export type Evidence = {
     schedules:EvidenceSchedule[]; staffed:Record<number,number[]>
     manage:boolean; officer:boolean; companies:Name[]; users:Name[]; people:Name[]; areas:Name[]; positions:Name[]; roles:string[]

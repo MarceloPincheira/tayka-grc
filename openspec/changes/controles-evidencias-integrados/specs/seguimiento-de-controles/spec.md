@@ -34,6 +34,14 @@ La ficha SHALL ofrecer Resumen, Implementación, Evidencias, Documentos, Riesgos
 - **THEN** la tarea incluye el alcance de origen y puede incluir otros alcances autorizados
 - **AND** desde Seguimiento se mantiene la selección libre de alcances autorizados
 
+#### Scenario: Identificar el control al solicitar evidencia
+- **WHEN** se eligen controles en Solicitar evidencia
+- **THEN** cada opción empieza con el código y nombre del control
+- **AND** un control con una sola opción se muestra sin empresa, servicio ni fechas
+- **AND** si varias opciones tienen el mismo código y nombre, se indica el alcance en una segunda línea y se muestra el período solo si la empresa y el servicio también coinciden
+- **AND** la búsqueda conserva empresa, servicio y código e incorpora el nombre del control
+- **AND** se conservan el identificador de cada alcance, las fechas válidas y el alcance obligatorio al abrir desde una ficha
+
 #### Scenario: Acceso limitado
 - **WHEN** la cuenta tiene visibilidad parcial o carece de permisos sobre un archivo, riesgo, solicitud o decisión
 - **THEN** se restringen los datos, el recuento y las operaciones en el servidor sin revelar registros ajenos
@@ -50,3 +58,11 @@ Evidencias SHALL mantener una vista transversal con programaciones y reglas y pe
 - **WHEN** el responsable abre una entrega desde Mi trabajo o una solicitud desde Seguimiento
 - **THEN** accede al mismo registro y puede actuar según sus permisos
 - **AND** si puede ver el control accede directamente a la ficha de su alcance desde la solicitud, aun antes de aprobarla
+
+#### Scenario: Identificar los controles de una programación
+- **WHEN** el oficial abre los detalles de una programación de evidencias
+- **THEN** cada control autorizado se identifica por código y nombre
+- **AND** el alcance aparece en una segunda línea solo si el control se repite entre las opciones visibles de esa programación
+- **AND** el período solo distingue alcances del mismo control que tengan la misma empresa y servicio
+- **AND** se puede buscar la programación por el nombre del control, además del código y los datos existentes
+- **AND** las referencias no disponibles conservan un aviso genérico sin revelar su contenido

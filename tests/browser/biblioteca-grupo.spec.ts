@@ -143,9 +143,12 @@ if (process.env.SGSI_GROUP_TEST === '1') {
         await expect(dialog.getByText(published, { exact: true })).toBeVisible()
         const version = new URL(page.url()).searchParams.get('version_id')
         await page.goto('/revision-documental?version_id=' + version)
-        await expect(page.getByRole('heading', { name: name + ' · Versión 1' })).toBeVisible()
-        await expect(page.getByText(published, { exact: true })).toBeVisible()
-        const rule = page.getByRole('form', { name: 'Regla de aprobación' })
+        await expect(page).toHaveURL(url => url.pathname === '/evidencias'
+            && url.searchParams.get('view') === 'documentos' && url.searchParams.get('version_id') === version
+            && url.searchParams.get('panel') === 'aprobaciones')
+        await expect(dialog.getByRole('heading', { name: name + ' · v1' })).toBeVisible()
+        await expect(dialog.getByText(published, { exact: true })).toBeVisible()
+        const rule = dialog.getByRole('form', { name: 'Regla de aprobación' })
         await expect(rule).toContainText('Lectura Norte')
         await expect(rule).toContainText('Procedimiento')
         await expect(rule).not.toContainText('Lectura Sur')

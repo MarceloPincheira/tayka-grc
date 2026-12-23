@@ -13,9 +13,10 @@ import DocumentReader from './DocumentReader.vue'
 import DocumentHashes from './DocumentHashes.vue'
 import VersionHistory from './VersionHistory.vue'
 import LibraryTitle from './LibraryTitle.vue'
-import { availability, contentLabels, documentIdentity, documentPeriod, formatName, libraryDestination, libraryUrl, mayTranscribe, reviewLink, versionDate, type Availability, type TranscribedDraft } from './libraryContent'
+import { availability, contentLabels, documentIdentity, documentPeriod, formatName, libraryDestination, libraryUrl, mayOpenApprovals, mayTranscribe, versionDate, type Availability, type TranscribedDraft } from './libraryContent'
 
 const Transcription = defineAsyncComponent(() => import('./Transcription.vue'))
+const DocumentApprovals = defineAsyncComponent(() => import('./DocumentApprovals.vue'))
 const props = defineProps<{ data: Evidence }>()
 const creating = ref(false)
 const search = ref('')
@@ -30,14 +31,14 @@ const versionInfo = ref<HTMLElement>()
 const contentIcons = { direct: BookOpen, transcribed: ScanText, file: File, damaged: FileWarning }
 const page = usePage<{ auth: { nav: string[] } }>()
 const query = new URL(page.url, window.location.origin).searchParams
-type Opening = 'history' | 'uses' | 'read' | 'transcribe'
-const opening = ref<Opening>()
+type Opening = 'history' | 'uses' | 'read' | 'transcribe' | 'approvals'
+const opening = ref<Opening | undefined>(query.get('panel') === 'aprobaciones' ? 'approvals' : undefined)
+const loadApprovals = ref(opening.value === 'approvals')
 const initialPanel = computed(() => opening.value === 'history' || opening.value === 'uses' ? opening.value : undefined)
 const startExpanded = computed(() => opening.value === 'read' || opening.value === 'transcribe')
 const selected = ref(libraryDestination(query, 'documentos', props.data.versions))
 const decision = ref('')
 const version = computed(() => props.data.versions.find(v => v.id===selected.value))
-const reviewUrl = computed(() => version.value && reviewLink(version.value, page.props.auth.nav))
 const records = computed(() => {
     const grouped = new Map<number, DocumentVersion[]>()
     for (const v of props.data.versions) {
@@ -98,6 +99,8 @@ function selectVersion(id?: number) {
 }
 function closeVersion() {
     selectVersion()
+    opening.value = undefined
+    loadApprovals.value = false
     editingTranscript.value = false
     dirtyTranscript.value = false
 }
@@ -105,6 +108,7 @@ async function view(id: number, target?: Opening) {
     if (editingTranscript.value) return
     const switching = !!version.value
     opening.value = target
+    loadApprovals.value = target === 'approvals'
     decision.value = ''
     selectVersion(id)
     if (switching) {
@@ -258,12 +262,13 @@ function state(v:DocumentVersion){
                 <strong>{{state(version)}} · {{documentKinds[version.kind]}}</strong>
                 <span v-if="version.sgsi_group_name" class="min-w-0 wrap-anywhere">{{ version.sgsi_group_name }}</span>
                 <span class="text-muted">DOC-{{version.document_id}} · {{ documentPeriod(version.valid_from, version.valid_until) }}</span>
-                <a v-if="reviewUrl && !editingTranscript" :href="reviewUrl" target="_blank" rel="noopener"
-                    class="font-semibold text-brand hover:underline">
-                    Abrir revisión en otra pestaña
-                </a>
                 <span class="text-muted sm:ml-auto">Acceso al publicar · {{version.organization_wide?'Toda la organización':'Cuentas autorizadas'}}</span>
             </div>
+            <details v-if="mayOpenApprovals(version) && !editingTranscript" class="rounded-lg border border-line p-3"
+                :open="opening === 'approvals'" @toggle="loadApprovals ||= ($event.currentTarget as HTMLDetailsElement).open">
+                <summary class="cursor-pointer">Aprobaciones e impacto</summary>
+                <DocumentApprovals v-if="loadApprovals" :id="version.id" :kind="version.kind" :officer="data.officer"/>
+            </details>
             <div v-if="version.can_manage && version.status==='approved' && !version.superseded && !version.damaged_at && !editingTranscript"
                 class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-soft px-4 py-3">
                 <p class="text-sm">Esta versión está aprobada y pendiente de publicación.</p>

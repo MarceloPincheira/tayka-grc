@@ -8,3 +8,13 @@
 
 ## 3. Verificación
 - [x] 3.1 Validar recorridos, denegaciones, regresiones, seguridad y documentación en la rama de revisión.
+
+## 4. Navegación de Controles
+- [x] 4.1 Probar en rojo y retirar las pestañas superiores de Medidas y Benchmarks, con compatibilidad para los enlaces anteriores.
+- [x] 4.2 Conservar la revisión de pruebas en Implementación y la gestión de CIS Benchmarks en Marcos y alcances.
+
+## 5. Evaluación de madurez
+- [x] 5.1 Verificar que los criterios de la ficha fallen antes del cambio.
+- [x] 5.2 Guiar la evaluación y la reevaluación con la escala, los respaldos disponibles y acceso a Evidencias.
+- [x] 5.3 Verificar los recorridos y la matriz con la evaluación vigente.
+- [x] 5.4 Probar en rojo y enlazar la carga desde Evidencias en la ficha sin cambiar las autorizaciones.

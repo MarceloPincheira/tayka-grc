@@ -5,13 +5,12 @@ import { reviewPage } from './reviewPage'
 
 // bin/review-ux prepara su propia base y un oficial con contenido de ejemplo.
 if (process.env.WORKSPACE_UX === '1') {
-    test('reúne documentos y revisión en Biblioteca', async ({ page }, info) => {
+    test('mantiene la navegación de Biblioteca centrada en los documentos', async ({ page }, info) => {
         test.skip(info.project.name !== 'escritorio')
         await loginOfficer(page)
         await page.goto('/evidencias?view=documentos')
         const tabs = page.getByRole('navigation', { name: 'Vistas de biblioteca' })
         const documents = tabs.getByRole('button', { name: 'Documentos', exact: true })
-        const review = tabs.getByRole('button', { name: 'Revisión documental' })
         const heading = page.getByRole('heading', { name: 'Políticas, procedimientos y anexos' })
         for (const width of [1440, 375]) {
             await page.setViewportSize({ width, height: 900 })
@@ -21,17 +20,7 @@ if (process.env.WORKSPACE_UX === '1') {
             await expect(page.getByRole('link', { name: 'Revisión documental', exact: true })).toHaveCount(0)
             await reviewPage(page)
             await page.screenshot({ path: info.outputPath('documentos-' + width + '.png') })
-            await review.click()
-            await expect(page).toHaveURL('/revision-documental')
-            await expect(review).toHaveAttribute('aria-current', 'page')
-            await expect(page.getByRole('heading', { name: 'Biblioteca documental' })).toBeVisible()
-            await expect(page.getByLabel('Buscar por título o código de documento')).toBeVisible()
-            if (width > 1000) await expect(page.getByRole('link', { name: 'Biblioteca', exact: true })).toHaveAttribute('aria-current', 'page')
-            await reviewPage(page)
-            await page.screenshot({ path: info.outputPath('revision-' + width + '.png') })
-            await documents.click()
-            await expect(page).toHaveURL('/evidencias?view=documentos')
-            await expect(heading).toBeVisible()
+            await expect(tabs.getByRole('button', { name: 'Revisión documental' })).toHaveCount(0)
         }
     })
 
@@ -97,7 +86,7 @@ if (process.env.WORKSPACE_UX === '1') {
         const summary = dialog.getByRole('region', { name: 'Madurez del control' })
         const evidence = dialog.locator('select[name=version_id]')
         const document = dialog.locator('select[name=document_version_id]')
-        const openForm = () => dialog.getByRole('button', { name: 'Nueva evaluación' }).click()
+        const openForm = () => dialog.getByRole('button', { name: 'Reevaluar madurez' }).click()
         const decisions = page.getByRole('region', { name: 'Decisiones de aplicabilidad consolidadas' })
         const control = decisions.getByRole('row').filter({ hasText: 'NX-ACC' })
         await expect(control).toContainText('2 de 2 empresas')
@@ -137,7 +126,7 @@ if (process.env.WORKSPACE_UX === '1') {
             await page.screenshot({ path: info.outputPath('evaluacion.png'), animations: 'disabled' })
         }
         const north = await evidence.inputValue()
-        await dialog.getByLabel('Nivel actual').fill('1')
+        await dialog.getByLabel('Nivel actual').selectOption('1')
         page.once('dialog', question => question.accept())
         await page.keyboard.press('Escape')
         await expect(detail).toBeVisible()
@@ -169,7 +158,7 @@ if (process.env.WORKSPACE_UX === '1') {
             '/': 'panel', '/mi-trabajo': 'mi-trabajo', '/?view=indicadores': 'indicadores', '/buscar?q=Ejemplo': 'buscar',
             '/evidencias?view=lecturas': 'biblioteca', '/organizacion?tab=personas': 'organizacion',
         }
-        const destinations = [...paths, '/revision-documental', '/perfil', '/buscar?q=Ejemplo']
+        const destinations = [...paths, '/perfil', '/buscar?q=Ejemplo']
         const slugFor = (path: string) => names[path] ?? path.slice(1).replace('?tab=', '-')
         expect(Object.keys(views).sort()).toEqual(destinations.map(slugFor).sort())
         for (const path of destinations) {

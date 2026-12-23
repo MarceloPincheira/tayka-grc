@@ -86,13 +86,11 @@ export function libraryUrl(view: LibraryView, id?: number, current?: URLSearchPa
     query.set('view', view)
     query.delete('version_id')
     query.delete('reading_id')
+    query.delete('panel')
     if (id !== undefined) query.set(identifiers[view], String(id))
     return '/evidencias?' + query
 }
 
-export function reviewLink(version: Pick<DocumentVersion, 'id' | 'status' | 'can_manage' | 'can_approve' | 'damaged_at'>, nav: string[]) {
-    if (version.damaged_at || !nav.includes('/revision-documental')) return
-    if (version.can_manage || (version.status === 'review' && version.can_approve)) {
-        return '/revision-documental?version_id=' + version.id
-    }
+export function mayOpenApprovals(version: Pick<DocumentVersion, 'status' | 'can_manage' | 'can_approve' | 'damaged_at'>) {
+    return !version.damaged_at && (version.can_manage || (version.status === 'review' && version.can_approve))
 }

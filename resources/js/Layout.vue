@@ -82,7 +82,7 @@ function enterPage() {
     void nextTick(() => content.value?.focus({preventScroll: true}))
 }
 const menu = computed(() => auth.value ? navigation(auth.value) : [])
-const activeLink = computed(() => selectedDestination(page.url, auth.value?.nav))
+const activeLink = computed(() => selectedDestination(page.url))
 const activeGroup = computed(() => menu.value.find(g => g.items.some(item => item.href === activeLink.value)))
 const locationLabel = computed(() => activeGroup.value?.items.find(item => item.href === activeLink.value)?.label
     ?? ({'/perfil':'Mi perfil','/buscar':'Búsqueda'} as Record<string,string>)[currentPath.value])

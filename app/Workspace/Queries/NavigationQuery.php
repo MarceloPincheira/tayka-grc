@@ -83,7 +83,6 @@ final class NavigationQuery
         }
         if ($actor->hasRole('oficial') || AccessPolicy::grants($actor, 'approve', 'document')->exists()) {
             $links[] = '/evidencias?view=documentos';
-            $links[] = '/revision-documental';
         }
         if (in_array('/auditorias', $links, true)) {
             $links[] = '/revision-direccion';

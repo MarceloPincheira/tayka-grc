@@ -57,6 +57,8 @@ final class EvidencePageQuery
                 'scope_id' => $cell->scope_id,
                 'period_from' => $cell->period_from,
                 'period_until' => $cell->period_until,
+                'control_label' => "$cell->code · $cell->name",
+                'scope_label' => "$cell->company · $cell->service",
                 'label' => "$cell->company · $cell->service · $cell->code · $cell->period_from / $cell->period_until",
             ]);
         $companyIds = $decisions->pluck('company_id')

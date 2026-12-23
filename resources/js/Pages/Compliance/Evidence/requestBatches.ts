@@ -7,9 +7,26 @@ export type RequestFilters = {
     from?: string; until?: string; dueFrom?: string; dueUntil?: string
 }
 
+export function describeControlScopes(decisions: RequestScope[]) {
+    const controls = new Map<number, number>()
+    const periods = new Map<string, number>()
+    const scopeKey = (row: RequestScope) => row.control_id + ':' + row.scope_label
+    for (const row of decisions) {
+        controls.set(row.control_id, (controls.get(row.control_id) ?? 0) + 1)
+        const key = scopeKey(row)
+        periods.set(key, (periods.get(key) ?? 0) + 1)
+    }
+
+    return decisions.map(row => ({
+        ...row,
+        scopeDetail: (controls.get(row.control_id) ?? 0) > 1 ? row.scope_label : '',
+        showPeriod: (periods.get(scopeKey(row)) ?? 0) > 1,
+    }))
+}
+
 export function requestScopes(decisions: RequestScope[], initial?: number, requireInitial = false) {
     if (requireInitial && !decisions.some(row => row.id === initial)) return []
-    const scopes = decisions.map(row => ({ ...row, required: requireInitial && row.id === initial }))
+    const scopes = describeControlScopes(decisions).map(row => ({ ...row, required: requireInitial && row.id === initial }))
     return initial ? scopes.sort((a, b) => Number(b.id === initial) - Number(a.id === initial)) : scopes
 }
 

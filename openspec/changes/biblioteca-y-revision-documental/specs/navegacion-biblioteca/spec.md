@@ -1,26 +1,29 @@
 ## Purpose
 
-Facilitar la consulta y revisión de las versiones autorizadas de los documentos del sistema desde un mismo punto de entrada en Cumplimiento.
+Consultar, editar y tramitar documentos autorizados desde Biblioteca.
 
 ## ADDED Requirements
 
 ### Requirement: Biblioteca por tarea y permiso
-La aplicación SHALL reunir la revisión y la gestión de versiones en Biblioteca y mostrar a cada cuenta solo las vistas autorizadas.
+La aplicación SHALL ofrecer la lectura, gestión y configuración de documentos desde Biblioteca según los permisos de la cuenta.
 
-#### Scenario: Acceso de revisión
-- **WHEN** una persona con permiso de revisión y acceso a Biblioteca abre Documentos
-- **THEN** ve «Políticas, procedimientos y anexos», la indicación de que una versión publicada y vigente se puede asociar al evaluar un control y la pestaña Revisión documental
-- **AND** el menú lateral muestra una sola entrada de Biblioteca y el buscador permite abrir la revisión
+#### Scenario: Gestionar una versión
+- **WHEN** una persona autorizada abre una versión desde Documentos
+- **THEN** puede desplegar Aprobaciones e impacto dentro del modal para consultar votos, reglas, revisión periódica, distribución e impacto según sus permisos
+- **AND** la edición y la decisión sobre la versión usan los flujos existentes de Documentos
+- **AND** se eliminan de la interfaz la pestaña de Revisión documental, los comentarios sobre fragmentos, el borrador de trabajo duplicado y el espacio de fuentes y comparación
 
-#### Scenario: Aviso de versión
-- **WHEN** la persona abre una revisión mediante la pestaña o un enlace a una versión autorizada
-- **THEN** se activan Biblioteca y Revisión documental, se conserva el destino y puede volver a Documentos
-- **AND** si hay cambios pendientes puede cancelar la salida sin perderlos y durante el guardado se impide el cambio de pestaña
+#### Scenario: Enlaces previos y avisos
+- **WHEN** se abre un enlace anterior de Revisión documental con una versión
+- **THEN** Biblioteca abre el modal de esa versión con Aprobaciones e impacto desplegado si el acceso está vigente
+- **AND** los avisos nuevos usan el destino de Biblioteca y los enlaces sin versión abren su listado
 
-#### Scenario: Acceso limitado
-- **WHEN** la cuenta solo tiene lectura
-- **THEN** puede consultar sus lecturas sin ver revisión, plantillas ni gestión en las pestañas o el buscador
+#### Scenario: Permisos y datos
+- **WHEN** una cuenta sin acceso a la revisión intenta consultar su configuración
+- **THEN** el servidor deniega el acceso y las vistas de lectura no muestran la sección
+- **AND** la consulta del modal devuelve solo datos de aprobación, programación, distribución e impacto autorizados, sin leer el contenido ni el borrador
+- **AND** se preservan las anotaciones, borradores históricos, fuentes y archivos existentes
 
 #### Scenario: Pantalla estrecha
-- **WHEN** se cambia de Documentos a Revisión documental en un teléfono
-- **THEN** las pestañas se pueden usar sin desbordar el ancho de la página
+- **WHEN** se abre el modal en un teléfono
+- **THEN** Aprobaciones e impacto se usa sin desbordar el ancho del modal

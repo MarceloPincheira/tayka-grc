@@ -70,7 +70,6 @@ const missing=ref((query.has('request_id') || query.has('decision_id')) && !revi
 let origin: {button:HTMLElement; top:number} | undefined
 
 function navigate(id:string) {
-    if (id === 'revision') return router.visit('/revision-documental')
     tab.value=id
     selected.value=0
     readingId.value=undefined
@@ -135,7 +134,8 @@ const inReview=computed(()=>props.items.filter(i=>i.status==='review').length)
             <RequestTracking v-model:search="search" v-model:status="status" v-model:filters="filters"
                 :items :today :batches :count="visible.length" :needs-control="officer && !decisions.length" :sgsi-group @detail="detail"/>
             <RequestDetail v-if="review" v-bind="review" :total="visible.length" :today :positions :staffed @move="detail" @close="closeDetail"/>
-            <RequestForm v-else-if="creating && decisions.length" :positions :staffed :decisions :initial="selectedDecision" @saved="requestCreated" @close="navigate('solicitudes')"/>
+            <RequestForm v-else-if="creating && decisions.length" :positions :staffed :decisions :initial="selectedDecision"
+                :require-initial="!!selectedDecision" @saved="requestCreated" @close="navigate('solicitudes')"/>
         </template>
         <section v-else-if="tab==='lecturas'" class="ds-panel grid gap-4">
             <div>

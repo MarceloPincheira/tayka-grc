@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { libraryDestination, libraryUrl, reviewLink } from '../../resources/js/Pages/Compliance/Documents/libraryContent'
+import { libraryDestination, libraryUrl, mayOpenApprovals } from '../../resources/js/Pages/Compliance/Documents/libraryContent'
 
 const visible = [{ id: 7 }, { id: 21 }]
 for (const [view, param] of [['lecturas', 'reading_id'], ['documentos', 'version_id']] as const) {
@@ -21,13 +21,17 @@ for (const [view, param] of [['lecturas', 'reading_id'], ['documentos', 'version
     })
 }
 
-it('vincula la versión gestionable o pendiente de aprobación con su revisión si está disponible', () => {
-    const nav = ['/revision-documental']
+it('ofrece aprobaciones a gestores y a quienes pueden aprobar la versión en revisión', () => {
     const draft = { id: 21, status: 'draft', can_manage: true, can_approve: false, damaged_at: null }
     const reviewer = { ...draft, can_manage: false, can_approve: true }
-    expect(reviewLink(draft, nav)).toBe('/revision-documental?version_id=21')
-    expect(reviewLink({ ...reviewer, status: 'review' }, nav)).toBe('/revision-documental?version_id=21')
-    expect(reviewLink(draft, [])).toBeUndefined()
-    expect(reviewLink(reviewer, nav)).toBeUndefined()
-    expect(reviewLink({ ...draft, damaged_at: '2030-01-01' }, nav)).toBeUndefined()
+    expect(mayOpenApprovals(draft)).toBe(true)
+    expect(mayOpenApprovals({ ...reviewer, status: 'review' })).toBe(true)
+    expect(mayOpenApprovals(reviewer)).toBe(false)
+    expect(mayOpenApprovals({ ...draft, damaged_at: '2030-01-01' })).toBe(false)
+})
+
+it('retira la apertura de aprobaciones al cambiar o cerrar la versión', () => {
+    const query = new URLSearchParams('view=documentos&version_id=21&panel=aprobaciones')
+    expect(libraryUrl('documentos', undefined, query)).toBe('/evidencias?view=documentos')
+    expect(libraryUrl('documentos', 7, query)).toBe('/evidencias?view=documentos&version_id=7')
 })
