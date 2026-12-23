@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { ChevronRight } from 'lucide-vue-next'
-import TProgress from '../../../Design/TProgress.vue'
+import { controlOwner } from './coverageView'
+import { versionDate } from '../Documents/libraryContent'
 import TStatus from '../../../Design/TStatus.vue'
 import WorkDialog from '../Shared/WorkDialog.vue'
-import { coverageLabel } from './coverageView'
 import type { Row } from '../types'
 
 const props = defineProps<{ row: Row, groupName: string, companies: { id: number, name: string }[], restoreId?: number }>()
@@ -24,7 +24,7 @@ const sharedEvidence = computed(() => {
     return cells[0].documents.filter(file => cells.every(cell => cell.documents.some(other => other.id === file.id)))
 })
 const sharedOwner = computed(() => {
-    const values = props.row.cells.filter(c => c.applicable).map(c => c.owner || '')
+    const values = props.row.cells.filter(c => c.applicable).map(controlOwner)
     return complete.value && values.length && values[0] && values.every(value => value === values[0]) ? values[0] : ''
 })
 const sharedReview = computed(() => {
@@ -53,20 +53,43 @@ const sharedMeasure = computed(() => {
     <WorkDialog panel :title="row.code+' · '+row.name" @close="$emit('close')">
         <p class="font-semibold">{{ groupName }}</p>
         <p class="ds-description">Estado consolidado de los alcances aplicables registrados</p>
-        <div v-if="row.coverage !== null" class="mt-5 rounded-xl border border-line bg-soft p-4">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <h3 class="font-semibold">Implementación</h3>
-                <span>{{ row.implemented_count }} de {{ row.company_count }} empresas</span>
+        <div v-if="row.coverage !== null" class="mt-4 grid gap-3 rounded-xl border border-line bg-soft p-4 sm:grid-cols-2">
+            <div>
+                <p class="ds-label">Implementación</p>
+                <p class="mt-1 font-semibold">{{ row.implemented_count }} de {{ row.company_count }} {{ row.company_count === 1 ? 'empresa' : 'empresas' }}</p>
             </div>
-            <TProgress class="mt-2" :value="row.coverage" :label="'Implementación de '+row.name"/>
-            <TStatus class="mt-3" :tone="row.verified ? 'success' : 'warning'">{{ row.verified && missing.length ? 'Verificado en alcances registrados' : coverageLabel(row.coverage,row.verified) }}</TStatus>
-            <p v-if="missing.length" class="mt-2 text-sm text-muted">{{ missing.length }} {{ missing.length === 1 ? 'empresa sin decisión visible' : 'empresas sin decisión visible' }} en este filtro.</p>
+            <div>
+                <p class="ds-label">Respaldo del grupo</p>
+                <TStatus class="mt-1" :tone="row.verified ? 'success' : 'warning'">{{ row.verified ? (missing.length ? 'Verificado en alcances registrados' : 'Verificado') : 'Verificación pendiente' }}</TStatus>
+            </div>
         </div>
         <p v-else class="mt-4 text-muted">No hay alcances aplicables.</p>
+        <details ref="detail" open class="mt-5">
+            <summary class="cursor-pointer font-semibold text-brand">Detalle por empresa y servicio</summary>
+            <p class="ds-description">Elige un alcance para evaluar el control o gestionar sus evidencias.</p>
+            <p v-if="missing.length" class="mt-2 text-sm text-muted">{{ missing.length }} {{ missing.length === 1 ? 'empresa' : 'empresas' }} sin decisión visible en este filtro · {{ missing.map(company => company.name).join(', ') }}</p>
+            <button v-for="entry in row.cells" :key="entry.id" :data-entry-id="entry.id" type="button"
+                class="mt-2 flex w-full items-center justify-between gap-3 rounded-lg border border-line p-3 text-left hover:bg-soft focus-visible:outline-2 focus-visible:outline-brand"
+                @click="$emit('open',entry.id)">
+                <span class="grid min-w-0 gap-1 wrap-anywhere">
+                    <span class="font-semibold text-brand">{{ entry.company }} · {{ entry.service }}</span>
+                    <span class="text-xs text-muted">{{ versionDate(entry.period_from) }} al {{ versionDate(entry.period_until) }}</span>
+                    <template v-if="entry.applicable">
+                        <span>{{ entry.implemented ? 'Implementado' : 'En proceso' }} · {{ entry.verified ? 'Verificado' : 'Verificación pendiente' }}</span>
+                        <span class="text-sm text-muted">
+                            {{ entry.evidence_summary.required ? entry.evidence_summary.approved+' de '+entry.evidence_summary.required+' con respaldo vigente' : 'Sin solicitudes visibles' }}
+                            · {{ controlOwner(entry) }} · Revisión {{ versionDate(entry.review_on) }}
+                        </span>
+                    </template>
+                    <span v-else>No aplica</span>
+                </span>
+                <ChevronRight :size="17" class="shrink-0" aria-hidden="true"/>
+            </button>
+        </details>
         <p v-if="sharedOwner || sharedReview || sharedJustification || sharedMaturity || sharedMeasure" class="mt-5 text-xs text-muted">Datos coincidentes en los alcances visibles.</p>
         <dl v-if="sharedOwner || sharedReview" class="mt-5 flex flex-wrap gap-x-8 gap-y-3">
             <div v-if="sharedOwner"><dt class="ds-label">Cargo responsable</dt><dd class="font-semibold">{{ sharedOwner }}</dd></div>
-            <div v-if="sharedReview"><dt class="ds-label">Próxima revisión</dt><dd class="font-semibold">{{ sharedReview }}</dd></div>
+            <div v-if="sharedReview"><dt class="ds-label">Próxima revisión</dt><dd class="font-semibold">{{ versionDate(sharedReview) }}</dd></div>
         </dl>
         <section v-if="sharedJustification" class="mt-5">
             <h3 class="font-semibold">Justificación</h3>
@@ -88,15 +111,5 @@ const sharedMeasure = computed(() => {
             <h3 class="font-semibold">Evidencia compartida</h3>
             <ul class="mt-2 space-y-1"><li v-for="file in sharedEvidence" :key="file.id"><a class="text-brand hover:underline" :href="'/evidencias/versiones/'+file.id">{{ file.title }} · v{{ file.number }}</a></li></ul>
         </section>
-        <details ref="detail" class="mt-6">
-            <summary class="cursor-pointer font-semibold text-brand">Detalle por empresa y servicio</summary>
-            <p class="ds-description">Consulta las evaluaciones y evidencias disponibles para cada alcance.</p>
-            <p v-if="missing.length" class="mt-2 text-sm text-muted">Sin decisión visible en este filtro: {{ missing.map(company => company.name).join(', ') }}.</p>
-            <button v-for="entry in row.cells" :key="entry.id" :data-entry-id="entry.id" type="button" class="mt-2 flex w-full items-center justify-between gap-3 rounded-lg border border-line p-3 text-left hover:bg-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand" @click="$emit('open',entry.id)">
-                <span><span class="block font-semibold text-brand">{{ entry.company }} · {{ entry.service }}</span>
-                    <span class="text-sm text-muted">{{ !entry.applicable ? 'No aplica' : (entry.implemented ? 'Implementado' : 'En proceso') + ' · ' + (entry.verified ? 'Verificado' : 'Verificación pendiente') }}</span>
-                </span><ChevronRight :size="17" class="shrink-0" aria-hidden="true"/>
-            </button>
-        </details>
     </WorkDialog>
 </template>

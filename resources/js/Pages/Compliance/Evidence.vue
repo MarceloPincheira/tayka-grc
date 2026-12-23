@@ -5,9 +5,9 @@ import {Plus,Search,Download,ListChecks,BookOpen,Files,CalendarDays,LayoutTempla
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
 import TStatus from '../../Design/TStatus.vue'
-import TProgress from '../../Design/TProgress.vue'
+import RequestTracking from './Evidence/RequestTracking.vue'
 import RequestDetail from './Evidence/RequestDetail.vue'
-import {requestBatches,reviewPosition} from './Evidence/requestBatches'
+import {requestBatches,reviewPosition,type RequestFilters} from './Evidence/requestBatches'
 import type { Template } from './Templates/template'
 import DocumentForm from './Documents/DocumentForm.vue'
 import Documents from './Documents/Documents.vue'
@@ -19,7 +19,7 @@ import Schedules from './Evidence/Schedules.vue'
 import RequestForm from './Evidence/RequestForm.vue'
 import ReviewRules from './Evidence/ReviewRules.vue'
 import PostForm from './Evidence/PostForm.vue'
-import {matches,documentKinds,stateNames,type Evidence} from './types'
+import {matches,documentKinds,type Evidence} from './types'
 import './compliance.css'
 
 const Transcription = defineAsyncComponent(() => import('./Documents/Transcription.vue'))
@@ -29,7 +29,7 @@ const props=defineProps<Evidence>()
 const page=usePage()
 const query=new URL(page.url,'https://tayka.local').searchParams
 const allTabs=computed(()=>[
-    {id:'solicitudes',label:'Solicitudes',icon:ListChecks},
+    {id:'solicitudes',label:'Seguimiento',icon:ListChecks},
     {id:'lecturas',label:'Mis lecturas',icon:BookOpen},
     ...(props.manage||props.versions.length?[{id:'documentos',label:'Documentos',icon:Files}]:[]),
     ...(props.manage?[{id:'plantillas',label:'Plantillas',icon:LayoutTemplate}]:[]),
@@ -43,6 +43,7 @@ const tabs=computed(()=>allTabs.value.filter(t=>inLibrary(t.id)===library.value)
 const title=computed(()=>library.value?'Biblioteca documental':'Evidencias')
 const search=ref('')
 const status=ref('')
+const filters=ref<RequestFilters>({})
 const onlyPending=ref(false)
 const readingSearch=ref('')
 const readingKind=ref('')
@@ -55,11 +56,10 @@ function selectReading(id?: number) {
     const url=libraryUrl('lecturas',id,new URL(page.url,window.location.origin).searchParams)
     if(page.url!==url) router.replace({url,preserveScroll:true,preserveState:true})
 }
-const batches=computed(()=>requestBatches(props.items,search.value,status.value))
+const batches=computed(()=>requestBatches(props.items,search.value,status.value,filters.value,props.today))
 const visible=computed(()=>batches.value.flatMap(batch=>batch.visible))
 const selected=ref(Number(query.get('request_id')))
 const review=computed(()=>reviewPosition(visible.value,selected.value))
-const decision=computed(()=>props.decisions.find(d=>d.id===review.value?.item.decision_id))
 const selectedDecision=ref(props.decisions.find(d=>d.id===Number(query.get('decision_id')))?.id)
 const creating=ref(!review.value && !!selectedDecision.value)
 const missing=ref((query.has('request_id') || query.has('decision_id')) && !review.value && !creating.value)
@@ -99,12 +99,13 @@ watch(review,(current,previous)=>{
 function requestCreated() {
     search.value=''
     status.value=''
+    filters.value={}
     navigate('solicitudes')
 }
 const pending=computed(()=>props.readings.filter(item=>item.due_on&&!item.read_on).length)
 const shownReadings=computed(()=>props.readings.filter(item=>(!readingKind.value || item.kind===readingKind.value) && (!onlyPending.value || (item.due_on&&!item.read_on)) && matches(item.title,readingSearch.value)))
-const remaining=computed(()=>props.items.filter(i=>i.status!=='approved').length)
-const late=computed(()=>props.items.filter(i=>i.late).length)
+const remaining=computed(()=>props.items.filter(i=>i.status==='open' || i.status==='observed').length)
+const inReview=computed(()=>props.items.filter(i=>i.status==='review').length)
 </script>
 <template>
     <Head :title/>
@@ -113,7 +114,7 @@ const late=computed(()=>props.items.filter(i=>i.late).length)
             <div>
                 <h1>{{ title }}</h1>
                 <p v-if="library" class="ds-description">{{pending===1?'1 lectura por confirmar':pending+' lecturas por confirmar'}}</p>
-                <p v-else class="ds-description">{{remaining===1?'1 evidencia pendiente':remaining+' evidencias pendientes'}} · {{late===1?'1 atrasada':late+' atrasadas'}}</p>
+                <p v-else class="ds-description">{{remaining===1?'1 entrega pendiente':remaining+' entregas pendientes'}} · {{inReview}} en revisión</p>
             </div>
             <TButton v-if="tab==='solicitudes' && decisions.length" @click="creating=true"><template #icon><Plus/></template>Solicitar evidencia</TButton>
         </header>
@@ -124,42 +125,9 @@ const late=computed(()=>props.items.filter(i=>i.late).length)
         </nav>
         <template v-if="tab==='solicitudes'">
             <p v-if="missing" class="empty" role="status">La solicitud o el control del enlace no está disponible para tu cuenta.</p>
-            <div class="flex flex-wrap items-end gap-3">
-                <div class="w-full sm:max-w-md sm:flex-1">
-                    <TField id="request-search" v-model="search" type="search" label="Buscar solicitud" placeholder="Control, empresa o responsable"><template #icon><Search/></template></TField>
-                </div>
-                <label class="w-44">Estado<select v-model="status"><option value="">Todos</option><option value="open">Pendientes</option><option value="review">En revisión</option><option value="approved">Aprobadas</option><option value="observed">Observadas</option><option value="late">Atrasadas ({{late}})</option></select></label>
-                <TButton v-if="search || status" variant="ghost" @click="search='';status=''">Limpiar filtros</TButton>
-                <p role="status" class="self-end pb-2 text-muted sm:ml-auto">{{visible.length===1?'1 evidencia':visible.length+' evidencias'}}</p>
-            </div>
-            <p v-if="!batches.length" class="empty">{{items.length?'Sin coincidencias. Prueba otros filtros.':officer&&!decisions.length?'Registra controles aplicables para solicitar evidencias.':'No tienes solicitudes para revisar.'}}</p>
-            <section v-else class="ds-panel divide-y divide-line" aria-label="Solicitudes de evidencia">
-                <article v-for="batch in batches" :key="batch.key" class="grid items-center gap-3 py-4 first:pt-0 last:pb-0" :class="{'xl:grid-cols-[2fr_3fr]':batch.total===1}">
-                    <div class="flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                            <h2 class="text-base leading-6">{{batch.visible[0].title}}</h2>
-                            <p class="ds-description">{{batch.visible[0].owner}} · Del {{batch.visible[0].period_from}} al {{batch.visible[0].period_until}}</p>
-                        </div>
-                        <div v-if="batch.total>1" class="w-full sm:w-auto sm:min-w-48">
-                            <p class="ds-label tabular-nums">{{batch.approved}} de {{batch.total}} aprobadas
-                                <span v-if="batch.visible.length<batch.total"> · {{batch.visible.length===1?'1 coincidencia':batch.visible.length+' coincidencias'}}</span>
-                            </p>
-                            <TProgress :label="'Aprobación del lote '+batch.visible[0].title" :value="100*batch.approved/batch.total"/>
-                        </div>
-                    </div>
-                    <ul class="grid gap-2">
-                        <li v-for="row in batch.visible" :key="row.id" class="flex flex-wrap items-center gap-3 rounded-lg bg-soft px-3 py-2" :class="{'xl:bg-transparent xl:pr-0':batch.total===1}">
-                            <div class="min-w-0 basis-full sm:flex-1">
-                                <strong>{{row.code}} · {{row.company}}</strong><p class="text-muted">{{row.service}} · Plazo {{row.due_on}}</p>
-                            </div>
-                            <TStatus :tone="row.late?'danger':row.status==='approved'?'success':row.status==='review'?'info':'warning'">{{stateNames[row.status]}}{{row.late?' · Atrasada':''}}</TStatus>
-                            <TButton variant="secondary" size="sm" class="ml-auto" aria-haspopup="dialog"
-                                :aria-label="'Ver detalle de solicitud '+row.code+' de '+row.company+' · '+row.service+' · '+row.period_from" @click="detail(row.id,$event)">Ver detalle</TButton>
-                        </li>
-                    </ul>
-                </article>
-            </section>
-            <RequestDetail v-if="review" v-bind="review" :total="visible.length" :decision :today :positions :staffed @move="detail" @close="closeDetail"/>
+            <RequestTracking v-model:search="search" v-model:status="status" v-model:filters="filters"
+                :items :today :batches :count="visible.length" :needs-control="officer && !decisions.length" @detail="detail"/>
+            <RequestDetail v-if="review" v-bind="review" :total="visible.length" :today :positions :staffed @move="detail" @close="closeDetail"/>
             <RequestForm v-else-if="creating && decisions.length" :positions :staffed :decisions :initial="selectedDecision" @saved="requestCreated" @close="navigate('solicitudes')"/>
         </template>
         <section v-else-if="tab==='lecturas'" class="ds-panel grid gap-4">

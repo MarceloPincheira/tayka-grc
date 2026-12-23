@@ -128,6 +128,5 @@ test('revisa el alcance del grupo y protege la cobertura durante una ampliación
     await dialog.getByRole('button', { name: 'Guardar decisión' }).click()
     await expect(dialog).toBeHidden()
     await page.getByRole('button', { name: /Ver detalle de A.5.1/ }).click()
-    await dialog.getByText('Detalle por empresa y servicio').click()
     for (const name of [first, second]) await expect(dialog.getByRole('button', { name: new RegExp(name + '.*' + service) })).toBeVisible()
 })

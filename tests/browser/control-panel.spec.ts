@@ -15,7 +15,7 @@ test('consulta el control por secciones, protege el borrador y vuelve al filtro'
             id: 51, created_at: '2026-02-01', implemented: true, measure: 'Revisar permisos',
             edition: '2022', owner: 'Responsable de seguridad', owner_position_id: 5,
             current_level: 0, projected_level: null, target_level: 2, justification: 'Faltan revisiones',
-            version_id: 42, document_version_id: null,
+            version_id: 42, document_version_id: 66, document_previewable: false,
         }
         const control = { id: 10, code: 'FC-10', name: 'Revisión de permisos' }
         const cell = {
@@ -23,6 +23,7 @@ test('consulta el control por secciones, protege el borrador y vuelve al filtro'
             service: 'Portal', country: 'CL', framework: 'annex', guidance: 'Limitar el acceso',
             applicable: true, justification: 'Acceso a registros', verified: true, review_on: '2099-04-05',
             editable: true, requestable: true, topics: [], history: [assessment],
+            evidence_summary: { approved: 1, required: 3 }, risks: [{ id: 70, name: 'Acceso sin autorización' }],
             open_requests: [
                 { id: 61, title: 'Lista de titulares', status: 'review', due_on: '2099-06-01' },
                 { id: 62, title: 'Registro de bajas', status: 'observed', due_on: '2099-06-02' },
@@ -32,9 +33,20 @@ test('consulta el control por secciones, protege el borrador y vuelve al filtro'
         const readonly = {
             ...cell, id: 11, service: 'Archivo', editable: false, requestable: false, owner: null,
             owner_position_id: null, implemented: false, verified: false, measure: null, history: [], documents: [],
+            evidence_summary: { approved: 0, required: 1 }, risks: [],
             open_requests: [{ id: 63, title: 'Inventario del archivo', status: 'open', due_on: '2099-06-01' }],
         }
+        const items = [cell, readonly].flatMap(entry => entry.open_requests.map(request => ({
+            ...request, ...period, schedule_id: request.id, decision_id: entry.id,
+            company_id: entry.company_id, company: entry.company, service: entry.service, code: entry.code,
+            owner_position_id: entry.owner_position_id, owner: entry.owner,
+            original_due_on: request.due_on, late: false, can_assign: false,
+            can_submit: false, can_follow: false, can_review: false, versions: [], events: [],
+            control_url: null, control_name: entry.name, is_mine: false,
+        })))
         Object.assign(json.props, {
+            evidenceWork: { items, decisions: [{ id: cell.id, label: cell.name, ...period }], staffed: {}, positions: [] },
+            policies: [{ id: 66, number: 2, title: 'Política de archivo' }],
             manage: false, can_committee: false, can_risk: false,
             matrix: [{ ...control, cells: [cell, readonly] }], obligations: [], staffed: {}, positions: [{ id: 5, name: assessment.owner }],
         })
@@ -49,28 +61,29 @@ test('consulta el control por secciones, protege el borrador y vuelve al filtro'
     await search.fill('FC-10')
     await origin.press('Enter')
     const dialog = page.getByRole('dialog', { name: /FC-10/ })
-    await dialog.getByText('Detalle por empresa y servicio').click()
     await dialog.getByRole('button', { name: /Portal/ }).click()
     const tab = (name: string) => dialog.getByRole('tab', { name })
     const assess = dialog.getByRole('button', { name: 'Nueva evaluación' })
     const summary = dialog.getByRole('region', { name: 'Madurez del control' })
     await expect(tab('Resumen')).toHaveAttribute('aria-selected', 'true')
     await expect(dialog.locator('form')).toHaveCount(0)
-    await expect(summary.locator('dd')).toHaveText(['0 de 5', '2 de 5', '2'])
-    await expect(summary).toContainText('Faltan revisiones')
-    await expect(summary).not.toContainText('Proyectado')
-    await expect(summary).toContainText('2026-02-01')
     const requests = dialog.getByRole('region', { name: 'Solicitudes abiertas' })
-    await expect(requests.getByRole('link', { name: /Lista de titulares/ })).toHaveAttribute('href', '/evidencias?request_id=61')
-    await expect(requests.getByRole('link', { name: /Registro de bajas/ })).toHaveAttribute('href', '/evidencias?request_id=62')
+    await expect(requests.getByRole('button', { name: /Lista de titulares/ })).toBeVisible()
+    await expect(requests.getByRole('button', { name: /Registro de bajas/ })).toBeVisible()
     await expect(requests).toContainText('En revisión')
     await expect(requests).toContainText('Observada')
     await expect(requests).not.toContainText('Inventario del archivo')
-    await expect(requests.getByRole('link').last()).toHaveAttribute('href', '/evidencias?decision_id=10')
-    for (const text of ['Aplica', 'Implementado', 'Respaldo verificado', 'Responsable de seguridad', '2099-04-05']) {
+    await expect(requests.getByRole('button', { name: 'Solicitar otra evidencia' })).toBeVisible()
+    for (const text of ['Aplica', 'Implementado', 'Respaldo verificado', 'Responsable de seguridad', '05/04/2099']) {
         await expect(dialog.getByText(text, { exact: true })).toBeVisible()
     }
     if (process.env.WORKSPACE_SNAPSHOTS) await page.screenshot({ path: info.outputPath('ficha.png') })
+    await tab('Resumen').press('ArrowRight')
+    await expect(tab('Implementación')).toBeFocused()
+    await expect(summary.locator('dd')).toHaveText(['0 de 5', '2 de 5', '2'])
+    await expect(summary).toContainText('Faltan revisiones')
+    await expect(summary).not.toContainText('Proyectado')
+    await expect(summary).toContainText('01/02/2026')
     if (info.project.name === 'escritorio') {
         for (const [width, height] of [[1280, 720], [1440, 900]]) {
             await page.setViewportSize({ width, height })
@@ -82,12 +95,17 @@ test('consulta el control por secciones, protege el borrador y vuelve al filtro'
         }
     }
     await reviewPage(page)
-    await tab('Resumen').press('ArrowRight')
+    await tab('Implementación').press('ArrowRight')
     await expect(tab('Evidencias')).toBeFocused()
     await expect(dialog.getByRole('link', { name: /Revisión mensual/ })).toHaveAttribute('href', '/evidencias/versiones/42')
+    await tab('Documentos').click()
+    await expect(dialog.getByRole('link', { name: 'Política de archivo · v2' })).toHaveAttribute('href', '/evidencias/versiones/66')
+    await tab('Riesgos').click()
+    await expect(dialog.getByRole('link', { name: 'Acceso sin autorización' })).toHaveAttribute('href', '/riesgos?id=70')
     await tab('Historial').click()
     await expect(dialog.getByRole('tabpanel')).toContainText('Faltan revisiones')
-    await tab('Vínculos').click()
+    await tab('Resumen').click()
+    await dialog.getByText('Justificación de aplicabilidad', { exact: true }).click()
     await expect(dialog.getByRole('tabpanel')).toContainText('Acceso a registros')
     await expect(dialog.getByText('Limitar el acceso')).not.toBeVisible()
     await tab('Resumen').click()
@@ -113,16 +131,19 @@ test('consulta el control por secciones, protege el borrador y vuelve al filtro'
     await page.keyboard.press('Escape')
     await expect(dialog.getByRole('button', { name: /Portal/ })).toBeFocused()
     await dialog.getByRole('button', { name: /Archivo/ }).click()
+    await tab('Implementación').click()
     await expect(summary).toContainText('Sin evaluar')
     await expect(summary.locator('dd')).toHaveCount(0)
     await expect(dialog.getByRole('button', { name: /Nueva evaluación|Asignar cargo/ })).toHaveCount(0)
     await tab('Evidencias').click()
-    await expect(requests.getByRole('link', { name: /Inventario del archivo/ })).toHaveAttribute('href', '/evidencias?request_id=63')
+    await expect(requests.getByRole('button', { name: /Inventario del archivo/ })).toBeVisible()
     await expect(requests).toContainText('Pendiente')
     await expect(requests).not.toContainText('Lista de titulares')
-    await expect(dialog.getByRole('link', { name: /Solicitar.*evidencia/ })).toHaveCount(0)
-    await tab('Vínculos').click()
-    await expect(dialog.getByRole('link', { name: /riesgos|comité/ })).toHaveCount(0)
+    await expect(dialog.getByRole('button', { name: /Solicitar.*evidencia/ })).toHaveCount(0)
+    await tab('Riesgos').click()
+    await expect(dialog.getByRole('link')).toHaveCount(0)
+    await tab('Documentos').click()
+    await expect(dialog.getByRole('link')).toHaveCount(0)
     await page.keyboard.press('Escape')
     await dialog.getByRole('button', { name: 'Cerrar' }).click()
     await expect(origin).toBeFocused()
@@ -147,9 +168,8 @@ test('consulta el control por secciones, protege el borrador y vuelve al filtro'
     }
     await expect(progress).toBeHidden()
     await origin.click()
-    await dialog.getByText('Detalle por empresa y servicio').click()
     await dialog.getByRole('button', { name: /Portal/ }).click()
-    await expect(dialog).toContainText('Consulta al 2026-02-01')
+    await expect(dialog).toContainText('Consulta al 01/02/2026')
     await assess.click()
     await field.fill('2')
     warning = ''

@@ -10,7 +10,14 @@ import AssessmentFiles from '../Maturity/AssessmentFiles.vue'
 import AssessmentLevels from '../Maturity/AssessmentLevels.vue'
 import ControlEditor from './ControlEditor.vue'
 import IsoReference from '../Catalog/IsoReference.vue'
-import { framework, stateNames, type Cell, type Controls } from '../types'
+import { framework, type Cell, type Controls } from '../types'
+import { controlOwner, linkedDocuments } from './coverageView'
+import { versionDate } from '../Documents/libraryContent'
+import DocumentLink from '../Documents/DocumentLink.vue'
+import RequestForm from '../Evidence/RequestForm.vue'
+import RequestDetail from '../Evidence/RequestDetail.vue'
+import { requestBatches, reviewPosition } from '../Evidence/requestBatches'
+import ControlRequests from './ControlRequests.vue'
 import WorkDialog from '../Shared/WorkDialog.vue'
 
 const props = defineProps<{ cell: Cell, data: Controls }>()
@@ -18,14 +25,24 @@ defineEmits<{ close: [] }>()
 const id = useId()
 const latest = computed(() => props.cell.history[0])
 const actions = computed(() => controlActions(props.cell, props.data))
-const requestUrl = computed(() => '/evidencias?decision_id=' + props.cell.id)
-const tabs = computed(() => [
-    { label: 'Resumen' },
-    { label: 'Evidencias', count: props.cell.documents.length },
-    { label: 'Historial', count: props.cell.history.length },
-    { label: 'Vínculos' },
-])
+const tabs = ['Resumen', 'Implementación', 'Evidencias', 'Documentos', 'Riesgos', 'Historial']
 const active = ref(0)
+const work = computed(() => props.data.evidenceWork)
+const creating = ref(false)
+const requestId = ref(0)
+const decision = computed(() => work.value.decisions.find(d => d.id === props.cell.id))
+const requests = computed(() => requestBatches(work.value.items.filter(item => item.decision_id === props.cell.id),
+    '', '', {}, props.data.today).flatMap(batch => batch.visible))
+const pending = computed(() => requests.value.filter(item => item.status !== 'approved'))
+const approved = computed(() => requests.value.filter(item => item.status === 'approved'))
+const review = computed(() => reviewPosition(requests.value, requestId.value))
+const summary = computed(() => props.cell.evidence_summary)
+const documents = computed(() => linkedDocuments(props.cell.history))
+const policyTitles = computed(() => new Map(props.data.policies.map(policy => [policy.id, policy.title + ' · v' + policy.number])))
+const measures = computed(() => props.data.measures.flatMap(measure => measure.applications
+    .filter(application => application.decision_id === props.cell.id)
+    .map(application => ({ measure, application }))))
+const requestPrimary = computed(() => actions.value.primary === 'request' && !!decision.value)
 const editor = ref<'assign' | 'assess' | 'reuse'>()
 const dirty = ref(false)
 const saved = ref('')
@@ -44,9 +61,21 @@ const reusable = computed(() => {
 })
 
 function select(index: number) {
-    active.value = (index + tabs.value.length) % tabs.value.length
+    active.value = (index + tabs.length) % tabs.length
     saved.value = ''
     document.getElementById(id + '-tab-' + active.value)?.focus()
+}
+
+async function returnToControl(created = false) {
+    const previous = requestId.value
+    creating.value = false
+    requestId.value = 0
+    saved.value = created ? 'Solicitud creada.' : ''
+    if (created) active.value = 2
+    await nextTick()
+    const row = document.querySelector<HTMLButtonElement>(`dialog[open] [data-request="${previous}"]`)
+    if (created) result.value?.focus()
+    else (row ?? document.getElementById(id + '-tab-' + active.value))?.focus()
 }
 
 function confirmDiscard() {
@@ -61,7 +90,7 @@ async function finish(success: boolean) {
     if (!success && !confirmDiscard()) return
     saved.value = ''
     if (success) {
-        active.value = editor.value === 'reuse' ? 1 : 0
+        active.value = editor.value === 'reuse' ? 2 : editor.value === 'assess' ? 1 : 0
         const { today, filters } = props.data
         saved.value = editor.value === 'assign' ? 'Cargo asignado.' : editor.value === 'reuse' ? 'Evidencia vinculada.'
             : 'Evaluación guardada el ' + today + '.' + (filters.date && filters.date < today
@@ -77,22 +106,25 @@ async function finish(success: boolean) {
 </script>
 
 <template>
-    <WorkDialog panel :title="cell.code+' · '+cell.name" :dirty @close="$emit('close')">
+    <RequestForm v-if="creating && decision" :initial="cell.id" require-initial :decisions="work.decisions"
+        :positions="work.positions" :staffed="work.staffed" @close="returnToControl()" @saved="returnToControl(true)"/>
+    <RequestDetail v-else-if="review" v-bind="review" embedded :total="requests.length" :today="data.today"
+        :positions="work.positions" :staffed="work.staffed" @move="requestId=$event" @close="returnToControl()"/>
+    <WorkDialog v-else panel :title="cell.code+' · '+cell.name" :dirty @close="$emit('close')">
         <template #header>
             <div class="flex flex-wrap items-center justify-between gap-3 px-5 pb-3 sm:px-7">
                 <div class="min-w-0 flex-auto">
                     <p class="font-semibold">{{ cell.company }} · {{ cell.service }}</p>
                     <p class="text-muted">{{ framework[cell.framework] }} · {{ cell.edition }}</p>
-                    <p v-if="data.filters.date && data.filters.date !== data.today" class="ds-label">Consulta al {{ data.filters.date }}</p>
+                    <p v-if="data.filters.date && data.filters.date !== data.today" class="ds-label">Consulta al {{ versionDate(data.filters.date) }}</p>
                 </div>
                 <template v-if="!editor">
                     <TButton v-if="actions.primary === 'assign'" :id="id+'-assign'" @click="editor='assign'">
                         <template #icon><UserPlus/></template>Asignar cargo
                     </TButton>
-                    <Link v-else-if="actions.primary === 'request'" :href="requestUrl"
-                        class="min-h-10 rounded-lg bg-brand px-4 py-2 text-on-brand hover:bg-brand-hover">
-                        <FilePlus2 aria-hidden="true" class="size-4"/>Solicitar evidencia
-                    </Link>
+                    <TButton v-else-if="requestPrimary" aria-haspopup="dialog" @click="creating=true">
+                        <template #icon><FilePlus2/></template>Solicitar evidencia
+                    </TButton>
                     <TButton v-else-if="actions.primary === 'assess'" :id="id+'-assess'" @click="editor='assess'">
                         <template #icon><Plus/></template>Nueva evaluación
                     </TButton>
@@ -103,15 +135,15 @@ async function finish(success: boolean) {
             @dirty="dirty=true" @cancel="finish(false)" @saved="finish(true)"/>
         <template v-else>
             <RecordSummary :facts="[
-                { label: 'Cargo responsable', value: cell.owner || 'Sin asignar' },
-                { label: 'Próxima revisión', value: cell.review_on || 'Sin fecha' },
-                { label: 'Período', value: cell.period_from + ' al ' + cell.period_until },
+                { label: 'Cargo responsable', value: controlOwner(cell) },
+                { label: 'Próxima revisión', value: versionDate(cell.review_on) },
+                { label: 'Período', value: versionDate(cell.period_from) + ' al ' + versionDate(cell.period_until) },
             ]">
                 <template #status>
                     <div class="flex flex-wrap gap-2">
-                        <TStatus :tone="cell.applicable ? 'success' : 'neutral'">{{ cell.applicable ? 'Aplica' : 'No aplica' }}</TStatus>
+                        <TStatus tone="neutral">{{ cell.applicable ? 'Aplica' : 'No aplica' }}</TStatus>
                         <template v-if="cell.applicable">
-                            <TStatus :tone="cell.implemented ? 'success' : 'warning'">{{ cell.implemented ? 'Implementado' : 'En proceso' }}</TStatus>
+                            <TStatus :tone="cell.implemented ? 'info' : 'neutral'">{{ cell.implemented ? 'Implementado' : 'En proceso' }}</TStatus>
                             <TStatus :tone="cell.verified ? 'success' : 'warning'">{{ cell.verified ? 'Respaldo verificado' : 'Verificación pendiente' }}</TStatus>
                         </template>
                     </div>
@@ -121,22 +153,59 @@ async function finish(success: boolean) {
             <div role="tablist" aria-label="Detalle de control" class="mt-3 flex flex-wrap gap-x-3 border-b border-line sm:gap-x-5"
                 @keydown.left.prevent="select(active-1)" @keydown.right.prevent="select(active+1)"
                 @keydown.home.prevent="select(0)" @keydown.end.prevent="select(tabs.length-1)">
-                <button v-for="(tab,index) in tabs" :id="id+'-tab-'+index" :key="tab.label" role="tab"
+                <button v-for="(tab,index) in tabs" :id="id+'-tab-'+index" :key="tab" role="tab"
                     :aria-controls="id+'-panel'" :aria-selected="active===index" :tabindex="active===index ? 0 : -1"
                     class="min-h-11 border-b-2 border-transparent text-[13px] font-semibold text-muted hover:text-ink aria-selected:border-brand aria-selected:text-brand sm:text-sm"
                     @click="select(index)">
-                    {{ tab.label }}<span v-if="tab.count" class="hidden sm:inline"> ({{ tab.count }})</span>
+                    {{ tab }}
                 </button>
             </div>
             <div :id="id+'-panel'" role="tabpanel" :aria-labelledby="id+'-tab-'+active" tabindex="0"
                 class="mt-4 grid gap-4">
                 <p v-if="saved" ref="result" role="status" tabindex="-1" class="rounded-lg bg-success-soft p-3 text-success">{{ saved }}</p>
                 <template v-if="active === 0">
+                    <div v-if="cell.applicable" class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3>Respaldo del control</h3>
+                            <p v-if="summary.required" class="mt-1 text-sm text-muted">
+                                {{ summary.approved }} de {{ summary.required }} {{ summary.required === 1 ? 'solicitud' : 'solicitudes' }} con respaldo aprobado y vigente.
+                            </p>
+                            <p v-else-if="cell.documents.length" class="mt-1 text-sm text-muted">Hay evidencia vinculada sin solicitudes directas visibles.</p>
+                            <p v-else class="mt-1 text-sm text-muted">Sin solicitudes visibles para la fecha consultada.</p>
+                            <p v-if="cell.implemented && !cell.verified" class="mt-1 text-sm text-muted">
+                                Falta acreditar la implementación durante todo el período evaluado.
+                            </p>
+                        </div>
+                        <TButton size="sm" variant="secondary" @click="select(2)">Ver evidencias</TButton>
+                    </div>
+                    <ControlRequests v-if="pending.length" title="Solicitudes abiertas" :items="pending" @open="requestId=$event">
+                        <TButton v-if="decision && actions.request" variant="ghost" class="justify-self-start" aria-haspopup="dialog" @click="creating=true">
+                            <template #icon><FilePlus2/></template>Solicitar otra evidencia
+                        </TButton>
+                    </ControlRequests>
+                    <details v-if="cell.applicable" class="border-t border-line pt-3">
+                        <summary>Justificación de aplicabilidad</summary>
+                        <p class="whitespace-pre-line">{{ cell.justification }}</p>
+                    </details>
+                    <div v-else>
+                        <h3>Motivo de la exclusión</h3>
+                        <p class="whitespace-pre-line">{{ cell.justification }}</p>
+                    </div>
+                    <section v-if="cell.iso || cell.guidance" class="grid gap-3 border-t border-line pt-3">
+                        <IsoReference v-if="cell.iso" :edition-id="cell.edition_id" :as-of="data.filters.date"
+                            :toggle-label="cell.framework==='annex'?'Consultar control y guía ISO 27002':'Consultar requisito ISO 27001'"/>
+                        <details v-else>
+                            <summary>Orientación ISO 27002</summary>
+                            <p class="whitespace-pre-line">{{ cell.guidance }}</p>
+                        </details>
+                    </section>
+                </template>
+                <template v-else-if="active === 1">
                     <template v-if="cell.applicable">
                         <section aria-label="Madurez del control" class="grid gap-3">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <h3>Madurez del control</h3>
-                                <span v-if="latest" class="text-muted">Evaluación del {{ latest.created_at.slice(0,10) }}</span>
+                                <span v-if="latest" class="text-muted">Evaluación del {{ versionDate(latest.created_at) }}</span>
                             </div>
                             <p v-if="latest?.current_level == null" class="text-muted">Sin evaluar · Fuera del promedio de madurez</p>
                             <AssessmentLevels v-if="latest" :assessment="latest"/>
@@ -150,37 +219,37 @@ async function finish(success: boolean) {
                             class="justify-self-start" @click="editor='assess'">
                             <template #icon><Plus/></template>Nueva evaluación
                         </TButton>
+                        <section v-if="measures.length" class="grid gap-2">
+                            <h3>Medidas y pruebas</h3>
+                            <div v-for="{measure, application} in measures" :key="measure.id" class="rounded-lg border border-line p-3">
+                                <p class="font-semibold">{{ measure.name }}</p>
+                                <p class="text-sm text-muted">{{ measure.owner }} · Próxima prueba {{ versionDate(application.next_due_on) }}</p>
+                                <p class="mt-1 whitespace-pre-line">{{ measure.procedure }}</p>
+                            </div>
+                        </section>
                     </template>
-                    <div v-else>
-                        <h3>Motivo de la exclusión</h3>
-                        <p class="whitespace-pre-line">{{ cell.justification }}</p>
-                    </div>
+                    <p v-else class="text-muted">El control está excluido de este alcance.</p>
                 </template>
-                <section v-if="active <= 1 && cell.open_requests.length" aria-label="Solicitudes abiertas" class="grid gap-3">
-                    <h3>Solicitudes abiertas</h3>
-                    <ul class="grid gap-2">
-                        <li v-for="request in cell.open_requests" :key="request.id"
-                            class="flex flex-wrap items-center gap-2 rounded-lg bg-soft px-3 py-2">
-                            <Link :href="'/evidencias?request_id='+request.id" class="min-w-0 flex-auto wrap-anywhere">
-                                #{{ request.id }} · {{ request.title }}
-                            </Link>
-                            <span class="text-muted tabular-nums">Plazo {{ request.due_on }}</span>
-                            <TStatus :tone="request.status === 'review' ? 'info' : 'warning'">{{ stateNames[request.status] }}</TStatus>
-                        </li>
-                    </ul>
-                    <Link v-if="actions.request" :href="requestUrl" class="justify-self-start">
-                        <FilePlus2 aria-hidden="true" class="size-4"/>Solicitar otra evidencia
-                    </Link>
-                </section>
-                <template v-if="active === 1">
+                <template v-else-if="active === 2">
                     <div class="flex flex-wrap items-center justify-between gap-3">
-                        <h3>Respaldo del control</h3>
-                        <Link v-if="actions.request && !cell.open_requests.length && actions.primary !== 'request'"
-                            :href="requestUrl">Solicitar evidencia</Link>
+                        <h3>Solicitudes de evidencia</h3>
+                        <TButton v-if="decision && actions.request && !requestPrimary" variant="secondary" aria-haspopup="dialog" @click="creating=true">
+                            <template #icon><FilePlus2/></template>{{ pending.length ? 'Solicitar otra evidencia' : 'Solicitar evidencia' }}
+                        </TButton>
                     </div>
+                    <p v-if="decision && actions.request" class="text-sm text-muted">
+                        Al solicitar evidencia puedes programar entregas periódicas.
+                    </p>
+                    <p v-if="data.filters.date && data.filters.date !== data.today" class="text-sm text-muted">
+                        Las solicitudes muestran su estado actual. Los respaldos corresponden a la fecha consultada.
+                    </p>
+                    <ControlRequests v-if="pending.length" title="Solicitudes abiertas" :items="pending" @open="requestId=$event"/>
+                    <ControlRequests v-if="approved.length" title="Solicitudes aprobadas" :items="approved" @open="requestId=$event"/>
+                    <p v-if="!requests.length" class="text-muted">Sin solicitudes visibles para este alcance.</p>
+                    <h3 class="border-t border-line pt-3">Respaldos vigentes</h3>
                     <div v-for="file in cell.documents" :key="file.id" class="grid gap-1 border-b border-line pb-3">
                         <a :href="'/evidencias/versiones/'+file.id">{{ file.title }} · v{{ file.number }}</a>
-                        <p class="text-muted">Período cubierto del {{ file.period_from }} al {{ file.period_until }}</p>
+                        <p class="text-muted">Período cubierto del {{ versionDate(file.period_from) }} al {{ versionDate(file.period_until) }}</p>
                         <span v-if="!file.available_today" class="text-warning">No disponible para evaluar hoy</span>
                     </div>
                     <p v-if="!cell.documents.length" class="text-muted">Sin evidencias vigentes visibles para este alcance y fecha.</p>
@@ -191,31 +260,20 @@ async function finish(success: boolean) {
                         <p v-else class="text-muted">No hay otro respaldo vigente de un control vinculado que cubra esta empresa, servicio y período.</p>
                     </template>
                 </template>
-                <template v-else-if="active === 2">
-                    <h3>Evaluaciones registradas</h3>
-                    <p v-if="!cell.history.length" class="text-muted">Sin evaluaciones anteriores.</p>
-                    <section v-for="a in cell.history" :key="a.id" class="grid gap-3 border-t border-line pt-3">
-                        <p class="ds-label">{{ a.created_at.slice(0,10) }} · Edición {{ a.edition }} · {{ a.owner || 'Sin asignar' }}</p>
-                        <p class="font-semibold">{{ a.implemented ? 'Implementado' : 'En proceso' }} · {{ a.measure }}</p>
-                        <AssessmentLevels :assessment="a"/>
-                        <AssessmentFiles :assessment="a" :evidence="cell.documents" :policies="data.policies"/>
-                    </section>
-                </template>
                 <template v-else-if="active === 3">
-                    <div>
-                        <h3>Aplicabilidad</h3>
-                        <p class="whitespace-pre-line">{{ cell.justification }}</p>
+                    <h3>Documentos vinculados a evaluaciones</h3>
+                    <p v-if="!documents.length" class="text-muted">Sin documentos visibles vinculados a este control.</p>
+                    <div v-for="doc in documents" :key="doc.document_version_id" class="grid gap-1 border-b border-line pb-3">
+                        <DocumentLink :id="doc.document_version_id" :previewable="doc.document_previewable">
+                            {{ policyTitles.get(doc.document_version_id) || 'Versión documental #'+doc.document_version_id }}
+                        </DocumentLink>
+                        <p class="text-xs text-muted">Última evaluación vinculada · {{ versionDate(doc.created_at) }}</p>
                     </div>
-                    <section v-if="cell.iso || cell.guidance" class="grid gap-3 border-t border-line pt-3">
-                        <p v-if="cell.measure"><strong>Medida implementada</strong> · {{ cell.measure }}</p>
-                        <AssessmentFiles v-if="latest" :assessment="latest" :evidence="cell.documents" :policies="data.policies"/>
-                        <IsoReference v-if="cell.iso" :edition-id="cell.edition_id" :as-of="data.filters.date"
-                            :toggle-label="cell.framework==='annex'?'Consultar control y guía ISO 27002':'Consultar requisito ISO 27001'"/>
-                        <details v-else>
-                            <summary>Orientación ISO 27002</summary>
-                            <p class="whitespace-pre-line">{{ cell.guidance }}</p>
-                        </details>
-                    </section>
+                </template>
+                <template v-else-if="active === 4">
+                    <h3>Riesgos asociados</h3>
+                    <p v-if="!cell.risks.length" class="text-muted">Sin riesgos visibles asociados a este control en la empresa.</p>
+                    <Link v-for="risk in cell.risks" :key="risk.id" :href="'/riesgos?id='+risk.id">{{ risk.name }}</Link>
                     <div v-if="data.can_risk || data.can_committee" class="flex flex-wrap gap-4">
                         <Link v-if="data.can_risk" :href="'/riesgos?control='+cell.control_id">Ver impacto en riesgos</Link>
                         <Link v-if="data.can_committee" :href="'/comite?origin_type=control&origin_id='+cell.control_id">Elevar al comité</Link>
@@ -223,12 +281,22 @@ async function finish(success: boolean) {
                     <section v-if="cell.topics.length" class="grid gap-3">
                         <h3>Decisiones del comité</h3>
                         <article v-for="topic in cell.topics" :key="topic.id" class="grid gap-2 border-t border-line pt-3">
-                            <p>{{ topic.title }} · {{ topic.resolved_at.slice(0,10) }} · {{ topic.status }}</p>
+                            <p>{{ topic.title }} · {{ versionDate(topic.resolved_at) }} · {{ topic.status }}</p>
                             <Link v-if="data.can_committee" :href="'/comite#asunto-'+topic.id">Ver acuerdo</Link>
                             <Link v-for="task in topic.actions" :key="task.id" :href="'/acciones?id='+task.id">
-                                {{ task.name }} · {{ task.progress }} % · Plazo {{ task.due_on }}
+                                {{ task.name }} · {{ task.progress }} % · Plazo {{ versionDate(task.due_on) }}
                             </Link>
                         </article>
+                    </section>
+                </template>
+                <template v-else>
+                    <h3>Evaluaciones registradas</h3>
+                    <p v-if="!cell.history.length" class="text-muted">Sin evaluaciones anteriores.</p>
+                    <section v-for="a in cell.history" :key="a.id" class="grid gap-3 border-t border-line pt-3">
+                        <p class="ds-label">{{ versionDate(a.created_at) }} · Edición {{ a.edition }} · {{ controlOwner(a) }}</p>
+                        <p class="font-semibold">{{ a.implemented ? 'Implementado' : 'En proceso' }} · {{ a.measure }}</p>
+                        <AssessmentLevels :assessment="a"/>
+                        <AssessmentFiles :assessment="a" :evidence="cell.documents" :policies="data.policies"/>
                     </section>
                 </template>
             </div>

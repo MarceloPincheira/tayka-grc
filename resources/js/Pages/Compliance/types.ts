@@ -25,6 +25,8 @@ export type Assessment = {
 export type Cell = Omit<Assessment, 'projected_level' | 'projected_reason' | 'target_reason'> & Scope & Omit<Edition, 'section'> & {
     scope_id:number; edition_id:number; country:string; company:string; applicable:boolean; verified:boolean; editable:boolean
     requestable:boolean; review_on:string; documents:(Attachment & Period & {available_today:boolean})[]
+    evidence_summary:{approved:number; required:number}
+    risks:Name[]
     open_requests:Pick<EvidenceItem, 'id' | 'title' | 'status' | 'due_on'>[]
     topics:{id:number; title:string; resolved_at:string; status:string; actions:{id:number; name:string; progress:number; due_on:string}[]}[]
     history:(Assessment & {id:number; version_id:number|null; document_version_id:number|null; document_previewable:boolean; created_at:string; edition:string})[]
@@ -42,6 +44,7 @@ export type GroupDeclaration = {
     certified_on:string|null; valid_until:string|null; current:boolean
 }
 export type Controls = {
+    evidenceWork:Pick<Evidence, 'items' | 'decisions' | 'positions' | 'staffed'>
     partial?: boolean
     measures: import('./Measures/controlMeasures').ControlMeasure[]
     declarations:GroupDeclaration[]
@@ -83,6 +86,7 @@ export type DocumentVersion = Attachment & {
     comment:string|null; target_company_id:number|null; position_id:number|null; area_id:number|null; reading_days:number|null; confirmation:boolean
 }
 export type EvidenceItem = Period & {
+    control_url:string|null; control_name:string|null; is_mine:boolean
     company_id:number; owner_position_id:number|null; can_assign:boolean
     id:number; schedule_id:number; decision_id:number; company:string; service:string; code:string; title:string; owner:string; status:keyof typeof stateNames
     due_on:string; original_due_on:string; late:boolean; can_submit:boolean; can_follow:boolean; can_review:boolean; versions:(DocumentVersion & {valid_until:string})[]

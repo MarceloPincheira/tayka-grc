@@ -5,6 +5,7 @@ namespace App\Risk\Queries;
 use App\Compliance\Policies\DocumentPolicy;
 use App\Compliance\Queries\Coverage;
 use App\Identity\Models\Position;
+use App\Identity\Policies\AccessPolicy;
 use App\Models\User;
 use App\Risk\Models\Risk;
 use App\Risk\Policies\RiskPolicy;
@@ -30,6 +31,36 @@ final class RiskQuery
     private const SCORE = ['a.id', 'a.score', 'a.scale', 'a.likelihood', 'a.impact', 'a.assessed_on', 'a.support', 'a.factors', 'a.baseline_id'];
 
     public function __construct(private RiskPolicy $policy) {}
+
+    /**
+     * El riesgo pertenece a una empresa y se vincula al control, no a un servicio específico.
+     *
+     * @param  list<int>  $decisions
+     * @return array<int, list<array{id: int, name: string}>>
+     */
+    public static function byDecision(User $actor, array $decisions): array
+    {
+        if ($decisions === []) {
+            return [];
+        }
+        $query = DB::table('control_decisions as d')
+            ->join('control_scopes as s', 's.id', 'd.scope_id')
+            ->join('risk_controls as rc', 'rc.control_id', 'd.control_id')
+            ->join('risks as r', 'r.id', 'rc.risk_id')
+            ->whereColumn('r.company_id', 's.company_id')
+            ->whereIntegerInRaw('d.id', $decisions);
+        foreach (['control' => 'd.control_id', 'risks' => 'r.id'] as $resource => $key) {
+            if (! $actor->allows('view', $resource)) {
+                $query->whereExists(AccessPolicy::scopedGrants($actor, 'view', $resource, $key, 'r.company_id'));
+            }
+        }
+        $result = [];
+        foreach ($query->orderBy('r.id')->get(['d.id as decision_id', 'r.id', 'r.name']) as $risk) {
+            $result[$risk->decision_id][] = ['id' => $risk->id, 'name' => $risk->name];
+        }
+
+        return $result;
+    }
 
     private static function decodeAssessment(object $row): void
     {

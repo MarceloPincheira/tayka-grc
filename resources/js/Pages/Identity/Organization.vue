@@ -159,7 +159,7 @@ function createPerson() {
         <IdentityDialog v-if="naming" title="Nombre del grupo" submit="Guardar nombre" :busy="group.processing"
             :errors="group.errors" @save="saveGroup" @close="naming = false">
             <TField v-model="group.name" label="Nombre del grupo" required maxlength="255"
-                hint="Se mostrará en Cobertura y se sugerirá al crear una declaración. Las versiones anteriores conservan su nombre." />
+                hint="Se mostrará en Estado de controles y se sugerirá al crear una declaración. Las versiones anteriores conservan su nombre." />
         </IdentityDialog>
         <header class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="ds-title">Empresas del grupo · {{ companies.length }}</h2>

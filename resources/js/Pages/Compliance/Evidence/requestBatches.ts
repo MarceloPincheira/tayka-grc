@@ -1,8 +1,79 @@
-import { matches, type EvidenceItem } from '../types'
+import { matches, type EvidenceItem, type RequestScope } from '../types'
+import { evidenceStep } from '../../../priorities'
 
-type Batch = { key: string, total: number, approved: number, visible: EvidenceItem[] }
+export type Batch = { key: string, total: number, approved: number, visible: EvidenceItem[] }
+export type RequestFilters = {
+    company?: number; control?: string; owner?: string
+    from?: string; until?: string; dueFrom?: string; dueUntil?: string
+}
 
-export function requestBatches(items: EvidenceItem[], search: string, status: string) {
+export function requestScopes(decisions: RequestScope[], initial?: number, requireInitial = false) {
+    if (requireInitial && !decisions.some(row => row.id === initial)) return []
+    const scopes = decisions.map(row => ({ ...row, required: requireInitial && row.id === initial }))
+    return initial ? scopes.sort((a, b) => Number(b.id === initial) - Number(a.id === initial)) : scopes
+}
+
+export function requestOwner(item: EvidenceItem) {
+    if (item.owner_position_id !== null) return item.owner
+    return item.is_mine ? 'Asignada a ti' : 'Asignación personal'
+}
+
+export function ownerKey(item: EvidenceItem) {
+    return item.owner_position_id === null ? (item.is_mine ? 'mine' : 'personal') : String(item.owner_position_id)
+}
+
+function reviewable(item: EvidenceItem) {
+    const latest = item.versions[0]
+    return item.status === 'review' && item.can_review && latest?.status === 'review' && !latest.damaged_at
+}
+
+export function requestStep(item: EvidenceItem) {
+    return evidenceStep(item.status, item.can_submit, reviewable(item))
+}
+
+export function requestAction(item: EvidenceItem) {
+    return requestStep(item) ?? 'Ver detalle'
+}
+
+export function approvalUntil(item: EvidenceItem) {
+    const latest = item.versions[0]
+    return item.status === 'approved' && latest?.status === 'approved' && !latest.damaged_at ? latest.valid_until : null
+}
+
+function within(date: string | null, today: string, days: number) {
+    return !!date && date >= today && Date.parse(date) - Date.parse(today) <= days * 86_400_000
+}
+
+export function hasStatus(item: EvidenceItem, status: string, today: string) {
+    switch (status) {
+        case 'late': return item.late
+        case 'toReview': return reviewable(item)
+        case 'upcoming': return ['open', 'observed'].includes(item.status) && within(item.due_on, today, 7)
+        case 'expiring': return within(approvalUntil(item), today, 30)
+        default: return !status || item.status === status
+    }
+}
+
+export function matchesRequest(row: EvidenceItem, search: string, filters: RequestFilters) {
+    if ((filters.from && filters.until && filters.from > filters.until)
+        || (filters.dueFrom && filters.dueUntil && filters.dueFrom > filters.dueUntil)) return false
+    return (!filters.company || row.company_id === filters.company)
+        && (!filters.control || row.code === filters.control)
+        && (!filters.owner || ownerKey(row) === filters.owner)
+        && (!filters.from || row.period_until >= filters.from)
+        && (!filters.until || row.period_from <= filters.until)
+        && (!filters.dueFrom || row.due_on >= filters.dueFrom)
+        && (!filters.dueUntil || row.due_on <= filters.dueUntil)
+        && (!search || matches([row.code, row.control_name, row.title, row.company, requestOwner(row), row.service].join(' '), search))
+}
+
+function byPriority(a: EvidenceItem, b: EvidenceItem) {
+    return Number(b.late) - Number(a.late)
+        || Number(a.status === 'approved') - Number(b.status === 'approved')
+        || (approvalUntil(a) || a.due_on).localeCompare(approvalUntil(b) || b.due_on)
+}
+
+export function requestBatches(items: EvidenceItem[], search: string, status: string, filters: RequestFilters = {}, today = '') {
     const groups = new Map<string, Batch>()
     for (const row of items) {
         const key = [row.schedule_id, row.period_from, row.owner_position_id].join('-')
@@ -10,11 +81,15 @@ export function requestBatches(items: EvidenceItem[], search: string, status: st
         groups.set(key, batch)
         batch.total++
         if (row.status === 'approved') batch.approved++
-        if (!matches([row.code, row.title, row.company, row.owner, row.service].join(' '), search)) continue
-        if (status && (status === 'late' ? !row.late : row.status !== status)) continue
+        if (!matchesRequest(row, search, filters) || !hasStatus(row, status, today)) continue
         batch.visible.push(row)
     }
-    return [...groups.values()].filter(batch => batch.visible.length)
+    const batches = [...groups.values()].filter(batch => batch.visible.length)
+    if (today) {
+        for (const batch of batches) batch.visible.sort(byPriority)
+        batches.sort((a, b) => byPriority(a.visible[0], b.visible[0]))
+    }
+    return batches
 }
 
 export function reviewPosition(rows: EvidenceItem[], id: number) {

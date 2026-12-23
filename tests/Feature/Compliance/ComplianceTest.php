@@ -2,8 +2,10 @@
 
 use App\Compliance\Data\BenchmarkData;
 use App\Compliance\Data\ControlFiltersData;
+use App\Compliance\Policies\EvidencePolicy;
 use App\Compliance\Queries\ControlMatrixQuery;
 use App\Compliance\Queries\Coverage;
+use App\Compliance\Queries\EvidenceRequestQuery;
 use App\Compliance\Services\VersionVault;
 use App\Models\User;
 use App\Risk\Queries\ResolvedTopicQuery;
@@ -109,6 +111,159 @@ function reviewSupport(int $version, bool $approved = true): void
         'approved' => $approved, 'comment' => $approved ? 'Conforme' : 'Corregir el período',
     ])->assertRedirect()->assertSessionHasNoErrors();
 }
+
+it('integra solicitudes iniciadas y respaldos vigentes sin duplicar correcciones ni reutilizaciones', function () {
+    $scope = controlScope($this->company);
+    $first = controlDecision($scope, catalogEntry());
+    $other = controlDecision($scope, catalogEntry('A.2'));
+    measureControl($first, $this->position);
+    $request = requestSupport($this->position, [$first]);
+    $this->actingAs($this->owner);
+    $observed = sendSupport($request);
+    $this->actingAs($this->officer);
+    reviewSupport($observed, false);
+    $this->actingAs($this->owner);
+    $approved = sendSupport($request);
+    $this->actingAs($this->officer);
+    reviewSupport($approved);
+    DB::table('control_support')->insert(['decision_id' => $other, 'version_id' => $approved, 'created_at' => now()]);
+    requestSupport($this->position, [$first]);
+    $future = requestSupport($this->position, [$first]);
+    DB::table('evidence_requests')->where('id', $future)->update(['period_from' => '2026-06-02', 'period_until' => '2026-06-02']);
+
+    $this->get('/controles')->assertInertia(fn (Page $page) => $page
+        ->where('matrix.0.cells.0.evidence_summary', ['approved' => 1, 'required' => 2])
+        ->where('matrix.0.cells.0.verified', true)
+        ->where('matrix.1.cells.0.evidence_summary', ['approved' => 0, 'required' => 0])
+        ->has('matrix.1.cells.0.documents', 1)
+        ->has('evidenceWork.items', 3)->has('evidenceWork.decisions', 2)
+        ->where('evidenceWork.positions.0.id', $this->position)
+        ->where("evidenceWork.staffed.$this->company", [$this->position]));
+    $this->travel(2)->days();
+    $this->get('/controles')->assertInertia(fn (Page $page) => $page
+        ->where('matrix.0.cells.0.evidence_summary', ['approved' => 0, 'required' => 3])
+        ->where('matrix.0.cells.0.implemented', true)
+        ->where('matrix.0.cells.0.verified', false));
+    $this->get('/controles?date=2026-06-01')->assertInertia(fn (Page $page) => $page
+        ->where('matrix.0.cells.0.evidence_summary', ['approved' => 1, 'required' => 2]));
+});
+
+it('integra el trabajo del control respetando alcance, titular y permiso de ver la ficha', function () {
+    $scope = controlScope($this->company);
+    $decision = controlDecision($scope, catalogEntry());
+    $other = controlDecision(controlScope($this->company, 'Otro servicio'), catalogEntry('A.2'));
+    $request = requestSupport($this->position, [$decision]);
+    requestSupport($this->position, [$other]);
+    $url = "/controles?tab=cobertura&decision_id=$decision";
+    $this->get("/controles?scope_id=$scope")->assertInertia(fn (Page $page) => $page
+        ->has('evidenceWork.decisions', 1)->where('evidenceWork.decisions.0.id', $decision)
+        ->has('evidenceWork.items', 1)->where('evidenceWork.items.0.id', $request)
+        ->where('evidenceWork.items.0.control_url', $url)->where('evidenceWork.items.0.is_mine', false)
+        ->missing('evidenceWork.items.0.owner_id'));
+    $this->actingAs($this->owner)->get('/evidencias')->assertInertia(fn (Page $page) => $page
+        ->where('items.1.control_url', null)->where('items.1.control_name', null)
+        ->where('items.1.is_mine', true)->where('items.1.can_submit', true));
+    $this->get($url)->assertForbidden();
+    $control = DB::table('control_decisions')->where('id', $decision)->value('control_id');
+    DB::table('privilege_requests')->insert([
+        'user_id' => $this->owner->id, 'requested_by' => $this->officer->id, 'company_id' => $this->company,
+        'resource' => 'control', 'action' => 'view', 'resource_id' => $control, 'status' => 'granted',
+        'starts_at' => now(), 'reason' => 'Revisión puntual',
+    ]);
+    $this->get('/evidencias')->assertInertia(fn (Page $page) => $page
+        ->where('items.0.control_url', null)->where('items.1.control_url', $url)
+        ->where('items.1.control_name', 'Control A.1'));
+    $this->get($url)->assertInertia(fn (Page $page) => $page
+        ->has('evidenceWork.items', 1)->where('evidenceWork.items.0.id', $request)
+        ->where('evidenceWork.items.0.can_submit', true)->where('evidenceWork.decisions', []));
+    $this->travelTo('2026-10-01 10:00:00');
+    $this->get('/evidencias')->assertInertia(fn (Page $page) => $page->where('items.1.control_url', null));
+});
+
+it('integra únicamente los riesgos vinculados al control y la empresa con permiso vigente', function () {
+    $decision = controlDecision(controlScope($this->company), catalogEntry());
+    $control = DB::table('control_decisions')->where('id', $decision)->value('control_id');
+    $other = DB::table('companies')->insertGetId(['name' => 'Ejemplo', 'country' => 'AR']);
+    $risks = [];
+    foreach ([$this->company, $this->company, $other] as $index => $company) {
+        $asset = DB::table('assets')->insertGetId(['company_id' => $company, 'name' => "Servicio $index"]);
+        $risk = DB::table('risks')->insertGetId([
+            'company_id' => $company, 'asset_id' => $asset, 'name' => "Interrupción $index",
+            'owner_position_id' => $this->position, 'threat' => 'Pérdida', 'vulnerability' => 'Plazo',
+        ]);
+        DB::table('risk_controls')->insert(['risk_id' => $risk, 'control_id' => $control]);
+        $risks[] = $risk;
+    }
+    $this->get('/controles')->assertInertia(fn (Page $page) => $page->has('matrix.0.cells.0.risks', 2));
+    $grant = ['user_id' => $this->owner->id, 'requested_by' => $this->officer->id, 'company_id' => $this->company,
+        'action' => 'view', 'status' => 'granted', 'starts_at' => now(), 'reason' => 'Seguimiento'];
+    DB::table('privilege_requests')->insert($grant + ['resource' => 'control']);
+    DB::table('privilege_requests')->insert($grant + ['resource' => 'risks', 'resource_id' => $risks[1], 'ends_at' => now()->addHour()]);
+    $this->actingAs($this->owner)->get('/controles')->assertInertia(fn (Page $page) => $page
+        ->where('matrix.0.cells.0.risks', [['id' => $risks[1], 'name' => 'Interrupción 1']]));
+    $this->travel(2)->hours();
+    $this->get('/controles')->assertInertia(fn (Page $page) => $page->where('matrix.0.cells.0.risks', []));
+});
+
+it('mantiene en ambas vistas los permisos de cada acción y la separación entre autor y revisor', function () {
+    $decision = controlDecision(controlScope($this->company), catalogEntry());
+    $request = requestSupport($this->position, [$decision]);
+    $this->actingAs($this->owner);
+    sendSupport($request);
+    $item = DB::table('evidence_requests')->find($request);
+    $cell = Coverage::decisions()->where('d.id', $decision)->first();
+    $reviewer = User::factory()->create();
+    $grant = ['requested_by' => $this->officer->id, 'company_id' => $this->company,
+        'status' => 'granted', 'starts_at' => now(), 'reason' => 'Revisión acotada'];
+    foreach ([$this->owner, $reviewer] as $account) {
+        DB::table('privilege_requests')->insert($grant + ['user_id' => $account->id,
+            'resource' => 'control', 'resource_id' => $cell->control_id, 'action' => 'update']);
+        DB::table('privilege_requests')->insert($grant + ['user_id' => $account->id,
+            'resource' => 'evidence', 'resource_id' => $request, 'action' => 'approve']);
+    }
+    DB::table('privilege_requests')->insert($grant + ['user_id' => $reviewer->id,
+        'resource' => 'evidence', 'action' => 'create']);
+
+    foreach ([$this->owner, $reviewer, $this->officer] as $account) {
+        $expected = [
+            'is_mine' => EvidencePolicy::owns($account, $item),
+            'can_submit' => EvidencePolicy::submit($account, $item),
+            'can_review' => $account->allows('approve', 'evidence', $request, $this->company)
+                && EvidencePolicy::segregated($account, $this->company, $this->owner->id),
+            'can_follow' => $account->allows('manage', 'evidence', $request, $this->company),
+            'can_extend' => EvidencePolicy::extend($account, $item),
+        ];
+        $count = EvidencePolicy::request($account, $cell) ? 1 : 0;
+        foreach (['/controles' => 'evidenceWork.', '/evidencias' => ''] as $route => $prefix) {
+            $this->actingAs($account)->get($route)->assertInertia(function (Page $page) use ($prefix, $expected, $count) {
+                $page->has($prefix.'decisions', $count)->has($prefix.'items.0.versions', 1)
+                    ->missing($prefix.'items.0.grant_approve')->missing($prefix.'items.0.segregation');
+                foreach ($expected as $key => $value) {
+                    $page->where($prefix.'items.0.'.$key, $value);
+                }
+            });
+        }
+    }
+});
+
+it('integra permisos y destinos de las solicitudes por lote', function () {
+    $decision = controlDecision(controlScope($this->company), catalogEntry());
+    $this->owner->load('roles');
+    $read = function (int $count): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $rows = (new EvidenceRequestQuery)->visibleTo($this->owner);
+        DB::disableQueryLog();
+        expect($rows)->toHaveCount($count);
+
+        return count(DB::getQueryLog());
+    };
+    requestSupport($this->position, [$decision]);
+    $queries = $read(1);
+    requestSupport($this->position, [$decision]);
+    requestSupport($this->position, [$decision]);
+    expect($read(3))->toBe($queries);
+});
 
 it('conserva la descarga de una evidencia textual sin exponerla en la vista documental', function () {
     $decision = controlDecision(controlScope($this->company), catalogEntry());
@@ -277,6 +432,12 @@ it('limita las solicitudes abiertas del control a los permisos vigentes por regi
     $this->actingAs($reader)->get('/controles?user_id='.$this->officer->id)->assertDontSee('Solicitud reservada')
         ->assertInertia(fn (Page $page) => $page
             ->where('matrix.0.cells.0.requestable', false)
+            ->where('matrix.0.cells.0.evidence_summary', ['approved' => 0, 'required' => 2])
+            ->has('evidenceWork.items', 2)
+            ->where('evidenceWork.items.0.id', $extension)
+            ->has('evidenceWork.items.0.events', 1)
+            ->where('evidenceWork.items.0.versions', [])
+            ->where('evidenceWork.items.0.can_submit', false)
             ->has('matrix.0.cells.0.open_requests', 2)
             ->where('matrix.0.cells.0.open_requests.0.id', $permitted)
             ->where('matrix.0.cells.0.open_requests.1.id', $extension));

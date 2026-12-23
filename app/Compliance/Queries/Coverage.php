@@ -4,6 +4,7 @@ namespace App\Compliance\Queries;
 
 use App\Compliance\Models\ControlAssessment;
 use App\Compliance\Policies\EvidencePolicy;
+use App\Identity\Policies\AccessPolicy;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -141,6 +142,19 @@ final class Coverage
     {
         return $user->allows('view', 'control', $control, $company)
             || $user->allows('update', 'control', $control, $company);
+    }
+
+    /** Versión por lote de visibleTo para decisiones y sus enlaces de navegación. */
+    public static function visibleDecisions(User $actor): Builder
+    {
+        $decisions = self::decisions();
+        if ($actor->allows('view', 'control') || $actor->allows('update', 'control')) {
+            return $decisions;
+        }
+
+        return $decisions->where(fn (Builder $query) => $query
+            ->whereExists(AccessPolicy::scopedGrants($actor, 'view', 'control', 'd.control_id', 's.company_id'))
+            ->orWhereExists(AccessPolicy::scopedGrants($actor, 'update', 'control', 'd.control_id', 's.company_id')));
     }
 
     /** @param Collection<int, int> $ids */

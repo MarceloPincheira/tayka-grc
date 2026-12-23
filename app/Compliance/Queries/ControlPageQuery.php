@@ -12,6 +12,8 @@ use App\Workspace\Queries\InventoryQuery;
 
 final class ControlPageQuery
 {
+    public function __construct(private EvidencePageQuery $evidence) {}
+
     /** @return array<string, mixed> */
     public function read(User $actor, ControlFiltersData $filters): array
     {
@@ -38,6 +40,7 @@ final class ControlPageQuery
             'companies' => $companies,
             'scopes' => $scopes,
             'matrix' => $matrix,
+            'evidenceWork' => $this->evidence->work($actor, $cells->pluck('id')->all()),
             ...Coverage::metrics($matrix),
             'measures' => ControlMeasureQuery::forControls($actor, $cells, $filters->cutoff($today)),
             'obligations' => ControlDocumentQuery::obligations($actor, $cells->pluck('id')->all()),

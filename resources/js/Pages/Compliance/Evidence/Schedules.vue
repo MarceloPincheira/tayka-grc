@@ -4,6 +4,7 @@ import TField from '../../../Design/TField.vue'
 import PositionField from '../../../Design/PositionField.vue'
 import TStatus from '../../../Design/TStatus.vue'
 import PostForm from './PostForm.vue'
+import {versionDate} from '../Documents/libraryContent'
 import {matches,pauseReasons,type Evidence} from '../types'
 
 const props=defineProps<Pick<Evidence,'schedules'|'positions'|'staffed'|'decisions'>>()
@@ -30,7 +31,7 @@ const visible=computed(()=>props.schedules.filter(s=>(!paused.value || s.paused_
         <p v-if="schedules.length && !visible.length" class="empty">Sin coincidencias. Cambia la búsqueda o desmarca «Solo en pausa».</p>
         <details v-for="s in visible" :key="s.id" name="schedule-task" class="border-t border-line pt-4">
             <summary>
-                #{{s.id}} · {{s.title}} · Próximo período {{s.next_start}}
+                #{{s.id}} · {{s.title}} · Próximo período {{versionDate(s.next_start)}}
                 <TStatus :tone="s.paused_reason?'warning':'info'">{{s.paused_reason?'En pausa':'Activa'}}</TStatus>
                 <span class="ml-2 font-semibold text-brand">{{s.paused_reason?'Revisar y reanudar':'Revisar y pausar'}}</span>
             </summary>

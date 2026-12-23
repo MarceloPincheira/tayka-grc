@@ -18,6 +18,19 @@ final class EvidencePolicy
             || $user->allows('update', 'control', $cell->control_id, $cell->company_id));
     }
 
+    /** Equivalente a request() para decisiones aplicables en bloque. */
+    public static function requestable(User $actor): Builder
+    {
+        $query = Coverage::visibleDecisions($actor)->where('d.applicable', true);
+        if (! $actor->allows('create', 'evidence')) {
+            $query->whereExists(AccessPolicy::grants($actor, 'create', 'evidence')
+                ->whereNull('resource_id')
+                ->where(fn ($q) => $q->whereNull('company_id')->orWhereColumn('company_id', 's.company_id')));
+        }
+
+        return $query;
+    }
+
     public static function assign(User $user, object $item): bool
     {
         return $user->allows('manage', 'evidence', $item->id, $item->company_id)
@@ -88,6 +101,22 @@ final class EvidencePolicy
     private static function grant(User $actor, string $action): Builder
     {
         return AccessPolicy::scopedGrants($actor, $action, 'evidence', 'r.id', 'r.company_id');
+    }
+
+    /** Los permisos globales incluyen suplencias. Los demás se evalúan por registro y empresa. */
+    public static function projectGrants(User $actor, Builder $requests): Builder
+    {
+        foreach (['view', 'upload', 'approve', 'manage', 'extend'] as $action) {
+            $alias = 'grant_'.$action;
+            if ($actor->allows($action, 'evidence')) {
+                $requests->selectRaw("true as $alias");
+            } else {
+                $requests->selectSub(self::grant($actor, $action)->selectRaw('true')->limit(1), $alias);
+            }
+        }
+
+        return $requests->leftJoinSub(self::ownedBy($actor)->select('r.id'), 'owned', 'owned.id', 'r.id')
+            ->selectRaw('owned.id IS NOT NULL as is_mine');
     }
 
     private static function restrictExtension(Builder $eligible, User $actor): void

@@ -7,6 +7,7 @@ function request(id: number, schedule: number, status: EvidenceItem['status']): 
     return {
         id, schedule_id: schedule, decision_id: id, status, title: 'Revisión de accesos ' + schedule,
         company_id: 1, company: 'Filial de prueba', service: 'Portal', code: 'PR-' + id,
+        control_name: 'Accesos de prueba', control_url: null, is_mine: false,
         owner_position_id: 2, owner: 'Seguridad', period_from: '2026-01-01', period_until: '2026-01-31',
         original_due_on: '2026-02-01', due_on: '2026-02-01', late: false, can_assign: false,
         can_submit: false, can_follow: true, can_review: false, versions: [], events: [],
@@ -84,4 +85,39 @@ test('recorre solo las solicitudes filtradas y devuelve el foco y el desplazamie
     await expect(status).toHaveValue('open')
     await expect(page).not.toHaveURL(/request_id=/)
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(position)
+})
+
+test('prioriza los atrasos y filtra por empresa, control, cargo y período sin perder la acción', async ({ page }) => {
+    const overdue = {
+        ...request(23, 3, 'open'), late: true, can_submit: true, is_mine: true,
+        company_id: 2, company: 'Empresa del sur', owner_position_id: 3, owner: 'Operaciones',
+        control_url: '/controles?tab=cobertura&decision_id=23',
+    }
+    await openRequests(page, [request(21, 1, 'open'), request(22, 2, 'review'), overdue])
+    const main = page.getByRole('main')
+    const entries = main.getByRole('button', { name: /Ver detalle de solicitud/ })
+    await expect(entries.first()).toHaveAccessibleName(/PR-23.*Adjuntar evidencia/)
+    await main.getByRole('button', { name: /Atrasadas/ }).click()
+    await expect(entries).toHaveCount(1)
+    await main.getByRole('button', { name: /Más filtros/ }).click()
+    const filter = (name: string) => main.getByRole('combobox', { name, exact: true })
+    await filter('Empresa').selectOption({ label: 'Empresa del sur' })
+    await filter('Control').selectOption({ label: 'PR-23' })
+    await filter('Responsable').selectOption({ label: 'Operaciones' })
+    const from = main.getByLabel('Período desde')
+    await from.fill('2026-02-01')
+    await expect(entries).toHaveCount(0)
+    await from.fill('2026-01-01')
+    await expect(entries).toHaveCount(1)
+    await entries.click()
+    const detail = page.getByRole('dialog')
+    await expect(detail.getByRole('link', { name: 'Abrir control' })).toHaveAttribute('href', overdue.control_url)
+    await expect(detail.getByRole('button', { name: 'Presentar evidencia' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(entries).toBeFocused()
+    await expect(from).toHaveValue('2026-01-01')
+    await main.getByRole('button', { name: 'Limpiar filtros' }).click()
+    await expect(entries).toHaveCount(3)
+    await entries.filter({ hasText: 'Ver detalle' }).first().click()
+    await expect(detail.getByRole('link', { name: 'Abrir control' })).toHaveCount(0)
 })

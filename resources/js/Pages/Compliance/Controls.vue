@@ -3,13 +3,13 @@ import {computed,nextTick,ref} from 'vue'
 import {Head,router,usePage} from '@inertiajs/vue3'
 import {Search,Plus,ChevronRight,BookOpen,Building2,SlidersHorizontal,Grid2X2,ListChecks,Scale,ChartNoAxesCombined,ClipboardCheck,Library,ShieldCheck} from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
-import TStatus from '../../Design/TStatus.vue'
-import TProgress from '../../Design/TProgress.vue'
+import ControlStatusTable from './Controls/ControlStatusTable.vue'
+import {versionDate} from './Documents/libraryContent'
 import TField from '../../Design/TField.vue'
 import ApplicabilityDialog from './Controls/ApplicabilityDialog.vue'
 import ControlPanel from './Controls/ControlPanel.vue'
 import GroupControlPanel from './Controls/GroupControlPanel.vue'
-import {coverageName, coverageLabel} from './Controls/coverageView'
+import {coverageName, controlDestination} from './Controls/coverageView'
 import Catalog from './Catalog/Catalog.vue'
 import GroupDeclarations from './Scope/GroupDeclarations.vue'
 import Maturity from './Maturity/Maturity.vue'
@@ -21,7 +21,7 @@ import './compliance.css'
 
 const props=defineProps<Controls>()
 const views = [
-    {id:'cobertura', label:'Cobertura', icon:Grid2X2},
+    {id:'cobertura', label:'Estado de controles', icon:Grid2X2},
     {id:'aplicabilidad', label:'Aplicabilidad', icon:ListChecks},
     {id:'legal', label:'Matriz legal', icon:Scale},
     {id:'madurez', label:'Madurez', icon:ChartNoAxesCombined},
@@ -38,8 +38,10 @@ const viewIndex = tabs.value.findIndex(view => view.id === requested.get('tab'))
 const tab = ref(viewIndex >= 0 ? viewIndex : !props.manage ? 0 : requested.get('tab')==='grupo' ? groupTab :
     requested.get('catalog')==='iso' || (!props.scopes.length && props.editions.some(e=>e.iso)) ? isoTab : 0)
 function openTab(index:number) {
+    missingDestination.value=false
     tab.value=index
     const url=new URL(page.url,'https://tayka.local')
+    url.searchParams.delete('decision_id')
     if(index===isoTab) url.searchParams.set('catalog','iso')
     else url.searchParams.delete('catalog')
     if(index===isoTab) url.searchParams.delete('tab')
@@ -80,7 +82,34 @@ function closeGroup() {
 }
 const groupRow=computed(()=>props.matrix.find(row=>row.id===groupControl.value))
 const registration=ref<{mode:'scope'|'decide';editionId?:number}>()
-const selected=ref<number>(0)
+const selected=ref(tab.value===0 ? controlDestination(requested, props.matrix) ?? 0 : 0)
+const missingDestination=ref(requested.has('decision_id') && !selected.value)
+function openStatus(row: Row) {
+    if (row.cells.length !== 1) {
+        groupControl.value = row.id
+        return
+    }
+    selected.value = row.cells[0].id
+    replaceDestination(selected.value)
+}
+function replaceDestination(decision?: number) {
+    missingDestination.value = false
+    const url = new URL(page.url, 'https://tayka.local')
+    if (decision) {
+        url.searchParams.set('tab','cobertura')
+        url.searchParams.set('decision_id', String(decision))
+    } else url.searchParams.delete('decision_id')
+    const path = url.pathname + url.search
+    if (path !== page.url) router.replace({url:path,preserveScroll:true,preserveState:true})
+}
+function closeEntry() {
+    const control = cell.value?.control_id
+    selected.value = 0
+    if (!groupControl.value && tab.value === 0) {
+        replaceDestination()
+        void nextTick(()=>document.querySelector<HTMLButtonElement>(`[data-group-control="${control}"]`)?.focus())
+    }
+}
 const cell=computed(()=>props.matrix.flatMap(row=>row.cells).find(item=>item.id===selected.value))
 const filters=ref({...props.filters})
 const expanded = ref(false)
@@ -102,6 +131,7 @@ const availableScopes = computed(() => props.scopes.filter(s=>filters.value.comp
 const loading=ref(false)
 const failed=ref(false)
 function apply(clear=false) {
+    missingDestination.value=false
     failed.value=false
     if(clear){
         filters.value={}
@@ -137,11 +167,19 @@ function apply(clear=false) {
                 <component :is="view.icon" :size="16" class="hidden shrink-0 sm:block" aria-hidden="true"/>{{view.label}}
             </button>
         </nav>
+        <p v-if="missingDestination && !tab" role="status" class="rounded-lg bg-warning-soft p-3 text-warning">
+            El control del enlace no está disponible para tu cuenta o período.
+            <button type="button" class="font-semibold underline" @click="replaceDestination()">Descartar aviso</button>
+        </p>
         <section v-if="tab<5" class="ds-panel grid grid-cols-1 gap-4">
             <div class="flex flex-wrap items-end gap-3">
                 <div v-if="tab<2" class="mr-auto w-full lg:w-auto">
-                    <h2>{{tab?'Declaración de aplicabilidad (SoA)':'Cobertura de '+groupName}}</h2>
-                    <p class="ds-description" role="status">{{loading?'Consultando…':(rows.length===1?'1 control':rows.length+' controles')+' · '+(cells.length===1?'1 decisión':cells.length+' decisiones')}} · {{props.filters.date||today}}</p>
+                    <h2>{{tab?'Declaración de aplicabilidad (SoA)':groupName}}</h2>
+                    <p class="ds-description" role="status">
+                        {{ loading ? 'Consultando…' : rows.length===1 ? '1 control' : rows.length+' controles' }}
+                        <template v-if="tab"> · {{ cells.length===1?'1 decisión':cells.length+' decisiones' }}</template>
+                        · Al {{ versionDate(props.filters.date||today) }}
+                    </p>
                 </div>
                 <div v-else-if="tab===2" class="flex w-full flex-wrap items-center justify-between gap-3">
                     <div>
@@ -208,20 +246,7 @@ function apply(clear=false) {
                     </template>
                     <template v-else>No hay controles disponibles para esta fecha. Prueba otra fecha de consulta.</template>
                 </p>
-                <template v-else-if="!tab">
-                    <p class="text-sm text-muted">El estado consolidado considera todas las empresas aplicables. Abre un control para consultar sus alcances y evidencias.</p>
-                    <div class="overflow-x-auto" role="region" aria-label="Cobertura consolidada" tabindex="0">
-                        <table class="record-table w-full">
-                            <thead><tr><th>Control</th><th>{{groupName}}</th><th>Estado</th><th><span class="sr-only">Detalle</span></th></tr></thead>
-                            <tbody><tr v-for="row in rows" :key="row.id">
-                                <td><span class="ds-label">{{row.code}}</span><p class="mt-1 font-semibold">{{row.name}}</p></td>
-                                <td :data-label="groupName"><template v-if="row.coverage!==null"><p class="mb-1 font-medium">{{row.implemented_count}} de {{row.company_count}} empresas implementadas</p><TProgress :value="row.coverage" :label="'Implementación de '+row.name"/></template><span v-else>No aplica</span></td>
-                                <td data-label="Estado"><TStatus :tone="row.coverage===null?'neutral':row.verified?'success':'warning'">{{row.verified && missingCompanies(row) ? 'Verificado en alcances registrados' : coverageLabel(row.coverage,row.verified)}}</TStatus><p v-if="missingCompanies(row)" class="mt-1 text-xs text-muted">{{missingCompanies(row)}} sin decisión visible</p></td>
-                                <td><TButton variant="ghost" :data-group-control="row.id" :aria-label="'Ver detalle de '+row.code+' · '+row.name" aria-haspopup="dialog" @click="groupControl=row.id">Ver detalle <ChevronRight :size="16" aria-hidden="true"/></TButton></td>
-                            </tr></tbody>
-                        </table>
-                    </div>
-                </template>
+                <ControlStatusTable v-else-if="!tab" :rows :date="legalDate" :missing-companies="missingCompanies" @open="openStatus"/>
                 <div v-else class="overflow-x-auto" role="region" aria-label="Decisiones de aplicabilidad consolidadas" tabindex="0">
                     <table class="record-table w-full">
                         <thead><tr><th>Control</th><th>{{groupName}}</th><th>Implementación</th><th><span class="sr-only">Detalle</span></th></tr></thead>
@@ -240,6 +265,6 @@ function apply(clear=false) {
             @scope="registration={mode:'scope'}" @decide="registration={mode:'decide',editionId:$event}"/>
         <ApplicabilityDialog v-if="manage && registration" v-bind="registration" :data="props" @close="registration=undefined"/>
         <GroupControlPanel v-if="groupRow && !cell" :row="groupRow" :group-name="groupName" :companies="groupCompanies" :restore-id="returningEntry" @close="closeGroup" @open="openEntry"/>
-        <ControlPanel v-if="cell" :key="cell.id" :cell :data="props" @close="selected=0"/>
+        <ControlPanel v-if="cell" :key="cell.id" :cell :data="props" @close="closeEntry"/>
     </div>
 </template>
