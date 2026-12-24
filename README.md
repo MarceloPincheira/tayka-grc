@@ -4,7 +4,13 @@
 
 Tayka GRC reúne los activos, riesgos, controles y evidencias de un sistema de gestión de seguridad de la información (SGSI). Desde el panel ejecutivo puedes abrir un riesgo, revisar los controles que lo mitigan y consultar qué evidencia presentó cada sociedad.
 
-[Primer arranque](#primer-arranque-local) · [Arquitectura](#arquitectura-del-sistema) · [Componentes](#diagrama-de-componentes) · [Guías](#guías-de-uso) · [Desarrollo](#comandos-de-desarrollo) · [Pruebas](#comprobaciones-locales)
+**[Manual de uso](docs/manual/README.md)** · [Primer arranque](#primer-arranque-local) · [Arquitectura](#arquitectura-del-sistema) · [Componentes](#diagrama-de-componentes) · [Guías](#guías-de-uso) · [Desarrollo](#comandos-de-desarrollo) · [Pruebas](#comprobaciones-locales)
+
+El [manual de uso](docs/manual/README.md) reúne recorridos paso a paso, diagramas de flujo y capturas con datos ficticios. Para leerlo sin conexión, abre [docs/manual/index.html](docs/manual/index.html) en tu copia local. Puedes buscar una tarea, ampliar una imagen o imprimir un capítulo sin iniciar la aplicación.
+
+[![Panel de Tayka GRC con las tarjetas de seguimiento, la matriz de riesgos y el análisis de brechas](docs/manual/imagenes/resumen.png)](docs/manual/imagenes/resumen.png)
+
+*Desde [Resumen](docs/manual/09-gobierno.md#interpretar-el-panel-ejecutivo) puedes elegir la perspectiva del panel y abrir los registros que explican cada cifra.*
 
 ## Cómo se consolida el SGSI
 
@@ -16,6 +22,11 @@ Un control puede estar **implementado en 8 de 8 sociedades** y seguir con **veri
 | ¿Qué respalda el cumplimiento? | **Controles** | Aplicabilidad, obligaciones legales, pruebas de medidas, evidencias y versiones documentales. |
 | ¿Qué se vería afectado por un incidente? | **Inventario** | Dependencias entre activos, procesos, servicios, proveedores e integraciones de clientes. |
 | ¿Quién debe actuar? | **Acciones** y **Responsabilidades** | Hallazgo de origen, plazo, cargo responsable y titular vigente en cada empresa. |
+
+| [Cobertura por sociedad](docs/manual/04-controles.md#encontrar-un-control-y-comprobar-su-cobertura) | [Riesgo inherente y residual](docs/manual/06-riesgos.md#interpretar-las-matrices-y-localizar-escenarios) |
+| --- | --- |
+| [![Ficha de un control con la implementación y verificación por sociedad](docs/manual/imagenes/control-grupo.png)](docs/manual/imagenes/control-grupo.png) | [![Matrices de riesgo inherente y residual y escenarios registrados](docs/manual/imagenes/riesgos.png)](docs/manual/imagenes/riesgos.png) |
+| Comprueba qué empresa debe aportar o revisar un respaldo. | Compara las dos matrices y abre los escenarios de una celda. |
 
 ## Arquitectura del sistema
 
@@ -172,6 +183,8 @@ La [guía del catálogo ISO](docs/catalogo-iso.md) explica los requisitos y la i
 
 ## Guías de uso
 
+Empieza por el [índice de capítulos](docs/manual/README.md#encuentra-tu-tarea) o busca en el [índice por función](docs/manual/README.md#índice-por-función). Para seguir un caso completo, consulta [cómo comprobar una restauración en dos sociedades](docs/manual/README.md#ejemplo-de-principio-a-fin). Las guías siguientes amplían los procedimientos de cada módulo.
+
 | Área | Documentación |
 | --- | --- |
 | Trabajo diario | [Agenda, perspectivas, favoritos, búsqueda y edición por lote](docs/trabajo-diario.md) |
@@ -217,6 +230,8 @@ Ejecuta `just` para ver las recetas disponibles en el [justfile](justfile).
 | `just migrate` | Aplicar las migraciones pendientes. |
 | `just build` | Compilar los cambios de Vue y CSS. Recarga el navegador al terminar. |
 | `just artisan` | Consultar o ejecutar comandos de Laravel. |
+
+Para actualizar la edición sin conexión después de editar los capítulos en Markdown, ejecuta `docker compose run --rm --no-deps -T node node docs/manual/lector/generar.mjs`. El [generador](docs/manual/lector/generar.mjs) utiliza las dependencias del proyecto y comprueba los enlaces entre capítulos.
 
 Consulta el [sistema de diseño](docs/sistema-diseno.md) y su [guía interactiva](http://localhost:8080/diseno), disponible en desarrollo y pruebas.
 

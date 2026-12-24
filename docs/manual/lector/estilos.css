@@ -1,0 +1,139 @@
+:root {
+    --tinta: #10303d;
+    --secundario: #486370;
+    --accion: #006c60;
+    --linea: #d9e4e8;
+    --suave: #f3f7f8;
+    --barra: 19rem;
+    font: 100%/1.66 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+    color: #27404c;
+}
+* { box-sizing: border-box }
+body { margin: 0 }
+a { color: var(--accion); font-weight: 600; text-underline-offset: .19em; text-decoration-thickness: 1px }
+a:hover { text-decoration-thickness: 2px }
+button, input { font: inherit; color: var(--tinta); border: 1px solid #abbdc6; background: white; border-radius: .55rem }
+button { cursor: pointer; font-weight: 600; padding: .55rem .85rem; min-height: 44px }
+button:hover, summary:hover { background: #e4f6f1 }
+:focus-visible { outline: 3px solid #0c9084; outline-offset: 3px }
+[tabindex="-1"]:focus { outline: 0 }
+.saltar { position: fixed; z-index: 5; top: -8rem; left: .5rem; background: white; padding: .8rem }
+.saltar:focus { top: .5rem }
+.etiqueta { color: var(--accion); font-size: .78rem; text-transform: uppercase; letter-spacing: .14em; font-weight: 750 }
+.lateral { background: var(--tinta); position: fixed; inset: 0 auto 0 0; width: var(--barra); overflow: auto; padding: 1.5rem .95rem; z-index: 2 }
+.lateral .etiqueta { color: #8addcc; margin: 1.7rem .85rem .8rem }
+.marca { color: white; display: flex; align-items: center; gap: .48rem; margin-left: .7rem; text-decoration: none; font-size: 1.6rem; letter-spacing: -.04em; font-weight: 300 }
+.marca svg { width: 2.1rem; margin-right: .2rem }
+#capitulos a {
+    display: flex; gap: .8rem; align-items: baseline; padding: .74rem .85rem; margin: .14rem 0; color: #e9f0f2;
+    font-size: .91rem; font-weight: 500; line-height: 1.44; text-decoration: none; border-radius: .5rem;
+}
+#capitulos span { font-size: .8rem; font-variant-numeric: tabular-nums; color: #a7c2cb }
+#capitulos a:hover { background: #204555 }
+#capitulos a[aria-current] { background: #006661; color: white; font-weight: 700 }
+#capitulos a[aria-current] span { color: #c4fff2 }
+.lateral :focus-visible { outline-color: #62dfc3 }
+.pagina { margin-left: var(--barra) }
+.barra { position: sticky; top: 0; background: white; border-bottom: 1px solid var(--linea); z-index: 3 }
+.controles, main { width: min(92%, 54rem); margin-inline: auto }
+.controles { display: flex; gap: 1rem; align-items: center; justify-content: space-between; padding-block: .8rem; font-size: .94rem }
+#menu { display: none }
+#imprimir { display: flex; gap: .55rem; align-items: center }
+.controles svg { width: 1.25rem }
+.busqueda { position: relative; flex: 1; max-width: 32rem; min-width: 0 }
+.busqueda > svg, kbd { position: absolute; top: 50%; transform: translateY(-50%); color: var(--secundario); pointer-events: none }
+.busqueda > svg { left: .85rem }
+kbd { right: .9rem; border-radius: .35rem; border: 1px solid var(--linea); padding: 0 .45rem; font: .78rem/1.8 system-ui; background: white }
+input { padding: .55rem 1rem .55rem 2.65rem; width: 100%; min-height: 44px; background: var(--suave) }
+input::placeholder { color: var(--secundario) }
+input:not(:placeholder-shown) + kbd { display: none }
+#resultados {
+    position: absolute; inset: calc(100% + .6rem) 0 auto; background: white; border: 1px solid var(--linea);
+    box-shadow: 0 1rem 3rem #10303d26; max-height: 65vh; overflow: auto; border-radius: .75rem;
+}
+#resultados p { margin: 0; padding: .8rem 1rem; font-weight: 600; font-size: .85rem }
+#resultados a { display: block; padding: .85rem 1rem; border-top: 1px solid var(--linea); text-decoration: none }
+#resultados a:hover, #resultados a:focus { background: #ebf8f4; outline-offset: -3px }
+#resultados span, #resultados small { display: block; color: var(--secundario); font-weight: 400; font-size: .84rem }
+main { padding: 2.5rem 0 5rem; overflow-wrap: anywhere; scroll-margin-top: 5rem }
+header { font-size: 1.1rem; color: var(--secundario) }
+h1, h2, strong, th { color: var(--tinta) }
+h1, h2 { line-height: 1.2; letter-spacing: -.035em; text-wrap: balance; scroll-margin-top: 6.2rem }
+h1 { font-size: clamp(2rem, 3.6vw, 2.85rem); margin: .45rem 0 1rem }
+h2 { font-size: 1.56rem; margin: 2.4rem 0 1rem }
+section + section { margin-top: 2rem; border-top: 1px solid var(--linea) }
+section + section h2 { margin-top: 2rem }
+ol, ul { padding-left: 1.65rem }
+li { padding-left: .4rem; margin-bottom: .8rem }
+li::marker { color: var(--accion); font-weight: 700 }
+code { background: var(--suave); color: var(--tinta); padding: .12em .38em; border-radius: .3em; font-size: .94em }
+.atajos ul { display: flex; flex-wrap: wrap; gap: .4rem .65rem; list-style: none; padding: 0 }
+.atajos li { margin: 0; padding: 0 }
+.atajos a { text-decoration: none; display: block; padding: .42rem .75rem; background: #ebf8f4; font-size: .89rem; border-radius: .45rem }
+.atajos a:hover { background: #d3f4ea }
+details { margin-top: 1.35rem; font-size: .95rem; border-radius: .55rem; background: var(--suave) }
+details ol { padding: 0 1rem 1rem 2.7rem; margin: 0 }
+details li { margin: .45rem 0 }
+summary { padding: .8rem 1.1rem; color: var(--accion); font-weight: 700; cursor: pointer; border-radius: inherit }
+.tabla { margin-block: 1.25rem; overflow: auto; border: 1px solid var(--linea); border-radius: .75rem; font-size: .94rem; line-height: 1.5 }
+table { width: 100%; border-spacing: 0; text-align: left; overflow-wrap: normal }
+th, td { padding: .85rem 1rem; vertical-align: top }
+th { background: var(--suave) }
+td { border-top: 1px solid var(--linea) }
+td:first-child { color: var(--tinta); font-weight: 600 }
+tr:hover td { background: #f5fcfa }
+#cap-00-encuentra-tu-tarea + .tabla th:first-child { width: 38% }
+.ampliar { display: block; cursor: zoom-in; margin: 1.6rem 0 .5rem; border-radius: .8rem }
+.ampliar img { display: block; width: 100%; height: auto; border-radius: inherit; border: 1px solid var(--linea) }
+.ampliar:hover img { border-color: #008376 }
+p:has(.ampliar) { margin-bottom: 0 }
+p:has(.ampliar) + p { margin: .55rem 0 1.6rem; color: var(--secundario); font-size: .92rem }
+hr { border: none; border-top: 1px solid var(--linea); margin: 3rem 0 1.25rem }
+hr + p { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: space-between; font-size: .92rem }
+dialog { color: var(--tinta); border: 0; width: fit-content; max-width: 97vw; max-height: 95dvh; padding: 0; border-radius: .85rem }
+dialog::backdrop { background: #061e2adb }
+dialog > div:first-child { display: flex; align-items: center; gap: 1.2rem; padding: .7rem 1rem; border-bottom: 1px solid var(--linea); justify-content: space-between }
+dialog p { margin: 0; font-size: .9rem; max-width: 55rem }
+.lienzo { overflow: auto; max-height: 78dvh; max-width: 97vw }
+.lienzo img { display: block }
+body:has(dialog[open]) { overflow: hidden }
+@media (max-width: 58rem) {
+    .pagina { margin: 0 }
+    #menu { display: block }
+    .lateral { display: none; top: 4.5rem; width: min(95%, 21rem); padding-top: 1rem; box-shadow: 0 1rem 3rem #10303d33 }
+    .lateral.abierto { display: block }
+    .lateral .etiqueta { margin-top: .75rem }
+    .busqueda { max-width: none }
+    .controles { gap: .5rem }
+    #imprimir span, kbd { display: none }
+    #resultados { position: fixed; inset: 4.4rem 3vw auto }
+    main { padding: 1.7rem 0 3rem }
+    header { font-size: 1rem }
+    h2 { font-size: 1.35rem }
+    .ampliar::after { content: "Ampliar imagen"; display: block; margin-top: .4rem; font-size: .9rem }
+    .atajos ul { display: block }
+    .atajos li { margin-bottom: .28rem }
+    .atajos a { padding: .6rem .75rem }
+    th, td { padding: .6rem; hyphens: auto }
+    hr + p { display: block; line-height: 2.6 }
+}
+@media (max-width: 30rem) {
+    .controles button { padding-inline: .55rem }
+    .busqueda > svg { left: .5rem }
+    input { padding-inline: 2.1rem .3rem; font-size: 1rem }
+    #cap-00-encuentra-tu-tarea + .tabla thead { display: none }
+    #cap-00-encuentra-tu-tarea + .tabla tr { display: grid }
+    #cap-00-encuentra-tu-tarea + .tabla td + td { border: 0; padding-top: 0 }
+}
+@media print {
+    .lateral, .barra, .saltar, dialog, details, .atajos, hr, hr + p, .ampliar::after { display: none }
+    .pagina { margin: 0 }
+    main { width: 100%; padding: 0; font-size: 10.5pt }
+    h1 { font-size: 24pt }
+    h2 { font-size: 16pt }
+    h2, h1, p:has(.ampliar) { break-after: avoid }
+    .tabla { overflow: visible; font-size: 9pt }
+    li, tr, img { break-inside: avoid }
+    .ampliar img { max-height: 60vh; object-fit: contain }
+    th, td { padding: .4rem }
+}

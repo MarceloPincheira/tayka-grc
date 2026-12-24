@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="326" viewBox="0 0 1080 326" role="img" aria-labelledby="title desc">
+  <title id="title">Resolver una solicitud de acceso</title>
+  <desc id="desc">Solicitar → Revisar. ¿Se aprueba el acceso? Sí → Comprobar concesión. No → Cerrar la solicitud.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0 7 4 0 8Z" fill="#486370"/></marker>
+  </defs>
+  <rect width="1080" height="326" rx="18" fill="#f5f8fa"/>
+  <g fill="none" stroke="#486370" stroke-width="2.5" marker-end="url(#arrow)">
+    <path d="M208 163H248"/>
+    <path d="M454 163H487"/>
+    <path d="M598 73V59Q598 50 607 50H748Q758 50 758 60V84H782"/>
+    <path d="M598 253V267Q598 276 608 276H748Q758 276 758 266V242H782"/>
+  </g>
+  <g font-family="Arial, sans-serif" text-anchor="middle" fill="#10303d">
+    <rect x="24" y="100" width="184" height="126" rx="14" fill="white" stroke="#c4d4dc" stroke-width="2"/>
+    <text x="116" y="138" font-size="21" font-weight="bold" fill="#006c60">Solicitar</text>
+    <text x="116" y="171" font-size="19">Cuenta, acción</text>
+    <text x="116" y="195" font-size="19">y alcance</text>
+    <rect x="254" y="100" width="200" height="126" rx="14" fill="white" stroke="#c4d4dc" stroke-width="2"/>
+    <text x="354" y="138" font-size="21" font-weight="bold" fill="#006c60">Revisar</text>
+    <text x="354" y="171" font-size="19">Autoridad y</text>
+    <text x="354" y="195" font-size="19">justificación</text>
+    <path d="M598 69 708 163 598 257 488 163Z" fill="#10303d"/>
+    <text x="598" y="157" font-size="20" font-weight="bold" fill="white">¿Se aprueba</text>
+    <text x="598" y="182" font-size="20" font-weight="bold" fill="white">el acceso?</text>
+    <rect x="651" y="31" width="60" height="38" rx="19" fill="#006756"/>
+    <text x="681" y="57" font-size="19" font-weight="bold" fill="white">Sí</text>
+    <rect x="788" y="22" width="268" height="124" rx="14" fill="#def6ed"/>
+    <text x="922" y="64" font-size="21" font-weight="bold" fill="#006756">Comprobar concesión</text>
+    <text x="922" y="96" font-size="19">Verificar si procede y</text>
+    <text x="922" y="120" font-size="19">revisar la vigencia.</text>
+    <rect x="651" y="257" width="60" height="38" rx="19" fill="#964000"/>
+    <text x="681" y="283" font-size="19" font-weight="bold" fill="white">No</text>
+    <rect x="788" y="180" width="268" height="124" rx="14" fill="#fff0d9"/>
+    <text x="922" y="222" font-size="21" font-weight="bold" fill="#964000">Cerrar la solicitud</text>
+    <text x="922" y="254" font-size="19">Registrar la decisión</text>
+    <text x="922" y="278" font-size="19">sin otorgar acceso.</text>
+  </g>
+</svg>
