@@ -2,10 +2,9 @@
 import { computed, ref, useId, watch } from 'vue'
 import { Link } from '@inertiajs/vue3'
 import { ArrowUpRight } from 'lucide-vue-next'
-import { formatRisk, riskBands } from '../../../Design/guidedRisk'
-import { levels } from '../../../Design/riskMatrix'
+import { formatRisk, riskBaseBand, riskBaseBands } from '../../../Design/guidedRisk'
 import { methods } from '../../Risk/models'
-import { cellBand, distribution, riskGroups, type DashboardRisk } from './overview'
+import { distribution, riskGroups, type DashboardRisk } from './overview'
 
 type Phase = 'inherent' | 'residual'
 const props = defineProps<{ risks: DashboardRisk[]; phase?: Phase; cycle?: number }>()
@@ -21,11 +20,7 @@ const group = computed(() => groups.value.find(g => g.key === selected.value) ??
 const printCells = computed(() => !!props.cycle && (groups.value.length > 1 || (group.value?.scale ?? 0) > 6))
 const evaluated = computed(() => groups.value.reduce((sum, g) => sum + g.count, 0))
 const byAsset = computed(() => group.value?.method === 'asset')
-const bands = computed(() => {
-    const current = group.value
-    if (!current) return []
-    return current.method === 'simple' ? current.scale === 5 ? levels : [] : riskBands[current.method]
-})
+const bands = computed(() => group.value ? riskBaseBands(group.value.method, group.value.scale) : [])
 const rows = computed(() => {
     const current = group.value
     if (!current) return []
@@ -34,9 +29,9 @@ const rows = computed(() => {
         cells: current.columns.map(x => {
             const id = y + '-' + x
             const risks = current.cells.get(id) ?? []
-            const band = cellBand(current.method, current.scale, y, x, risks)
+            const band = riskBaseBand(current.method, current.scale, y, x)
             const coordinates = byAsset.value ? 'Amenaza ' + y + ', vulnerabilidad ' + x : 'Probabilidad ' + y + ', impacto ' + x
-            const label = coordinates + ' · ' + risks.length + (risks.length === 1 ? ' riesgo' : ' riesgos') + (band ? ' · ' + band.label : '')
+            const label = coordinates + ' · ' + risks.length + (risks.length === 1 ? ' riesgo' : ' riesgos') + (band ? ' · ' + band.label + ' · Base ' + y * x : '')
             return { id, count: risks.length, label, style: band?.style ?? 'bg-soft text-ink' }
         }),
     }))
@@ -99,13 +94,12 @@ watch([group, () => props.risks], () => { position.value = '' })
             </div>
             <ul class="flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs" :class="{ 'print:hidden': printCells }">
                 <li v-for="band in bands" :key="band.label" class="flex items-center gap-1.5">
-                    <span class="size-3.5 rounded-sm" :class="band.style" aria-hidden="true"/>{{ band.label }}
+                    <span class="size-3.5 rounded-sm" :class="band.style" aria-hidden="true"/>{{ band.label }} <span class="text-muted">{{ band.range }}</span>
                 </li>
             </ul>
             <p class="mt-3 text-xs leading-5 text-muted">
                 <template v-if="group.method === 'process' && phase === 'residual'">Ejes del inherente. </template>
-                <template v-if="group.method !== 'simple'">El color indica el mayor puntaje de la celda. </template>
-                <template v-else-if="group.scale === 5">Bandas orientativas. </template>
+                <template v-if="bands.length">El color indica la banda del producto de los ejes. </template>
                 <template v-else-if="group.scale > 10">Ejes resumidos con las coordenadas evaluadas. </template>
                 <span class="print:hidden">Selecciona un contador para ver sus escenarios.</span>
             </p>

@@ -25,9 +25,12 @@ describe('Nómina y activos de personas', () => {
     })
 
     it('combina el filtro de empresa y el texto sin mezclar cargos de otra empresa', () => {
-        expect(filterPeople(people, '', 'PERFIL')).toEqual(people)
-        expect(filterPeople(people, '1', 'revision')).toEqual([])
-        expect(filterPeople(people, '1', 'analisis')).toEqual([people[0]])
-        expect(filterPeople(people, '2', '   ')).toEqual([people[1]])
+        const names = new Map(companies.map(company => [company.id, company.name]))
+        expect(filterPeople(people, '', 'PERFIL', names)).toEqual(people)
+        expect(filterPeople(people, '', 'persona', names)).toEqual(people)
+        expect(filterPeople(people, '', 'filial nieve', names)).toEqual([people[1]])
+        expect(filterPeople(people, '1', 'revision', names)).toEqual([])
+        expect(filterPeople(people, '1', 'analisis', names)).toEqual([people[0]])
+        expect(filterPeople(people, '2', '   ', names)).toEqual([people[1]])
     })
 })

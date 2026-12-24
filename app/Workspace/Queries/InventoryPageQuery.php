@@ -16,12 +16,9 @@ final class InventoryPageQuery
     public function __construct(private AccessPolicy $policy) {}
 
     /** @return array{origin: ?string, ...} */
-    public function read(User $actor, mixed $impact, bool $people = false): array
+    public function read(User $actor, mixed $impact): array
     {
-        $canViewPeople = $this->policy->isOrganizationOfficer($actor);
-        abort_if($people && ! $canViewPeople, 403);
-
-        $rows = InventoryQuery::rows($actor);
+        $rows = InventoryQuery::rows($actor, clientProfiles: true);
         $nodes = InventoryQuery::nodes($rows);
         $allowed = Scope::companies($actor, 'inventory')->pluck('id');
         $companyIds = $allowed->merge(array_column($nodes, 'company_id'))->filter()->unique();
@@ -48,15 +45,14 @@ final class InventoryPageQuery
         if ($manageable->isEmpty()) {
             $positionIds = collect($nodes)->pluck('owner_position_id')
                 ->merge($supplierServices->pluck('owner_position_id'))
-                ->merge($rows['assets']->pluck('custodian_position_id'))
+                ->merge(collect($nodes)->pluck('custodian_position_id'))
                 ->filter()
                 ->unique()
                 ->all();
         }
 
         return [
-            'canViewPeople' => $canViewPeople,
-            ...($people ? ['peopleAssets' => $this->people($allowed)] : []),
+            ...($this->policy->isOrganizationOfficer($actor) ? ['peopleAssets' => $this->people($allowed)] : []),
             'companies' => Company::whereKey($companyIds)->orderBy('name')->get(['id', 'name']),
             'rows' => $rows,
             'assetCodings' => $global ? $codings : ($manageable->isEmpty() ? [] : $codings->where('active', true)->values()),

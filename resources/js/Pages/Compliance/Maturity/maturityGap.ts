@@ -25,7 +25,7 @@ function mean(values: number[]) {
     return Math.round(values.reduce((sum, value) => sum + value, 0) * 100 / values.length) / 100
 }
 
-function averages(rows: Observation[]) {
+export function gapAverages(rows: Omit<Observation, 'theme'>[]) {
     const projected = rows.map(row => row.projected).filter(level => level !== null)
     return {
         count: rows.length, projections: projected.length, projected: mean(projected),
@@ -44,8 +44,8 @@ export function analyzeGaps(rows: Observation[]) {
     }
     const gaps = [...counts].sort(([a], [b]) => a - b).map(([gap, count]) => ({ gap, count }))
     return {
-        total: averages(rows),
-        themes: [...groups].map(([theme, group]) => ({ theme, ...averages(group) })),
+        total: gapAverages(rows),
+        themes: [...groups].map(([theme, group]) => ({ theme, ...gapAverages(group) })),
         minimum: gaps[0] ?? null,
         maximum: gaps.at(-1) ?? null,
     }

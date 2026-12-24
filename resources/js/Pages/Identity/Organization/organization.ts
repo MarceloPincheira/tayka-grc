@@ -62,8 +62,8 @@ export function filterCatalog(entries: CatalogEntry[], query: string) {
     const search = normalize(query.trim())
     return search ? entries.filter(item => normalize([item.name, item.description, item.duties].join(' ')).includes(search)) : entries
 }
-export type Resource = Entry & { company_id?: number }
-export type Kind = 'suppliers' | 'assets' | 'clients'
+export type Resource = Entry & { company_id?: number; owner_position_id?: number | null; custodian_position_id?: number | null }
+export type Kind = 'suppliers' | 'assets' | 'clients' | 'processes'
 export type Activity = Period & {
     type: Kind
     activity: string

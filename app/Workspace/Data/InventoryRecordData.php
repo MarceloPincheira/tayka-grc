@@ -39,6 +39,11 @@ final class InventoryRecordData extends Data
         public ?string $permissions = null,
         public ?string $data = null,
         public ?string $operations = null,
+        public ?string $tax_id = null,
+        public ?string $country = null,
+        public ?string $contact_name = null,
+        public ?string $contact_email = null,
+        public ?string $contact_phone = null,
     ) {}
 
     /** @return FieldRules */
@@ -53,8 +58,12 @@ final class InventoryRecordData extends Data
         abort_unless(in_array($type, InventoryQuery::ENTITIES, true), 404);
         $base = ['company_id' => 'required|integer|exists:companies,id'];
         foreach (InventoryPolicy::positionFields($type) as $field => $legacy) {
-            $base[$field] = 'required|integer|min:1';
-            $base[$legacy] = 'missing';
+            $base[$field] = $type === 'processes' && $field === 'custodian_position_id'
+                ? 'nullable|integer|min:1'
+                : 'required|integer|min:1';
+            if ($legacy !== null) {
+                $base[$legacy] = 'missing';
+            }
         }
         $text = 'required|string|max:255';
         $unique = Rule::unique($type, 'name');
@@ -76,7 +85,14 @@ final class InventoryRecordData extends Data
                 'criticality' => ['required', 'string', Rule::in([...Asset::CRITICALITY, $existing->criticality ?? ''])],
             ],
             'services','processes' => $base + $name,
-            'clients' => $name,
+            'clients' => $name + [
+                'legal_name' => 'nullable|string|max:180',
+                'tax_id' => 'nullable|string|max:64',
+                'country' => 'nullable|string|max:100',
+                'contact_name' => 'nullable|string|max:180',
+                'contact_email' => 'nullable|string|email|max:254',
+                'contact_phone' => 'nullable|string|max:40',
+            ],
             'suppliers' => $name + ['legal_name' => 'nullable|string|max:180', 'trade_name' => 'nullable|string|max:180'],
             'contracts' => $base + $service + ['supplier_id' => 'required|integer|min:1', 'service' => $text,
                 'criticality' => $text, 'evaluation' => 'required|string|max:4000', 'starts_on' => 'required|date_format:Y-m-d',

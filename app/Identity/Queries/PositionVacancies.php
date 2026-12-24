@@ -15,7 +15,8 @@ final class PositionVacancies
      */
     public static function get(): Collection
     {
-        $roles = DB::table('assets')->select('company_id', 'custodian_position_id as position_id');
+        $roles = DB::table('assets')->select('company_id', 'custodian_position_id as position_id')
+            ->unionAll(DB::table('processes')->select('company_id', 'custodian_position_id'));
         foreach (['assets', 'services', 'processes', 'risks', 'contracts', 'supplier_services', 'actions', 'evidence_requests'] as $table) {
             $roles->unionAll(DB::table($table)->select('company_id', 'owner_position_id')
                 ->when($table === 'actions', fn ($q) => $q->where('progress', '<', 100))
@@ -45,7 +46,8 @@ final class PositionVacancies
         // Las fichas de cliente y proveedor son corporativas. No se les infiere una filial.
         $roles->unionAll(DB::table('raci as r')->whereNull('r.ends_at')
             ->leftJoin('assets as asset', fn ($join) => $join->on('asset.id', 'r.resource_id')->where('r.type', 'assets'))
-            ->selectRaw('asset.company_id, unnest(array[r.responsible_position_id,r.accountable_position_id,r.consulted_position_id,r.informed_position_id])'));
+            ->leftJoin('processes as process', fn ($join) => $join->on('process.id', 'r.resource_id')->where('r.type', 'processes'))
+            ->selectRaw('coalesce(asset.company_id, process.company_id) as company_id, unnest(array[r.responsible_position_id,r.accountable_position_id,r.consulted_position_id,r.informed_position_id])'));
 
         return DB::query()->fromSub($roles, 'used')->join('positions as pos', 'pos.id', 'used.position_id')
             ->leftJoin('companies as c', 'c.id', 'used.company_id')

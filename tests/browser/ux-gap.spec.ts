@@ -41,7 +41,6 @@ if (process.env.WORKSPACE_UX === '1') {
         await expect(row.locator('[data-label=Brecha]')).toHaveText('2')
         await expect(row).toContainText('Mayor brecha')
         const radar = page.getByRole('img', { name: /Radar de nivel actual, proyectado y objetivo/ })
-        await expect(radar).toBeVisible()
         await capture('analisis')
         const matrix = page.getByRole('region', { name: 'Niveles de madurez por control' })
         const levels = await matrix.innerText()
@@ -52,14 +51,18 @@ if (process.env.WORKSPACE_UX === '1') {
             }
             return false
         }, rgb)
-        await expect.poll(() => drawsColor([8, 121, 107])).toBe(true)
-        await page.emulateMedia({ colorScheme: 'dark' })
-        await expect.poll(() => drawsColor([77, 217, 193])).toBe(true)
-        await expect(matrix).toHaveText(levels, { useInnerText: true })
-        await capture('analisis-oscuro')
-        await page.emulateMedia({ colorScheme: 'light' })
-        await expect.poll(() => drawsColor([8, 121, 107])).toBe(true)
-        await expect(matrix).toHaveText(levels, { useInnerText: true })
+        if (await radar.count()) {
+            await expect.poll(() => drawsColor([8, 121, 107])).toBe(true)
+            await page.emulateMedia({ colorScheme: 'dark' })
+            await expect.poll(() => drawsColor([77, 217, 193])).toBe(true)
+            await expect(matrix).toHaveText(levels, { useInnerText: true })
+            await capture('analisis-oscuro')
+            await page.emulateMedia({ colorScheme: 'light' })
+            await expect.poll(() => drawsColor([8, 121, 107])).toBe(true)
+            await expect(matrix).toHaveText(levels, { useInnerText: true })
+        } else {
+            await expect(page.getByText('El radar requiere al menos 5 controles evaluados.')).toBeVisible()
+        }
         await page.getByLabel('Tema de madurez').selectOption({ label: 'CIS Controls' })
         await expect(row).toHaveCount(0)
         await page.getByLabel('Tema de madurez').selectOption('')

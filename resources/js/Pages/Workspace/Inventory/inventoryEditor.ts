@@ -1,8 +1,29 @@
+export const clientFieldGroups = [
+    {
+        legend: 'Identificación comercial',
+        fields: [
+            { key: 'name', label: 'Nombre', max: 180 },
+            { key: 'legal_name', label: 'Razón social', max: 180 },
+            { key: 'tax_id', label: 'Identificación fiscal', max: 64 },
+            { key: 'country', label: 'País', max: 100 },
+        ],
+    },
+    {
+        legend: 'Contacto comercial',
+        fields: [
+            { key: 'contact_name', label: 'Persona de contacto', max: 180 },
+            { key: 'contact_email', label: 'Correo de contacto', max: 254 },
+            { key: 'contact_phone', label: 'Teléfono de contacto', max: 40 },
+        ],
+    },
+]
+export const clientFields = clientFieldGroups.flatMap(group => group.fields)
+
 const editable: Record<string, string[]> = {
     assets: ['name', 'kind', 'sensitivity', 'criticality'],
     services: ['name'],
     processes: ['name'],
-    clients: ['name'],
+    clients: clientFields.map(field => field.key),
     contracts: ['service', 'criticality', 'evaluation'],
     integrations: ['api', 'environment', 'data', 'operations', 'permissions'],
 }

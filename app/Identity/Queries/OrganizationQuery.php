@@ -103,6 +103,7 @@ final class OrganizationQuery
         foreach (RaciData::TYPES as $table) {
             $fields = match ($table) {
                 'assets' => ['id', 'name', 'company_id'],
+                'processes' => ['id', 'name', 'company_id', 'owner_position_id', 'custodian_position_id'],
                 'suppliers' => [
                     'id',
                     DB::raw("coalesce(
@@ -112,7 +113,7 @@ final class OrganizationQuery
                 ],
                 default => ['id', 'name'],
             };
-            $resources[$table] = DB::table($table)->orderBy('name')->get($fields);
+            $resources[$table] = DB::table($table)->orderBy('name')->orderBy('id')->get($fields);
         }
 
         return $resources;

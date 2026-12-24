@@ -113,7 +113,7 @@ Comparar en un radar por control el nivel actual y el objetivo en una escala de 
 
 ### 10. Matriz RACI
 
-Relacionar activos, proveedores y clientes con sus actividades. Distinguir quién ejecuta, quién responde por el resultado, a quién se consulta y a quién se informa.
+Relacionar activos, procesos, proveedores y clientes con sus actividades. Registrar el cargo propietario y custodio de cada proceso. Al crear una actividad de un proceso, sugerir al custodio para R y al propietario para A. Distinguir quién ejecuta, quién responde por el resultado, a quién se consulta y a quién se informa.
 
 ### 11. Guardias y escalamiento
 

@@ -31,9 +31,15 @@ final class InventoryController
             return redirect('/inventario');
         }
 
-        $people = $request->query('tab') === 'assets' && $request->query('tipo') === 'personas';
-        $page = $query->read($request->user(), $request->input('impact'), $people);
-        Audit::record('inventory.view', 'inventory', $people ? 'personas' : ($page['origin'] ?? 'list'));
+        if ($request->query('tab') === 'assets' && $request->query('tipo') === 'personas') {
+            return redirect($request->fullUrlWithoutQuery('tipo'));
+        }
+
+        $page = $query->read($request->user(), $request->input('impact'));
+        Audit::record(
+            'inventory.view', 'inventory', $page['origin'] ?? 'list',
+            isset($page['peopleAssets']) ? ['includes_people_assets' => true] : [],
+        );
 
         return Inertia::render('Workspace/Inventory', $page);
     }

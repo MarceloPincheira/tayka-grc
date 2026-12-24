@@ -4,7 +4,8 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Page;
 
-const INVENTORY_PEOPLE_URL = '/inventario?tab=assets&tipo=personas';
+const INVENTORY_ASSETS_URL = '/inventario?tab=assets';
+const LEGACY_INVENTORY_PEOPLE_URL = '/inventario?tab=assets&tipo=personas';
 
 beforeEach(function () {
     $this->officer = User::factory()->create()->assignRole('oficial');
@@ -30,15 +31,15 @@ it('muestra cargos distintos por persona y empresa incluso sin cuenta y sin copi
         ['function_id' => $function] + $this->base,
         ['company_id' => $second] + $this->base,
     ]);
+    DB::table('assets')->insert(['company_id' => $this->company, 'name' => 'Archivo de ejercicio']);
     $this->get('/inventario')->assertInertia(fn (Page $page) => $page
-        ->where('canViewPeople', true)->missing('peopleAssets'));
-    $this->get(INVENTORY_PEOPLE_URL)->assertInertia(fn (Page $page) => $page
-        ->has('peopleAssets', 2)->has('rows.assets', 0)
+        ->has('peopleAssets', 2)->has('rows.assets', 1)->where('rows.assets.0.name', 'Archivo de ejercicio')
         ->where('peopleAssets.0', ['person_id' => $this->person, 'company_id' => $this->company, 'name' => 'Titular de nómina', 'positions' => ['Análisis', 'Revisión']])
         ->where('peopleAssets.1', ['person_id' => $this->person, 'company_id' => $second, 'name' => 'Titular de nómina', 'positions' => ['Análisis']]));
-    $this->assertDatabaseCount('assets', 0);
-    $event = DB::table('audit_events')->where('event', 'inventory.view')->where('object_id', 'personas')->sole();
+    $this->assertDatabaseCount('assets', 1);
+    $event = DB::table('audit_events')->where('event', 'inventory.view')->where('object_id', 'list')->sole();
     expect($event->user_id)->toBe($this->officer->id)
+        ->and(json_decode($event->changes, true))->toBe(['includes_people_assets' => true])
         ->and(json_encode($event))->not->toContain('Titular', 'reservado@example.test');
 });
 
@@ -47,13 +48,13 @@ it('refleja cambios de cargo y baja al consultar sin exponer asignaciones futura
     $new = DB::table('positions')->insertGetId(['name' => 'Nuevo cargo']);
     DB::table('assignments')->update(['ends_at' => now()->addDay()]);
     DB::table('assignments')->insert(['position_id' => $new, 'starts_at' => now()->addDay()] + $this->base);
-    $this->get(INVENTORY_PEOPLE_URL)->assertInertia(fn (Page $page) => $page->where('peopleAssets.0.positions', ['Análisis']));
+    $this->get(INVENTORY_ASSETS_URL)->assertInertia(fn (Page $page) => $page->where('peopleAssets.0.positions', ['Análisis']));
     $this->travel(1)->day();
     DB::table('people')->where('id', $this->person)->update(['name' => 'Nombre corregido']);
-    $this->get(INVENTORY_PEOPLE_URL)->assertInertia(fn (Page $page) => $page
+    $this->get(INVENTORY_ASSETS_URL)->assertInertia(fn (Page $page) => $page
         ->has('peopleAssets', 1)->where('peopleAssets.0.positions', ['Nuevo cargo'])->where('peopleAssets.0.name', 'Nombre corregido'));
     DB::table('people')->where('id', $this->person)->update(['terminated_at' => now()]);
-    $this->get(INVENTORY_PEOPLE_URL)->assertInertia(fn (Page $page) => $page->where('peopleAssets', []));
+    $this->get(INVENTORY_ASSETS_URL)->assertInertia(fn (Page $page) => $page->where('peopleAssets', []));
     $this->assertDatabaseHas('people', ['id' => $this->person]);
 });
 
@@ -67,12 +68,17 @@ it('deniega la nómina aunque pueda consultar o administrar el inventario', func
     }
     $this->post('/accesos', $request)->assertValid();
     $this->post('/accesos/'.DB::table('privilege_requests')->sole()->id.'/aprobar')->assertValid();
-    $this->actingAs($reader)->get(INVENTORY_PEOPLE_URL)->assertForbidden();
-    $this->get('/inventario')->assertInertia(fn (Page $page) => $page
-        ->where('canViewPeople', false)->missing('peopleAssets'));
-    $this->get(INVENTORY_PEOPLE_URL.'&company='.$this->company)->assertForbidden();
+    $this->actingAs($reader)->get(INVENTORY_ASSETS_URL)
+        ->assertInertia(fn (Page $page) => $page->missing('peopleAssets'));
+    $this->followingRedirects()->get(LEGACY_INVENTORY_PEOPLE_URL.'&company='.$this->company)
+        ->assertInertia(fn (Page $page) => $page->missing('peopleAssets'));
 })->with([
     'lectura de empresa' => ['view', false],
     'administración de empresa' => ['manage', false],
     'lectura de un activo' => ['view', true],
 ]);
+
+it('redirige la URL anterior al listado común conservando el filtro de empresa', function () {
+    $this->get(LEGACY_INVENTORY_PEOPLE_URL.'&company='.$this->company)
+        ->assertRedirect(INVENTORY_ASSETS_URL.'&company='.$this->company);
+});

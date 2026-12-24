@@ -12,9 +12,13 @@ describe('edición contextual del inventario', () => {
 
     it('presenta solo atributos corregibles de cada categoría', () => {
         expect(editDraft('assets', record)).toEqual({ name: 'Registro', kind: 'Sistema', sensitivity: 'Interna', criticality: 'Alta' })
-        for (const type of ['processes', 'services', 'clients']) {
+        for (const type of ['processes', 'services']) {
             expect(editDraft(type, record)).toEqual({ name: 'Registro' })
         }
+        expect(editDraft('clients', { ...record, legal_name: 'Entidad de prueba', contact_email: null })).toEqual({
+            name: 'Registro', legal_name: 'Entidad de prueba', tax_id: '', country: '',
+            contact_name: '', contact_email: '', contact_phone: '',
+        })
         expect(editDraft('contracts', record)).toEqual({ service: 'Respaldo', criticality: 'Alta', evaluation: 'Conforme' })
         expect(editDraft('integrations', record)).toEqual({
             api: 'Consulta', environment: 'Pruebas', permissions: 'Lectura', data: 'Claves', operations: 'Listar',

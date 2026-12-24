@@ -26,6 +26,7 @@ function directory(...raci: Activity[]): Directory {
         companies: [{ id: 2, name: 'Filial ficticia del Pacífico', country: 'CL', revision: 'v1' }],
         resources: {
             assets: [{ id: 1, name: 'Repositorio técnico', company_id: 2 }],
+            processes: [{ id: 1, name: 'Control de respaldos', company_id: 2 }],
             suppliers: [{ id: 1, name: 'Proveedor de prueba' }],
             clients: [{ id: 1, name: 'Cliente de prueba' }],
         },
@@ -64,6 +65,12 @@ describe('Matriz RACI por cargo', () => {
         expect(matrix.rows[1].cells[2]).toEqual(['accountable_position_id'])
         expect(buildMatrix(data, '', false, 'clients').rows).toMatchObject([{ resource: 'Cliente de prueba', company: null }])
         expect(buildMatrix(data, 'cliente', true, 'suppliers')).toEqual({ columns: [], rows: [] })
+    })
+
+    it('vincula una actividad al proceso aunque otro activo tenga el mismo identificador', () => {
+        const process: Activity = { ...asset, id: 10, type: 'processes' }
+        const matrix = buildMatrix(directory(asset, process), '', false, 'processes')
+        expect(matrix.rows).toMatchObject([{ item: process, resource: 'Control de respaldos', company: 'Filial ficticia del Pacífico' }])
     })
 
     it.each(['  REVISION  ', 'tecnico', 'DIRECCION', 'pacifico'])('busca «%s» y conserva todos los cargos de la fila', query => {

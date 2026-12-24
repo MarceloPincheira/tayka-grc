@@ -87,7 +87,7 @@ async function saved() {
                 <TButton variant="ghost" @click="clearFilters">Limpiar filtros</TButton>
             </template>
             <p v-else-if="data.raci.length && !history">No hay actividades vigentes. Activa «Incluir historial» para consultar versiones anteriores.</p>
-            <p v-else>Usa «Nueva actividad» para asignar los roles de un activo, proveedor o cliente.</p>
+            <p v-else>Usa «Nueva actividad» para asignar los roles de un activo, proceso, proveedor o cliente.</p>
         </div>
         <div v-else class="min-w-0">
             <p v-if="matrix.columns.length > 1" class="mb-2 flex items-center gap-2 text-xs text-muted sm:hidden">

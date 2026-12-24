@@ -13,7 +13,7 @@ import GapOverview from './Dashboard/GapOverview.vue'
 import RiskDistribution from './Dashboard/RiskDistribution.vue'
 import { distribution, type DashboardRisk as Risk, type GapCell } from './Dashboard/overview'
 import { formatRisk } from '../../Design/guidedRisk'
-import { calendarDate, controlLink, type Indicator, type Company, type Notice } from './types'
+import { calendarDate, controlLink, type Indicator, type IndicatorMetric, type Company, type Notice } from './types'
 
 type Cell=GapCell & {implemented:boolean;verified:boolean;history:{date:string;level:number|null;implemented:boolean}[]}
 type Control={id:number;name:string;code:string;coverage:number|null;verified:boolean;cells:Cell[]}
@@ -25,7 +25,7 @@ const props=defineProps<{
     perspective:string;profiles:Record<string,string>;partial:boolean
     deliveries:{kind:string;title:string;url:string;due_on:string|null}[]
     companies:Company[];inbox:Notice[];filter:Record<string,string>;controls?:Control[];risks?:Risk[];
-    today?:string;records?:Record<string,Item[]>;commitments?:Due[];indicators?:Indicator[];editable?:number[];scopes?:Record<string,{company:number;name:string}>
+    today?:string;records?:Record<string,Item[]>;commitments?:Due[];indicators?:Indicator[];indicatorMetrics?:IndicatorMetric[];editable?:number[];scopes?:Record<string,{company:number;name:string}>
 }>()
 const auth=usePage().props.auth as {name:string;nav:string[];roles:string[];sgsiGroup:string|null}
 const form=useForm({perspective:props.perspective,critical:props.filter.critical??'',company:props.filter.company??'',country:props.filter.country??'',scope:props.filter.scope??'',from:props.filter.from??'',until:props.filter.until??''})
@@ -74,7 +74,7 @@ const summaries=computed(()=>[
 const labels:Record<string,string>={incidents:'Incidentes',findings:'Hallazgos',actions:'Acciones'}
 </script>
 <template>
-    <PageTitle :title="records?'Panel ejecutivo':'Resumen'" :description="records?'Estado del SGSI al '+calendarDate(filter.until || today || null):'Te damos la bienvenida, '+auth.name+'.'">
+    <PageTitle :title="active==='indicators'?'Indicadores':records?'Panel ejecutivo':'Resumen'" :description="active==='indicators'?'Consulta las mediciones y su evolución por empresa.':records?'Estado del SGSI al '+calendarDate(filter.until || today || null):'Te damos la bienvenida, '+auth.name+'.'">
         <div class="flex flex-wrap items-center gap-3">
             <button v-if="records" type="button" class="flex min-w-0 items-center gap-2 rounded-lg border border-line bg-white px-4 py-2.5 text-left font-semibold text-brand hover:border-brand"
                 aria-controls="filtros-panel" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">
@@ -84,14 +84,14 @@ const labels:Record<string,string>={incidents:'Incidentes',findings:'Hallazgos',
                 </span>
                 <ChevronDown :size="17" class="ml-auto shrink-0" :class="{'rotate-180':filtersOpen}" aria-hidden="true"/>
             </button>
-            <Link href="/mi-trabajo" class="flex items-center gap-2 rounded-lg border border-line bg-white px-4 py-2.5 font-semibold text-brand hover:border-brand">
+            <Link v-if="active!=='indicators'" href="/mi-trabajo" class="flex items-center gap-2 rounded-lg border border-line bg-white px-4 py-2.5 font-semibold text-brand hover:border-brand">
                 <CalendarDays :size="17" aria-hidden="true"/>Mi trabajo
             </Link>
-            <Link href="/bandeja" class="flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 font-semibold text-on-brand"><Inbox :size="17"/>Ver bandeja</Link>
+            <Link v-if="active!=='indicators'" href="/bandeja" class="flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 font-semibold text-on-brand"><Inbox :size="17"/>Ver bandeja</Link>
         </div>
     </PageTitle>
-    <Shortcuts/>
-    <section class="mb-4 flex flex-wrap items-center gap-4 rounded-panel border border-line bg-white p-4">
+    <Shortcuts v-if="active!=='indicators'"/>
+    <section v-if="active!=='indicators'" class="mb-4 flex flex-wrap items-center gap-4 rounded-panel border border-line bg-white p-4">
         <label v-if="Object.keys(profiles).length > 1" class="flex flex-wrap items-center gap-3 font-medium">Perspectiva del panel
             <select class="ds-input" :value="perspective" @change="router.get('/',{...filter,perspective:($event.target as HTMLSelectElement).value})">
                 <option v-for="(label,key) in profiles" :key="key" :value="key">{{label}}</option>
@@ -132,7 +132,7 @@ const labels:Record<string,string>={incidents:'Incidentes',findings:'Hallazgos',
             <label class="ds-label grid min-w-0 gap-2">Umbral crítico residual (%)<input type="number" v-model="form.critical" min="1" max="100" placeholder="Sin definir" class="ds-input"/></label>
             <div class="flex gap-3 items-center md:col-span-3 2xl:col-span-2 2xl:justify-end"><TButton type="submit" :loading="form.processing"><template #icon><Filter/></template>Aplicar</TButton><Link :href="active==='indicators'?'/?view=indicadores':'/'" class="px-2 py-2.5 font-medium text-brand">Limpiar</Link></div>
         </form>
-        <div class="grid grid-cols-2 gap-3 md:grid-cols-5">
+        <div v-if="active!=='indicators'" class="grid grid-cols-2 gap-3 md:grid-cols-5">
             <button v-for="card in summaries" :key="card.key" class="min-w-0 rounded-panel border border-line bg-white p-4 text-left hover:border-brand aria-pressed:border-brand aria-pressed:ring-1 aria-pressed:ring-brand max-md:last:col-span-2 max-md:last:grid max-md:last:grid-cols-[1fr_auto] max-md:last:items-center max-md:last:gap-x-4"
                 :aria-pressed="active===card.key" @click="selectCard(active===card.key?'overview':card.key)">
                 <span class="flex items-center justify-between gap-1 text-[13px] font-medium text-muted">{{ card.name }} <component :is="card.icon" :size="18" class="text-brand"/></span>
@@ -208,7 +208,7 @@ const labels:Record<string,string>={incidents:'Incidentes',findings:'Hallazgos',
                 <strong>{{ r.score===null?(r.inherent?'Sin residual':'Sin evaluar'):formatRisk(r.score)+' / '+r.maximum }}</strong>
             </Link>
         </section>
-        <Indicators v-else-if="active==='indicators'" :companies="companies" :editable="editable??[]" :indicators="indicators??[]" :from="filter.from" :until="filter.until"/>
+        <Indicators v-else-if="active==='indicators'" :companies="companies" :editable="editable??[]" :indicators="indicators??[]" :metrics="indicatorMetrics??[]" :today="today" :from="filter.from" :until="filter.until"/>
         <template v-else>
             <section v-for="key in active==='incidents'?['incidents','findings']:['actions']" :key="key" class="ds-panel">
                 <h2 class="ds-title">{{ labels[key] }}</h2>

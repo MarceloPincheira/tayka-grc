@@ -217,7 +217,7 @@ test('alta de cliente e integración con servicio de la empresa y dependencia de
         await expect(page.locator('main summary').filter({ hasText: label })).toBeVisible()
     }
     await page.goto('/inventario?tab=clients')
-    await button(page, 'Nuevo registro').click()
+    await button(page, 'Nuevo cliente').click()
     await form.getByLabel('Nombre').fill(client)
     await save(client)
     for (const [tab, name] of [['services', service], ['processes', process]]) {
@@ -225,7 +225,12 @@ test('alta de cliente e integración con servicio de la empresa y dependencia de
         await button(page, 'Nuevo registro').click()
         await selectCompany(company)
         await form.getByLabel('Nombre').fill(name)
-        await form.getByLabel('Responsable (cargo)').selectOption({ label: 'OSI' })
+        if (tab === 'processes') {
+            await form.getByLabel('Propietario (cargo)').selectOption({ label: 'OSI' })
+            await form.getByLabel('Custodio (cargo)').selectOption({ label: 'OSI' })
+        } else {
+            await form.getByLabel('Responsable (cargo)').selectOption({ label: 'OSI' })
+        }
         await save(name)
     }
     await openDestination(page, 'Terceros', 'Clientes')

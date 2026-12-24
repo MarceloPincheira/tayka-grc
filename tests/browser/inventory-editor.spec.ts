@@ -47,7 +47,7 @@ for (const [tab, label] of [['assets', 'Activo'], ['suppliers', 'Proveedor'], ['
         const dialog = page.getByRole('dialog')
         await loginOfficer(page)
         await page.goto('/inventario?tab=' + tab)
-        await page.getByRole('button', { name: 'Nuevo registro' }).click()
+        await page.getByRole('button', { name: tab === 'clients' ? 'Nuevo cliente' : 'Nuevo registro' }).click()
         await dialog.getByLabel(field).fill(name)
         if (tab === 'assets') {
             await dialog.getByLabel('Empresa').selectOption({ label: 'Lectura Norte' })

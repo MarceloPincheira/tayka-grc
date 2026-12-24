@@ -39,9 +39,9 @@ El método se conserva durante la vida del escenario. Los registros anteriores m
 | Específica | 1 | 0,80 | 0,60 | 0,40 | 0,20 |
 | Genérica | 1 | 0,95 | 0,90 | 0,85 | 0,80 |
 
-Sin controles el factor es 1. Tres respuestas afirmativas e impacto 5 dan un inherente de 20 sobre 25. Una protección específica de grado 4 da un residual de 8. La posición en la matriz sigue siendo probabilidad 4 e impacto 5, y el color refleja el puntaje ajustado.
+Sin controles el factor es 1. Tres respuestas afirmativas e impacto 5 dan un inherente de 20 sobre 25. Una protección específica de grado 4 da un residual de 8. La posición en la matriz sigue siendo probabilidad 4 e impacto 5, y el color en la ficha refleja el puntaje ajustado. En las distribuciones de Riesgos y del Panel ejecutivo, la banda de la celda se determina con el producto de los ejes.
 
-Las bandas son orientativas. En activos, los límites superiores son 4, 18, 48 y 80. En procesos, los cortes 3, 5, 10 y 15 pertenecen a la banda que empieza en ese valor. El grupo debe definir su apetito de riesgo y los criterios de aceptación. Cada decisión requiere el flujo de aprobación correspondiente.
+Las bandas son orientativas. La cuadrícula por activo usa los intervalos 1–4, 5–8, 9–12 y 13–16 para colorear la base. En la evaluación por activo, los límites superiores del puntaje sobre 80 son 4, 18, 48 y 80. En procesos, los cortes 3, 5, 10 y 15 pertenecen a la banda que empieza en ese valor. El grupo debe definir su apetito de riesgo y los criterios de aceptación. Cada decisión requiere el flujo de aprobación correspondiente.
 
 ### Corregir el título de un escenario
 

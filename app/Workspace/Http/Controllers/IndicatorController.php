@@ -25,7 +25,7 @@ final class IndicatorController
 
     public function measure(Request $request, int $id, SaveIndicator $action): RedirectResponse
     {
-        $action->measure($request->user(), $id, $request->only('period', 'value'));
+        $action->measure($request->user(), $id, $request->only('period', 'value', 'period_from'));
 
         return back();
     }

@@ -37,7 +37,8 @@ test('registra un BIA, acredita asistencia, autoriza un cambio y revisa una fina
     const dialog = page.getByRole('dialog',{name:'Nuevo proceso'})
     await dialog.getByLabel('Empresa').selectOption({label:company})
     await dialog.getByLabel('Nombre').fill(process)
-    await dialog.getByLabel('Responsable (cargo)').selectOption({label:'OSI'})
+    await dialog.getByLabel('Propietario (cargo)').selectOption({label:'OSI'})
+    await dialog.getByLabel('Custodio (cargo)').selectOption({label:'CFO'})
     await dialog.getByRole('button',{name:'Guardar registro'}).click()
     await expect(dialog).toBeHidden()
 

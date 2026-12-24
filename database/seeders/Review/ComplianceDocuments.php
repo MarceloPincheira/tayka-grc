@@ -101,6 +101,15 @@ final readonly class ComplianceDocuments
         return null;
     }
 
+    public function gapReview(int $decision, string $code, string $observations): int
+    {
+        $title = '[Prueba] Respaldo de madurez · '.$code;
+        $request = $this->request($title, $decision, $this->context->osi, 'approved');
+        $document = $this->document($title, 'evidence', $request);
+
+        return $this->version($document, $title, 1, "Ejercicio simulado en laboratorio.\n".$observations, 'approved', 2);
+    }
+
     private function request(string $title, int $decision, int $position, string $status, bool $periodic = false, ?CarbonImmutable $extension = null): int
     {
         $fields = [

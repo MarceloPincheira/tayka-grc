@@ -122,7 +122,7 @@ function createPerson() {
                 <h2 class="ds-title">Directorio · {{ people.length }}</h2>
                 <p v-if="functional" class="ds-description">Para incorporar a alguien a la nómina, crea su ficha y asígnale un cargo.</p>
             </div>
-            <Link v-if="functional" href="/inventario?tab=assets&tipo=personas" class="font-semibold text-brand hover:underline">Ver personas en Activos</Link>
+            <Link v-if="functional" href="/inventario?tab=assets" class="font-semibold text-brand hover:underline">Ver inventario de activos</Link>
             <TButton aria-haspopup="dialog" @click="showForm = true"><template #icon><Plus /></template>Crear ficha</TButton>
         </div>
         <IdentityDialog v-if="showForm" title="Nueva ficha personal" submit="Guardar ficha" :busy="person.processing"

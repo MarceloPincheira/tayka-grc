@@ -79,7 +79,7 @@ test('evalúa y simula un riesgo, eleva el asunto y revisa un cuestionario de te
     await expect(entry).toHaveCount(0)
     await search.fill('cfo')
     await expect(entry).toBeVisible()
-    await page.getByLabel('Riesgo residual').selectOption({ label: 'Evaluado' })
+    await page.getByLabel('Estado de evaluación').selectOption({ label: 'Evaluado' })
     await expect(entry).toHaveCount(0)
     await button('Limpiar filtros').press('Enter')
     await expect(search).toBeFocused()

@@ -38,6 +38,7 @@ final class DashboardQuery
      *     today: string, controls: list<array<string, mixed>>,
      *     risks: Collection<int, covariant RiskSummary>, records: Records, commitments: Commitments,
      *     indicators: Collection<int, Indicator>, editable: Collection<int, covariant int>,
+     *     indicatorMetrics: list<array{key: string, label: string, description: string, unit: string, companies: list<int>}>,
      *     scopes: Collection<array-key, covariant array{company: int, name: string}>
      * }
      */
@@ -72,11 +73,14 @@ final class DashboardQuery
         $records = $this->records($actor, $companyIds, $riskIds, $filters);
         $commitments = $this->commitments($actor, $companyIds, $riskIds, $filters);
         $editable = Scope::companies($actor, 'dashboard', 'manage')->pluck('id')->intersect($companyIds)->values();
-        $indicators = $this->indicators($companyIds, $editable, $from, $until);
+        $indicatorMetrics = array_map(fn (IndicatorMetric $metric) => $metric->describe() + [
+            'companies' => $editable->filter(fn ($company) => $metric->authorized($actor, $company))->values()->all(),
+        ], IndicatorMetric::cases());
+        $indicators = $this->indicators($companyIds, $editable, array_column($indicatorMetrics, 'companies', 'key'), $from, $until);
 
         Audit::record('dashboard.read', 'dashboard', 'executive', $filters);
 
-        return compact('today', 'controls', 'risks', 'records', 'commitments', 'indicators', 'editable', 'scopes');
+        return compact('today', 'controls', 'risks', 'records', 'commitments', 'indicators', 'indicatorMetrics', 'editable', 'scopes');
     }
 
     /**
@@ -288,23 +292,25 @@ final class DashboardQuery
     /**
      * @param  Collection<int, int>  $companyIds
      * @param  Collection<int, int>  $editable
+     * @param  array<string, list<int>>  $metricCompanies
      * @return Collection<int, Indicator>
      */
-    private function indicators(Collection $companyIds, Collection $editable, ?string $from, string $until): Collection
+    private function indicators(Collection $companyIds, Collection $editable, array $metricCompanies, ?string $from, string $until): Collection
     {
         return Indicator::whereIn('company_id', $companyIds)
-            ->orderBy('name')
-            ->select(['id', 'company_id', 'name', 'kind', 'unit', 'objective', 'threshold', 'direction'])
+            ->orderBy('name')->orderBy('id')
+            ->select(['id', 'company_id', 'name', 'kind', 'unit', 'objective', 'threshold', 'direction', 'metric'])
             ->withExists('history as has_measurements')
             ->with(['history' => fn ($query) => $query
-                ->select(['value', 'period', 'indicator_id'])
+                ->select(['value', 'period', 'indicator_id', 'metric', 'period_from'])
                 ->when($from, fn ($query) => $query->where('period', '>=', $from))
                 ->where('period', '<=', $until)
                 ->orderByDesc('period'),
             ])
             ->get()
-            ->each(function (Indicator $item) use ($editable) {
+            ->each(function (Indicator $item) use ($editable, $metricCompanies) {
                 $item->setAttribute('editable', $editable->containsStrict($item->company_id));
+                $item->setAttribute('can_calculate', in_array($item->company_id, $metricCompanies[$item->metric] ?? [], true));
             });
     }
 }

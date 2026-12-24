@@ -1,4 +1,4 @@
-import { axis, sameCell, validPoint, type RiskPoint } from './riskMatrix'
+import { axis, level, levels, sameCell, validPoint, type RiskPoint } from './riskMatrix'
 
 export type GuidedMethod = 'asset' | 'process'
 export type RiskFactors = Partial<Record<
@@ -38,6 +38,26 @@ export const riskBands = {
 export function riskBand(method: GuidedMethod, score: number) {
     const bands = riskBands[method]
     return bands.find(band => method === 'asset' ? score <= band.upper : score < band.upper) ?? bands[bands.length - 1]
+}
+
+const assetBaseBands = [
+    { label: 'Bajo', range: '1–4', upper: 4, style: low },
+    { label: 'Medio', range: '5–8', upper: 8, style: medium },
+    { label: 'Alto', range: '9–12', upper: 12, style: high },
+    { label: 'Crítico', range: '13–16', upper: 16, style: critical },
+]
+
+export function riskBaseBands(method: GuidedMethod | 'simple', scale: number) {
+    if (method === 'asset') return assetBaseBands
+    if (method === 'process') return riskBands.process
+    return scale === 5 ? levels : []
+}
+
+export function riskBaseBand(method: GuidedMethod | 'simple', scale: number, likelihood: number, impact: number) {
+    const base = likelihood * impact
+    if (method === 'asset') return assetBaseBands.find(band => base <= band.upper)
+    if (method === 'process') return riskBand(method, base)
+    return level({ scale, likelihood, impact })
 }
 
 export const formatRisk = new Intl.NumberFormat('es', { maximumFractionDigits: 2 }).format

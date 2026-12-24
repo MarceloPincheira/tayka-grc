@@ -30,7 +30,10 @@ final class InventoryRegistration
                 AssetCoding::requireActive($item->kind, 'kind');
             }
             $data = $item->recordFields();
-            $positions = array_intersect_key($data, InventoryPolicy::positionFields($item->type));
+            $positions = array_filter(
+                array_intersect_key($data, InventoryPolicy::positionFields($item->type)),
+                fn ($position) => $position !== null,
+            );
             foreach ($positions as $field => $position) {
                 Position::require($position, $field);
             }
@@ -94,17 +97,22 @@ final class InventoryRegistration
     {
         DB::transaction(function () use ($actor, $type, $id, $data) {
             $record = InventoryPolicy::editable($actor, $type, $id);
-            $legacy = InventoryPolicy::positionFields($type)[$data->field] ?? null;
-            if ($legacy === null) {
+            $fields = InventoryPolicy::positionFields($type);
+            if (! array_key_exists($data->field, $fields)) {
                 throw ValidationException::withMessages(['field' => 'La responsabilidad indicada no corresponde a esta ficha.']);
             }
             if ($record->{$data->field} !== $data->previous_id || $data->previous_id === $data->new_id) {
                 throw ValidationException::withMessages(['previous_id' => 'La responsabilidad cambió. Revisa la ficha antes de volver a intentarlo.']);
             }
             Position::require($data->new_id, 'new_id');
-            DB::table($type)->where('id', $id)->update([$data->field => $data->new_id, $legacy => null, 'updated_at' => now()]);
+            $legacy = $fields[$data->field];
+            $changes = [$data->field => $data->new_id, 'updated_at' => now()];
+            if ($legacy !== null) {
+                $changes[$legacy] = null;
+            }
+            DB::table($type)->where('id', $id)->update($changes);
             Audit::record('inventory.reassigned', $type, $id, $data->toArray() + [
-                'company_id' => $record->company_id, 'legacy_assignment_removed' => $record->{$legacy} !== null,
+                'company_id' => $record->company_id, 'legacy_assignment_removed' => $legacy !== null && $record->{$legacy} !== null,
             ]);
         });
     }

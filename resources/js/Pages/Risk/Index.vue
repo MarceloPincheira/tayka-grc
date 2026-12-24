@@ -1,16 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { Head, Link, router, usePage } from '@inertiajs/vue3'
-import { ArrowLeft, ArrowRight, CalendarRange, Plus, Search } from 'lucide-vue-next'
+import { ArrowLeft, CalendarRange, Plus, Search } from 'lucide-vue-next'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
 import TButton from '../../Design/TButton.vue'
 import PositionField from '../../Design/PositionField.vue'
 import TField from '../../Design/TField.vue'
 import TProgress from '../../Design/TProgress.vue'
-import TGuidedRiskMatrix from '../../Design/TGuidedRiskMatrix.vue'
+import RiskDistribution from './Cases/RiskDistribution.vue'
 import { formatRisk } from '../../Design/guidedRisk'
-import TRiskMatrix from '../../Design/TRiskMatrix.vue'
 import TStatus from '../../Design/TStatus.vue'
 import EntrySummary from './Cases/EntrySummary.vue'
 import CreateRecord from './Cases/CreateRecord.vue'
@@ -93,19 +92,13 @@ async function setCreating(show: boolean, success = false) {
 }
 const editable = computed(() => props.records.some(item => item.manage))
 const due = (item: Entry) => nextDeadline(item)?.due_on ?? item.due_on
-const results = computed(() => props.records.filter(item =>
+const scopedResults = computed(() => props.records.filter(item =>
     (!entity.value || item.company === entity.value)
-    && (!state.value || recordState(props.resource, item, props.today) === state.value)
     && normalizeSearch(['#' + item.id, item.name, item.owner, item.company, item.asset, item.process, item.method && methods[item.method], item.service].join(' ')).includes(normalizeSearch(search.value))
 ))
-const scenarioId = ref<number>()
-const scenario = computed(() => {
-    if (props.resource !== 'risks') return
-    return results.value.find(item => item.id === scenarioId.value)
-        ?? results.value.find(item => item.residual && item.projected)
-        ?? results.value.find(item => item.residual)
-        ?? results.value[0]
-})
+const results = computed(() => state.value
+    ? scopedResults.value.filter(item => recordState(props.resource, item, props.today) === state.value)
+    : scopedResults.value)
 function result(entry: Entry, score?: Score) {
     if (!score) return '—'
     return formatRisk(score.score) + ' / ' + (entry.method === 'asset' ? 80 : score.scale ** 2)
@@ -179,7 +172,10 @@ const styles = {
         <section v-else class="ds-panel @container">
             <p v-if="saved" role="status" class="mb-4 rounded-lg bg-success-soft p-3 text-success">Registro guardado.</p>
             <div v-if="records.length" class="grid min-w-0 grid-cols-1 items-end gap-4"
-                :class="sgsiGroup ? '@xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : '@xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)]'">
+                :class="{
+                    '@xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]': resource === 'risks' ? !sgsiGroup : !!sgsiGroup,
+                    '@xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)]': resource !== 'risks' && !sgsiGroup,
+                }">
                 <TField id="buscar-registro" label="Buscar" v-model="search" :placeholder="resource === 'risks' || resource === 'actions' ? 'Nombre, número o cargo' : 'Nombre o número'">
                     <template #icon><Search /></template>
                 </TField>
@@ -189,34 +185,35 @@ const styles = {
                         <option v-for="company in new Set(records.map(item => item.company))" :key="company">{{ company }}</option>
                     </select>
                 </label>
-                <label class="grid min-w-0 gap-1.5 font-medium">{{ config.filter }}
+                <label v-if="resource !== 'risks'" class="grid min-w-0 gap-1.5 font-medium">{{ config.filter }}
                     <select v-model="state" class="ds-input w-full min-w-0 font-normal">
                         <option value="">Todos</option>
                         <option v-for="item in states[resource]" :key="item">{{ item }}</option>
                     </select>
                 </label>
             </div>
-            <div v-if="records.length" class="my-2 flex min-h-8 flex-wrap items-center justify-between gap-2">
+            <div v-if="records.length && resource !== 'risks'" class="my-2 flex min-h-8 flex-wrap items-center justify-between gap-2">
                 <p class="ds-label" role="status">{{ results.length }} de {{ records.length }} registros</p>
                 <TButton v-if="filtered" variant="ghost" size="sm" @click="clearFilters()">Limpiar filtros</TButton>
             </div>
-            <section v-if="scenario" aria-label="Matriz del escenario" class="mb-6 min-w-0 border-t border-line pt-4">
-                <div class="flex flex-wrap items-end justify-between gap-3">
-                    <label class="grid min-w-0 flex-1 basis-72 gap-1.5 font-semibold">Escenario de riesgo
-                        <select :value="scenario.id" class="ds-input w-full max-w-2xl min-w-0 font-normal"
-                            @change="scenarioId=Number(($event.target as HTMLSelectElement).value)">
-                            <option v-for="item in results" :key="item.id" :value="item.id">#{{item.id}} · {{item.name}} · {{item.company}}</option>
-                        </select>
-                    </label>
-                    <Link preserve-state :href="detailUrl(scenario.id)" class="inline-flex min-h-11 items-center gap-2 font-semibold text-brand hover:underline">
-                        Abrir escenario <ArrowRight :size="16" aria-hidden="true" />
-                    </Link>
+            <template v-if="resource === 'risks' && records.length">
+                <RiskDistribution class="mt-5" :records :results="scopedResults" :detail-url="detailUrl" />
+                <div class="mb-3 flex flex-wrap items-end justify-between gap-3 border-t border-line pt-4">
+                    <div>
+                        <h2 class="ds-title">Escenarios registrados</h2>
+                        <p class="ds-label mt-1" role="status">{{ results.length }} de {{ records.length }} registros</p>
+                    </div>
+                    <div class="flex flex-wrap items-end gap-2">
+                        <label class="grid min-w-0 gap-1.5 font-medium">{{ config.filter }}
+                            <select v-model="state" class="ds-input min-w-44 font-normal">
+                                <option value="">Todos</option>
+                                <option v-for="item in states.risks" :key="item">{{ item }}</option>
+                            </select>
+                        </label>
+                        <TButton v-if="filtered" variant="ghost" size="sm" @click="clearFilters()">Limpiar filtros</TButton>
+                    </div>
                 </div>
-                <TGuidedRiskMatrix v-if="scenario.method && scenario.method !== 'simple'" class="mt-4" :method="scenario.method"
-                    :inherent="scenario.inherent" :residual="scenario.residual" :projected="scenario.projected" :pending="scenario.pending" />
-                <TRiskMatrix v-else class="mt-4" :scale="scenario.residual?.scale ?? scenario.projected?.scale ?? scenario.inherent?.scale ?? 5"
-                    :inherent="scenario.inherent" :residual="scenario.residual" :projected="scenario.projected" :pending="scenario.pending" />
-            </section>
+            </template>
             <div v-if="!records.length">
                 <h2 class="ds-title">{{ filters.control ? 'Sin riesgos visibles para este control' : 'Sin registros visibles' }}</h2>
                 <p class="ds-description">{{ companies.length ? config.empty : 'Aquí aparecerán los registros que puedas consultar en tu alcance.' }}</p>

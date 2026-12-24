@@ -9,7 +9,7 @@ use Spatie\LaravelData\Support\Validation\ValidationContext;
 /** @phpstan-import-type FieldRules from InventoryRecordData */
 final class InventoryEditData extends Data
 {
-    /** @param array<string, string> $fields */
+    /** @param array<string, string|null> $fields */
     public function __construct(
         public string $type,
         public int $id,

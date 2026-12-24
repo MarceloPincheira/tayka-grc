@@ -4,7 +4,7 @@ export const methods = { simple: 'Matriz simple', asset: 'Por activo', process: 
 export interface Option { id: number; name: string; company_id?: number }
 export const modules = {
     risks: {
-        title: 'Matriz de riesgos', url: '/riesgos', singular: 'riesgo', column: 'Escenario', filter: 'Riesgo residual',
+        title: 'Matriz de riesgos', url: '/riesgos', singular: 'riesgo', column: 'Escenario', filter: 'Estado de evaluación',
         task: 'Evaluar', anchor: 'evaluacion',
         empty: 'Vincula el escenario a un activo o proceso del inventario y asigna un cargo propietario.',
         hint: 'Compara la exposición inherente, la última evaluación y tus simulaciones.',

@@ -5,8 +5,7 @@ import AssetCodingEditor from './Inventory/AssetCodingEditor.vue'
 import DependencyEditor from './Inventory/DependencyEditor.vue'
 import WorkDialog from '../Compliance/Shared/WorkDialog.vue'
 import Batch from './Inventory/Batch.vue'
-import PeopleAssets from './Inventory/PeopleAssets.vue'
-import type { PersonAsset } from './Inventory/people'
+import { filterPeople, type PersonAsset } from './Inventory/people'
 import SavedViews from './Inventory/SavedViews.vue'
 import History from './Shared/History.vue'
 import { orderedRows,type Options } from './Shared/space'
@@ -21,7 +20,7 @@ import DocumentLink from '../Compliance/Documents/DocumentLink.vue'
 import { inventorySections, partyField, type NavigationAccess } from '../../navigation'
 import PageTitle from './Shared/PageTitle.vue'
 import IdentityDialog from '../Identity/Shared/IdentityDialog.vue'
-import { editDraft, editTitle, type AssetCoding, type InventoryEdge } from './Inventory/inventoryEditor'
+import { clientFieldGroups, clientFields, editDraft, editTitle, type AssetCoding, type InventoryEdge } from './Inventory/inventoryEditor'
 import SupplierProfile from './Suppliers/SupplierProfile.vue'
 import SupplierLegalName from './Suppliers/SupplierLegalName.vue'
 import { supplierLabel, supplierOption, supplierMatches, serviceSummary, type SupplierService } from './Suppliers/supplierServices'
@@ -29,10 +28,13 @@ import { calendarDate, lookup, searchText, type Company } from './types'
 
 type Named={id:number;name:string}
 type InventoryItem=Named & Record<string,string|number> & {evidence_ids?: number[]}
+type InventoryListEntry = { key: string; name: string } & (
+    { person: PersonAsset; record?: never } | { record: InventoryItem; person?: never }
+)
 type GraphNode={company_id:number|null;owner_position_id?:number|null;custodian_position_id?:number|null;name:string}
 const props=defineProps<{
     companies:Company[];rows:Record<string, InventoryItem[]>; manageable:number[];global:boolean
-    canViewPeople:boolean; peopleAssets?:PersonAsset[]
+    peopleAssets?:PersonAsset[]
     assetOptions: { sensitivity: string[]; criticality: string[] }
     assetCodings: AssetCoding[]
     positions:Named[];staffed:Record<number,number[]>
@@ -41,10 +43,10 @@ const props=defineProps<{
     origin?:string; impact:{key:string;name:string;path:string[]}[]
 }>()
 const types:Record<string,string>={assets:'Activos',services:'Servicios',processes:'Procesos',suppliers:'Proveedores',contracts:'Contratos',clients:'Clientes',integrations:'Integraciones'}
-const names:Record<string,string>={name:'Nombre',company_id:'Empresa',owner_position_id:'Propietario (cargo)',custodian_position_id:'Custodio (cargo)',kind:'Tipo',sensitivity:'Sensibilidad',criticality:'Criticidad',supplier_id:'Proveedor',service:'Servicio contratado',evaluation:'Evaluación',starts_on:'Inicio',ends_on:'Término',document_version_id:'Evidencia',client_id:'Cliente',service_id:'Servicio',api:'API',environment:'Entorno',permissions:'Permisos',data:'Datos expuestos',operations:'Operaciones'}
+const names:Record<string,string>={name:'Nombre',company_id:'Empresa',owner_position_id:'Propietario (cargo)',custodian_position_id:'Custodio (cargo)',kind:'Tipo',sensitivity:'Sensibilidad',criticality:'Criticidad',supplier_id:'Proveedor',service:'Servicio contratado',evaluation:'Evaluación',starts_on:'Inicio',ends_on:'Término',document_version_id:'Evidencia',client_id:'Cliente',service_id:'Servicio',api:'API',environment:'Entorno',permissions:'Permisos',data:'Datos expuestos',operations:'Operaciones',...Object.fromEntries(clientFields.map(({key,label}) => [key,label]))}
 const base=['company_id','name','owner_position_id']
 const fields:Record<string,string[]>={
-    assets:[...base,'custodian_position_id','kind','sensitivity','criticality'],services:base,processes:base,suppliers:['legal_name','trade_name'],clients:['name'],
+    assets:[...base,'custodian_position_id','kind','sensitivity','criticality'],services:base,processes:[...base,'custodian_position_id'],suppliers:['legal_name','trade_name'],clients:clientFields.map(field => field.key),
     contracts:['company_id','supplier_id','service','service_id','owner_position_id','criticality','starts_on','ends_on','evaluation','document_version_id'],
     integrations:['company_id','client_id','service_id','api','environment','data','operations','permissions']
 }
@@ -58,7 +60,6 @@ const partners = computed(() => inventorySections('contracts', allowedTypes.valu
 const canViewServices = computed(() => allowedTypes.value.includes('services'))
 const canOpenInitial = [...inventory.value, ...partners.value].includes(initial) || (initial === 'services' && canViewServices.value)
 const tab = ref(canOpenInitial ? initial : inventory.value[0] ?? (canViewServices.value ? 'services' : partners.value[0] ?? 'assets'))
-const viewingPeople = computed(() => tab.value === 'assets' && !!props.peopleAssets)
 const thirdParty = computed(() => partners.value.includes(tab.value))
 const categories = computed(() => thirdParty.value ? partners.value : inventory.value)
 const search = ref('')
@@ -173,7 +174,7 @@ const directEdges = computed(() => {
 
 function title(field:string){
     if (field==='service_id' && tab.value==='contracts') return 'Servicio del inventario (opcional)'
-    if (field==='owner_position_id' && tab.value!=='assets') return 'Responsable (cargo)'
+    if (field==='owner_position_id' && !['assets','processes'].includes(tab.value)) return 'Responsable (cargo)'
     return names[field]
 }
 function optional(field:string){
@@ -240,10 +241,6 @@ const prerequisite = computed(() => {
 })
 function openCategory(key: string) {
     if (key === tab.value && !props.origin) return
-    if (viewingPeople.value) {
-        router.get('/inventario', { tab: key })
-        return
-    }
     switchTab(key)
     router.replace({
         url: '/inventario?tab=' + key, preserveState: true, preserveScroll: true,
@@ -358,7 +355,15 @@ function reassign() {
         onSuccess: () => { assigning.value = undefined },
     })
 }
-const matchingRows = computed(() => orderedRows(entries.value.filter(row => {
+const clientIntegrationCounts = computed(() => {
+    const counts = new Map<number, number>()
+    for (const integration of props.rows.integrations) {
+        const id = Number(integration.client_id)
+        counts.set(id, (counts.get(id) ?? 0) + 1)
+    }
+    return counts
+})
+const matchingRecords = computed(() => entries.value.filter(row => {
     if (tab.value === 'suppliers') {
         const services = servicesOf(row.id)
         if (company.value && !services.length) return false
@@ -368,12 +373,30 @@ const matchingRows = computed(() => orderedRows(entries.value.filter(row => {
     if (company.value && Number(company.value) !== row.company_id) return false
     return !term.value || searchText([heading(tab.value,row), row.code, '#' + row.id, companyById.value.get(Number(row.company_id)),
         positionsById.value.get(Number(row.owner_position_id)), positionsById.value.get(Number(row.custodian_position_id)),
-        party(row), row.criticality, row.environment, row.kind].join(' ')).includes(term.value)
-}),sort.value))
-const total = computed(() => entries.value.length)
+        party(row), row.criticality, row.environment, row.kind, row.legal_name, row.tax_id].join(' ')).includes(term.value)
+}))
+const people = computed(() => tab.value === 'assets' ? props.peopleAssets ?? [] : [])
+const matchingRows = computed<InventoryListEntry[]>(() => {
+    const personRows = filterPeople(people.value, company.value, search.value, companyById.value).map(person => ({
+        name: person.name,
+        key: 'person:' + person.person_id + ':' + person.company_id,
+        person,
+    }))
+    const registeredRows = matchingRecords.value.map(record => ({
+        name: record.name,
+        key: tab.value + ':' + record.id,
+        record,
+    }))
+    return orderedRows([...registeredRows, ...personRows], sort.value)
+})
+const total = computed(() => entries.value.length + people.value.length)
 const count = computed(() => matchingRows.value.length)
-const contactHeading = computed(() => tab.value === 'assets' ? 'Propietario' : tab.value === 'integrations' ? 'Cliente' : 'Responsable')
-const dimension = computed(() => tab.value === 'contracts' ? 'Estado' : tab.value === 'integrations' ? 'Entorno' : tab.value === 'assets' ? 'Criticidad' : '')
+const contactHeading = computed(() => {
+    if (tab.value === 'processes') return 'Propietario'
+    if (tab.value === 'assets') return people.value.length ? 'Propietario o cargo vigente' : 'Propietario'
+    return tab.value === 'integrations' ? 'Cliente' : 'Responsable'
+})
+const dimension = computed(() => tab.value === 'contracts' ? 'Estado' : tab.value === 'integrations' ? 'Entorno' : tab.value === 'assets' ? 'Criticidad' : tab.value === 'processes' ? 'Custodio' : '')
 const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
     ? dimension.value ? 'md:grid-cols-[2fr_1fr_1fr]' : 'md:grid-cols-[2fr_1fr]'
     : dimension.value
@@ -383,13 +406,10 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
 <template>
 <PageTitle :title="thirdParty ? 'Terceros' : 'Inventario'"
     :description="[sgsiGroup, thirdParty ? 'Relaciones comerciales, servicios contratados e integraciones.' : 'Activos, procesos y sus dependencias.'].filter(Boolean).join(' · ')">
-    <Link v-if="viewingPeople" href="/organizacion?tab=personas" class="rounded-lg bg-brand px-4 py-2.5 font-semibold text-on-brand hover:bg-brand-hover">
-        Gestionar nómina
-    </Link>
-    <div v-else class="flex flex-wrap items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2">
         <TButton v-if="tab==='assets' && global" variant="secondary" aria-haspopup="dialog" @click="codingCatalogOpen=true">Codificaciones</TButton>
         <TButton v-if="canCreate" aria-haspopup="dialog" @click="createRecord">
-            <template #icon><CirclePlus/></template>Nuevo registro
+            <template #icon><CirclePlus/></template>{{ tab === 'clients' ? 'Nuevo cliente' : 'Nuevo registro' }}
         </TButton>
     </div>
 </PageTitle>
@@ -399,15 +419,7 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
     <Link v-if="thirdParty && page.props.auth.nav.includes('/terceros')" href="/terceros"
         class="ml-auto flex items-center gap-1 py-3 font-semibold text-brand hover:underline">Debida diligencia <ArrowRight :size="15" aria-hidden="true"/></Link>
 </nav>
-<nav v-if="tab === 'assets' && canViewPeople" aria-label="Tipo de activo"
-    class="mb-4 flex w-fit flex-wrap gap-1 rounded-xl border border-line bg-soft p-1 text-sm font-semibold">
-    <Link href="/inventario?tab=assets" :aria-current="!viewingPeople ? 'page' : undefined"
-        class="rounded-lg px-3 py-2 text-muted hover:text-ink aria-[current=page]:bg-brand aria-[current=page]:text-on-brand">Activos registrados</Link>
-    <Link href="/inventario?tab=assets&tipo=personas" :aria-current="viewingPeople ? 'page' : undefined"
-        class="rounded-lg px-3 py-2 text-muted hover:text-ink aria-[current=page]:bg-brand aria-[current=page]:text-on-brand">Personas</Link>
-</nav>
-<PeopleAssets v-if="viewingPeople && peopleAssets" :people="peopleAssets" :companies :sgsi-group />
-<div v-else class="grid min-w-0 gap-5 wrap-anywhere">
+<div class="grid min-w-0 gap-5 wrap-anywhere">
     <div v-if="related" class="flex flex-wrap items-center gap-3">
         <strong>{{ related }}</strong>
         <TButton variant="ghost" size="sm" @click="clearRelated">Quitar filtro <X :size="14" aria-hidden="true"/></TButton>
@@ -426,6 +438,15 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
             <p class="text-muted sm:col-span-full">Completa al menos uno de los dos nombres. Puedes confirmar el otro más adelante.</p>
             <SupplierLegalName v-model="form.fields.legal_name" :suppliers="rows.suppliers" :current-id="editing?.id" :required="!form.fields.trade_name.trim() && !form.fields.legal_name.trim()" />
             <TField v-model="form.fields.trade_name" label="Nombre de fantasía" maxlength="180" />
+        </div>
+        <div v-else-if="tab === 'clients'" class="grid gap-5">
+            <fieldset v-for="group in clientFieldGroups" :key="group.legend" class="grid min-w-0 gap-3 sm:grid-cols-2">
+                <legend class="mb-3 w-full border-b border-line pb-2 font-semibold">{{ group.legend }}</legend>
+                <TField v-for="field in group.fields" :key="field.key" v-model="form.fields[field.key]" :label="field.label"
+                    :type="field.key === 'contact_email' ? 'email' : 'text'" :inputmode="field.key === 'contact_phone' ? 'tel' : undefined"
+                    :required="field.key === 'name'" :maxlength="field.max"
+                    :error="(form.errors as Record<string, string>)[editing ? 'fields.' + field.key : field.key]" />
+            </fieldset>
         </div>
         <div v-else class="grid gap-4" :class="{'sm:grid-cols-2':formFields.length>1}">
             <template v-for="k in formFields" :key="k">
@@ -562,7 +583,7 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
                     <span class="sr-only">Buscar en {{ types[tab] }}</span>
                     <Search class="absolute top-3.5 left-3 text-muted" :size="16" aria-hidden="true"/>
                     <input type="search" class="ds-input w-full pl-9" v-model="search"
-                        :placeholder="tab==='suppliers'?'Razón social, marca o servicio':tab==='contracts'?'Servicio, proveedor o cargo':tab==='integrations'?'API, cliente o entorno':fields[tab].includes('owner_position_id')?'Nombre, número o cargo':'Nombre o número'"/>
+                        :placeholder="tab==='suppliers'?'Razón social, marca o servicio':tab==='clients' && global?'Nombre, razón social o ID fiscal':tab==='contracts'?'Servicio, proveedor o cargo':tab==='integrations'?'API, cliente o entorno':tab==='assets'?'Nombre, código, tipo o cargo':fields[tab].includes('owner_position_id')?'Nombre, número o cargo':'Nombre o número'"/>
                 </label>
                 <label v-if="(hasCompany || tab==='suppliers') && companies.length > 1 && (!sgsiGroup || company)" class="w-full sm:w-56">
                     <span class="sr-only">{{tab==='suppliers'?'Filtrar por empresa usuaria':'Filtrar por empresa'}}</span>
@@ -578,13 +599,33 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
         <Batch v-if="tab==='assets' && selected.length" :positions :ids="selected"/>
         <p v-if="total && !count"  class="border-t border-line py-6 text-center text-muted">Sin coincidencias. Cambia la búsqueda o limpia los filtros.</p>
         <template v-else>
-            <p v-if="!rows[tab].length" class="ds-description">Aún no hay registros visibles en esta categoría.</p>
+            <p v-if="!total" class="ds-description">
+                {{ tab === 'clients' ? (canCreate ? 'Registra un cliente para guardar sus datos y vincular sus integraciones.' : 'Aún no hay clientes visibles para tu cuenta.') : 'Aún no hay registros visibles en esta categoría.' }}
+            </p>
             <div v-if="count && hasCompany" aria-hidden="true" class="ds-label hidden gap-3 rounded-t-lg bg-soft py-3 pl-3 md:grid" :class="[columns,manageable.length?'pr-24':'pr-3']">
                 <span>Registro</span><span v-if="showCompany">Empresa</span>
                 <span>{{ contactHeading }}</span>
                 <span v-if="dimension">{{ dimension }}</span>
             </div>
-            <article v-for="row in matchingRows" :key="tab+':'+row.id" class="relative border-t border-line">
+            <template v-for="{ key, person, record: row } in matchingRows" :key>
+            <article v-if="person"
+                class="grid min-h-12 gap-2 border-t border-line py-3 pl-3 md:items-center md:gap-3"
+                :class="[columns,manageable.length?'pr-3 md:pr-24':'pr-3']">
+                <span class="min-w-0">
+                    <Link :href="'/organizacion?tab=personas&persona=' + person.person_id" :aria-label="'Ver ficha de ' + person.name"
+                        class="inline-flex items-center gap-2 font-semibold text-brand hover:underline">
+                        {{ person.name }} <ArrowRight :size="16" class="shrink-0" aria-hidden="true"/>
+                    </Link>
+                    <span class="block text-xs text-muted">Persona</span>
+                </span>
+                <span v-if="showCompany" class="text-muted">{{ companyById.get(person.company_id) }}</span>
+                <span>
+                    <span class="mr-2 text-xs text-muted md:sr-only">{{ person.positions.length === 1 ? 'Cargo vigente' : 'Cargos vigentes' }}</span>
+                    {{ person.positions.join(' · ') }}
+                </span>
+                <span class="hidden text-muted md:inline">—</span>
+            </article>
+            <article v-else-if="row" class="relative border-t border-line">
                 <TButton v-if="row.edit_version || (tab==='suppliers' && global)" size="sm" variant="secondary" aria-haspopup="dialog"
                     class="absolute top-2 right-2" :aria-label="'Editar '+heading(tab,row)+' · #'+row.id"
                     @click="editRecord(row,[heading(tab,row),companyById.get(Number(row.company_id)),party(row)].filter(Boolean).join(' · '))">Editar</TButton>
@@ -598,7 +639,11 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
                         <ChevronRight class="shrink-0 text-brand group-open:rotate-90" :size="16" aria-hidden="true"/>
                         <span class="min-w-0 wrap-anywhere">
                             <strong class="text-brand">{{ heading(tab,row) }}</strong>
+                            <span v-if="tab==='assets' && row.kind" class="block text-xs text-muted">{{ row.kind }}</span>
                             <span v-if="tab==='suppliers' && row.trade_name && row.legal_name" class="block text-xs text-muted">{{ row.legal_name }}</span>
+                            <span v-if="tab==='clients' && (row.legal_name || row.country)" class="block text-xs text-muted">
+                                {{ [row.legal_name !== row.name ? row.legal_name : null, row.country].filter(Boolean).join(' · ') }}
+                            </span>
                             <span v-if="tab==='contracts'" class="block text-xs text-muted">{{ party(row) }}</span>
                         </span>
                         <span class="text-xs text-muted">{{ row.code ?? '#' + row.id }}</span>
@@ -607,6 +652,9 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
                         <span class="text-sm text-muted md:ml-auto">{{ serviceCount(row.id) }}</span>
                         <TStatus v-if="!row.legal_name" tone="warning">Razón social pendiente</TStatus>
                     </template>
+                    <span v-if="tab==='clients'" class="text-sm text-muted md:ml-auto">
+                        {{ clientIntegrationCounts.get(row.id) ?? 0 }} {{ clientIntegrationCounts.get(row.id) === 1 ? 'integración' : 'integraciones' }}
+                    </span>
                     <span v-if="hasCompany && showCompany" class="text-muted">{{ companyById.get(Number(row.company_id)) }}</span>
                     <span v-if="hasCompany" class="flex flex-wrap items-center gap-2 max-md:w-full">
                         <span class="text-xs text-muted md:sr-only">{{ contactHeading }}</span>
@@ -617,6 +665,11 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
                     <span v-if="tab==='contracts'" class="grid justify-items-start gap-1">
                         <TStatus class="justify-self-start" :tone="contractStatus(row)==='Vigente'?'success':'neutral'">{{ contractStatus(row) }}</TStatus>
                         <span class="text-xs text-muted">{{ row.ends_on ? 'Término · ' + calendarDate(String(row.ends_on)) : 'Sin fecha de término' }}</span>
+                    </span>
+                    <span v-else-if="tab==='processes'" class="flex w-full flex-wrap items-center gap-2">
+                        <span class="text-xs text-muted md:sr-only">Custodio</span>
+                        <span v-if="row.custodian_position_id">{{ positionsById.get(Number(row.custodian_position_id)) }}</span>
+                        <TStatus v-else tone="warning">Sin asignar</TStatus>
                     </span>
                     <span v-else-if="dimension" class="font-medium" :class="{'max-md:hidden': !row.criticality && !row.environment}">
                         <span class="mr-2 text-xs text-muted md:sr-only">{{ dimension }}</span>{{ row.criticality ?? row.environment ?? '—' }}
@@ -631,8 +684,8 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
                 </div>
                 <SupplierProfile v-if="tab==='suppliers'" :supplier="row" :services="servicesOf(row.id)" :companies :manageable :positions :staffed :global :today
                     @edit="editRecord(row,supplierLabel(row))" />
-                <dl v-else class="grid gap-3 rounded-xl bg-soft p-4 sm:grid-cols-2 xl:grid-cols-3">
-                    <div v-for="f in fields[tab]" :key="f">
+                <dl v-else-if="tab !== 'clients' || global" class="grid gap-3 rounded-xl bg-soft p-4 sm:grid-cols-2 xl:grid-cols-3">
+                    <div v-for="f in tab === 'clients' ? fields.clients.filter(field => field !== 'name') : fields[tab]" :key="f">
                         <dt class="ds-label">{{ f==='document_version_id'?'Evidencias disponibles':title(f) }}</dt>
                         <dd class="mt-1 grid gap-2 wrap-anywhere">
                             <template v-if="f==='document_version_id'">
@@ -686,6 +739,7 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
                 </form>
                 </details>
             </article>
+            </template>
         </template>
     </section>
 </div>

@@ -1,0 +1,125 @@
+import { expect, test } from '@playwright/test'
+import { loginOfficer } from './auth'
+
+test('agrega ambas fases y conserva la escala al filtrar escenarios', async ({ page }, info) => {
+    await loginOfficer(page)
+    const point = (id: number, scale: number, likelihood: number, impact: number, score: number, factors?: object) => ({
+        id, scale, likelihood, impact, score, factors, assessed_on: '2025-11-15', support: {},
+    })
+    const asset = { confidentiality: 5, integrity: 5, availability: 4 }
+    const process = { exposure: 1, frequent: 1, participation: 1, incidents: 0, severity: 5 }
+    const protection = { control_type: 'specific', application: 4, monitoring: 4, responsibility: 4, prevention: 4, documentation: 4 }
+    const records = [
+        { id: 1001, name: 'Activo de ejercicio', method: 'asset', inherent: point(1, 4, 3, 3, 42, asset), residual: point(2, 4, 3, 2, 28, asset) },
+        { id: 1002, name: 'Proceso de ejercicio', method: 'process', inherent: point(3, 5, 4, 5, 20, process), residual: point(4, 5, 4, 5, 8, { ...process, ...protection }) },
+        { id: 1005, name: 'Otro proceso de ejercicio', method: 'process', inherent: point(8, 5, 5, 5, 25, process), residual: point(9, 5, 4, 5, 11.2, { ...process, ...protection }) },
+        { id: 1003, name: 'Escenario simple', method: 'simple', inherent: point(5, 6, 4, 5, 20), residual: point(6, 5, 2, 4, 8) },
+        { id: 1006, name: 'Activo con impacto moderado', method: 'asset', inherent: point(10, 4, 1, 1, 3, asset) },
+        { id: 1007, name: 'Activo con impacto alto', method: 'asset', inherent: point(11, 4, 1, 1, 5, asset) },
+        { id: 1004, name: 'Residual pendiente', method: 'asset', inherent: point(7, 4, 3, 3, 42, asset) },
+    ].map(record => ({ company: 'Filial ficticia', owner: 'Responsable de ejercicio', pending: false, ...record }))
+    await page.route(url => url.pathname === '/riesgos', async route => {
+        const response = await route.fetch()
+        const json = await response.json()
+        json.props.records = records
+        await route.fulfill({ response, json })
+    })
+    await page.getByRole('link', { name: 'Ver matriz', exact: true }).click()
+
+    const panel = page.getByRole('region', { name: 'Distribución de riesgos' })
+    const select = panel.getByLabel('Método y escala')
+    const inherent = panel.getByRole('article', { name: 'Riesgo inherente', exact: true })
+    const residual = panel.getByRole('article', { name: 'Riesgo residual actual', exact: true })
+    await expect(select).toHaveValue('process-5')
+    await expect(inherent.getByRole('columnheader')).toHaveText(['1', '2', '3', '4', '5'])
+    await expect(inherent.getByRole('rowheader')).toHaveText(['5', '4', '3', '2', '1'])
+    await expect(residual.getByRole('rowheader')).toHaveText(['5', '4', '3', '2', '1'])
+    await expect(residual.getByRole('columnheader')).toHaveText(['1', '2', '3', '4', '5'])
+    await expect(inherent.getByRole('cell')).toHaveCount(26)
+    await expect(residual.getByRole('cell')).toHaveCount(26)
+    const axes = await inherent.getByRole('table').evaluate(table => ({
+        x: table.querySelector('th[scope=col]')!.getBoundingClientRect().top,
+        lastRow: [...table.querySelectorAll('th[scope=row]')].at(-1)!.getBoundingClientRect().bottom,
+    }))
+    expect(axes.x).toBeGreaterThanOrEqual(axes.lastRow)
+    async function verifyTiles(scale: number) {
+        const tiles = await panel.locator('tbody td > *').evaluateAll(nodes =>
+            nodes.map(node => {
+                const { width, height } = node.getBoundingClientRect()
+                return { width, height }
+            }),
+        )
+        expect(tiles).toHaveLength(2 * scale ** 2)
+        const side = tiles[0].width
+        for (const { width, height } of tiles) {
+            expect(Math.abs(width - side)).toBeLessThan(1)
+            expect(Math.abs(height - side * 9 / 16)).toBeLessThan(1)
+        }
+    }
+    await verifyTiles(5)
+    await expect(inherent.getByRole('button', { name: /Probabilidad 5.*Impacto 5.*1 riesgo.*25/ })).toBeVisible()
+    const shared = residual.getByRole('button', { name: /Probabilidad 4.*Impacto 5.*2 riesgos.*Puntaje promedio 9,6/ })
+    await expect(shared.locator(':scope > *')).toHaveText(['Base 20', '2', 'Prom. 9,6'])
+    await expect(shared).toHaveAccessibleName(/Puntaje promedio 9,6 · Base 20 · Extremo/)
+    await expect(shared).toHaveClass(/bg-rose-900/)
+    const emptyExtreme = residual.getByRole('group', { name: /Probabilidad 5.*Impacto 5.*0 riesgos.*Base 25 · Extremo/ })
+    await expect(emptyExtreme).toHaveClass(/bg-rose-900/)
+    await shared.click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('link', { name: 'Proceso de ejercicio', exact: true })).toHaveAttribute('href', '/riesgos?id=1002')
+    await expect(dialog.getByRole('link', { name: 'Otro proceso de ejercicio' })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Cerrar' }).click()
+
+    const first = (await inherent.boundingBox())!
+    const second = (await residual.boundingBox())!
+    if (info.project.name === 'móvil') {
+        expect(second.y).toBeGreaterThanOrEqual(first.y + first.height)
+    } else {
+        expect(second.x).toBeGreaterThanOrEqual(first.x + first.width)
+    }
+    const state = page.getByRole('combobox', { name: 'Estado de evaluación', exact: true })
+    const list = page.getByRole('table', { name: 'Matriz de riesgos', exact: true })
+    const matrixBox = (await panel.boundingBox())!
+    expect((await state.boundingBox())!.y).toBeGreaterThanOrEqual(matrixBox.y + matrixBox.height)
+    const distributions = await panel.innerText()
+    await state.selectOption('Sin residual')
+    await expect(list.getByRole('link', { name: 'Proceso de ejercicio', exact: true })).toHaveCount(0)
+    await expect(list.getByRole('link', { name: 'Residual pendiente', exact: true })).toBeVisible()
+    await expect(panel).toHaveText(distributions, { useInnerText: true })
+    await state.selectOption('Evaluado')
+    await expect(list.getByRole('link', { name: 'Residual pendiente', exact: true })).toHaveCount(0)
+    await expect(list.getByRole('link', { name: 'Proceso de ejercicio', exact: true })).toBeVisible()
+    await expect(panel).toHaveText(distributions, { useInnerText: true })
+    await state.selectOption('')
+    await expect(panel).toHaveText(distributions, { useInnerText: true })
+
+    const search = page.getByRole('textbox', { name: 'Buscar', exact: true })
+    await search.fill('Residual pendiente')
+    await expect(select).toHaveValue('process-5')
+    await expect(residual.getByRole('columnheader')).toHaveCount(5)
+    await expect(inherent.getByRole('button')).toHaveCount(0)
+    await expect(residual.getByRole('button')).toHaveCount(0)
+    await expect(residual.getByRole('cell').filter({ hasText: /^Base 1\s*0\s*—$/ })).toHaveCount(1)
+    await select.selectOption('asset-4')
+    await expect(inherent.getByRole('columnheader')).toHaveCount(4)
+    await expect(inherent.getByRole('button', { name: /Amenaza 3.*Vulnerabilidad 3.*1 riesgo.*42/ })).toBeVisible()
+    await expect(residual.getByRole('columnheader')).toHaveCount(4)
+    await verifyTiles(4)
+    await expect(residual.getByRole('button')).toHaveCount(0)
+    await search.clear()
+    const low = inherent.getByRole('button', { name: /Amenaza 1.*Vulnerabilidad 1.*2 riesgos.*Puntaje promedio 4/ })
+    await expect(low).toHaveAccessibleName(/Puntaje promedio 4 · Base 1 · Bajo/)
+    await expect(low).toHaveClass(/bg-success-soft/)
+    for (const phase of [inherent, residual]) {
+        await expect(phase.getByRole('group', { name: /Amenaza 4.*Vulnerabilidad 4.*Base 16 · Crítico/ })).toHaveClass(/bg-rose-200/)
+    }
+    await expect(residual.getByRole('group', { name: /Amenaza 1.*Vulnerabilidad 1.*Base 1 · Bajo/ })).toHaveClass(/bg-success-soft/)
+    await expect(panel.getByText('Color según la base de cada celda')).toBeVisible()
+    await select.selectOption('simple-6')
+    await expect(inherent.getByRole('columnheader')).toHaveCount(6)
+    await expect(residual.getByRole('columnheader')).toHaveCount(6)
+    await verifyTiles(6)
+    await expect(inherent.getByRole('button', { name: /Probabilidad 4.*Impacto 5.*1 riesgo.*20/ })).toBeVisible()
+    await expect(residual.getByRole('button')).toHaveCount(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
+})
