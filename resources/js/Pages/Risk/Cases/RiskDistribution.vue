@@ -5,7 +5,7 @@ import TDistributionMatrix from '../../../Design/TDistributionMatrix.vue'
 import { formatRisk, riskBaseBand, riskBaseBands } from '../../../Design/guidedRisk'
 import WorkDialog from '../../Compliance/Shared/WorkDialog.vue'
 import { methods, type Entry } from '../models'
-import { riskDistribution, riskScales } from '../riskDistribution'
+import { averageScore, riskDistribution, riskScales } from '../riskDistribution'
 
 const props = defineProps<{ records: Entry[]; results: Entry[]; detailUrl: (id: number) => string }>()
 const options = computed(() => riskScales(props.records))
@@ -23,10 +23,7 @@ type Cell = NonNullable<ReturnType<Results['inherent']['cells']['get']>>
 const detail = ref<{ title: string; items: Cell } | null>(null)
 
 function summarize(phase: Results['inherent']) {
-    return new Map([...phase.cells].map(([key, items]) => {
-        const sum = items.reduce((total, item) => total + item.point.score, 0)
-        return [key, { items, average: formatRisk(sum / items.length) }]
-    }))
+    return new Map([...phase.cells].map(([key, items]) => [key, { items, average: formatRisk(averageScore(items)) }]))
 }
 const cells = computed(() => distribution.value && {
     inherent: summarize(distribution.value.inherent),
@@ -64,13 +61,15 @@ const count = (size: number) => size + (size === 1 ? ' riesgo' : ' riesgos')
                         <template v-for="{ cell, band } in [{ cell: cells[phase.key].get(row + '-' + column), band: baseBand(row, column) }]" :key="row + '-' + column">
                             <component :is="cell ? 'button' : 'div'" :type="cell ? 'button' : undefined"
                                 :role="cell ? undefined : 'group'"
-                                :aria-label="description(row, column) + ' · ' + count(cell?.items.length ?? 0)
-                                    + (cell ? ' · Puntaje promedio ' + cell.average : '') + ' · Base ' + row * column + (band ? ' · ' + band.label : '')"
+                                :aria-label="description(row, column) + (cell
+                                    ? ' · Base ' + row * column + ' · ' + cell.items.length + ' · Prom. ' + cell.average
+                                    : ' · 0 riesgos · Base ' + row * column) + (band ? ' · ' + band.label : '')"
+                                :aria-description="cell ? count(cell.items.length) + ' · Puntaje promedio ' + cell.average : undefined"
                                 :class="[band?.style ?? 'bg-soft text-ink', cell && 'cursor-pointer hover:brightness-95 focus-visible:outline-2 focus-visible:outline-brand']"
                                 class="grid aspect-video w-full min-w-0 place-content-center gap-0.5 rounded-lg px-1"
                                 @click="cell && (detail = { title: phase.title + ' · ' + description(row, column), items: cell.items })">
-                                <span class="text-[10px] leading-none">Base {{ row * column }}</span>
-                                <strong class="text-lg leading-none">{{ cell?.items.length ?? 0 }}</strong>
+                                <span class="text-[10px] leading-none">{{ 'Base ' + row * column + ' ' }}</span>
+                                <strong class="text-lg leading-none">{{ (cell?.items.length ?? 0) + ' ' }}</strong>
                                 <span class="text-[11px] leading-none">{{ cell ? 'Prom. ' + cell.average : '—' }}</span>
                             </component>
                         </template>

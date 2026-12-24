@@ -1,3 +1,12 @@
+import { supplierLabel, type Supplier } from '../Suppliers/supplierServices'
+
+export function inventoryHeading(type: string, row: Supplier & { service?: string; api?: string }) {
+    if (type === 'contracts') return row.service ?? ''
+    if (type === 'integrations') return row.api ?? ''
+    if (type === 'suppliers') return supplierLabel(row)
+    return row.name
+}
+
 export const clientFieldGroups = [
     {
         legend: 'Identificación comercial',

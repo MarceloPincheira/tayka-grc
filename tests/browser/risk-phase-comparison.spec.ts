@@ -17,7 +17,7 @@ test('agrega ambas fases y conserva la escala al filtrar escenarios', async ({ p
         { id: 1006, name: 'Activo con impacto moderado', method: 'asset', inherent: point(10, 4, 1, 1, 3, asset) },
         { id: 1007, name: 'Activo con impacto alto', method: 'asset', inherent: point(11, 4, 1, 1, 5, asset) },
         { id: 1004, name: 'Residual pendiente', method: 'asset', inherent: point(7, 4, 3, 3, 42, asset) },
-    ].map(record => ({ company: 'Filial ficticia', owner: 'Responsable de ejercicio', pending: false, ...record }))
+    ].map(record => ({ company: 'Filial ficticia', owner: 'Responsable de ejercicio', pending: false, manage: record.id !== 1001, ...record }))
     await page.route(url => url.pathname === '/riesgos', async route => {
         const response = await route.fetch()
         const json = await response.json()
@@ -57,10 +57,11 @@ test('agrega ambas fases y conserva la escala al filtrar escenarios', async ({ p
         }
     }
     await verifyTiles(5)
-    await expect(inherent.getByRole('button', { name: /Probabilidad 5.*Impacto 5.*1 riesgo.*25/ })).toBeVisible()
-    const shared = residual.getByRole('button', { name: /Probabilidad 4.*Impacto 5.*2 riesgos.*Puntaje promedio 9,6/ })
+    await expect(inherent.getByRole('button', { name: /Probabilidad 5.*Impacto 5.*Base 25.*1.*Prom. 25/ })).toBeVisible()
+    const shared = residual.getByRole('button', { name: /Probabilidad 4.*Impacto 5.*Base 20.*2.*Prom. 9,6/ })
     await expect(shared.locator(':scope > *')).toHaveText(['Base 20', '2', 'Prom. 9,6'])
-    await expect(shared).toHaveAccessibleName(/Puntaje promedio 9,6 · Base 20 · Extremo/)
+    await expect(shared).toHaveAccessibleName(/Base 20 · 2 · Prom. 9,6 · Extremo/)
+    await expect(shared).toHaveAccessibleDescription('2 riesgos · Puntaje promedio 9,6')
     await expect(shared).toHaveClass(/bg-rose-900/)
     const emptyExtreme = residual.getByRole('group', { name: /Probabilidad 5.*Impacto 5.*0 riesgos.*Base 25 · Extremo/ })
     await expect(emptyExtreme).toHaveClass(/bg-rose-900/)
@@ -82,9 +83,25 @@ test('agrega ambas fases y conserva la escala al filtrar escenarios', async ({ p
     const matrixBox = (await panel.boundingBox())!
     expect((await state.boundingBox())!.y).toBeGreaterThanOrEqual(matrixBox.y + matrixBox.height)
     const distributions = await panel.innerText()
+    await state.evaluate(el => { el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }) })
+    const position = () => state.evaluate(el => {
+        const { x, y } = el.getBoundingClientRect()
+        return [Math.round(x), Math.round(y), window.scrollY]
+    })
+    const initial = await position()
+    expect(initial[2]).toBeGreaterThan(0)
+    await state.selectOption('Sin evaluar')
+    await expect(page.getByText('Sin coincidencias', { exact: true })).toBeVisible()
+    expect.soft(await position()).toEqual(initial)
+    await expect(state).toBeFocused()
+    await page.getByRole('button', { name: 'Limpiar filtros' }).click()
+    await expect(state).toHaveValue('')
+    expect.soft(await position()).toEqual(initial)
+    await expect.soft(state).toBeFocused({ timeout: 1000 })
     await state.selectOption('Sin residual')
     await expect(list.getByRole('link', { name: 'Proceso de ejercicio', exact: true })).toHaveCount(0)
     await expect(list.getByRole('link', { name: 'Residual pendiente', exact: true })).toBeVisible()
+    expect.soft(await position()).toEqual(initial)
     await expect(panel).toHaveText(distributions, { useInnerText: true })
     await state.selectOption('Evaluado')
     await expect(list.getByRole('link', { name: 'Residual pendiente', exact: true })).toHaveCount(0)
@@ -92,6 +109,15 @@ test('agrega ambas fases y conserva la escala al filtrar escenarios', async ({ p
     await expect(panel).toHaveText(distributions, { useInnerText: true })
     await state.selectOption('')
     await expect(panel).toHaveText(distributions, { useInnerText: true })
+
+    const headers = list.getByRole('columnheader')
+    await expect(headers).toHaveCount(6, { timeout: 1500 })
+    for (const header of await headers.all()) {
+        await header.click()
+        await expect(header).toHaveAttribute('aria-sort', 'ascending')
+        await header.press('Enter')
+        await expect(header).toHaveAttribute('aria-sort', 'descending')
+    }
 
     const search = page.getByRole('textbox', { name: 'Buscar', exact: true })
     await search.fill('Residual pendiente')
@@ -102,13 +128,17 @@ test('agrega ambas fases y conserva la escala al filtrar escenarios', async ({ p
     await expect(residual.getByRole('cell').filter({ hasText: /^Base 1\s*0\s*—$/ })).toHaveCount(1)
     await select.selectOption('asset-4')
     await expect(inherent.getByRole('columnheader')).toHaveCount(4)
-    await expect(inherent.getByRole('button', { name: /Amenaza 3.*Vulnerabilidad 3.*1 riesgo.*42/ })).toBeVisible()
+    await expect(inherent.getByRole('button', { name: /Amenaza 3.*Vulnerabilidad 3.*Base 9.*1.*Prom. 42/ })).toBeVisible()
     await expect(residual.getByRole('columnheader')).toHaveCount(4)
     await verifyTiles(4)
     await expect(residual.getByRole('button')).toHaveCount(0)
-    await search.clear()
-    const low = inherent.getByRole('button', { name: /Amenaza 1.*Vulnerabilidad 1.*2 riesgos.*Puntaje promedio 4/ })
-    await expect(low).toHaveAccessibleName(/Puntaje promedio 4 · Base 1 · Bajo/)
+    await state.selectOption('Sin evaluar')
+    await page.getByRole('button', { name: 'Limpiar filtros' }).click()
+    await expect(state).toBeFocused({ timeout: 1000 })
+    await expect(search).toHaveValue('')
+    const low = inherent.getByRole('button', { name: /Amenaza 1.*Vulnerabilidad 1.*Base 1.*2.*Prom. 4/ })
+    await expect(low).toHaveAccessibleName(/Base 1 · 2 · Prom. 4 · Bajo/)
+    await expect(low).toHaveAccessibleDescription('2 riesgos · Puntaje promedio 4')
     await expect(low).toHaveClass(/bg-success-soft/)
     for (const phase of [inherent, residual]) {
         await expect(phase.getByRole('group', { name: /Amenaza 4.*Vulnerabilidad 4.*Base 16 · Crítico/ })).toHaveClass(/bg-rose-200/)
@@ -119,7 +149,7 @@ test('agrega ambas fases y conserva la escala al filtrar escenarios', async ({ p
     await expect(inherent.getByRole('columnheader')).toHaveCount(6)
     await expect(residual.getByRole('columnheader')).toHaveCount(6)
     await verifyTiles(6)
-    await expect(inherent.getByRole('button', { name: /Probabilidad 4.*Impacto 5.*1 riesgo.*20/ })).toBeVisible()
+    await expect(inherent.getByRole('button', { name: /Probabilidad 4.*Impacto 5.*Base 20.*1.*Prom. 20/ })).toBeVisible()
     await expect(residual.getByRole('button')).toHaveCount(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
 })

@@ -26,12 +26,12 @@ final class DocumentImpact
             $links["control.$control->id.$version"] = ['label' => "Control $control->code · $control->service", 'url' => "/controles?scope_id=$control->scope_id&control_id=$control->control_id", 'version' => $version];
             foreach (DB::table('risk_controls as c')->join('risks as r', 'c.risk_id', 'r.id')->where('c.control_id', $control->control_id)->where('r.company_id', $control->company_id)->get(['r.id', 'r.name']) as $risk) {
                 if ($actor->allows('view', 'risks', $risk->id, $control->company_id)) {
-                    $links["risk.$risk->id.$version"] = ['label' => "Riesgo · $risk->name", 'url' => "/riesgos?risk=$risk->id", 'version' => $version];
+                    $links["risk.$risk->id.$version"] = ['label' => "Riesgo · $risk->name", 'url' => "/riesgos?id=$risk->id", 'version' => $version];
                 }
             }
             foreach (DB::table('legal_obligations')->where('decision_id', $control->id)->get() as $law) {
                 if ($actor->hasRole('oficial')) {
-                    $links["legal.$law->id.$version"] = ['label' => "$law->regulation · $law->article", 'url' => "/controles?view=obligaciones&item=$law->id", 'version' => $version];
+                    $links["legal.$law->id.$version"] = ['label' => "$law->regulation · $law->article", 'url' => "/controles?tab=legal&scope_id=$control->scope_id&control_id=$control->control_id&item=$law->id", 'version' => $version];
                 }
             }
         }

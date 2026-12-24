@@ -42,6 +42,17 @@ it('revalida favoritos, recientes y vistas privadas al vencer la concesión', fu
     $this->postJson('/espacio/registro', ['ref' => $ref])->assertNotFound();
 });
 
+it('conserva la columna y el sentido de las vistas de inventario y rechaza criterios desconocidos', function () {
+    $view = ['name' => 'Empresas', 'module' => 'assets', 'options' => ['sort' => 'company:desc', 'detail' => true]];
+    $this->postJson('/espacio/vista', $view)->assertOk()->assertJsonPath('views.0.options.sort', 'company:desc');
+    $this->getJson('/espacio')->assertJsonPath('views.0.options.sort', 'company:desc');
+
+    foreach (['unknown:asc', 'contact:other'] as $sort) {
+        $view['options']['sort'] = $sort;
+        $this->postJson('/espacio/vista', $view)->assertUnprocessable()->assertInvalid('options.sort');
+    }
+});
+
 it('comprueba versión, campos permitidos y privacidad al recuperar un borrador', function () {
     $id = DB::table('assets')->insertGetId(['company_id' => $this->company, 'name' => 'Estación']);
     $url = "/espacio/borrador/$id";

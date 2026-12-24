@@ -6,6 +6,8 @@ import TButton from '../../../Design/TButton.vue'
 import TField from '../../../Design/TField.vue'
 import TProgress from '../../../Design/TProgress.vue'
 import TStatus from '../../../Design/TStatus.vue'
+import TSortHeader from '../../../Design/TSortHeader.vue'
+import type { TableOrder } from '../../../Design/tableSort'
 import { documentPeriod, versionDate } from '../Documents/libraryContent'
 import { stateNames, type EvidenceItem } from '../types'
 import {
@@ -13,7 +15,10 @@ import {
     type Batch, type RequestFilters,
 } from './requestBatches'
 
-const props = defineProps<{ items: EvidenceItem[]; today: string; batches: Batch[]; count: number; needsControl: boolean; sgsiGroup: string | null }>()
+const props = defineProps<{
+    items: EvidenceItem[]; today: string; batches: Batch[]; count: number; needsControl: boolean; sgsiGroup: string | null
+    order: TableOrder
+}>()
 defineEmits<{ detail: [id: number, event: MouseEvent] }>()
 const search = defineModel<string>('search', { required: true })
 const status = defineModel<string>('status', { required: true })
@@ -117,8 +122,12 @@ function clear() {
     </div>
     <p v-if="!batches.length" class="empty">{{ items.length ? 'Sin coincidencias. Prueba otros filtros.' : needsControl ? 'Registra controles aplicables para solicitar evidencias.' : 'No tienes solicitudes para revisar.' }}</p>
     <section v-else class="ds-panel @container divide-y divide-line" aria-label="Solicitudes de evidencia">
-        <div class="hidden grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_7rem_7rem_10rem] gap-3 pb-3 text-xs font-semibold text-muted @3xl:grid">
-            <span>Solicitud y responsable</span><span>Control y empresa</span><span>Plazo o vigencia</span><span>Estado</span><span class="text-right">Acción</span>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 pb-3 text-xs font-semibold text-muted @3xl:grid @3xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_7rem_7rem_10rem]">
+            <TSortHeader as="div" :order column="request" label="Solicitud y responsable" />
+            <TSortHeader as="div" :order column="control" label="Control y empresa" />
+            <TSortHeader as="div" :order column="date" label="Plazo o vigencia" />
+            <TSortHeader as="div" :order column="status" label="Estado" />
+            <TSortHeader as="div" :order column="action" label="Acción" class="@3xl:text-right" />
         </div>
         <article v-for="batch in batches" :key="batch.key"
             class="grid items-center gap-3 py-3 last:pb-0 @3xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_7rem_7rem_10rem]">

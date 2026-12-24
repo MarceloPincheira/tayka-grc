@@ -52,6 +52,38 @@ it('diagnostica, conserva resultados y reglas, compara cortes y restringe respal
     $this->postJson("$url/cortes", $this->reviewFilter)->assertForbidden();
 });
 
+it('excluye del diagnóstico riesgos, hallazgos, acciones y vínculos posteriores al día de corte', function () {
+    $end = '2026-06-10 23:59:59';
+    $later = '2026-06-11 00:00:00';
+    $asset = DB::table('assets')->insertGetId(['company_id' => $this->company, 'name' => 'Activo sintético']);
+    $risks = [];
+    foreach ([$end, $later] as $created) {
+        $risk = DB::table('risks')->insertGetId([
+            'company_id' => $this->company, 'asset_id' => $asset, 'owner_position_id' => $this->position,
+            'name' => 'Escenario '.$created, 'threat' => 'Falla', 'vulnerability' => 'Interrupción', 'created_at' => $created,
+        ]);
+        DB::table('risk_controls')->insert(['risk_id' => $risk, 'control_id' => $this->reviewControl]);
+        $risks[] = $risk;
+    }
+    $finding = DB::table('findings')->insertGetId(['audit_id' => $this->reviewAudit, 'company_id' => $this->company, 'name' => 'Hallazgo posterior', 'kind' => 'hallazgo', 'versions' => '[]', 'created_at' => $later]);
+    foreach ([
+        ['risk', $risks[0], $end, $end],
+        ['risk', $risks[0], $later, $end],
+        ['risk', $risks[0], $end, $later],
+        ['finding', $finding, $end, $end],
+    ] as $index => [$type, $origin, $created, $linked]) {
+        $action = DB::table('actions')->insertGetId(['name' => 'Acción '.$index, 'company_id' => $this->company, 'owner_position_id' => $this->position, 'due_on' => '2026-06-15', 'created_at' => $created]);
+        DB::table('action_origins')->insert(['action_id' => $action, 'origin_type' => $type, 'origin_id' => $origin, 'created_at' => $linked]);
+    }
+    $this->travelTo($later);
+    $url = $this->reviewUrl.'/diagnostico?';
+    $this->getJson($url.http_build_query($this->reviewFilter))->assertOk()
+        ->assertJsonCount(1, 'risks')->assertJsonCount(1, 'actions')->assertJsonPath('actions.0.name', 'Acción 0')
+        ->assertJsonPath('measurements.risks.1', 1)->assertJsonPath('measurements.pending.1', 1);
+    $this->getJson($url.http_build_query(['date' => '2026-06-11'] + $this->reviewFilter))->assertOk()
+        ->assertJsonCount(2, 'risks')->assertJsonCount(4, 'actions');
+});
+
 it('limita el expediente por lector, autorización, plazo y respaldo vigente', function () {
     $version = directionEvidence();
     $url = $this->reviewUrl;

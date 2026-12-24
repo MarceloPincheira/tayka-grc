@@ -9,6 +9,7 @@ use Inertia\Testing\AssertableInertia as Page;
 use PhpOffice\PhpSpreadsheet\Reader\Xlsx as Reader;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx as Writer;
+use Tests\Support\RiskEvidence;
 
 /** @param list<list<scalar|null>> $rows */
 function exchangeFile(array $rows): UploadedFile
@@ -63,6 +64,30 @@ function loadActions(array $rows, int $template): int
 function actionPreview(int $id): array
 {
     return test()->get('/intercambio?batch='.$id)->assertOk()->viewData('page')['props']['preview'];
+}
+
+function exchangeAction(int $progress): int
+{
+    return DB::table('actions')->insertGetId([
+        'name' => 'Ajustar control', 'company_id' => test()->company, 'owner_position_id' => test()->position,
+        'due_on' => '2027-01-10', 'progress' => $progress, 'corporate_code' => 'AC-4',
+    ]);
+}
+
+function linkExchangeCorrection(int $action): void
+{
+    [, $version] = RiskEvidence::create(test()->company, test()->officer);
+    $decision = DB::table('control_decisions')->soleValue('id');
+    $measure = DB::table('control_measures')->insertGetId([
+        'name' => 'Muestreo', 'procedure' => 'Inspeccionar', 'steps' => '["Verificar"]', 'owner_position_id' => test()->position,
+        'interval_days' => 30, 'first_due_on' => today(), 'created_at' => now(),
+    ]);
+    DB::table('control_measure_decisions')->insert(['measure_id' => $measure, 'decision_id' => $decision]);
+    $run = DB::table('control_measure_runs')->insertGetId([
+        'measure_id' => $measure, 'decision_id' => $decision, 'version_id' => $version, 'performed_on' => today(),
+        'results' => '["fail"]', 'notes' => 'Revisar', 'author_id' => test()->officer->id, 'created_at' => now(), 'approved' => true,
+    ]);
+    DB::table('corrective_runs')->insert(['action_id' => $action, 'run_id' => $run, 'created_by' => test()->officer->id, 'created_at' => now()]);
 }
 
 beforeEach(function () {
@@ -251,6 +276,47 @@ it('agrupa vínculos por identificador corporativo y no repite las filas procesa
         ->and(DB::table('exchange_changes')->count())->toBe(1);
     $this->post("/intercambio/cargas/$id/revertir", ['reason' => 'Importación de prueba'])->assertSessionHasNoErrors();
     expect(DB::table('actions')->count())->toBe(0);
+});
+
+it('impide completar una corrección por Excel y permite reintentar la carga sin modificar su avance', function () {
+    $action = exchangeAction(70);
+    $batch = loadActions([
+        ['Otra acción', 'OSI', 'AC-5', '', '2027-01-20', '', '', 100],
+        ['Revisar control', 'OSI', 'AC-4', '', '2027-01-20', '', '', 100],
+    ], exchangeTemplate());
+    $url = "/intercambio/cargas/$batch/aplicar";
+    $input = ['rows' => [2, 3], 'revision' => actionPreview($batch)['revision']];
+    linkExchangeCorrection($action);
+    $this->post($url, $input + ['changes' => ['name', 'progress']])->assertInvalid(['progress' => 'verificación independiente']);
+    $this->assertDatabaseCount('actions', 1);
+    $this->assertDatabaseHas('actions', ['id' => $action, 'name' => 'Ajustar control', 'progress' => 70]);
+    $this->assertDatabaseCount('exchange_changes', 0);
+    $this->post($url, $input + ['changes' => ['name']])->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('actions', ['id' => $action, 'name' => 'Revisar control', 'progress' => 70]);
+    $this->assertDatabaseHas('actions', ['name' => 'Otra acción', 'progress' => 100]);
+});
+
+it('admite el avance parcial y la reimportación de una corrección que ya fue verificada', function (int $previous, int $progress) {
+    $action = exchangeAction($previous);
+    linkExchangeCorrection($action);
+    $batch = loadActions([['Otro nombre', 'OSI', 'AC-4', '', '2027-01-20', '', '', $progress]], exchangeTemplate());
+    $this->post("/intercambio/cargas/$batch/aplicar", [
+        'rows' => [2], 'changes' => ['name', 'progress'], 'revision' => actionPreview($batch)['revision'],
+    ])->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('actions', ['id' => $action, 'name' => 'Otro nombre', 'progress' => $progress]);
+})->with([[70, 99], [100, 100]]);
+
+it('protege una acción cuando revertir el Excel completaría una corrección sin verificación', function () {
+    $action = exchangeAction(100);
+    $batch = loadActions([['Revisar control', 'OSI', 'AC-4', '', '2027-01-20', '', '', 70]], exchangeTemplate());
+    $this->post("/intercambio/cargas/$batch/aplicar", [
+        'rows' => [2], 'changes' => ['name', 'progress'], 'revision' => actionPreview($batch)['revision'],
+    ])->assertSessionHasNoErrors();
+    linkExchangeCorrection($action);
+    $this->post("/intercambio/cargas/$batch/revertir", ['reason' => 'Rectificar importación'])->assertSessionHasNoErrors();
+    $this->assertDatabaseHas('actions', ['id' => $action, 'name' => 'Revisar control', 'progress' => 70]);
+    $this->assertDatabaseHas('exchange_changes', ['batch_id' => $batch, 'outcome' => 'protected']);
+    expect(actionPreview($batch)['protected'])->toBe([$action]);
 });
 
 it('exige confirmar coincidencias débiles y permite mantener acciones separadas', function () {

@@ -6,6 +6,8 @@
 
 En **Resumen → Filtros del panel**, elige país, empresa, alcance y período. Selecciona **Aplicar**. En la tarjeta **Controles**, despliega el desglose por servicio, implementación, verificación e historial de madurez. Una filial con varios servicios aplicables cuenta una vez, al completarlos todos. El porcentaje corporativo conserva todas las filiales aplicables aunque el filtro reduzca el detalle.
 
+Si cambias **Hasta** y el alcance elegido queda fuera de su vigencia o aún no tenía decisiones visibles, el panel te avisa y selecciona **Todos**. Al aplicar los filtros se consultan los alcances permitidos para la nueva fecha. Puedes elegir uno de ellos al volver a abrir los filtros.
+
 **Incidentes** incluye los hallazgos. **Acciones** separa el plazo interno de los compromisos externos pendientes. Un gestor puede registrar por empresa KPI, KRI y OKR y sus mediciones periódicas. Los umbrales son opcionales.
 
 ### Comparar las matrices de riesgo

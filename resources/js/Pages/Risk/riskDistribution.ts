@@ -8,6 +8,12 @@ export type RiskScale = { method: Method; scale: number }
 
 const methodOrder: Method[] = ['process', 'asset', 'simple']
 
+export function averageScore(items: { point: Point }[]) {
+    // Sumar centésimas conserva el punto medio al redondear el promedio de puntajes registrados.
+    const hundredths = items.reduce((total, item) => total + Math.round(item.point.score * 100), 0)
+    return Math.round(hundredths / items.length) / 100
+}
+
 export function riskScales(records: Risk[]) {
     const options = new Map<string, RiskScale & { key: string }>()
     for (const record of records) {

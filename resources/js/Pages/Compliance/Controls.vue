@@ -3,6 +3,8 @@ import {computed,nextTick,ref} from 'vue'
 import {Head,router,usePage} from '@inertiajs/vue3'
 import {Search,Plus,ChevronRight,BookOpen,Building2,SlidersHorizontal,Grid2X2,ListChecks,Scale,ChartNoAxesCombined,Library} from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
+import TSortHeader from '../../Design/TSortHeader.vue'
+import {useTableSort} from '../../Design/tableSort'
 import ControlStatusTable from './Controls/ControlStatusTable.vue'
 import {versionDate} from './Documents/libraryContent'
 import TField from '../../Design/TField.vue'
@@ -62,6 +64,16 @@ const search=computed({
         else controlSearch.value=value },
 })
 const rows=computed(()=>props.matrix.filter(row=>matches(row.code+' '+row.name,search.value)))
+function applicability(row: Row) {
+    if (row.cells.every(cell => cell.applicable)) return 'Aplica en los alcances visibles'
+    return row.cells.every(cell => !cell.applicable) ? 'No aplica en los alcances visibles' : 'Decisiones distintas según alcance'
+}
+const order = useTableSort(() => rows.value, {
+    control: row => [row.code, row.name],
+    applicability,
+    implementation: row => row.coverage,
+    detail: row => [row.code, row.name],
+})
 const cells=computed(()=>rows.value.flatMap(row=>row.cells))
 const legalCells=computed(()=>props.matrix.flatMap(row=>row.cells))
 const obligations=computed(()=>filterObligations(props.obligations,legalCells.value,search.value,{
@@ -247,10 +259,15 @@ function apply(clear=false) {
                 <ControlStatusTable v-else-if="!tab" :rows :date="legalDate" :missing-companies="missingCompanies" @open="openStatus"/>
                 <div v-else class="overflow-x-auto" role="region" aria-label="Decisiones de aplicabilidad consolidadas" tabindex="0">
                     <table class="record-table w-full">
-                        <thead><tr><th>Control</th><th>{{groupName}}</th><th>Implementación</th><th><span class="sr-only">Detalle</span></th></tr></thead>
-                        <tbody><tr v-for="row in rows" :key="row.id">
+                        <thead><tr>
+                            <TSortHeader :order column="control" label="Control" />
+                            <TSortHeader :order column="applicability" :label="groupName" />
+                            <TSortHeader :order column="implementation" label="Implementación" />
+                            <TSortHeader :order column="detail" label="Detalle" />
+                        </tr></thead>
+                        <tbody><tr v-for="row in order.rows.value" :key="row.id">
                             <td><span class="ds-label">{{row.code}}</span><p class="mt-1 font-semibold">{{row.name}}</p></td>
-                            <td :data-label="groupName"><span v-if="row.cells.every(c=>c.applicable)">Aplica en los alcances visibles</span><span v-else-if="row.cells.every(c=>!c.applicable)">No aplica en los alcances visibles</span><span v-else>Decisiones distintas según alcance</span></td>
+                            <td :data-label="groupName">{{ applicability(row) }}</td>
                             <td data-label="Implementación"><span v-if="row.coverage!==null">{{row.implemented_count}} de {{row.company_count}} empresas · {{row.coverage}} %</span><span v-else>No aplica</span></td>
                             <td><TButton variant="ghost" :data-group-control="row.id" :aria-label="'Ver detalle de '+row.code+' · '+row.name" aria-haspopup="dialog" @click="groupControl=row.id">Ver detalle <ChevronRight :size="16" aria-hidden="true"/></TButton></td>
                         </tr></tbody>

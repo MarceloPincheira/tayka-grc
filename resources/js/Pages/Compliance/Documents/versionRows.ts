@@ -17,6 +17,10 @@ export type VersionRow = {
     published: boolean
 }
 
+export function versionApprovalDate(value: string) {
+    return /^\d{2}\/\d{2}\/\d{4}$/.test(value) ? value.split('/').reverse().join('-') : null
+}
+
 export function draftVersionRows(number: number, author: string, classification: Classification, previous: VersionRow[] = []): VersionRow[] {
     const draft = {
         number, author, approver: 'Pendiente', approved_on: 'Pendiente',

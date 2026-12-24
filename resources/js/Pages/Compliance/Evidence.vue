@@ -7,7 +7,7 @@ import TField from '../../Design/TField.vue'
 import TStatus from '../../Design/TStatus.vue'
 import RequestTracking from './Evidence/RequestTracking.vue'
 import RequestDetail from './Evidence/RequestDetail.vue'
-import {requestBatches,reviewPosition,type RequestFilters} from './Evidence/requestBatches'
+import {requestBatches,reviewPosition,useRequestOrder,type RequestFilters} from './Evidence/requestBatches'
 import type { Template } from './Templates/template'
 import DocumentForm from './Documents/DocumentForm.vue'
 import Documents from './Documents/Documents.vue'
@@ -60,7 +60,8 @@ function selectReading(id?: number) {
     const url=libraryUrl('lecturas',id,new URL(page.url,window.location.origin).searchParams)
     if(page.url!==url) router.replace({url,preserveScroll:true,preserveState:true})
 }
-const batches=computed(()=>requestBatches(props.items,search.value,status.value,filters.value,props.today))
+const order=useRequestOrder(()=>requestBatches(props.items,search.value,status.value,filters.value,props.today))
+const batches=order.rows
 const visible=computed(()=>batches.value.flatMap(batch=>batch.visible))
 const selected=ref(Number(query.get('request_id')))
 const review=computed(()=>reviewPosition(visible.value,selected.value))
@@ -132,7 +133,7 @@ const inReview=computed(()=>props.items.filter(i=>i.status==='review').length)
         <template v-if="tab==='solicitudes'">
             <p v-if="missing" class="empty" role="status">La solicitud o el control del enlace no está disponible para tu cuenta.</p>
             <RequestTracking v-model:search="search" v-model:status="status" v-model:filters="filters"
-                :items :today :batches :count="visible.length" :needs-control="officer && !decisions.length" :sgsi-group @detail="detail"/>
+                :items :today :batches :order :count="visible.length" :needs-control="officer && !decisions.length" :sgsi-group @detail="detail"/>
             <RequestDetail v-if="review" v-bind="review" :total="visible.length" :today :positions :staffed @move="detail" @close="closeDetail"/>
             <RequestForm v-else-if="creating && decisions.length" :positions :staffed :decisions :initial="selectedDecision"
                 :require-initial="!!selectedDecision" @saved="requestCreated" @close="navigate('solicitudes')"/>

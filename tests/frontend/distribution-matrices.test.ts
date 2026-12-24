@@ -1,7 +1,16 @@
 import { expect, test } from 'vitest'
-import { riskScales, riskDistribution } from '../../resources/js/Pages/Risk/riskDistribution'
+import { formatRisk } from '../../resources/js/Design/guidedRisk'
+import { averageScore, riskScales, riskDistribution } from '../../resources/js/Pages/Risk/riskDistribution'
 
 const score = (scale: number, likelihood: number, impact: number, score: number) => ({ scale, likelihood, impact, score })
+
+test('promedia las centésimas de los puntajes registrados sin perder el punto medio', () => {
+    const items = [64, 69.33].map(value => ({ point: score(4, 4, 4, value) }))
+    expect(formatRisk(averageScore(items))).toBe('66,67')
+    expect(averageScore(items)).toBe(66.67)
+    expect(averageScore(items.reverse())).toBe(66.67)
+    expect(averageScore([{ point: score(4, 4, 4, 69.33) }])).toBe(69.33)
+})
 
 test('la escala elegida conserva su cuadrícula completa y agrupa las fases por separado', () => {
     const records = [

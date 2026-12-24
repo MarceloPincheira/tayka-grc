@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
-import { Link } from '@inertiajs/vue3'
+import { Link, usePage } from '@inertiajs/vue3'
 import { ArrowUpRight } from 'lucide-vue-next'
 import { formatRisk, riskBaseBand, riskBaseBands } from '../../../Design/guidedRisk'
 import { methods } from '../../Risk/models'
 import { distribution, riskGroups, type DashboardRisk } from './overview'
 
 type Phase = 'inherent' | 'residual'
+const page = usePage<{ auth: { nav: string[] } }>()
 const props = defineProps<{ risks: DashboardRisk[]; phase?: Phase; cycle?: number }>()
+const canViewRisks = computed(() => page.props.auth.nav.includes('/riesgos'))
 const title = useId()
 const chosen = ref<Phase>()
 const phase = computed(() => props.phase ?? chosen.value ??
@@ -43,7 +45,7 @@ watch([group, () => props.risks], () => { position.value = '' })
     <section class="ds-panel min-w-0" :class="{ 'print:break-inside-avoid': !printCells }" :aria-labelledby="title">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 :id="title" class="ds-title">{{ props.phase ? phase === 'inherent' ? 'Riesgo inherente' : 'Riesgo residual' : 'Matriz de riesgos' }}</h2>
-            <Link v-if="!cycle" href="/riesgos" class="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline">
+            <Link v-if="!cycle && canViewRisks" href="/riesgos" class="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline">
                 Ver matriz <ArrowUpRight :size="16" aria-hidden="true"/>
             </Link>
         </div>
@@ -104,11 +106,13 @@ watch([group, () => props.risks], () => { position.value = '' })
                 <span class="print:hidden">Selecciona un contador para ver sus escenarios.</span>
             </p>
             <div aria-live="polite">
-                <Link v-for="risk in group.cells.get(position)" :key="risk.id" :href="'/riesgos?id=' + risk.id + (cycle ? '&ciclo=' + cycle : '')"
-                    class="mt-2 flex items-center justify-between gap-3 border-t border-line pt-2 font-medium text-brand hover:underline">
+                <component :is="canViewRisks ? Link : 'div'" v-for="risk in group.cells.get(position)" :key="risk.id"
+                    :href="canViewRisks ? '/riesgos?id=' + risk.id + (cycle ? '&ciclo=' + cycle : '') : undefined"
+                    :class="{ 'text-brand hover:underline': canViewRisks }"
+                    class="mt-2 flex items-center justify-between gap-3 border-t border-line pt-2 font-medium">
                     <span class="wrap-anywhere">{{ risk.name }}</span>
-                    <span class="shrink-0 tabular-nums">{{ formatRisk(risk.score!) }} / {{ risk.maximum }} ↗</span>
-                </Link>
+                    <span class="shrink-0 tabular-nums">{{ formatRisk(risk.score!) }} / {{ risk.maximum }}<span v-if="canViewRisks"> ↗</span></span>
+                </component>
             </div>
         </template>
         <p v-else class="mt-5 rounded-lg bg-soft p-4 text-muted">{{ risks.length ? 'Sin evaluaciones de riesgo ' + (phase === 'inherent' ? 'inherente' : 'residual') + ' en este alcance.' : 'No hay riesgos en este alcance.' }}</p>

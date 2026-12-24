@@ -2,6 +2,12 @@ import { axis } from '../../../Design/riskMatrix'
 import type { GuidedMethod } from '../../../Design/guidedRisk'
 import { analyzeGaps } from '../../Compliance/Maturity/maturityGap'
 
+export type DashboardScope = { name: string; company: number; from: string; until: string }
+
+export function scopeAtDate(scope: Pick<DashboardScope, 'from' | 'until'>, date: string) {
+    return scope.from <= date && date <= scope.until
+}
+
 type Coordinate = {
     method: 'simple' | GuidedMethod
     score: number | null

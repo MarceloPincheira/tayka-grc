@@ -1,6 +1,18 @@
-import { scopeSignature, type Snapshot } from '../../resources/js/Review/direction'
+import { actionProgressNote, scopeSignature, thresholdStatus, type Snapshot } from '../../resources/js/Review/direction'
 import { expect, it } from 'vitest'
 import { evolution } from '../../resources/js/Review/review'
+
+it('distingue el avance de la consulta del que se conserva en un corte guardado', () => {
+    expect(actionProgressNote({})).toContain('momento de la consulta')
+    expect(actionProgressNote({})).toContain('corte guardado ese día')
+    expect(actionProgressNote({ id: 9 })).toContain('al guardar el corte')
+})
+
+it('no presenta un indicador sin medición como dentro del umbral y distingue el cero', () => {
+    expect(thresholdStatus({ value: null, alert: false })).toBe('Sin medición')
+    expect(thresholdStatus({ value: 0, alert: false })).toBe('Dentro del umbral')
+    expect(thresholdStatus({ value: 0, alert: true })).toBe('Alerta')
+})
 
 it('compara solo valores de igual alcance y metodología', () => {
     expect(evolution(60,80,'5','5')).toBe(20)

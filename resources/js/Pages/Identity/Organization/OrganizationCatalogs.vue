@@ -3,6 +3,8 @@ import { computed, ref, shallowRef } from 'vue'
 import { BriefcaseBusiness, ListChecks, Network, Pencil, Plus, Search } from 'lucide-vue-next'
 import TButton from '../../../Design/TButton.vue'
 import TField from '../../../Design/TField.vue'
+import TSortHeader from '../../../Design/TSortHeader.vue'
+import { useTableSort } from '../../../Design/tableSort'
 import CatalogEditor from './CatalogEditor.vue'
 import { catalogs, filterCatalog, searchAfterRename, type Catalog, type CatalogEntry, type Directory } from './organization'
 import { positionProfiles, searchPositions } from './positionFunctions'
@@ -42,6 +44,14 @@ const usage = computed(() => {
     }
     return counts
 })
+const order = useTableSort<(typeof entries.value)[number]>(() => entries.value, {
+    name: ({ item }) => item.name,
+    description: ({ item, profile }) => [
+        item.description, item.duties, profile?.defined.map(f => f.name).join(' · '), profile?.assigned.map(f => f.name).join(' · '),
+    ].filter(Boolean).join(' · '),
+    assignments: ({ item }) => usage.value.get(item.id) ?? 0,
+    actions: ({ item }) => 'Editar ' + item.name,
+})
 </script>
 
 <template>
@@ -74,11 +84,14 @@ const usage = computed(() => {
             <TButton v-if="query" variant="ghost" @click="query = ''">Limpiar búsqueda</TButton>
         </div>
         <div v-else class="min-w-0">
-            <div aria-hidden="true" class="hidden grid-cols-[1fr_2fr_7rem_6rem] gap-4 rounded-lg bg-soft px-4 py-3 text-xs font-semibold text-muted lg:grid">
-                <span>Nombre</span><span>{{ current === 'positions' ? 'Descripción y funciones' : 'Descripción' }}</span><span>Asignaciones</span><span class="text-right">Acciones</span>
+            <div class="flex flex-wrap gap-x-4 gap-y-1 rounded-lg bg-soft px-4 py-2 text-xs font-semibold text-muted lg:grid lg:grid-cols-[1fr_2fr_7rem_6rem]">
+                <TSortHeader as="div" :order column="name" label="Nombre" />
+                <TSortHeader as="div" :order column="description" :label="current === 'positions' ? 'Descripción y funciones' : 'Descripción'" />
+                <TSortHeader as="div" :order column="assignments" label="Asignaciones" />
+                <TSortHeader as="div" :order column="actions" label="Acciones" class="lg:justify-self-end" />
             </div>
             <ul :aria-label="meta.label" class="divide-y divide-line">
-                <li v-for="{ item, profile } in entries" :key="item.id" class="grid min-w-0 grid-cols-[1fr_auto] items-start gap-x-4 gap-y-2 py-4 wrap-anywhere lg:grid-cols-[1fr_2fr_7rem_6rem] lg:items-center lg:px-4">
+                <li v-for="{ item, profile } in order.rows.value" :key="item.id" class="grid min-w-0 grid-cols-[1fr_auto] items-start gap-x-4 gap-y-2 py-4 wrap-anywhere lg:grid-cols-[1fr_2fr_7rem_6rem] lg:items-center lg:px-4">
                     <strong class="min-w-0 self-center font-semibold">{{ item.name }}</strong>
                     <div class="col-span-full grid min-w-0 gap-1.5 lg:col-span-1">
                         <details v-if="item.description && item.description.length > 220">

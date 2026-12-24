@@ -30,6 +30,17 @@ export type Follow={
     pending:Agreement[];closed:Agreement[]
 }
 
+export function thresholdStatus(metric: Pick<Metric, 'value' | 'alert'>) {
+    if (metric.value === null) return 'Sin medición'
+    return metric.alert ? 'Alerta' : 'Dentro del umbral'
+}
+
+export function actionProgressNote(snapshot: Pick<Snapshot, 'id'>) {
+    return snapshot.id
+        ? 'El avance de las acciones refleja su estado al guardar el corte.'
+        : 'El avance de las acciones corresponde al momento de la consulta. Para conocer el avance en la fecha elegida, abre el corte guardado ese día.'
+}
+
 export function scopeSignature(s:Snapshot){
     const coverage = s.controls.map(c=>JSON.stringify([c.control_id,c.framework,c.edition,c.service,c.company_count,c.membership])).sort()
     return JSON.stringify([s.company,s.framework,s.rule,s.partial,coverage])

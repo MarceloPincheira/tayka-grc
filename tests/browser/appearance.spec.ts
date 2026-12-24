@@ -1,3 +1,4 @@
+import { views } from './ux-views.mjs'
 import { readFile, unlink } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -139,7 +140,7 @@ test('mantiene la paleta y el contraste oscuro en todos los destinos', async ({ 
     await loginOfficer(page)
     const paths = await page.locator('aside nav a').evaluateAll(links => links.map(link => link.getAttribute('href')!))
     expect(paths).toContain('/mi-trabajo')
-    expect(new Set(paths).size).toBe(36)
+    expect(new Set([...paths, '/perfil', '/buscar']).size).toBe(Object.keys(views).length)
     for (const path of [...paths, '/perfil', '/buscar?q=riesgo']) {
         await test.step(path, async () => {
             const response = await page.goto(path)

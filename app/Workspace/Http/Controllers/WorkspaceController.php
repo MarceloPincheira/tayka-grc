@@ -4,6 +4,7 @@ namespace App\Workspace\Http\Controllers;
 
 use App\Support\Services\Audit;
 use App\Support\Services\Inbox;
+use App\Workspace\Data\AuditFiltersData;
 use App\Workspace\Queries\AuditEventsQuery;
 use App\Workspace\Queries\DashboardQuery;
 use App\Workspace\Queries\InboxQuery;
@@ -97,12 +98,7 @@ final class WorkspaceController
     public function audit(Request $request, AuditEventsQuery $events): Response
     {
         abort_unless($request->user()->allows('view', 'audit_events'), 403);
-        $filters = $request->validate([
-            'event' => 'nullable|string|max:80',
-            'actor' => 'nullable|integer',
-            'object' => 'nullable|string|max:100',
-            'type' => 'nullable|string|max:255',
-        ]);
+        $filters = AuditFiltersData::validateAndCreate($request->query());
         $rows = $events->page($filters);
         Audit::record('audit.read', 'audit_events', 'list', ['page' => $rows->currentPage()]);
 

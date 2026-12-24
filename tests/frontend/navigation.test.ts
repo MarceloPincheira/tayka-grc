@@ -30,6 +30,9 @@ it.each([
     ['/evidencias?request_id=1&view=lecturas','/evidencias'],
     ['/?company=4&view=indicadores','/?view=indicadores'],
     ['/controles?tab=madurez','/controles'],
+    ['/riesgos/ciclos','/riesgos'],
+    ['/riesgos/ciclos?repetir=8','/riesgos'],
+    ['/riesgos/ciclos/8','/riesgos'],
 ])('identifica el destino de %s', (url, target) => {
     expect(selectedDestination(url)).toBe(target)
 })

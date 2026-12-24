@@ -95,6 +95,14 @@ test('guarda una plantilla, descarga la matriz y valida el Excel generado', asyn
     await expect(page.getByRole('cell', { name: /OSI/ })).toBeVisible()
     await expect(panel.getByText('Descargar Excel')).toHaveCount(0)
     await check('revision')
+    const previewHeaders = page.getByRole('region', { name: 'Filas de la carga' }).getByRole('columnheader')
+    await expect(previewHeaders.first()).toBeVisible()
+    for (const header of await previewHeaders.all()) {
+        await header.getByRole('button').click({ timeout: 2000 })
+        await expect(header).toHaveAttribute('aria-sort', 'ascending')
+        await header.getByRole('button').press('Enter')
+        await expect(header).toHaveAttribute('aria-sort', 'descending')
+    }
     await page.getByRole('button', { name: 'Seleccionar válidas' }).click()
     await page.getByLabel('Corregir 1 fila').selectOption({ label: 'Responsable (cargo)' })
     await page.getByLabel('Nuevo cargo responsable').selectOption({ label: 'CFO' })

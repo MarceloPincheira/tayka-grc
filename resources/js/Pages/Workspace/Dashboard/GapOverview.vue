@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Link } from '@inertiajs/vue3'
+import { Link, usePage } from '@inertiajs/vue3'
 import { ArrowUpRight } from 'lucide-vue-next'
 import GapRadar from '../../Compliance/Maturity/GapRadar.vue'
 import { gapSummary, type GapControl } from './overview'
 import { maturityLink } from '../types'
 
+const page = usePage<{ auth: { nav: string[] } }>()
 const props = defineProps<{ controls: GapControl[]; filter: Record<string, string> }>()
 const summary = computed(() => gapSummary(props.controls))
 const metrics = computed(() => {
@@ -18,7 +19,7 @@ const format = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 }).form
     <section class="ds-panel min-w-0" aria-labelledby="gap-overview-title">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 id="gap-overview-title" class="ds-title">Análisis GAP</h2>
-            <Link :href="maturityLink(filter)" class="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline">
+            <Link v-if="page.props.auth.nav.includes('/controles')" :href="maturityLink(filter)" class="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline">
                 Ver análisis <ArrowUpRight :size="16" aria-hidden="true" />
             </Link>
         </div>

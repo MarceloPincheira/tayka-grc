@@ -284,3 +284,69 @@ it('edita indicadores sin trasladar sus mediciones ni reinterpretar su unidad', 
     $this->actingAs(User::factory()->create())->post($path, $data)->assertForbidden();
     expect(DB::table('audit_events')->where('event', 'indicator.updated')->count())->toBe(1);
 });
+
+it('ordena toda la bitácora antes de paginar y valida los criterios', function () {
+    foreach (range(1, 42) as $i) {
+        Audit::record(sprintf('sample.%02d', $i), 'examples', $i);
+    }
+    $url = '/bitacora?type=examples&sort=event&direction=asc';
+    $this->get($url)->assertInertia(fn (Page $page) => $page
+        ->has('rows.data', 40)->where('rows.data.0.event', 'sample.01')
+        ->where('rows.next_page_url', fn ($next) => str_contains($next, 'sort=event') && str_contains($next, 'direction=asc')));
+    $this->get($url.'&page=2')->assertInertia(fn (Page $page) => $page
+        ->has('rows.data', 2)->where('rows.data.1.event', 'sample.42'));
+    $this->get('/bitacora?type=examples&sort=event&direction=desc')->assertInertia(fn (Page $page) => $page
+        ->where('rows.data.0.event', 'sample.42'));
+    $this->get('/bitacora?sort=changes&direction=otro')->assertInvalid(['sort', 'direction']);
+    $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
+});
+
+it('mantiene las páginas de bitácora estables ante lecturas y altas posteriores', function () {
+    foreach (range(1, 42) as $i) {
+        Audit::record(sprintf('sample.%02d', $i), 'examples', $i);
+    }
+    $url = '/bitacora?sort=created_at&direction=desc';
+    $first = $this->get($url)->assertOk()->inertiaProps('rows');
+    Audit::record('example.new', 'examples', 43);
+    $second = $this->get($first['next_page_url'])->assertOk()->inertiaProps('rows');
+    expect(array_column($second['data'], 'event'))->toBe(['sample.02', 'sample.01']);
+
+    $back = $this->get($second['prev_page_url'])->assertOk()->inertiaProps('rows');
+    expect(array_column($back['data'], 'id'))->toBe(array_column($first['data'], 'id'))
+        ->and(DB::table('audit_events')->where('event', 'audit.read')->count())->toBe(3);
+    $this->get($url)->assertInertia(fn (Page $page) => $page->where('rows.data.0.event', 'audit.read'));
+    $this->actingAs(User::factory()->create())->get($first['next_page_url'])->assertForbidden();
+});
+
+it('delimita la paginación de bitácora a los registros filtrados y valida su corte', function () {
+    foreach (range(1, 41) as $i) {
+        Audit::record(sprintf('sample.%02d', $i), 'examples', $i);
+    }
+    $last = DB::table('audit_events')->where('object_type', 'examples')->max('id');
+    Audit::record('other.new', 'other', 1);
+    $url = '/bitacora?type=examples&sort=event&direction=asc';
+    $next = $this->get($url)->assertOk()->inertiaProps('rows.next_page_url');
+    parse_str(parse_url($next, PHP_URL_QUERY), $query);
+    expect($query['snapshot'] ?? null)->toBe((string) $last);
+    Audit::record('sample.00', 'examples', 42);
+    $this->get($next)->assertInertia(fn (Page $page) => $page
+        ->has('rows.data', 1)->where('rows.data.0.event', 'sample.41'));
+    $this->get($url.'&snapshot=-1')->assertInvalid('snapshot');
+});
+
+it('permite volver de una página vacía de bitácora sin enviar un corte inválido', function () {
+    $previous = $this->get('/bitacora?type=empty.example&page=2')->assertOk()->inertiaProps('rows.prev_page_url');
+    $this->get($previous)->assertOk()->assertInertia(fn (Page $page) => $page
+        ->where('filters.type', 'empty.example')->has('rows.data', 0));
+});
+
+it('ordena los números de objeto de bitácora por valor dentro de cada tipo', function () {
+    foreach ([10, 2, 'list', 1] as $id) {
+        Audit::record('sample.created', 'examples', $id);
+    }
+    Audit::record('sample.created', 'others', 3);
+    $url = '/bitacora?event=sample.created&sort=object&direction=';
+    $ids = fn (string $direction) => array_column($this->get($url.$direction)->assertOk()->inertiaProps('rows.data'), 'object_id');
+    expect($ids('asc'))->toBe(['1', '2', '10', 'list', '3'])
+        ->and($ids('desc'))->toBe(['3', 'list', '10', '2', '1']);
+});

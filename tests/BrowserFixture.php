@@ -33,7 +33,8 @@ umask(0077);
 $directory = storage_path('framework/testing/browser-identities');
 File::ensureDirectoryExists($directory, 0700);
 File::cleanDirectory($directory);
-$slots = range(0, 23);
+// 38 cuentas generales con ocho accesos de un solo uso cubren escritorio y móvil juntos.
+$slots = range(0, 39);
 // El revisor independiente (14) y el titular (15) no participan en los accesos generales.
 $officers = array_values(array_diff($slots, [14, 15]));
 File::put("$directory/officers.json", json_encode($officers, JSON_THROW_ON_ERROR));

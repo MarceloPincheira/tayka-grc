@@ -25,9 +25,11 @@ export function radarControls(points: RadarObservation[]) {
     }
     return [...groups.values()].map(rows => {
         const first = rows[0]
-        const values = gapAverages(rows.map(row => ({ ...row, gap: row.target - row.current })))
-        return { ...first, ...values, current: values.current!, target: values.target!, gap: values.gap! }
-    }).sort((a, b) => b.gap - a.gap || controlOrder.compare(a.code, b.code) || controlOrder.compare(a.name, b.name))
+        const observations = rows.map(row => ({ ...row, gap: row.target - row.current }))
+        const values = gapAverages(observations)
+        const meanGap = observations.reduce((sum, row) => sum + row.gap, 0) / observations.length
+        return { ...first, ...values, current: values.current!, target: values.target!, gap: values.gap!, meanGap }
+    }).sort((a, b) => b.meanGap - a.meanGap || controlOrder.compare(a.code, b.code) || controlOrder.compare(a.name, b.name))
 }
 
 export function radarSelection<T extends { key: RadarObservation['key'] }>(controls: T[], selected: RadarObservation['key'][] | null) {

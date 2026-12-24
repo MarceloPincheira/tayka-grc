@@ -7,6 +7,7 @@ use App\Compliance\Queries\Coverage;
 use App\Models\User;
 use App\Review\Models\ReviewCut;
 use App\Review\Services\ReviewAssistant;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 final class HistoricalReview
@@ -100,7 +101,9 @@ final class HistoricalReview
         $linked = DB::table('risk_controls')->whereIn('control_id', $ids)->get()->groupBy('risk_id');
         $assessments = DB::table('risk_assessments')->whereIn('kind', ['inherente', 'residual'])->whereIn('risk_id', $linked->keys())->where('assessed_on', '<=', $date)
             ->orderByDesc('assessed_on')->orderByDesc('id')->get()->groupBy('risk_id');
-        foreach (DB::table('risks')->where('company_id', $company)->whereIn('id', $linked->keys())->get() as $risk) {
+        // Los registros históricos sin fecha de alta siguen disponibles.
+        $atCut = fn (Builder $query) => $query->whereNull('created_at')->orWhereDate('created_at', '<=', $date);
+        foreach (DB::table('risks')->where($atCut)->where('company_id', $company)->whereIn('id', $linked->keys())->get() as $risk) {
             if (! $actor->allows('view', 'risks', $risk->id, $company)) {
                 $partial = true;
 
@@ -110,11 +113,14 @@ final class HistoricalReview
             $risks[] = ['id' => $risk->id, 'name' => $risk->name, 'method' => $risk->method, 'assessment' => $last?->id, 'scale' => $last?->scale, 'score' => $last?->score, 'kind' => $last?->kind, 'controls' => $linked[$risk->id]->pluck('control_id')->all()];
         }
         $runs = collect($controls)->pluck('tests')->flatten(1)->pluck('id');
-        $corrections = DB::table('corrective_runs')->whereIn('run_id', $runs)->pluck('action_id', 'run_id');
-        $findings = DB::table('findings')->where('audit_id', $audit->id)->pluck('id');
-        $origins = DB::table('action_origins')->where(fn ($q) => $q->where('origin_type', 'risk')->whereIn('origin_id', array_column($risks, 'id')))
-            ->orWhere(fn ($q) => $q->where('origin_type', 'finding')->whereIn('origin_id', $findings))->get()->groupBy('action_id');
-        foreach (DB::table('actions')->where('company_id', $company)->where('progress', '<', 100)->whereIn('id', $origins->keys()->merge($corrections->values()))->get() as $action) {
+        $corrections = DB::table('corrective_runs')->where($atCut)->whereIn('run_id', $runs)->pluck('action_id', 'run_id');
+        $findings = DB::table('findings')->where($atCut)->where('audit_id', $audit->id)->pluck('id');
+        $origins = DB::table('action_origins')->where($atCut)
+            ->where(fn ($query) => $query
+                ->where(fn ($q) => $q->where('origin_type', 'risk')->whereIn('origin_id', array_column($risks, 'id')))
+                ->orWhere(fn ($q) => $q->where('origin_type', 'finding')->whereIn('origin_id', $findings)))
+            ->get()->groupBy('action_id');
+        foreach (DB::table('actions')->where($atCut)->where('company_id', $company)->where('progress', '<', 100)->whereIn('id', $origins->keys()->merge($corrections->values()))->get() as $action) {
             if (! $actor->allows('view', 'actions', $action->id, $company)) {
                 $partial = true;
 

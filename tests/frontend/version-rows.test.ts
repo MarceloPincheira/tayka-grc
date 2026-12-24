@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-    classifications, draftVersionRows, referenceVersionRows, type VersionRow,
+    classifications, draftVersionRows, referenceVersionRows, versionApprovalDate, type VersionRow,
 } from '../../resources/js/Pages/Compliance/Documents/versionRows'
 
 const row: VersionRow = {
@@ -9,6 +9,13 @@ const row: VersionRow = {
 }
 
 describe('Control de versiones de documentos con diseño', () => {
+    it('ordena la fecha de aprobación cronológicamente y deja pendientes sin fecha', () => {
+        expect(versionApprovalDate('31/12/2025')).toBe('2025-12-31')
+        expect(versionApprovalDate('02/01/2026')).toBe('2026-01-02')
+        expect(versionApprovalDate('Sin registrar')).toBeNull()
+        expect(versionApprovalDate('Pendiente')).toBeNull()
+    })
+
     it('muestra un ejemplo en el diseñador sin inventar autor ni aprobación', () => {
         expect(referenceVersionRows).toEqual([{
             number: 1, author: 'Por asignar', approver: 'Pendiente', approved_on: 'Pendiente',

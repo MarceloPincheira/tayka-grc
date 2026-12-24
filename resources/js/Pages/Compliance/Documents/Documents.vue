@@ -6,6 +6,8 @@ import { matches, nameFor, documentKinds, stateNames, type Evidence, type Docume
 import TField from '../../../Design/TField.vue'
 import TButton from '../../../Design/TButton.vue'
 import TStatus from '../../../Design/TStatus.vue'
+import TSortHeader from '../../../Design/TSortHeader.vue'
+import { useTableSort } from '../../../Design/tableSort'
 import WorkDialog from '../Shared/WorkDialog.vue'
 import PostForm from '../Evidence/PostForm.vue'
 import DocumentForm from './DocumentForm.vue'
@@ -73,6 +75,12 @@ const files = computed(() => records.value.filter(row => {
     }
 }))
 const availableStates = computed(() => [...new Set(records.value.map(row=>state(row.last)))].filter(s=>s!=='Vigente'))
+const order = useTableSort(() => files.value, {
+    document: row => [row.last.title, row.last.document_id],
+    content: row => contentLabels[row.content],
+    status: row => [state(row.last), row.current?.valid_until],
+    actions: row => [mayCreate(row.last) ? 'Nueva versión' : 'Ver versión', row.last.title],
+})
 function clear() {
     search.value=''
     access.value=''
@@ -189,14 +197,14 @@ function state(v:DocumentVersion){
         </div>
         <p v-if="!files.length" class="empty">{{records.length?'Sin coincidencias. Cambia la búsqueda o limpia los filtros.':'No hay documentos para tu cuenta. Aquí podrás consultar sus versiones y su vigencia.'}}</p>
         <div v-else>
-            <div class="library-grid hidden rounded-lg bg-soft py-3 text-xs font-semibold text-muted xl:grid">
-                <span>Documento</span>
-                <span>Disponibilidad</span>
-                <span>Estado</span>
-                <span class="text-right">Acciones</span>
+            <div class="library-grid flex flex-wrap items-center gap-y-1 rounded-lg bg-soft px-3 py-2 text-xs font-semibold text-muted xl:grid">
+                <TSortHeader as="div" :order column="document" label="Documento" />
+                <TSortHeader as="div" :order column="content" label="Disponibilidad" />
+                <TSortHeader as="div" :order column="status" label="Estado" />
+                <TSortHeader as="div" :order column="actions" label="Acciones" class="xl:text-right" />
             </div>
             <ul class="divide-y divide-line">
-                <li v-for="{last,current,content,versions,identity,uses} in files" :key="last.document_id"
+                <li v-for="{last,current,content,versions,identity,uses} in order.rows.value" :key="last.document_id"
                     class="library-grid grid min-w-0 items-center gap-3 py-4">
                     <div class="min-w-0 max-xl:col-span-full">
                         <h3 class="text-sm" :aria-label="last.title">

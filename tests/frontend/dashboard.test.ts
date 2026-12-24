@@ -1,7 +1,7 @@
 import { riskBaseBand } from '../../resources/js/Design/guidedRisk'
 import { describe, expect, it, test } from 'vitest'
 import { controlLink, maturityLink, decimalValue, searchText } from '../../resources/js/Pages/Workspace/types'
-import { gapSummary, riskGroups } from '../../resources/js/Pages/Workspace/Dashboard/overview'
+import { gapSummary, riskGroups, scopeAtDate } from '../../resources/js/Pages/Workspace/Dashboard/overview'
 
 describe('Indicadores', () => {
     it('acepta coma decimal sin redondear ni interpretar separadores de miles', () => {
@@ -14,6 +14,14 @@ describe('Indicadores', () => {
 })
 
 describe('Detalle de cobertura', () => {
+    it('conserva el alcance hasta su último día y lo descarta fuera de las fechas autorizadas', () => {
+        const scope = { from: '2026-04-03', until: '2026-04-30' }
+        expect(scopeAtDate(scope, '2026-04-02')).toBe(false)
+        expect(scopeAtDate(scope, '2026-04-03')).toBe(true)
+        expect(scopeAtDate(scope, '2026-04-30')).toBe(true)
+        expect(scopeAtDate(scope, '2026-05-01')).toBe(false)
+    })
+
     it('conserva fecha de corte, país, empresa y alcance del panel, sin parámetros ajenos al control', () => {
         expect(controlLink(19, { company: 12, scope: '51', country: 'Perú', until: '2026-04-30', from: '2026-01-01', critical: 80 }))
             .toBe('/controles?control_id=19&country=Per%C3%BA&company_id=12&scope_id=51&date=2026-04-30')

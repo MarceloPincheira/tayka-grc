@@ -5,6 +5,8 @@ import RecordSummary from '../../Design/RecordSummary.vue'
 import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TField from '../../Design/TField.vue'
+import TSortHeader from '../../Design/TSortHeader.vue'
+import { useTableSort } from '../../Design/tableSort'
 import { ArrowLeft, ClipboardCheck, ListFilter, Plus } from 'lucide-vue-next'
 import ContextPanel from '../Workspace/Operations/ContextPanel.vue'
 import IdentityDialog from './Shared/IdentityDialog.vue'
@@ -70,6 +72,11 @@ const states = computed(() => [...new Set(props.requests.map(status))])
 const state = ref('')
 const visible = computed(() => props.requests.filter(item => (!filter.value || item.user_id === filter.value)
     && (!state.value || status(item) === state.value)))
+const order = useTableSort(() => visible.value, {
+    account: item => [nameOf(props.users, item.user_id), item.id],
+    permission: item => [description(item), item.starts_at, item.ends_at],
+    state: item => [names[status(item)], ...available(item).map(action => names[action])],
+})
 watch([reviewing, filter], () => {
     const query = new URLSearchParams()
     if (reviewing.value) query.set('tab', 'revisiones')
@@ -194,10 +201,12 @@ function available(item: Grant) {
         <p v-if="!visible.length" role="status" class="rounded-xl bg-soft p-4 text-muted">
             {{ filter || state ? 'No hay solicitudes para estos filtros.' : 'Aún no hay solicitudes registradas.' }}
         </p>
-        <div v-if="visible.length" aria-hidden="true" class="hidden grid-cols-[1fr_1.5fr_12rem] gap-4 rounded-lg bg-soft px-3 py-3 text-xs font-semibold text-muted lg:grid">
-            <span>Cuenta y solicitud</span><span>Permiso y vigencia</span><span class="text-right">Estado y acciones</span>
+        <div v-if="visible.length" class="flex flex-wrap gap-x-4 gap-y-1 rounded-lg bg-soft px-3 py-2 text-xs font-semibold text-muted lg:grid lg:grid-cols-[1fr_1.5fr_12rem]">
+            <TSortHeader as="div" :order column="account" label="Cuenta y solicitud" />
+            <TSortHeader as="div" :order column="permission" label="Permiso y vigencia" />
+            <TSortHeader as="div" :order column="state" label="Estado y acciones" class="lg:justify-self-end" />
         </div>
-        <article v-for="item in visible" :key="item.id" class="grid grid-cols-1 gap-3 border-t border-line py-4 lg:grid-cols-[1fr_1.5fr_12rem] lg:gap-4 lg:px-3">
+        <article v-for="item in order.rows.value" :key="item.id" class="grid grid-cols-1 gap-3 border-t border-line py-4 wrap-anywhere lg:grid-cols-[1fr_1.5fr_12rem] lg:gap-4 lg:px-3">
             <div class="grid content-start gap-1">
                 <h3 class="font-bold">{{ nameOf(users, item.user_id) }}</h3>
                 <p class="text-xs text-muted">Solicitud #{{ item.id }}</p>

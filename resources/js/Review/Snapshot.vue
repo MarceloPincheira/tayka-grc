@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { scopeSignature, type Snapshot } from './direction'
+import { actionProgressNote, scopeSignature, thresholdStatus, type Snapshot } from './direction'
 import { evolution } from './review'
 const props=defineProps<{snapshot:Snapshot;previous?:Snapshot}>()
 const compatible=computed(()=>!!props.previous&&!props.previous.partial&&!props.snapshot.partial&&scopeSignature(props.previous)===scopeSignature(props.snapshot))
@@ -18,6 +18,7 @@ function priorRisk(id:number){return props.previous?.risks.find(r=>r.id===id)}
         <h2 class="ds-title">{{snapshot.id?'Corte #'+snapshot.id:'Diagnóstico actual'}}</h2>
         <p>{{snapshot.company_name}} · {{snapshot.country}} · {{snapshot.date}} · {{snapshot.framework||'Todos los marcos'}}</p>
         <p class="ds-description">Preparado por #{{snapshot.author_id}} · {{snapshot.captured_at}}. {{snapshot.rule}}</p>
+        <p class="ds-description">{{ actionProgressNote(snapshot) }}</p>
         <p v-if="snapshot.partial" class="rounded-lg bg-soft p-3">Vista parcial. Hay registros fuera de tu acceso. Este resultado no acredita la preparación completa.</p>
         <p v-if="previous">Comparación con corte #{{previous.id}} · {{previous.date}}. {{compatible?'Mismo alcance y regla.':'Cambió el alcance, la regla o el acceso. Se muestran los valores por separado.'}}</p>
         <div v-if="snapshot.metrics" class="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
@@ -26,7 +27,7 @@ function priorRisk(id:number){return props.previous?.risks.find(r=>r.id===id)}
                 <p class="my-1 text-xl font-bold">{{m.value??'Sin valor'}} {{m.unit}}</p>
                 <p v-if="previous">{{change(previous.metrics?.find(v=>v.key===m.key)?.value,m.value,m.unit==='%'?'puntos':m.unit)}}</p>
                 <p v-if="m.goal!=null">Objetivo {{m.goal}} · {{m.met==null?'Sin medición':m.met?'Cumplido':'Pendiente'}}</p>
-                <p v-if="m.threshold!=null">Umbral {{m.threshold}} · {{m.alert?'Alerta':'Dentro del umbral'}}</p>
+                <p v-if="m.threshold!=null">Umbral {{m.threshold}} · {{thresholdStatus(m)}}</p>
                 <p class="ds-description">{{m.formula}}</p>
             </article>
         </div>

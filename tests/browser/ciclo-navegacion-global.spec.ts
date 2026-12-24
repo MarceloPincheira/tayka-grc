@@ -42,7 +42,7 @@ test('el buscador abre la pestaña sugerida y conserva la búsqueda de registros
 test('los campos del panel y del inventario caben en sus paneles a 320 px', async ({ page }) => {
     await loginOfficer(page)
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.locator('main canvas').first().waitFor()
+    await expect(page.getByRole('region', { name: 'Análisis GAP' })).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
     await page.setViewportSize({ width: 320, height: 735 })
     expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)

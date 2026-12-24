@@ -8,19 +8,21 @@ import Batch from './Inventory/Batch.vue'
 import { filterPeople, type PersonAsset } from './Inventory/people'
 import SavedViews from './Inventory/SavedViews.vue'
 import History from './Shared/History.vue'
-import { orderedRows,type Options } from './Shared/space'
+import { scopeFrom, useSavedSort, type Options } from './Shared/space'
 import { computed, ref, nextTick, watch } from 'vue'
 import { Link, router, useForm, usePage } from '@inertiajs/vue3'
 import { CirclePlus, GitFork, ArrowRight, ChevronRight, Search, X } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TField from '../../Design/TField.vue'
+import TSortHeader from '../../Design/TSortHeader.vue'
+import { useTableSort } from '../../Design/tableSort'
 import PositionHint from '../../Design/PositionHint.vue'
 import DocumentLink from '../Compliance/Documents/DocumentLink.vue'
 import { inventorySections, partyField, type NavigationAccess } from '../../navigation'
 import PageTitle from './Shared/PageTitle.vue'
 import IdentityDialog from '../Identity/Shared/IdentityDialog.vue'
-import { clientFieldGroups, clientFields, editDraft, editTitle, type AssetCoding, type InventoryEdge } from './Inventory/inventoryEditor'
+import { clientFieldGroups, clientFields, editDraft, editTitle, inventoryHeading as heading, type AssetCoding, type InventoryEdge } from './Inventory/inventoryEditor'
 import SupplierProfile from './Suppliers/SupplierProfile.vue'
 import SupplierLegalName from './Suppliers/SupplierLegalName.vue'
 import { supplierLabel, supplierOption, supplierMatches, serviceSummary, type SupplierService } from './Suppliers/supplierServices'
@@ -63,16 +65,15 @@ const tab = ref(canOpenInitial ? initial : inventory.value[0] ?? (canViewService
 const thirdParty = computed(() => partners.value.includes(tab.value))
 const categories = computed(() => thirdParty.value ? partners.value : inventory.value)
 const search = ref('')
-const company = ref(new URL(page.url,window.location.origin).searchParams.get('company')??'')
+const company = ref(tab.value === 'clients' ? '' : String(scopeFrom(page.url).company ?? ''))
 const showCompany=ref(true)
-const sort=ref('')
 const selected=ref<number[]>([])
 watch([company,search,tab],()=>{ selected.value=[] })
 function applyView(options:Options) {
     company.value=String(options.company??'')
     search.value=options.search??''
-    sort.value=options.sort??''
     showCompany.value=options.detail
+    sort.value=options.sort??''
 }
 const hasCompany = computed(() => fields[tab.value].includes('company_id'))
 const addTitle: Record<string,string> = {
@@ -331,7 +332,6 @@ function explore(key:string){
         impactTitle.value?.scrollIntoView({block:'center'})
     }})
 }
-const heading=(type:string,row:InventoryItem)=>type==='contracts'?row.service:type==='integrations'?row.api:type==='suppliers'?supplierLabel(row):row.name
 const positionsById = computed(() => new Map(props.positions.map(p => [p.id, p.name])))
 const companyById = computed(() => new Map(props.companies.map(c => [c.id, c.name])))
 const parties = computed(() => new Map(
@@ -370,7 +370,7 @@ const matchingRecords = computed(() => entries.value.filter(row => {
         return !term.value || supplierMatches(row, term.value) || services.some(item => searchText(item.service).includes(term.value))
     }
     if (related.value && Number(row.supplier_id ?? row.client_id) !== linkedParty.value) return false
-    if (company.value && Number(company.value) !== row.company_id) return false
+    if (hasCompany.value && company.value && Number(company.value) !== row.company_id) return false
     return !term.value || searchText([heading(tab.value,row), row.code, '#' + row.id, companyById.value.get(Number(row.company_id)),
         positionsById.value.get(Number(row.owner_position_id)), positionsById.value.get(Number(row.custodian_position_id)),
         party(row), row.criticality, row.environment, row.kind, row.legal_name, row.tax_id].join(' ')).includes(term.value)
@@ -383,12 +383,35 @@ const matchingRows = computed<InventoryListEntry[]>(() => {
         person,
     }))
     const registeredRows = matchingRecords.value.map(record => ({
-        name: record.name,
+        name: heading(tab.value, record),
         key: tab.value + ':' + record.id,
         record,
     }))
-    return orderedRows([...registeredRows, ...personRows], sort.value)
+    return [...registeredRows, ...personRows]
 })
+const order = useTableSort(() => matchingRows.value, {
+    record: entry => entry.name,
+    company: ({ person, record }) => companyById.value.get(person ? person.company_id : Number(record.company_id)),
+    contact: ({ person, record }) => {
+        if (person) return person.positions.join(' · ')
+        if (tab.value === 'integrations') return party(record)
+        return positionsById.value.get(Number(record.owner_position_id)) ?? 'Sin asignar'
+    },
+    dimension: ({ record }) => {
+        if (!record) return null
+        if (tab.value === 'contracts') return [contractStatus(record), record.ends_on]
+        if (tab.value === 'processes') return positionsById.value.get(Number(record.custodian_position_id)) ?? 'Sin asignar'
+        return record.criticality ?? record.environment
+    },
+    connections: ({ record }) => {
+        if (!record) return null
+        if (tab.value === 'clients') return clientIntegrationCounts.value.get(record.id) ?? 0
+        const { services, companies, pending } = serviceSummary(servicesOf(record.id), props.today)
+        return [services, companies, pending]
+    },
+    actions: ({ record, name }) => record && canEdit(record) ? 'Editar ' + name : null,
+})
+const canEdit = (row: InventoryItem) => !!row.edit_version || (tab.value === 'suppliers' && props.global)
 const total = computed(() => entries.value.length + people.value.length)
 const count = computed(() => matchingRows.value.length)
 const contactHeading = computed(() => {
@@ -397,6 +420,19 @@ const contactHeading = computed(() => {
     return tab.value === 'integrations' ? 'Cliente' : 'Responsable'
 })
 const dimension = computed(() => tab.value === 'contracts' ? 'Estado' : tab.value === 'integrations' ? 'Entorno' : tab.value === 'assets' ? 'Criticidad' : tab.value === 'processes' ? 'Custodio' : '')
+const sortColumns = computed(() => {
+    const labels: Record<string, string> = {}
+    if (showCompany.value) labels.company = 'Empresa'
+    labels.contact = contactHeading.value
+    if (dimension.value) labels.dimension = dimension.value
+    if (canCreate.value) labels.actions = 'Acciones'
+    return labels
+})
+const sort = useSavedSort(order, () => sortColumns.value)
+watch(sortColumns, labels => {
+    const key = order.active.value
+    if (hasCompany.value && key && key !== 'record' && !Object.hasOwn(labels, key)) order.reset()
+})
 const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
     ? dimension.value ? 'md:grid-cols-[2fr_1fr_1fr]' : 'md:grid-cols-[2fr_1fr]'
     : dimension.value
@@ -595,19 +631,25 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
                 <TButton v-if="term || company" size="sm" variant="ghost" @click="search=company=''">Limpiar filtros</TButton>
             </template>
         </div>
-        <SavedViews v-if="hasCompany" v-model:sort="sort" v-model:detail="showCompany" :module="tab" :company :search @apply="applyView" @block="company='-1'" />
+        <SavedViews v-if="hasCompany" v-model:sort="sort" v-model:detail="showCompany" :module="tab" :columns="sortColumns" :company :search @apply="applyView" @block="company='-1'" />
         <Batch v-if="tab==='assets' && selected.length" :positions :ids="selected"/>
         <p v-if="total && !count"  class="border-t border-line py-6 text-center text-muted">Sin coincidencias. Cambia la búsqueda o limpia los filtros.</p>
         <template v-else>
             <p v-if="!total" class="ds-description">
                 {{ tab === 'clients' ? (canCreate ? 'Registra un cliente para guardar sus datos y vincular sus integraciones.' : 'Aún no hay clientes visibles para tu cuenta.') : 'Aún no hay registros visibles en esta categoría.' }}
             </p>
-            <div v-if="count && hasCompany" aria-hidden="true" class="ds-label hidden gap-3 rounded-t-lg bg-soft py-3 pl-3 md:grid" :class="[columns,manageable.length?'pr-24':'pr-3']">
-                <span>Registro</span><span v-if="showCompany">Empresa</span>
-                <span>{{ contactHeading }}</span>
-                <span v-if="dimension">{{ dimension }}</span>
+            <div v-if="count" class="ds-label relative flex flex-wrap items-center gap-x-3 gap-y-1 rounded-t-lg bg-soft px-3 py-2"
+                :class="[columns, { 'md:grid': hasCompany, 'md:pr-24': canCreate }]">
+                <TSortHeader as="div" :order column="record" label="Registro" />
+                <template v-if="hasCompany">
+                    <TSortHeader v-if="showCompany" as="div" :order column="company" label="Empresa" />
+                    <TSortHeader as="div" :order column="contact" :label="contactHeading" />
+                    <TSortHeader v-if="dimension" as="div" :order column="dimension" :label="dimension" />
+                </template>
+                <TSortHeader v-else as="div" :order column="connections" :label="tab === 'clients' ? 'Integraciones' : 'Servicios'" class="md:ml-auto" />
+                <TSortHeader v-if="canCreate" as="div" :order column="actions" label="Acciones" class="md:absolute md:right-3" />
             </div>
-            <template v-for="{ key, person, record: row } in matchingRows" :key>
+            <template v-for="{ key, person, record: row } in order.rows.value" :key>
             <article v-if="person"
                 class="grid min-h-12 gap-2 border-t border-line py-3 pl-3 md:items-center md:gap-3"
                 :class="[columns,manageable.length?'pr-3 md:pr-24':'pr-3']">
@@ -626,7 +668,7 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
                 <span class="hidden text-muted md:inline">—</span>
             </article>
             <article v-else-if="row" class="relative border-t border-line">
-                <TButton v-if="row.edit_version || (tab==='suppliers' && global)" size="sm" variant="secondary" aria-haspopup="dialog"
+                <TButton v-if="canEdit(row)" size="sm" variant="secondary" aria-haspopup="dialog"
                     class="absolute top-2 right-2" :aria-label="'Editar '+heading(tab,row)+' · #'+row.id"
                     @click="editRecord(row,[heading(tab,row),companyById.get(Number(row.company_id)),party(row)].filter(Boolean).join(' · '))">Editar</TButton>
                 <label v-if="tab==='assets' && row.edit_version" class="absolute left-2 top-3 z-10 p-1">

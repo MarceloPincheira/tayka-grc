@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { analyzeGaps, maturityTheme, classifyGap } from '../../resources/js/Pages/Compliance/Maturity/maturityGap'
+import { analyzeGaps, maturityTheme, classifyGap, maturityRange, evaluationCount } from '../../resources/js/Pages/Compliance/Maturity/maturityGap'
 
 function observation(current: number, target: number, projected: number | null, theme = 'Organizativos') {
     return { current, target, projected, theme, gap: target - current }
 }
 
 describe('Brecha de madurez por decisión y tema', () => {
+    it('representa los extremos como evaluaciones y los rangos con sus límites numéricos', () => {
+        const sample = [observation(5, 4, null), observation(4, 3, null), observation(1, 4, 0)]
+        const { minimum, maximum } = analyzeGaps(sample)
+        expect(evaluationCount(minimum!.count)).toBe('2 evaluaciones')
+        expect(evaluationCount(maximum!.count)).toBe('1 evaluación')
+        expect(maturityRange(sample.map(item => item.gap))).toEqual([-1, 3])
+        expect(maturityRange([0])).toEqual([0, 0])
+        expect(maturityRange([])).toBeNull()
+    })
     it('compara contra la meta final, pondera por decisión y omite proyecciones ausentes', () => {
         const sample = [
             observation(0, 4, 1), observation(2, 4, null), observation(1, 5, 3, 'Tecnológicos'),

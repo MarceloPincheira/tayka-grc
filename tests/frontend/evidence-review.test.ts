@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { requestAction, requestBatches, requestOwner, requestScopes, reviewPosition } from '../../resources/js/Pages/Compliance/Evidence/requestBatches'
+import { requestAction, requestBatches, requestOwner, requestScopes, reviewPosition, useRequestOrder } from '../../resources/js/Pages/Compliance/Evidence/requestBatches'
 import type { EvidenceItem } from '../../resources/js/Pages/Compliance/types'
 
 const requests: EvidenceItem[] = Array.from({ length: 10 }, (_, i) => ({
@@ -44,6 +44,24 @@ function withFile(status: 'approved' | 'review', until: string, damaged_at: stri
     const version = { status, valid_until: until, damaged_at } as EvidenceItem['versions'][number]
     return { ...pending, status, can_review: true, versions: [version] }
 }
+
+it('ordena los lotes y sus solicitudes siguiendo el mismo recorrido de revisión', () => {
+    const approved = { ...withFile('approved', '2026-03-30'), id: 2, code: 'AC-2', due_on: '2025-12-31' }
+    const other = { ...requests[0], schedule_id: 4, due_on: '2026-02-15' }
+    const groups = requestBatches([requests[9], approved, other], '', '', {}, today)
+    const order = useRequestOrder(() => groups)
+    const rows = () => order.rows.value.flatMap(group => group.visible)
+    expect(rows()).toEqual([requests[9], approved, other])
+    order.toggle('date')
+    expect(rows()).toEqual([requests[9], approved, other])
+    order.toggle('date')
+    expect(rows()).toEqual([approved, requests[9], other])
+    expect(reviewPosition(rows(), 10)).toMatchObject({ previous: 2, next: 1 })
+    order.toggle('control')
+    expect(rows()).toEqual([other, approved, requests[9]])
+    expect(order.rows.value[1]).toMatchObject({ approved: 1, total: 2 })
+    expect(groups[0].visible).toEqual([requests[9], approved])
+})
 
 it('combina empresa, control, cargo, período cubierto y plazo y mantiene las aprobaciones del lote', () => {
     const cohort = [...requests.slice(0, 8), pending, requests[9]]

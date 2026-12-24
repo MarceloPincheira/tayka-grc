@@ -67,6 +67,8 @@ Para guardar plantillas, cargar, corregir, aplicar o revertir acciones se requie
 5. **Descargar rechazos** entrega las filas pendientes con error y una última columna con el motivo. Corrige las filas y vuelve a subirlas con la misma plantilla. El motivo se ignora al leer el libro. El servidor reconoce los datos ya enviados por la misma cuenta y plantilla. Repetir una carga idéntica abre la existente y conserva las filas procesadas.
 6. Para deshacer los cambios de una carga, pulsa **Revertir carga**, indica el motivo y confirma. Se restauran los valores y vínculos anteriores o se retiran las acciones creadas cuando es seguro. Las ediciones posteriores, nuevas dependencias y restricciones de acceso pueden impedir la reversión de una acción. El resultado identifica las acciones protegidas. La carga queda cerrada y se registra la operación en bitácora.
 
+**Acciones correctivas.** Para llevar una corrección al 100 %, solicita la verificación independiente en el seguimiento de la acción. Si la carga intenta completarla, se cancela la selección completa. Desmarca el campo de avance para aplicar los demás cambios o corrige la fila y vuelve a intentarlo. Puedes reimportar un avance del 100 % si ya estaba registrado. Si una reversión completaría una corrección pendiente, la acción se conserva y aparece entre las protegidas.
+
 ## CIS Benchmarks
 
 En **Controles → Marcos y alcances → CIS Benchmarks** puedes consultar, registrar e importar pruebas por activo.

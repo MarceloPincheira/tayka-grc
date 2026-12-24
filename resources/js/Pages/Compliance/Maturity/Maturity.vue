@@ -2,7 +2,9 @@
 import { computed, ref } from 'vue'
 import TButton from '../../../Design/TButton.vue'
 import TField from '../../../Design/TField.vue'
-import { analyzeGaps, classifyGap, groupMaturity, maturityTheme } from './maturityGap'
+import TSortHeader from '../../../Design/TSortHeader.vue'
+import { useTableSort } from '../../../Design/tableSort'
+import { analyzeGaps, classifyGap, evaluationCount, groupMaturity, maturityRange, maturityTheme } from './maturityGap'
 import { matches, type Controls } from '../types'
 import WorkDialog from '../Shared/WorkDialog.vue'
 import GapRadar from './GapRadar.vue'
@@ -39,12 +41,19 @@ function toggleControl(id: number) {
 const pending = computed(() => sample.value.filter(cell => cell.current_level === null))
 const analysis = computed(() => analyzeGaps(points.value))
 const total = computed(() => analysis.value.total)
+const themeOrder = useTableSort(() => analysis.value.themes, {
+    theme: row => row.theme,
+    count: row => row.count,
+    current: row => row.current,
+    projected: row => row.projected,
+    target: row => row.target,
+    gap: row => row.gap,
+})
 const format = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 })
 const number = (value: number | null) => value === null ? '—' : format.format(value)
-function range(values: number[]) {
-    if (!values.length) return '—'
-    const low = Math.min(...values)
-    const high = Math.max(...values)
+function range(values: ReturnType<typeof maturityRange>) {
+    if (!values) return '—'
+    const [low, high] = values
     return low === high ? number(low) : number(low) + ' a ' + number(high)
 }
 const groups = computed(() => groupMaturity(points.value).map(scopes => {
@@ -53,11 +62,21 @@ const groups = computed(() => groupMaturity(points.value).map(scopes => {
     const gaps = scopes.map(point => point.gap)
     return {
         first, scopes, projections: projections.length,
-        current: range(scopes.map(point => point.current)), projected: range(projections),
-        target: range(scopes.map(point => point.target)), gap: range(gaps),
+        current: maturityRange(scopes.map(point => point.current)), projected: maturityRange(projections),
+        target: maturityRange(scopes.map(point => point.target)), gap: maturityRange(gaps),
         classification: gaps.every(gap => gap === first.gap) ? classifyGap(first.gap, analysis.value) : 'Brechas distintas',
+        reason: scopes.length === 1 ? first.reason : 'Valores de ' + scopes.length + ' alcances evaluados.',
     }
 }))
+const groupOrder = useTableSort(() => groups.value, {
+    control: group => [group.first.cell.code, group.first.cell.name],
+    current: group => group.current,
+    projected: group => group.projected,
+    target: group => group.target,
+    gap: group => group.gap,
+    classification: group => group.classification,
+    evidence: group => [group.reason, group.scopes.length === 1 ? group.first.version_id : null],
+})
 function choose() {
     search.value = ''
     draft.value = selected.value.length ? [...selected.value] : candidates.value.map(cell => cell.id)
@@ -90,15 +109,22 @@ const matching = computed(() => candidates.value.filter(cell =>
                     <div class="flex flex-wrap gap-x-6 gap-y-1">
                         <div v-for="item in [{label:'Mayor brecha', value:analysis.maximum}, {label:'Menor brecha',value:analysis.minimum}]" :key="item.label">
                             <span class="ds-label">{{item.label}}</span>
-                            <p><strong class="mr-1 text-xl tabular-nums">{{item.value?.gap}}</strong> · {{item.value?.count}} {{item.value?.count===1?'control':'controles'}}</p>
+                            <p v-if="item.value"><strong class="mr-1 text-xl tabular-nums">{{item.value.gap}}</strong> · {{evaluationCount(item.value.count)}}</p>
                         </div>
                     </div>
                     <div class="overflow-x-auto rounded-lg border border-line">
                         <table class="w-full text-right text-xs tabular-nums [&_td]:p-2 [&_th]:p-2">
                             <caption class="sr-only">Promedios de madurez por tema</caption>
-                            <thead class="bg-soft text-muted"><tr><th class="text-left">Tema</th><th>Evaluados</th><th>Actual</th><th>Proyectado</th><th>Objetivo</th><th>Brecha</th></tr></thead>
+                            <thead class="bg-soft text-muted"><tr>
+                                <TSortHeader :order="themeOrder" column="theme" label="Tema" class="text-left" />
+                                <TSortHeader :order="themeOrder" column="count" label="Evaluados" />
+                                <TSortHeader :order="themeOrder" column="current" label="Actual" />
+                                <TSortHeader :order="themeOrder" column="projected" label="Proyectado" />
+                                <TSortHeader :order="themeOrder" column="target" label="Objetivo" />
+                                <TSortHeader :order="themeOrder" column="gap" label="Brecha" />
+                            </tr></thead>
                             <tbody>
-                                <tr v-for="group in analysis.themes" :key="group.theme" class="border-t border-line">
+                                <tr v-for="group in themeOrder.rows.value" :key="group.theme" class="border-t border-line">
                                     <th scope="row" class="text-left font-medium">{{group.theme}}</th><td>{{group.count}}</td>
                                     <td>{{number(group.current)}}</td><td>{{number(group.projected)}}</td><td>{{number(group.target)}}</td><td>{{number(group.gap)}}</td>
                                 </tr>
@@ -115,17 +141,21 @@ const matching = computed(() => candidates.value.filter(cell =>
                 </div>
             </div>
             <div class="matrix-scroll [scrollbar-gutter:stable]" tabindex="0" role="region" aria-label="Niveles de madurez por control">
-                <table class="record-table sm:min-w-[60rem] sm:table-fixed">
+                <table class="record-table sm:min-w-[60rem] sm:table-fixed sm:[&_tr>:not(:first-child)]:px-1.5">
                     <colgroup class="max-sm:hidden">
-                        <col class="w-[29%]"><col class="w-[7%]"><col class="w-[9%]"><col class="w-[7%]">
-                        <col class="w-[6%]"><col class="w-[12%]"><col class="w-[30%]">
+                        <col class="w-[25%]"><col class="w-[8%]"><col class="w-[11%]"><col class="w-[9%]">
+                        <col class="w-[8%]"><col class="w-[12%]"><col class="w-[27%]">
                     </colgroup>
                     <thead><tr>
-                        <th scope="col">Control y alcance</th><th scope="col">Actual</th>
-                        <th scope="col">Proyectado</th><th scope="col">Objetivo</th><th scope="col">Brecha</th>
-                        <th scope="col">Clasificación</th><th scope="col">Justificación y evidencia</th>
+                        <TSortHeader :order="groupOrder" column="control" label="Control y alcance" />
+                        <TSortHeader :order="groupOrder" column="current" label="Actual" />
+                        <TSortHeader :order="groupOrder" column="projected" label="Proyectado" />
+                        <TSortHeader :order="groupOrder" column="target" label="Objetivo" />
+                        <TSortHeader :order="groupOrder" column="gap" label="Brecha" />
+                        <TSortHeader :order="groupOrder" column="classification" label="Clasificación" />
+                        <TSortHeader :order="groupOrder" column="evidence" label="Justificación y evidencia" />
                     </tr></thead>
-                    <tbody v-for="group in groups" :key="group.first.cell.control_id" class="max-sm:pb-3">
+                    <tbody v-for="group in groupOrder.rows.value" :key="group.first.cell.control_id" class="max-sm:pb-3">
                         <tr class="bg-soft max-sm:grid-cols-2">
                             <th scope="row" class="static text-left max-sm:col-span-2 max-sm:p-0">
                                 <button type="button" class="text-left font-semibold text-brand hover:underline"
@@ -136,15 +166,15 @@ const matching = computed(() => candidates.value.filter(cell =>
                                     {{ expandedControls.includes(group.first.cell.control_id) ? 'Ocultar alcances' : 'Ver alcances' }} · {{ group.scopes.length }}
                                 </button>
                             </th>
-                            <td data-label="Actual" class="font-semibold">{{ group.current }}</td>
+                            <td data-label="Actual" class="font-semibold">{{ range(group.current) }}</td>
                             <td data-label="Proyectado">
-                                <strong>{{ group.projected }}</strong>
+                                <strong>{{ range(group.projected) }}</strong>
                                 <span v-if="group.projections && group.projections < group.scopes.length" class="block text-xs text-muted">
                                     {{ group.projections }} de {{ group.scopes.length }} alcances
                                 </span>
                             </td>
-                            <td data-label="Objetivo" class="font-semibold">{{ group.target }}</td>
-                            <td data-label="Brecha" class="font-semibold">{{ group.gap }}</td>
+                            <td data-label="Objetivo" class="font-semibold">{{ range(group.target) }}</td>
+                            <td data-label="Brecha" class="font-semibold">{{ range(group.gap) }}</td>
                             <td data-label="Clasificación" class="text-xs max-sm:col-span-2">{{ group.classification }}</td>
                             <td class="text-xs max-sm:col-span-2 max-sm:empty:hidden"
                                 :data-label="group.scopes.length === 1 && group.first.reason ? 'Justificación y evidencia' : undefined">
@@ -152,7 +182,7 @@ const matching = computed(() => candidates.value.filter(cell =>
                                     <p v-if="group.first.reason" class="line-clamp-2">{{ group.first.reason }}</p>
                                     <a v-if="group.first.version_id" :href="'/evidencias/versiones/' + group.first.version_id">Evidencia #{{ group.first.version_id }}</a>
                                 </template>
-                                <p v-else class="text-muted">Valores de {{ group.scopes.length }} alcances evaluados.</p>
+                                <p v-else class="text-muted">{{ group.reason }}</p>
                             </td>
                         </tr>
                         <tr v-for="point in group.scopes" v-show="expandedControls.includes(group.first.cell.control_id)"

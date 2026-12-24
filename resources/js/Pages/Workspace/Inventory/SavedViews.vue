@@ -2,7 +2,7 @@
 import { ref, onMounted, watch } from 'vue'
 import { personal, type Options, type View } from '../Shared/space'
 import TButton from '../../../Design/TButton.vue'
-const props = defineProps<{ module: string; company: string; search: string }>()
+const props = defineProps<{ module: string; company: string; search: string; columns: Record<string, string> }>()
 const sort = defineModel<string>('sort', { required: true })
 const detail = defineModel<boolean>('detail', { required: true })
 const emit = defineEmits<{ apply: [options: Options]; block: [] }>()
@@ -52,12 +52,16 @@ async function open(view: View) {
     <details class="my-3">
         <summary class="cursor-pointer font-medium text-brand">Vistas guardadas</summary>
         <div class="mt-3 flex flex-wrap items-end gap-3 rounded-lg bg-soft p-3">
-            <label>
+            <label class="min-w-0 max-w-full">
                 Orden
-                <select v-model="sort" class="ds-input">
+                <select v-model="sort" class="ds-input max-w-full">
                     <option value="">Original</option>
                     <option value="asc">Nombre A–Z</option>
                     <option value="desc">Nombre Z–A</option>
+                    <template v-for="(label, column) in columns" :key="column">
+                        <option :value="column + ':asc'">{{ label }} · ascendente</option>
+                        <option :value="column + ':desc'">{{ label }} · descendente</option>
+                    </template>
                 </select>
             </label>
             <label class="py-3">

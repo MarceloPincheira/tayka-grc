@@ -99,6 +99,7 @@ export function selectedDestination(url: string) {
         const section = organizationTab(params, true)
         return '/organizacion?tab=' + (section === 'reasignacion' ? 'raci' : section)
     }
+    if (pathname === '/riesgos/ciclos' || pathname.startsWith('/riesgos/ciclos/')) return '/riesgos'
     if (pathname.startsWith('/controles/')) return '/controles'
     return pathname
 }

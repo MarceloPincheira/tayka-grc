@@ -6,6 +6,16 @@ function observation(key: number, current: number, target: number, projected: nu
 }
 
 describe('Controles del radar de madurez', () => {
+    it('prioriza la brecha media real cuando el redondeo oculta la diferencia', () => {
+        const controls = radarControls([
+            ...[3, 4, 5, 6, 7].map(key => observation(key, 2, 4)),
+            ...Array.from({ length: 8 }, (_, i) => observation(1, 2, i < 3 ? 3 : 2)),
+            ...Array.from({ length: 13 }, (_, i) => observation(2, 2, i < 5 ? 3 : 2)),
+        ])
+        expect(controls.slice(-2).map(control => control.gap)).toEqual([0.38, 0.38])
+        expect(radarSelection(controls, null).at(-1)?.key).toBe(2)
+    })
+
     it('prioriza seis controles de entrada y admite selecciones entre cinco y diez', () => {
         const controls = radarControls([
             ...[10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(key => observation(key, 2, 4)),

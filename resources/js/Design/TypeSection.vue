@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import TSortHeader from './TSortHeader.vue'
+import { useTableSort } from './tableSort'
 import { ref } from 'vue'
 import { RotateCcw } from 'lucide-vue-next'
 import TButton from './TButton.vue'
@@ -8,6 +10,12 @@ import { tokens } from './tokens'
 const preview = ref('')
 const tabular = ref(true)
 const type = tokens.typography
+const branches = [
+    { name: 'Perú', assets: 111, accounts: 184 },
+    { name: 'Chile', assets: 888, accounts: 611 },
+    { name: 'México', assets: 174, accounts: 283 },
+]
+const order = useTableSort(() => branches, { name: row => row.name, assets: row => row.assets, accounts: row => row.accounts })
 
 const headings = [
     { label: 'Página', sample: 'Matriz de riesgos', ...type.page },
@@ -94,15 +102,17 @@ const scale = [
                 <table class="w-full text-right text-sm" aria-label="Ejemplo de cifras por filial">
                     <thead class="bg-soft text-xs text-muted">
                         <tr>
-                            <th scope="col" class="rounded-l-lg p-2 text-left">Filial</th>
-                            <th scope="col" class="p-2">Activos</th>
-                            <th scope="col" class="rounded-r-lg p-2">Cuentas</th>
+                            <TSortHeader :order column="name" label="Filial" class="rounded-l-lg p-2 text-left" />
+                            <TSortHeader :order column="assets" label="Activos" class="p-2" />
+                            <TSortHeader :order column="accounts" label="Cuentas" class="rounded-r-lg p-2" />
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-line font-semibold" :class="tabular ? 'tabular-nums' : 'proportional-nums'">
-                        <tr><th scope="row" class="p-2 text-left font-normal">Perú</th><td class="p-2">111</td><td class="p-2">184</td></tr>
-                        <tr><th scope="row" class="p-2 text-left font-normal">Chile</th><td class="p-2">888</td><td class="p-2">611</td></tr>
-                        <tr><th scope="row" class="p-2 text-left font-normal">México</th><td class="p-2">174</td><td class="p-2">283</td></tr>
+                        <tr v-for="row in order.rows.value" :key="row.name">
+                            <th scope="row" class="p-2 text-left font-normal">{{ row.name }}</th>
+                            <td class="p-2">{{ row.assets }}</td>
+                            <td class="p-2">{{ row.accounts }}</td>
+                        </tr>
                     </tbody>
                 </table>
             </div>

@@ -5,6 +5,8 @@ import {framework,matches,nameFor,resultNames,type Controls} from '../types'
 import TField from '../../../Design/TField.vue'
 import TButton from '../../../Design/TButton.vue'
 import TProgress from '../../../Design/TProgress.vue'
+import TSortHeader from '../../../Design/TSortHeader.vue'
+import { useTableSort } from '../../../Design/tableSort'
 import WorkDialog from '../Shared/WorkDialog.vue'
 import IsoCatalog from './IsoCatalog.vue'
 import PostForm from '../Evidence/PostForm.vue'
@@ -23,6 +25,20 @@ const assetName=(id:number)=>{
 const visibleBenchmarks=computed(()=>props.data.benchmarks.filter(t=>matches([assetName(t.asset_id),t.technology,t.profile,t.version,t.source,resultNames[t.result]].join(' '),benchmarkSearch.value)))
 const manualEditions=computed(()=>props.data.editions.filter(item=>!item.iso))
 const visibleEditions=computed(()=>manualEditions.value.filter(e=>matches([e.code,e.name,framework[e.framework],e.edition].join(' '),search.value)))
+const editionOrder = useTableSort(() => visibleEditions.value, {
+    control: item => [item.code, item.name],
+    framework: item => framework[item.framework],
+    edition: item => item.edition,
+    guidance: item => item.guidance,
+})
+const benchmarkOrder = useTableSort(() => visibleBenchmarks.value, {
+    asset: item => assetName(item.asset_id),
+    technology: item => item.technology,
+    profile: item => [item.profile, item.version],
+    date: item => item.tested_on,
+    source: item => item.source,
+    result: item => resultNames[item.result],
+})
 const controls=computed(()=>[...new Map(props.data.editions.map(item=>[item.control_id,item])).values()])
 const cisControls=computed(()=>controls.value.filter(item=>item.framework==='cis'))
 const isoControls=computed(()=>controls.value.filter(item=>item.framework!=='cis'))
@@ -43,8 +59,13 @@ const code=(id:number)=>controls.value.find(item=>item.control_id===id)?.code
             <TField v-if="manualEditions.length" v-model="search" type="search" label="Buscar ediciones" placeholder="Código, nombre, marco o edición"/>
             <div v-if="visibleEditions.length" class="matrix-scroll" tabindex="0" role="region" aria-label="Ediciones de controles">
                 <table class="record-table sm:min-w-[46rem]">
-                    <thead><tr><th>Control</th><th>Marco</th><th>Edición</th><th>Orientación ISO 27002</th></tr></thead>
-                    <tbody><tr v-for="edition in visibleEditions" :key="edition.id">
+                    <thead><tr>
+                        <TSortHeader :order="editionOrder" column="control" label="Control" />
+                        <TSortHeader :order="editionOrder" column="framework" label="Marco" />
+                        <TSortHeader :order="editionOrder" column="edition" label="Edición" />
+                        <TSortHeader :order="editionOrder" column="guidance" label="Orientación ISO 27002" />
+                    </tr></thead>
+                    <tbody><tr v-for="edition in editionOrder.rows.value" :key="edition.id">
                         <td><strong>{{edition.code}}</strong> · {{edition.name}}</td><td data-label="Marco">{{framework[edition.framework]}}</td>
                         <td data-label="Edición">{{edition.edition}}</td><td data-label="Orientación ISO 27002" class="whitespace-pre-line">{{edition.guidance||'—'}}</td>
                     </tr></tbody>
@@ -98,8 +119,15 @@ const code=(id:number)=>controls.value.find(item=>item.control_id===id)?.code
                 <TField v-if="data.benchmarks.length" v-model="benchmarkSearch" type="search" label="Buscar pruebas" placeholder="Empresa, activo, tecnología, perfil, versión, fuente o resultado"/>
                 <div v-if="visibleBenchmarks.length" class="matrix-scroll" tabindex="0" role="region" aria-label="Pruebas registradas">
                     <table class="record-table sm:min-w-[46rem]">
-                        <thead><tr><th>Activo</th><th>Tecnología</th><th>Perfil y versión</th><th>Fecha</th><th>Fuente</th><th>Resultado</th></tr></thead>
-                        <tbody><tr v-for="test in visibleBenchmarks" :key="test.id">
+                        <thead><tr>
+                            <TSortHeader :order="benchmarkOrder" column="asset" label="Activo" />
+                            <TSortHeader :order="benchmarkOrder" column="technology" label="Tecnología" />
+                            <TSortHeader :order="benchmarkOrder" column="profile" label="Perfil y versión" />
+                            <TSortHeader :order="benchmarkOrder" column="date" label="Fecha" />
+                            <TSortHeader :order="benchmarkOrder" column="source" label="Fuente" />
+                            <TSortHeader :order="benchmarkOrder" column="result" label="Resultado" />
+                        </tr></thead>
+                        <tbody><tr v-for="test in benchmarkOrder.rows.value" :key="test.id">
                             <td>{{assetName(test.asset_id)}}</td><td data-label="Tecnología">{{test.technology}}</td><td data-label="Perfil y versión">{{test.profile}} · {{test.version}}</td>
                             <td data-label="Fecha"><time :datetime="test.tested_on">{{test.tested_on}}</time></td><td data-label="Fuente">{{test.source}}</td><td data-label="Resultado" class="whitespace-nowrap">{{resultNames[test.result]}}</td>
                         </tr></tbody>

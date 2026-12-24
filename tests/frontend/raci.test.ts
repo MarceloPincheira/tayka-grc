@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Activity, Directory } from '../../resources/js/Pages/Identity/Organization/organization'
-import { buildMatrix } from '../../resources/js/Pages/Identity/Organization/raci'
+import { buildMatrix, useRaciSort } from '../../resources/js/Pages/Identity/Organization/raci'
+import { computed, ref } from 'vue'
 
 const asset: Activity = {
     id: 9, type: 'assets', resource_id: 1, activity: 'Revisión mensual',
@@ -41,6 +42,26 @@ function directory(...raci: Activity[]): Directory {
 }
 
 describe('Matriz RACI por cargo', () => {
+    it('ordena por actividad y por la letra visible de cada cargo sin confundir columnas al filtrar', () => {
+        const other = { ...asset, id: 11, activity: 'Control anual', responsible_position_id: 3, accountable_position_id: 8 }
+        const data = directory(asset, supplier, other)
+        const kind = ref<'assets' | ''>('')
+        const matrix = computed(() => buildMatrix(data, '', false, kind.value))
+        const order = useRaciSort(matrix)
+        const ids = () => order.rows.value.map(row => row.item.id)
+        order.toggle('activity')
+        expect(ids()).toEqual([11, 9, 7])
+        order.toggle('activity')
+        expect(ids()).toEqual([7, 9, 11])
+        order.toggle('8')
+        expect(ids()).toEqual([11, 9, 7])
+        order.toggle('8')
+        expect(ids()).toEqual([9, 11, 7])
+        kind.value = 'assets'
+        expect(ids()).toEqual([9, 11])
+        expect(order.rows.value[0].cells[1]).toEqual(['responsible_position_id', 'consulted_position_id'])
+    })
+
     it('conserva el orden de las actividades y del catálogo, agrupa funciones y deja vacíos los cruces sin asignación', () => {
         const { columns, rows } = buildMatrix(directory(asset, supplier, previous), '', false, '')
         expect(columns).toEqual([{ id: 3, name: 'Dirección' }, { id: 6, name: 'Jurídico' }, { id: 8, name: 'Operaciones' }])

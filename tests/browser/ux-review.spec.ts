@@ -148,10 +148,20 @@ if (process.env.WORKSPACE_UX === '1') {
         page.setDefaultTimeout(8_000)
         const errors: string[] = []
         page.on('pageerror', error => errors.push(page.url() + ' ' + error.message))
+        page.on('console', message => {
+            if (message.type() === 'error') errors.push(page.url() + ' ' + message.text())
+        })
+        page.on('response', response => {
+            if (response.status() >= 400) errors.push(response.status() + ' ' + response.url())
+        })
+        page.on('requestfailed', request => {
+            const reason = request.failure()?.errorText
+            if (reason !== 'net::ERR_ABORTED') errors.push(request.url() + ' ' + reason)
+        })
         await loginOfficer(page)
         const paths = await page.locator('aside nav a').evaluateAll(links => links.map(link => link.getAttribute('href')!))
         expect(paths).toContain('/mi-trabajo')
-        expect(new Set(paths).size).toBe(35)
+        expect(new Set([...paths, '/perfil', '/buscar']).size).toBe(Object.keys(views).length)
         expect(paths).not.toContain('/revision-documental')
         expect(paths).toContain('/evidencias?view=lecturas')
         const names: Record<string, string> = {

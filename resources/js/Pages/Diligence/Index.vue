@@ -7,6 +7,8 @@ import TField from '../../Design/TField.vue'
 import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TProgress from '../../Design/TProgress.vue'
+import TSortHeader from '../../Design/TSortHeader.vue'
+import { useTableSort } from '../../Design/tableSort'
 import TaskForm from '../Risk/Actions/TaskForm.vue'
 import RenameTitle from '../Risk/Shared/RenameTitle.vue'
 import { date, normalizeSearch } from '../Risk/models'
@@ -46,6 +48,12 @@ const search = ref('')
 const filtered = computed(() => props.records.filter(r => (!direction.value || r.direction === direction.value)
     && (!progress.value || !!r.reviewed_at === (progress.value === 'revisado'))
     && normalizeSearch([r.id, r.title, r.recipient, r.company, r.scope].join(' ')).includes(normalizeSearch(search.value))))
+const order = useTableSort(() => filtered.value, {
+    questionnaire: item => [item.title, item.id],
+    recipient: item => [item.recipient, item.company],
+    scope: item => [item.scope, item.period_from, item.period_until],
+    state: item => !!item.reviewed_at,
+})
 const answered = computed(() => props.answers?.filter(a => a.answered_at).length ?? 0)
 const step = computed(() => active.value ? questionnaireStep(!!active.value.reviewed_at, answered.value, props.answers.length) : null)
 function nextStep() {
@@ -193,11 +201,14 @@ async function resetSearch() {
                 <span v-if="!records.length && companies.length">Crea un cuestionario para registrar las preguntas recibidas o las que solicitas a un tercero.</span>
             </p>
             <div v-else>
-                <div aria-hidden="true" class="hidden grid-cols-[2fr_1.5fr_1.3fr_9rem] gap-4 rounded-lg bg-soft px-3 py-3 text-xs font-semibold text-muted @3xl:grid">
-                    <span>Cuestionario</span><span>Tercero y empresa</span><span>Alcance y período</span><span class="text-right">Estado</span>
+                <div class="flex flex-wrap gap-x-4 gap-y-1 rounded-lg bg-soft px-3 py-2 text-xs font-semibold text-muted @3xl:grid @3xl:grid-cols-[2fr_1.5fr_1.3fr_9rem]">
+                    <TSortHeader as="div" :order column="questionnaire" label="Cuestionario" />
+                    <TSortHeader as="div" :order column="recipient" label="Tercero y empresa" />
+                    <TSortHeader as="div" :order column="scope" label="Alcance y período" />
+                    <TSortHeader as="div" :order column="state" label="Estado" class="@3xl:justify-self-end" />
                 </div>
-                <Link v-for="item in filtered" :key="item.id" :href="'/terceros?id=' + item.id" preserve-state @success="followLink()"
-                    class="grid grid-cols-1 items-center gap-2 border-t border-line py-4 hover:bg-soft @3xl:grid-cols-[2fr_1.5fr_1.3fr_9rem] @3xl:gap-4 @3xl:px-3">
+                <Link v-for="item in order.rows.value" :key="item.id" :href="'/terceros?id=' + item.id" preserve-state @success="followLink()"
+                    class="grid grid-cols-1 items-center gap-2 border-t border-line py-4 wrap-anywhere hover:bg-soft @3xl:grid-cols-[2fr_1.5fr_1.3fr_9rem] @3xl:gap-4 @3xl:px-3">
                     <div>
                         <h2 class="font-bold text-brand">{{ item.title }}</h2>
                         <p class="mt-1 text-xs text-muted">#{{ item.id }} · {{ directions[item.direction] }}</p>

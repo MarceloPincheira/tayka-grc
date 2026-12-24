@@ -1,4 +1,6 @@
-import { matches, type EvidenceItem, type RequestScope } from '../types'
+import { computed } from 'vue'
+import { useTableSort } from '../../../Design/tableSort'
+import { matches, stateNames, type EvidenceItem, type RequestScope } from '../types'
 import { evidenceStep } from '../../../priorities'
 
 export type Batch = { key: string, total: number, approved: number, visible: EvidenceItem[] }
@@ -107,6 +109,27 @@ export function requestBatches(items: EvidenceItem[], search: string, status: st
         batches.sort((a, b) => byPriority(a.visible[0], b.visible[0]))
     }
     return batches
+}
+
+/** Ordena dentro de cada lote y coloca el lote según su primera solicitud visible. */
+export function useRequestOrder(batches: () => Batch[]) {
+    const order = useTableSort(() => batches().flatMap(batch => batch.visible.map(item => ({ batch, item }))), {
+        request: ({ item }) => [item.title, requestOwner(item), item.period_from],
+        control: ({ item }) => [item.code, item.company, item.service],
+        date: ({ item }) => approvalUntil(item) ?? item.due_on,
+        status: ({ item }) => stateNames[item.status],
+        action: ({ item }) => [requestAction(item), item.code, item.company],
+    })
+    const rows = computed(() => {
+        const groups = new Map<string, Batch>()
+        for (const { batch, item } of order.rows.value) {
+            const group = groups.get(batch.key)
+            if (group) group.visible.push(item)
+            else groups.set(batch.key, { ...batch, visible: [item] })
+        }
+        return [...groups.values()]
+    })
+    return { ...order, rows }
 }
 
 export function reviewPosition(rows: EvidenceItem[], id: number) {

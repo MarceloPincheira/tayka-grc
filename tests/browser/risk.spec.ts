@@ -82,7 +82,9 @@ test('evalúa y simula un riesgo, eleva el asunto y revisa un cuestionario de te
     await page.getByLabel('Estado de evaluación').selectOption({ label: 'Evaluado' })
     await expect(entry).toHaveCount(0)
     await button('Limpiar filtros').press('Enter')
-    await expect(search).toBeFocused()
+    await expect(page.getByLabel('Estado de evaluación')).toBeFocused()
+    await expect(page.getByLabel('Estado de evaluación')).toHaveValue('')
+    await expect(search).toHaveValue('')
     await expect(entry).toBeVisible()
     if ((page.viewportSize()?.width ?? 0) >= 1280) {
         await search.fill(code)

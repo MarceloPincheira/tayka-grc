@@ -95,6 +95,12 @@ final class ApplyBatch
                     abort_unless($action->company_id === $batch->company_id, 403);
                     $before = $this->snapshot($action);
                     $values = array_intersect_key($values, array_flip($changes));
+                    if ($this->completesCorrection($action, $values)) {
+                        $number = $group->first()['number'];
+                        throw ValidationException::withMessages([
+                            'progress' => "La acción de la fila $number requiere verificación independiente para llegar al 100 %. Corrige el avance o desmarca ese campo.",
+                        ]);
+                    }
                 }
                 if (isset($values['owner_position'])) {
                     $position = (int) Position::query()->where('name', $values['owner_position'])->sharedLock()->value('id');
@@ -172,6 +178,9 @@ final class ApplyBatch
                         }
                     }
                 }
+                if ($safe && $before && $this->completesCorrection($action, $before['action'])) {
+                    $safe = false;
+                }
                 if ($safe) {
                     try {
                         DB::transaction(fn () => $this->restore($change->action_id, $before));
@@ -192,6 +201,13 @@ final class ApplyBatch
 
             return count(array_unique($protected));
         });
+    }
+
+    /** @param Record $values */
+    private function completesCorrection(object $action, array $values): bool
+    {
+        return isset($values['progress']) && (int) $values['progress'] !== $action->progress
+            && $this->treatment->requiresVerification($action->id, (int) $values['progress']);
     }
 
     /**

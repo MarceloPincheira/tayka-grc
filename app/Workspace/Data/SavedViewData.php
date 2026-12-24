@@ -18,7 +18,7 @@ final class SavedViewData extends Data
             'options' => 'required|array:company,search,sort,detail',
             'options.company' => 'nullable|integer|min:1',
             'options.search' => 'nullable|string|max:150',
-            'options.sort' => 'nullable|in:asc,desc',
+            'options.sort' => 'nullable|in:asc,desc,company:asc,company:desc,contact:asc,contact:desc,dimension:asc,dimension:desc,actions:asc,actions:desc',
             'options.detail' => 'required|boolean',
         ];
     }

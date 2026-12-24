@@ -8,6 +8,7 @@ use App\Compliance\Queries\Coverage;
 use App\Compliance\Queries\EvidenceRequestQuery;
 use App\Compliance\Services\VersionVault;
 use App\Models\User;
+use App\Review\Queries\DocumentImpact;
 use App\Risk\Queries\ResolvedTopicQuery;
 use App\Support\Queries\NoticeVisibility;
 use App\Support\Services\Inbox;
@@ -1716,4 +1717,32 @@ it('Mi trabajo omite evidencias cuya sociedad no coincide con el alcance o la ve
     $version = sendSupport($request);
     DB::table('document_versions')->where('id', $version)->update(['company_id' => $other]);
     $this->actingAs($this->officer)->get('/mi-trabajo')->assertInertia(fn (Page $page) => $page->has('items', 0));
+});
+
+it('enlaza el impacto documental con el escenario y la obligación de su alcance', function () {
+    $scope = controlScope($this->company);
+    $decision = controlDecision($scope, catalogEntry());
+    $control = DB::table('control_decisions')->where('id', $decision)->value('control_id');
+    $asset = DB::table('assets')->insertGetId(['company_id' => $this->company, 'name' => 'Equipo de ejercicio']);
+    $risk = DB::table('risks')->insertGetId([
+        'company_id' => $this->company, 'asset_id' => $asset, 'name' => 'Escenario de ejercicio',
+        'owner_position_id' => $this->position, 'threat' => 'Pérdida', 'vulnerability' => 'Plazo',
+    ]);
+    DB::table('risk_controls')->insert(['risk_id' => $risk, 'control_id' => $control]);
+    $request = requestSupport($this->position, [$decision]);
+    $this->actingAs($this->owner);
+    $file = sendSupport($request);
+    $this->actingAs($this->officer);
+    reviewSupport($file);
+    $this->post('/controles/obligaciones', [
+        'regulation' => 'Norma de ejercicio', 'article' => 'Art. 1', 'duty' => 'Revisar accesos',
+        'owner_position_id' => $this->position, 'valid_from' => '2026-01-01', 'valid_until' => '2026-12-31',
+        'status' => 'pending', 'decision_id' => $decision, 'version_id' => $file,
+    ])->assertValid();
+    $id = DB::table('legal_obligations')->sole()->id;
+    $version = DB::table('document_versions')->where('id', $file)->sole();
+    $links = DocumentImpact::references($this->officer, $version);
+    expect($links["risk.$risk.$file"]['url'])->toBe("/riesgos?id=$risk")
+        ->and($links["legal.$id.$file"]['url'])->toBe("/controles?tab=legal&scope_id=$scope&control_id=$control&item=$id");
+    expect(DocumentImpact::references(User::factory()->create(), $version))->toBeEmpty();
 });

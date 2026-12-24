@@ -77,9 +77,9 @@ Consulta la [guía del panel ejecutivo](auditoria/panel.md#comparar-las-matrices
 
 ### Revisar el estado del SGSI
 
-En **Resumen**, aplica los filtros del panel. La matriz cuenta el último residual de cada riesgo al corte, separando métodos y escalas. Selecciona una celda ocupada para identificar los escenarios. Si comparten posición con puntajes ajustados distintos, se muestra el color del mayor. Los escenarios sin residual se cuentan aparte. El umbral porcentual opcional se compara con el máximo de cada método.
+En **Resumen**, aplica los filtros del panel. La matriz muestra la última evaluación al corte de la fase elegida, inherente o residual, y separa los métodos y escalas. El color corresponde al producto de los ejes de cada celda, incluso si está vacía o contiene puntajes ajustados distintos. Selecciona una celda ocupada para identificar los escenarios. Los escenarios sin residual se cuentan aparte. El umbral porcentual opcional se compara con el máximo de cada método.
 
-En **Análisis GAP**, cada punto es un control aplicable en un alcance. La brecha es el objetivo menos el nivel actual. El radar prioriza hasta doce brechas, y los promedios incluyen todas las evaluaciones del corte. La proyección solo promedia los valores registrados. Usa **Ver análisis** para consultar el detalle. **Requieren atención** reúne las tres fechas pendientes más próximas, incluidas las vencidas, y hasta tres controles por verificar. Las tarjetas y los encabezados abren las listas completas.
+En **Análisis GAP**, la brecha es el objetivo menos el nivel actual de cada evaluación. El radar agrupa los alcances de cada control y prioriza los seis controles con mayor brecha media antes de redondear. Los promedios generales incluyen todas las evaluaciones del corte. La proyección solo promedia los valores registrados. Usa **Ver análisis** para consultar el detalle. **Requieren atención** reúne las tres fechas pendientes más próximas, incluidas las vencidas, y hasta tres controles por verificar. Las tarjetas y los encabezados abren las listas completas.
 
 ### Una acción para varios orígenes
 

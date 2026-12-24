@@ -102,7 +102,7 @@ onBeforeUnmount(() => chart?.destroy())
 </script>
 
 <template>
-    <div class="relative min-w-0" :class="points.length > 7 ? 'h-80 sm:h-96' : 'h-72 sm:h-80'"
+    <div class="relative min-w-0 overflow-x-clip" :class="points.length > 7 ? 'h-80 sm:h-96' : 'h-72 sm:h-80'"
         @pointerleave="leave" @keydown.esc.stop="active = null">
         <canvas ref="canvas" class="max-w-full" role="img" :data-controls="points.map(point => point.code).join(',')"
             aria-label="Radar de nivel actual, proyectado y objetivo. Cada eje identifica un control por su código."

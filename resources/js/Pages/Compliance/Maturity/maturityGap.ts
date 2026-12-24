@@ -8,6 +8,14 @@ type Observation = {
     theme: string
 }
 
+export function evaluationCount(count: number) {
+    return count + (count === 1 ? ' evaluación' : ' evaluaciones')
+}
+
+export function maturityRange(values: number[]): [number, number] | null {
+    return values.length ? [Math.min(...values), Math.max(...values)] : null
+}
+
 export function maturityTheme({ framework, code }: Pick<Cell, 'framework' | 'code'>) {
     if (framework === 'cis') return 'CIS Controls'
     if (framework === 'requirement') return 'Requisitos ISO 27001'

@@ -101,6 +101,21 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
         await expect.poll(() => region.evaluate(node => node.scrollLeft)).toBeGreaterThan(0)
         await region.evaluate(node => { node.scrollLeft = node.scrollWidth })
         expect((await first.boundingBox())!.x).toBe(left)
+        const headers = matrix.locator('thead button')
+        await headers.last().focus()
+        const last = (await headers.count()) - 1
+        const backward = Array.from({ length: last - 1 }, (_, i) => ({ key: 'Shift+Tab', index: last - 1 - i }))
+        const forward = Array.from({ length: last - 1 }, (_, i) => ({ key: 'Tab', index: i + 2 }))
+        for (const { key, index } of [...backward, ...forward]) {
+            await page.keyboard.press(key)
+            await expect(headers.nth(index)).toBeFocused()
+            await expect.poll(() => headers.nth(index).evaluate(button => {
+                const fixed = button.closest('tr')!.cells[0]
+                const viewport = button.closest('[role="region"]')!.getBoundingClientRect()
+                const box = button.getBoundingClientRect()
+                return Math.min(box.left - fixed.getBoundingClientRect().right, viewport.right - box.right)
+            })).toBeGreaterThanOrEqual(0)
+        }
     }
     if (process.env.WORKSPACE_A11Y) await reviewPage(page)
     const change = page.getByRole('button', { name: /Cambiar responsables/ })
@@ -169,6 +184,8 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
     await page.getByRole('button', { name: 'Aplicar', exact: true }).click()
     await expect(page).toHaveURL(/company=\d+/)
     await expect(page.getByRole('button', { name: /Filtros del panel/ })).toContainText(company)
+    await expect(page.getByRole('heading', { name: 'Indicadores y objetivos' })).toBeVisible()
+    await page.getByRole('button', { name: 'Volver al resumen' }).click()
     await expect(page.getByRole('heading', { name: 'Panel ejecutivo' })).toBeVisible()
     const paths = await page.locator('aside nav a').evaluateAll(links => links.map(link => link.getAttribute('href')!))
     expect(paths).toContain('/mi-trabajo')

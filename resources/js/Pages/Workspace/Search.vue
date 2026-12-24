@@ -37,7 +37,7 @@ onMounted(()=>record())
 function apply(type: string | null, company: number | null) {
     loading.value = true
     router.get('/buscar', { q: props.q, ...(type && { type }), ...(company && { company }) }, {
-        preserveState: true,
+        preserveState: true, preserveScroll: true,
         onFinish: () => { loading.value = false },
     })
 }

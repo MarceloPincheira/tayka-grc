@@ -39,7 +39,7 @@ final class DashboardQuery
      *     risks: Collection<int, covariant RiskSummary>, records: Records, commitments: Commitments,
      *     indicators: Collection<int, Indicator>, editable: Collection<int, covariant int>,
      *     indicatorMetrics: list<array{key: string, label: string, description: string, unit: string, companies: list<int>}>,
-     *     scopes: Collection<array-key, covariant array{company: int, name: string}>
+     *     scopes: Collection<array-key, covariant array{company: int, name: string, from: string, until: string}>
      * }
      */
     public function read(User $actor, Collection $companies, array $filters): array
@@ -52,10 +52,17 @@ final class DashboardQuery
 
         $scopes = Coverage::visibleCells($rows)
             ->filter(fn ($cell) => $companies->contains('id', $cell['company_id']))
-            ->mapWithKeys(fn ($cell) => [$cell['scope_id'] => [
-                'company' => $cell['company_id'],
-                'name' => $cell['company'].' · '.$cell['service'],
-            ]]);
+            ->groupBy('scope_id')
+            ->map(function (Collection $cells) {
+                $cell = $cells->first();
+
+                return [
+                    'company' => $cell['company_id'],
+                    'name' => $cell['company'].' · '.$cell['service'],
+                    'from' => max($cell['period_from'], substr((string) $cells->min('created_at'), 0, 10)),
+                    'until' => $cell['period_until'],
+                ];
+            });
         $companyIds = $companies
             ->when($filters['country'] ?? null, fn ($list, $country) => $list->where('country', $country))
             ->when($filters['company'] ?? null, fn ($list, $company) => $list->where('id', (int) $company))

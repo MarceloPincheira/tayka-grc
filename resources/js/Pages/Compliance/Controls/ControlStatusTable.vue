@@ -3,6 +3,8 @@ import { computed, ref } from 'vue'
 import { ChevronRight } from 'lucide-vue-next'
 import TButton from '../../../Design/TButton.vue'
 import TStatus from '../../../Design/TStatus.vue'
+import TSortHeader from '../../../Design/TSortHeader.vue'
+import { useTableSort } from '../../../Design/tableSort'
 import { versionDate } from '../Documents/libraryContent'
 import type { Row } from '../types'
 import { controlStatus, coverageLabel, statusLabels, visibleSummary } from './coverageView'
@@ -20,6 +22,14 @@ const counts = computed(() => {
     return result
 })
 const visible = computed(() => entries.value.filter(entry => filter.value === 'all' || filter.value === entry.status))
+const order = useTableSort(() => visible.value, {
+    control: ({ row }) => [row.code, row.name],
+    implementation: ({ row }) => row.coverage,
+    evidence: ({ row, status, summary }) => status === 'excluded' ? null : [row.verified, summary.approved, summary.required],
+    owner: ({ summary }) => summary.owner === '—' ? null : summary.owner,
+    review: ({ summary }) => summary.review,
+    detail: ({ row }) => [row.code, row.name],
+})
 </script>
 
 <template>
@@ -38,15 +48,15 @@ const visible = computed(() => entries.value.filter(entry => filter.value === 'a
     <div v-else class="matrix-scroll" role="region" aria-label="Cobertura consolidada" tabindex="0">
         <table class="record-table coverage-table">
             <thead><tr>
-                <th class="sm:w-[28%]">Control</th>
-                <th>Implementación</th>
-                <th>Evidencias</th>
-                <th>Responsable</th>
-                <th>Próxima revisión</th>
-                <th><span class="sr-only">Detalle</span></th>
+                <TSortHeader :order column="control" label="Control" class="sm:w-[28%]" />
+                <TSortHeader :order column="implementation" label="Implementación" />
+                <TSortHeader :order column="evidence" label="Evidencias" />
+                <TSortHeader :order column="owner" label="Responsable" />
+                <TSortHeader :order column="review" label="Próxima revisión" />
+                <TSortHeader :order column="detail" label="Detalle" />
             </tr></thead>
             <tbody>
-                <tr v-for="{row, status, summary, missing} in visible" :key="row.id">
+                <tr v-for="{row, status, summary, missing} in order.rows.value" :key="row.id">
                     <td class="sm:min-w-44 sm:max-w-80">
                         <span class="ds-label">{{ row.code }}</span>
                         <p class="mt-1 font-semibold">{{ row.name }}</p>

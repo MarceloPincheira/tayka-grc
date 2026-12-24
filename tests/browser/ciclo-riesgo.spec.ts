@@ -172,10 +172,9 @@ test('incidente de servicio, seguimiento, cierre y filtro de cerrados', async ({
     const code = randomUUID().slice(0, 8)
     const service = 'Archivo ' + code
     const incident = 'Interrupción ' + code
-    await page.goto('/inventario')
-    await button('Servicios').click()
+    await page.goto('/inventario?tab=services')
     await button('Nuevo registro').click()
-    const form = main.locator('form').first()
+    const form = main.getByRole('dialog')
     await form.getByLabel('Empresa').selectOption({ label: 'Lectura Norte' })
     await form.getByLabel('Nombre').fill(service)
     await form.getByLabel('Responsable (cargo)').selectOption({ label: 'OSI' })

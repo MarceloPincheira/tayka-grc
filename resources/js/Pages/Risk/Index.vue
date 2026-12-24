@@ -38,6 +38,14 @@ const creating = ref(props.resource === 'actions' && props.companies.length > 0 
 const search = ref('')
 const entity = ref('')
 const state = ref('')
+const evaluationState = ref<HTMLSelectElement>()
+const list = ref<HTMLElement>()
+const availableHeight = ref(0)
+// Al acortar la tabla se conserva solo la parte de la página que ya estaba a la vista.
+watch(state, value => {
+    availableHeight.value = value && evaluationState.value && list.value
+        ? Math.max(0, window.innerHeight - list.value.getBoundingClientRect().top) : 0
+})
 const filtered = computed(() => !!(search.value || state.value || entity.value))
 const saved = ref(false)
 const originalOwner = ref<number | null>()
@@ -51,7 +59,8 @@ function clearFilters() {
     search.value = ''
     entity.value = ''
     state.value = ''
-    document.getElementById('buscar-registro')?.focus()
+    if (evaluationState.value) evaluationState.value.focus({ preventScroll: true })
+    else document.getElementById('buscar-registro')?.focus({ preventScroll: true })
 }
 function openTask(anchor: string) {
     if (!active.value?.manage || active.value.certification) return
@@ -103,13 +112,16 @@ function result(entry: Entry, score?: Score) {
     if (!score) return '—'
     return formatRisk(score.score) + ' / ' + (entry.method === 'asset' ? 80 : score.scale ** 2)
 }
+const management = (item: Entry) => (item.manage ? config.value.task : 'Solo lectura') + ' · ' + item.name
 const styles = {
     tableContainer: { class: 'rounded-xl border border-line overflow-x-auto' },
     table: { class: 'w-full text-left', 'aria-label': config.value.title },
+    thead: { class: '@max-4xl:table-caption @max-4xl:bg-soft' },
+    headerRow: { class: '@max-4xl:flex @max-4xl:flex-wrap @max-4xl:p-1' },
     bodyRow: { class: 'hover:bg-teal-50/50 focus-within:bg-teal-50/50' },
     column: {
-        headerCell: { class: 'bg-soft p-3 text-xs font-semibold text-muted data-[p-sortable-column=true]:cursor-pointer focus-visible:-outline-offset-2' },
-        columnHeaderContent: { class: 'flex items-center gap-1.5' }, sort: { class: '[&_svg]:size-3' },
+        headerCell: { class: '@max-4xl:block @max-4xl:px-2 @max-4xl:py-2 bg-soft p-3 text-xs font-semibold text-muted data-[p-sortable-column=true]:cursor-pointer focus-visible:-outline-offset-2' },
+        columnHeaderContent: { class: 'flex items-center gap-1.5 [overflow-wrap:normal]' }, sort: { class: '[&_svg]:size-3' },
         bodyCell: { class: 'border-t border-line px-3 py-2 tabular-nums' },
     },
 }
@@ -205,12 +217,12 @@ const styles = {
                     </div>
                     <div class="flex flex-wrap items-end gap-2">
                         <label class="grid min-w-0 gap-1.5 font-medium">{{ config.filter }}
-                            <select v-model="state" class="ds-input min-w-44 font-normal">
+                            <select ref="evaluationState" v-model="state" class="ds-input min-w-44 font-normal">
                                 <option value="">Todos</option>
                                 <option v-for="item in states.risks" :key="item">{{ item }}</option>
                             </select>
                         </label>
-                        <TButton v-if="filtered" variant="ghost" size="sm" @click="clearFilters()">Limpiar filtros</TButton>
+                        <TButton :class="{ invisible: !filtered }" :disabled="!filtered" variant="ghost" size="sm" @click="clearFilters()">Limpiar filtros</TButton>
                     </div>
                 </div>
             </template>
@@ -221,90 +233,97 @@ const styles = {
                     <template #icon><Plus /></template>Registrar {{ config.singular }}
                 </TButton>
             </div>
-            <div v-else-if="!results.length" class="rounded-xl bg-soft p-5">
-                <h2 class="ds-title">Sin coincidencias</h2>
-                <p class="ds-description">Prueba otro término o limpia los filtros.</p>
-            </div>
-            <DataTable v-else unstyled :value="results" dataKey="id" :pt="styles">
-                <Column field="name" :header="config.column" sortable>
-                    <template #body="{data}">
-                        <Link preserve-state class="inline-block py-0.5 font-semibold text-brand hover:underline" :href="detailUrl(data.id)">{{ data.name }}</Link>
-                        <p class="mt-0.5 text-xs text-muted">#{{ data.id }} · {{ data.company }}<span v-if="data.method"> · {{ methods[data.method as keyof typeof methods] }}</span><span v-if="data.owner" class="@3xl:hidden"> · {{ data.owner }}</span></p>
-                        <p v-if="resource === 'risks'" class="mt-1 text-xs text-muted @3xl:hidden">Inherente {{ result(data, data.inherent) }} · Proyectado {{ result(data, data.projected) }}</p>
-                        <p v-if="resource === 'actions'" class="mt-1 text-xs text-muted @3xl:hidden">{{ due(data) < data.due_on ? 'Compromiso' : 'Plazo interno' }} · {{ date(due(data)) }}</p>
-                        <p v-if="resource === 'incidents'" class="mt-1 text-xs text-muted @3xl:hidden">{{ date(data.occurred_at) }} UTC</p>
-                        <p v-if="filters.control" class="mt-1 text-xs">{{ data.decisions.length }} decisiones · {{ data.actions.length }} acciones</p>
-                    </template>
-                </Column>
-                <Column v-if="resource === 'risks' || resource === 'actions'" :header="resource === 'risks' ? 'Propietario' : 'Responsable'"
-                    field="owner" class="hidden @3xl:table-cell" sortable />
-                <template v-if="resource === 'risks'">
-                    <Column header="Inherente" field="inherent.score" class="hidden @3xl:table-cell" sortable>
-                        <template #body="{data}">{{ result(data, data.inherent) }}</template>
-                    </Column>
-                    <Column header="Residual actual" field="residual.score" sortable>
+            <div v-else ref="list" class="min-w-0 [overflow-anchor:none]" :style="{ minHeight: availableHeight ? availableHeight + 'px' : undefined }">
+                <div v-if="!results.length" class="rounded-xl bg-soft p-5">
+                    <h2 class="ds-title">Sin coincidencias</h2>
+                    <p class="ds-description">Prueba otro término o limpia los filtros.</p>
+                </div>
+                <DataTable v-else unstyled :value="results" dataKey="id" :pt="styles">
+                    <Column field="name" :header="config.column" sortable>
                         <template #body="{data}">
-                            <strong>{{ data.residual ? result(data, data.residual) : data.inherent ? 'Sin residual' : 'Sin evaluar' }}</strong>
-                            <p v-if="data.residual" class="mt-0.5 text-xs text-muted">{{ date(data.residual.assessed_on) }}</p>
-                            <TStatus v-if="data.pending" tone="warning">Verificación pendiente</TStatus>
-                        </template>
-                    </Column>
-                    <Column header="Proyectado" field="projected.score" class="hidden @3xl:table-cell" sortable>
-                        <template #body="{data}">{{ result(data, data.projected) }}</template>
-                    </Column>
-                </template>
-                <template v-else-if="resource === 'actions'">
-                    <Column header="Plazo" field="due_on" :sort-field="due" class="hidden @3xl:table-cell" sortable>
-                        <template #body="{data}">
-                            {{ date(due(data)) }}
-                            <p v-if="due(data) < data.due_on" class="text-xs text-muted">Compromiso · Interno {{ date(data.due_on) }}</p>
-                            <p v-else class="text-xs text-muted">Interno</p>
-                        </template>
-                    </Column>
-                    <Column header="Avance" field="progress" sortable>
-                        <template #body="{data}">
-                            <TProgress :value="data.progress" :label="'Avance de ' + data.name" />
-                            <TStatus class="mt-2" v-if="recordState('actions', data, today) === 'Vencida'" tone="danger">Vencida</TStatus>
-                            <TStatus class="mt-2" v-if="data.progress === 100" tone="success">Completada</TStatus>
-                        </template>
-                    </Column>
-                </template>
-                <template v-else-if="resource === 'incidents'">
-                    <Column header="Fecha" field="occurred_at" class="hidden @3xl:table-cell" sortable>
-                        <template #body="{data}">{{ date(data.occurred_at) }} UTC</template>
-                    </Column>
-                    <Column header="Gravedad" field="severity" :sort-field="severityRank" class="hidden @3xl:table-cell" sortable>
-                        <template #body="{data}">
-                            <TStatus v-if="data.severity === 'critica'" tone="danger">Crítica</TStatus>
-                            <span v-else>{{ descriptions[data.severity] }}</span>
-                        </template>
-                    </Column>
-                    <Column header="Estado" field="status" sortable>
-                        <template #body="{data}">
-                            <TStatus :tone="data.status === 'cerrado' ? 'success' : data.status === 'en_proceso' ? 'info' : 'warning'">{{ descriptions[data.status] }}</TStatus>
-                            <p class="mt-1 text-xs text-muted @3xl:hidden">Gravedad {{ descriptions[data.severity]?.toLowerCase() }}</p>
-                        </template>
-                    </Column>
-                </template>
-                <template v-else>
-                    <Column header="Período" field="starts_on" sortable>
-                        <template #body="{data}">
-                            {{ date(data.starts_on) }} – {{ date(data.ends_on) }}
-                            <p class="mt-1 text-xs text-muted">{{ recordState('audits', data, today) }}
-                                <span class="@3xl:hidden"> · {{ data.findings.length }} {{ data.findings.length === 1 ? 'hallazgo' : 'hallazgos' }}</span>
+                            <Link preserve-state class="inline-block py-0.5 font-semibold text-brand hover:underline" :href="detailUrl(data.id)">{{ data.name }}</Link>
+                            <p class="mt-0.5 text-xs text-muted">#{{ data.id }} · {{ data.company }}<span v-if="data.method"> · {{ methods[data.method as keyof typeof methods] }}</span><span v-if="data.owner" class="@3xl:hidden"> · {{ data.owner }}</span></p>
+                            <p v-if="resource === 'risks'" class="mt-1 text-xs text-muted @3xl:hidden">Inherente {{ result(data, data.inherent) }} · Proyectado {{ result(data, data.projected) }}</p>
+                            <p v-if="resource === 'actions'" class="mt-1 text-xs text-muted @3xl:hidden">{{ due(data) < data.due_on ? 'Compromiso' : 'Plazo interno' }} · {{ date(due(data)) }}</p>
+                            <p v-if="resource === 'incidents'" class="mt-1 text-xs text-muted @3xl:hidden">{{ date(data.occurred_at) }} UTC</p>
+                            <p v-if="editable" class="mt-1 text-xs @4xl:hidden">
+                                <Link v-if="data.manage" preserve-state class="inline-block py-1 font-semibold text-brand hover:underline"
+                                    :href="detailUrl(data.id) + '#' + config.anchor" :aria-label="config.task + ' · ' + data.name">{{ config.task }}</Link>
+                                <span v-else class="text-muted">Solo lectura</span>
                             </p>
+                            <p v-if="filters.control" class="mt-1 text-xs">{{ data.decisions.length }} decisiones · {{ data.actions.length }} acciones</p>
                         </template>
                     </Column>
-                    <Column header="Hallazgos" field="findings.length" class="hidden @3xl:table-cell" sortable />
-                </template>
-                <Column v-if="editable" header="Gestión" class="hidden @4xl:table-cell">
-                    <template #body="{data}">
-                        <Link v-if="data.manage" preserve-state class="inline-block py-2 font-semibold whitespace-nowrap text-brand hover:underline"
-                            :href="detailUrl(data.id) + '#' + config.anchor" :aria-label="config.task + ' · ' + data.name">{{ config.task }}</Link>
-                        <span v-else class="text-xs text-muted">Solo lectura</span>
+                    <Column v-if="resource === 'risks' || resource === 'actions'" :header="resource === 'risks' ? 'Propietario' : 'Responsable'"
+                        field="owner" body-class="hidden @3xl:table-cell" sortable />
+                    <template v-if="resource === 'risks'">
+                        <Column header="Inherente" field="inherent.score" body-class="hidden @3xl:table-cell" sortable>
+                            <template #body="{data}">{{ result(data, data.inherent) }}</template>
+                        </Column>
+                        <Column header="Residual actual" field="residual.score" sortable>
+                            <template #body="{data}">
+                                <strong>{{ data.residual ? result(data, data.residual) : data.inherent ? 'Sin residual' : 'Sin evaluar' }}</strong>
+                                <p v-if="data.residual" class="mt-0.5 text-xs text-muted">{{ date(data.residual.assessed_on) }}</p>
+                                <TStatus v-if="data.pending" tone="warning">Verificación pendiente</TStatus>
+                            </template>
+                        </Column>
+                        <Column header="Proyectado" field="projected.score" body-class="hidden @3xl:table-cell" sortable>
+                            <template #body="{data}">{{ result(data, data.projected) }}</template>
+                        </Column>
                     </template>
-                </Column>
-            </DataTable>
+                    <template v-else-if="resource === 'actions'">
+                        <Column header="Plazo" field="due_on" :sort-field="due" body-class="hidden @3xl:table-cell" sortable>
+                            <template #body="{data}">
+                                {{ date(due(data)) }}
+                                <p v-if="due(data) < data.due_on" class="text-xs text-muted">Compromiso · Interno {{ date(data.due_on) }}</p>
+                                <p v-else class="text-xs text-muted">Interno</p>
+                            </template>
+                        </Column>
+                        <Column header="Avance" field="progress" sortable>
+                            <template #body="{data}">
+                                <TProgress :value="data.progress" :label="'Avance de ' + data.name" />
+                                <TStatus class="mt-2" v-if="recordState('actions', data, today) === 'Vencida'" tone="danger">Vencida</TStatus>
+                                <TStatus class="mt-2" v-if="data.progress === 100" tone="success">Completada</TStatus>
+                            </template>
+                        </Column>
+                    </template>
+                    <template v-else-if="resource === 'incidents'">
+                        <Column header="Fecha" field="occurred_at" body-class="hidden @3xl:table-cell" sortable>
+                            <template #body="{data}">{{ date(data.occurred_at) }} UTC</template>
+                        </Column>
+                        <Column header="Gravedad" field="severity" :sort-field="severityRank" body-class="hidden @3xl:table-cell" sortable>
+                            <template #body="{data}">
+                                <TStatus v-if="data.severity === 'critica'" tone="danger">Crítica</TStatus>
+                                <span v-else>{{ descriptions[data.severity] }}</span>
+                            </template>
+                        </Column>
+                        <Column header="Estado" field="status" sortable>
+                            <template #body="{data}">
+                                <TStatus :tone="data.status === 'cerrado' ? 'success' : data.status === 'en_proceso' ? 'info' : 'warning'">{{ descriptions[data.status] }}</TStatus>
+                                <p class="mt-1 text-xs text-muted @3xl:hidden">Gravedad {{ descriptions[data.severity]?.toLowerCase() }}</p>
+                            </template>
+                        </Column>
+                    </template>
+                    <template v-else>
+                        <Column header="Período" field="starts_on" sortable>
+                            <template #body="{data}">
+                                {{ date(data.starts_on) }} – {{ date(data.ends_on) }}
+                                <p class="mt-1 text-xs text-muted">{{ recordState('audits', data, today) }}
+                                    <span class="@3xl:hidden"> · {{ data.findings.length }} {{ data.findings.length === 1 ? 'hallazgo' : 'hallazgos' }}</span>
+                                </p>
+                            </template>
+                        </Column>
+                        <Column header="Hallazgos" field="findings.length" body-class="hidden @3xl:table-cell" sortable />
+                    </template>
+                    <Column v-if="editable" header="Gestión" field="manage" :sort-field="management" body-class="hidden @4xl:table-cell" sortable>
+                        <template #body="{data}">
+                            <Link v-if="data.manage" preserve-state class="inline-block py-2 font-semibold whitespace-nowrap text-brand hover:underline"
+                                :href="detailUrl(data.id) + '#' + config.anchor" :aria-label="config.task + ' · ' + data.name">{{ config.task }}</Link>
+                            <span v-else class="text-xs text-muted">Solo lectura</span>
+                        </template>
+                    </Column>
+                </DataTable>
+            </div>
         </section>
         <CreateRecord v-if="creating && companies.length && !active" :resource="resource" :companies="companies" :officer="officer"
             :options="options" :query="query" :entity="entity" :today="today" @close="setCreating(false, $event)" />

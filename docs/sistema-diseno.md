@@ -137,7 +137,11 @@ Para la respuesta de la interfaz, indica qué aparecerá cuando la lista esté v
 
 ### [Tablas](http://localhost:8080/diseno#tablas)
 
-La [tabla de controles](../resources/js/Design/TablesSection.vue) combina `DataTable` y `Column` de PrimeVue. Identifica las filas con `dataKey`, habilita `sortable` en columnas comparables y aplica clases y nombres accesibles a las partes internas mediante `pt`. En móvil, reúne responsable, avance y verificación junto al nombre del control. Mantén visible el acceso al detalle.
+La [tabla de controles](../resources/js/Design/TablesSection.vue) combina `DataTable` y `Column` de PrimeVue. Identifica las filas con `dataKey`, habilita `sortable` en cada columna, incluida Gestión, y aplica clases y nombres accesibles a las partes internas mediante `pt`. En móvil, reúne responsable, avance y verificación junto al nombre del control. Mantén visibles las opciones de orden de todas las cabeceras y el acceso al detalle.
+
+Usa [TSortHeader](../resources/js/Design/TSortHeader.vue) en tablas nativas y su variante `as="div"` en listas con cabecera. [useTableSort](../resources/js/Design/tableSort.ts) ordena una copia de las filas filtradas por textos, números, fechas ISO o claves compuestas. La primera activación ordena de menor a mayor y la siguiente invierte el sentido. El icono y el nombre accesible informan del orden. Mantén cada grupo con sus filas dependientes y el total en el pie. Si el servidor pagina, ordena antes de dividir los resultados.
+
+En Riesgos, coloca el estado de evaluación junto a los escenarios. Al aplicarlo o limpiarlo conserva la posición y el foco, incluso cuando la lista quede vacía. Las dos matrices mantienen el método, la escala y la distribución. Sus ejes fijos representan coordenadas.
 
 Prueba a buscar «gestion» sin tilde y filtrar por «Pendiente». Abre «Gestión de accesos» y pulsa Escape. El foco debe volver al botón que abrió el detalle. Busca «CT-002» con el mismo filtro para comprobar que «Sin coincidencias» permite recuperar la lista con «Limpiar filtros».
 

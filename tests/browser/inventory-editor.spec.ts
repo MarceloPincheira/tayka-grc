@@ -131,7 +131,7 @@ test('la fila móvil identifica al propietario y evita valores vacíos aislados'
     await page.goto('/inventario?tab=assets')
     const row = page.locator('main article').filter({ hasText: 'Archivo regional interno' })
     const summary = row.locator(':scope > details > summary').first()
-    await expect(summary.getByText('Propietario', { exact: true })).toBeVisible()
+    await expect(summary.getByText(/^Propietario(?: o cargo vigente)?$/)).toBeVisible()
     await expect(summary.getByText('Criticidad', { exact: true })).not.toBeVisible()
     await expect(summary.getByText('—', { exact: true })).not.toBeVisible()
     await expect(row.getByRole('button', { name: /Editar Archivo regional interno/ })).toBeVisible()
