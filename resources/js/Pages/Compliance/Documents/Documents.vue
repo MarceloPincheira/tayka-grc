@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, ref } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { router, usePage } from '@inertiajs/vue3'
 import { Plus, Download, Search, History, Link2, ScanText, BookOpen, File, FileWarning } from 'lucide-vue-next'
 import { matches, nameFor, documentKinds, stateNames, type Evidence, type DocumentVersion } from '../types'
@@ -40,6 +40,8 @@ const initialPanel = computed(() => opening.value === 'history' || opening.value
 const startExpanded = computed(() => opening.value === 'read' || opening.value === 'transcribe')
 const selected = ref(libraryDestination(query, 'documentos', props.data.versions))
 const decision = ref('')
+const reviewComment = ref('')
+const dirtyReview = computed(() => decision.value !== '' || reviewComment.value !== '')
 const version = computed(() => props.data.versions.find(v => v.id===selected.value))
 const records = computed(() => {
     const grouped = new Map<number, DocumentVersion[]>()
@@ -94,7 +96,27 @@ function useTranscription(draft: TranscribedDraft) {
     const item = version.value
     if (item && mayCreate(item)) create(item, draft)
 }
+// Registrar la decisión desmonta el formulario al cambiar el estado de la versión.
+watch([selected, () => version.value?.status], () => {
+    decision.value = ''
+    reviewComment.value = ''
+})
+function confirmDiscardReview() {
+    return !dirtyReview.value || window.confirm('Hay cambios sin guardar en la revisión. ¿Quieres descartarlos?')
+}
+function guardReview(event: BeforeUnloadEvent) {
+    if (dirtyReview.value) event.preventDefault()
+}
+const stopGuard = router.on('before', ({ detail: { visit } }) => {
+    if (visit.method === 'get' && !visit.prefetch) return confirmDiscardReview()
+})
+onMounted(() => window.addEventListener('beforeunload', guardReview))
+onBeforeUnmount(() => {
+    stopGuard()
+    window.removeEventListener('beforeunload', guardReview)
+})
 function create(item?:DocumentVersion, draft?: TranscribedDraft) {
+    if (!confirmDiscardReview()) return
     fromTranscription.value = draft
     closeVersion()
     prior.value=item
@@ -113,11 +135,10 @@ function closeVersion() {
     dirtyTranscript.value = false
 }
 async function view(id: number, target?: Opening) {
-    if (editingTranscript.value) return
+    if (editingTranscript.value || !confirmDiscardReview()) return
     const switching = !!version.value
     opening.value = target
     loadApprovals.value = target === 'approvals'
-    decision.value = ''
     selectVersion(id)
     if (switching) {
         await nextTick()
@@ -264,7 +285,7 @@ function state(v:DocumentVersion){
         </div>
     </section>
     <DocumentForm v-if="creating" :data :prior :from-transcription @close="closeForm" @saved="saved"/>
-    <WorkDialog v-if="version" reading :title="version.title+' · v'+version.number" :dirty="dirtyTranscript" @close="closeVersion">
+    <WorkDialog v-if="version" reading :title="version.title+' · v'+version.number" :dirty="dirtyTranscript || dirtyReview" @close="closeVersion">
         <article :key="version.id" class="grid min-w-0 grid-cols-1 gap-4">
             <div ref="versionInfo" tabindex="-1" class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                 <strong>{{state(version)}} · {{documentKinds[version.kind]}}</strong>
@@ -314,7 +335,7 @@ function state(v:DocumentVersion){
                         <p v-if="decision==='observe'" class="col-span-full text-muted">Indica qué debe corregirse. La corrección se presentará en una nueva versión.</p>
                         <p v-else class="col-span-full text-muted">Al aprobar se enviará un aviso a todos los lectores. El documento estará disponible una vez publicado y vigente.</p>
                         <label>Decisión<select v-model="decision" name="action" required><option value="">Elige una opción</option><option value="approve">Aprobar</option><option value="observe">Solicitar cambios</option></select></label>
-                        <label>Comentario{{decision==='observe'?' (obligatorio)':''}}<textarea name="comment" maxlength="4000" :required="decision==='observe'"/></label>
+                        <label>Comentario{{decision==='observe'?' (obligatorio)':''}}<textarea v-model="reviewComment" name="comment" maxlength="4000" :required="decision==='observe'"/></label>
                     </PostForm>
                     <details name="version-task" v-else-if="version.can_manage && version.status==='published' && !obsolete(version)">
                         <summary>Retirar versión</summary>
@@ -356,7 +377,9 @@ function state(v:DocumentVersion){
                         <details name="version-task">
                             <summary>Confirmaciones y constancias externas</summary>
                             <p v-if="!data.history[version.id]?.length" class="text-muted">Sin lecturas registradas.</p>
-                            <p v-for="event in data.history[version.id]" :key="event.id" class="mb-2">{{event.reader||event.person}} · {{event.read_on}} {{event.proof}}</p>
+                            <p v-for="event in data.history[version.id]" :key="event.id" class="mb-2 wrap-anywhere">
+                                Lectura #{{event.id}} · {{event.reader||event.person}} · {{event.read_on}} {{event.proof}}
+                            </p>
                             <PostForm v-if="data.people.length" class="mt-4" :action="'/evidencias/versiones/'+version.id+'/constancia'" submit="Registrar constancia">
                                 <label>Persona sin cuenta<select name="person_id" required><option v-for="p in data.people" :key="p.id" :value="p.id">{{p.name}}</option></select></label>
                                 <label>Fecha de lectura<input type="date" name="read_on" required :min="version.valid_from" :max="data.today"></label>

@@ -8,7 +8,7 @@ import { distribution, riskGroups, type DashboardRisk } from './overview'
 
 type Phase = 'inherent' | 'residual'
 const page = usePage<{ auth: { nav: string[] } }>()
-const props = defineProps<{ risks: DashboardRisk[]; phase?: Phase; cycle?: number }>()
+const props = defineProps<{ risks: DashboardRisk[]; phase?: Phase; cycle?: number; company?: string | number; filtered?: boolean }>()
 const canViewRisks = computed(() => page.props.auth.nav.includes('/riesgos'))
 const title = useId()
 const chosen = ref<Phase>()
@@ -19,6 +19,13 @@ const groups = computed(() => riskGroups(totals.value.points))
 const selected = ref('')
 const position = ref('')
 const group = computed(() => groups.value.find(g => g.key === selected.value) ?? groups.value[0])
+const matrixUrl = computed(() => {
+    const params = new URLSearchParams()
+    if (group.value) params.set('escala', group.value.key)
+    if (props.company) params.set('company', String(props.company))
+    if (props.filtered) params.set('desde', 'panel')
+    return '/riesgos' + (params.size ? '?' + params : '')
+})
 const printCells = computed(() => !!props.cycle && (groups.value.length > 1 || (group.value?.scale ?? 0) > 6))
 const evaluated = computed(() => groups.value.reduce((sum, g) => sum + g.count, 0))
 const byAsset = computed(() => group.value?.method === 'asset')
@@ -45,7 +52,7 @@ watch([group, () => props.risks], () => { position.value = '' })
     <section class="ds-panel min-w-0" :class="{ 'print:break-inside-avoid': !printCells }" :aria-labelledby="title">
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 :id="title" class="ds-title">{{ props.phase ? phase === 'inherent' ? 'Riesgo inherente' : 'Riesgo residual' : 'Matriz de riesgos' }}</h2>
-            <Link v-if="!cycle && canViewRisks" href="/riesgos" class="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline">
+            <Link v-if="!cycle && canViewRisks" :href="matrixUrl" class="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline">
                 Ver matriz <ArrowUpRight :size="16" aria-hidden="true"/>
             </Link>
         </div>

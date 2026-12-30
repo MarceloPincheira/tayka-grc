@@ -63,6 +63,8 @@ Necesitas permiso de gestión de riesgos en la empresa, un cargo propietario y a
 2. Por activo, la base de la cuadrícula de 4 × 4 va de 1 a 16. Verde indica 1–4, amarillo 5–8, naranja 9–12 y rojo 13–16. La ficha valora el puntaje completo sobre 80, con límites superiores de 4, 18, 48 y 80.
 3. Por proceso, las bandas de 5 × 5 empiezan en 0, 3, 5, 10 y 15. Con probabilidad 4 e impacto 5, la base sigue en 20, banda **Extremo**, aunque una protección específica de grado 4 reduzca el puntaje a 8.
 4. Pulsa un contador con casos para revisar sus escenarios. **Estado de evaluación** filtra la lista inferior y conserva ambas matrices. En **Resumen**, alterna **Inherente** y **Residual actual** para ver cada fase.
+5. En escalas simples de más de diez niveles, las dos matrices comparten las filas y columnas con evaluaciones. Si aparecen los selectores **Filas de probabilidad** y **Columnas de impacto**, elige los tramos que contienen las coordenadas buscadas. Entre las matrices simples, solo la de 5 × 5 tiene bandas de color.
+6. Para comparar métodos en **Escenarios registrados**, pulsa **Inherente**, **Residual actual** o **Proyectado**. El orden usa el porcentaje del máximo de cada escala. En orden descendente, 4 de 4 (100 %) aparece antes que 12 de 25 (48 %). Al volver de una ficha con **Matriz de riesgos**, se conservan la búsqueda, la empresa, el método y el orden.
 
 ## Decidir cómo tratar el riesgo
 

@@ -218,6 +218,32 @@ it('integra el trabajo del control respetando alcance, titular y permiso de ver 
     $this->get('/evidencias')->assertInertia(fn (Page $page) => $page->where('items.1.control_url', null));
 });
 
+it('prioriza en la búsqueda el código exacto de control y respeta los permisos en coincidencias parciales', function () {
+    $scope = controlScope($this->company);
+    foreach (['A.5.10' => 'Control del entorno', 'A.5.1' => 'Revisión de accesos'] as $code => $name) {
+        controlDecision($scope, catalogEntry($code));
+        DB::table('controls')->where('code', $code)->update(['name' => $name]);
+    }
+    $control = DB::table('controls')->where('code', 'A.5.1')->value('id');
+    DB::table('assets')->insert(['company_id' => $this->company, 'name' => 'A.5.1']);
+    $this->get('/buscar?q=a.5.1')->assertInertia(fn (Page $p) => $p
+        ->has('results', 3)->where('results.0.url', "/controles?control_id=$control&company_id=$this->company")
+        ->where('results.0.name', 'A.5.1 · Revisión de accesos'));
+    $this->get('/buscar?q=revision%20de%20accesos&type=controls')->assertInertia(fn (Page $p) => $p
+        ->where('results.0.name', 'A.5.1 · Revisión de accesos'));
+
+    $this->actingAs($this->owner)->get('/buscar?q=A.5.1')->assertInertia(fn (Page $p) => $p
+        ->has('results', 0)->has('companies', 0)->has('types', 0));
+    DB::table('privilege_requests')->insert([
+        'user_id' => $this->owner->id, 'requested_by' => $this->officer->id, 'company_id' => $this->company,
+        'resource' => 'control', 'action' => 'view', 'resource_id' => $control, 'status' => 'granted',
+        'starts_at' => now(), 'reason' => 'Revisión puntual',
+    ]);
+    $this->get('/buscar?q=A.5.')->assertInertia(fn (Page $p) => $p
+        ->where('pagination.total', 1)->where('results.0.name', 'A.5.1 · Revisión de accesos'))
+        ->assertDontSee('Control del entorno');
+});
+
 it('integra únicamente los riesgos vinculados al control y la empresa con permiso vigente', function () {
     $decision = controlDecision(controlScope($this->company), catalogEntry());
     $control = DB::table('control_decisions')->where('id', $decision)->value('control_id');

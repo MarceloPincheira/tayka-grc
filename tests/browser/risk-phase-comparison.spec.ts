@@ -30,6 +30,7 @@ test('agrega ambas fases y conserva la escala al filtrar escenarios', async ({ p
     const select = panel.getByLabel('Método y escala')
     const inherent = panel.getByRole('article', { name: 'Riesgo inherente', exact: true })
     const residual = panel.getByRole('article', { name: 'Riesgo residual actual', exact: true })
+    await select.selectOption('process-5')
     await expect(select).toHaveValue('process-5')
     await expect(inherent.getByRole('columnheader')).toHaveText(['1', '2', '3', '4', '5'])
     await expect(inherent.getByRole('rowheader')).toHaveText(['5', '4', '3', '2', '1'])
@@ -43,20 +44,33 @@ test('agrega ambas fases y conserva la escala al filtrar escenarios', async ({ p
     }))
     expect(axes.x).toBeGreaterThanOrEqual(axes.lastRow)
     async function verifyTiles(scale: number) {
+        if (scale <= 5) {
+            const hidden = await panel.getByRole('region', { name: /Cuadrícula/ }).evaluateAll(regions =>
+                regions.map(region => region.scrollWidth - region.clientWidth),
+            )
+            expect(hidden).toEqual([0, 0])
+        }
         const tiles = await panel.locator('tbody td > *').evaluateAll(nodes =>
             nodes.map(node => {
                 const { width, height } = node.getBoundingClientRect()
-                return { width, height }
+                const minimum = parseFloat(getComputedStyle(node).minHeight)
+                return { width, height, minimum, clipped: node.scrollHeight > node.clientHeight || node.scrollWidth > node.clientWidth }
             }),
         )
         expect(tiles).toHaveLength(2 * scale ** 2)
         const side = tiles[0].width
-        for (const { width, height } of tiles) {
+        for (const { width, height, minimum, clipped } of tiles) {
+            expect(clipped).toBe(false)
             expect(Math.abs(width - side)).toBeLessThan(1)
-            expect(Math.abs(height - side * 9 / 16)).toBeLessThan(1)
+            expect(minimum).toBeGreaterThanOrEqual(48)
+            expect(Math.abs(height - Math.max(minimum, side * 9 / 16))).toBeLessThan(1)
         }
     }
     await verifyTiles(5)
+    const viewport = page.viewportSize()!
+    await page.setViewportSize({ ...viewport, width: info.project.name === 'móvil' ? 320 : 1366 })
+    await verifyTiles(5)
+    await page.setViewportSize(viewport)
     await expect(inherent.getByRole('button', { name: /Probabilidad 5.*Impacto 5.*Base 25.*1.*Prom. 25/ })).toBeVisible()
     const shared = residual.getByRole('button', { name: /Probabilidad 4.*Impacto 5.*Base 20.*2.*Prom. 9,6/ })
     await expect(shared.locator(':scope > *')).toHaveText(['Base 20', '2', 'Prom. 9,6'])
@@ -146,10 +160,57 @@ test('agrega ambas fases y conserva la escala al filtrar escenarios', async ({ p
     await expect(residual.getByRole('group', { name: /Amenaza 1.*Vulnerabilidad 1.*Base 1 · Bajo/ })).toHaveClass(/bg-success-soft/)
     await expect(panel.getByText('Color según la base de cada celda')).toBeVisible()
     await select.selectOption('simple-6')
+    await expect(panel.getByText(/sin bandas de color/i)).toBeVisible()
     await expect(inherent.getByRole('columnheader')).toHaveCount(6)
     await expect(residual.getByRole('columnheader')).toHaveCount(6)
     await verifyTiles(6)
     await expect(inherent.getByRole('button', { name: /Probabilidad 4.*Impacto 5.*Base 20.*1.*Prom. 20/ })).toBeVisible()
     await expect(residual.getByRole('button')).toHaveCount(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
+})
+
+test('la escala de cien niveles permite recorrer ambas fases en tramos con ejes comunes', async ({ page }) => {
+    if (page.viewportSize()!.width < 400) await page.setViewportSize({ width: 320, height: 720 })
+    await loginOfficer(page)
+    const point = (likelihood: number, impact: number) => ({ likelihood, impact, scale: 100, score: likelihood * impact })
+    const records = Array.from({ length: 10 }, (_, index) => ({
+        id: index + 1, name: 'Riesgo de ejemplo ' + (index + 1), company: 'Empresa ficticia', method: 'simple',
+        owner: 'Responsable de ejercicio', pending: false, manage: true,
+        inherent: point(100 - index, index + 11),
+        residual: index ? null : point(1, 100),
+    }))
+    await page.route(url => url.pathname === '/riesgos', async route => {
+        const response = await route.fetch()
+        const json = await response.json()
+        json.props.records = records
+        await route.fulfill({ response, json })
+    })
+    await page.getByRole('link', { name: 'Ver matriz', exact: true }).click()
+    const panel = page.getByRole('region', { name: 'Distribución de riesgos' })
+    await expect(panel.getByLabel('Método y escala')).toHaveValue('simple-100')
+    const inherent = panel.getByRole('article', { name: 'Riesgo inherente' })
+    const residual = panel.getByRole('article', { name: 'Riesgo residual actual' })
+    await expect(inherent.locator('tbody td')).toHaveCount(100)
+    await expect(residual.locator('tbody td')).toHaveCount(100)
+    await expect(panel.getByText(/ejes resumidos/i)).toBeVisible()
+    await expect(panel.getByText(/sin bandas de color/i)).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
+    await expect(inherent.getByRole('button', { name: /Probabilidad 100.*Impacto 11 .*1 · Prom. 1100/ })).toBeVisible()
+    await panel.getByLabel('Filas de probabilidad').selectOption({ index: 1 })
+    await panel.getByLabel('Columnas de impacto').selectOption({ index: 1 })
+    for (const phase of [inherent, residual]) {
+        await expect(phase.getByRole('rowheader')).toHaveText(['1'])
+        await expect(phase.getByRole('columnheader')).toHaveText(['100'])
+    }
+    await residual.getByRole('button', { name: /Probabilidad 1 .*Impacto 100.*1 · Prom. 100/ }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('link', { name: 'Riesgo de ejemplo 1' })).toBeVisible()
+    await dialog.getByRole('button', { name: 'Cerrar' }).click()
+    const search = page.getByRole('textbox', { name: 'Buscar', exact: true })
+    await search.fill('Sin resultados en la escala')
+    await expect(panel.getByText('Sin evaluaciones en esta escala.')).toBeVisible()
+    await search.fill('Riesgo de ejemplo 2')
+    await expect(inherent.getByRole('columnheader')).toHaveText(['12'])
+    await expect(residual.getByRole('rowheader')).toHaveText(['99'])
+    await expect(residual.getByRole('group', { name: /0 riesgos · Base 1188/ })).toBeVisible()
 })

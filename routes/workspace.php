@@ -33,6 +33,7 @@ Route::controller(CommunicationController::class)->group(function () {
 Route::post('/indicadores', [IndicatorController::class, 'store']);
 Route::post('/indicadores/{id}', [IndicatorController::class, 'update'])->whereNumber('id');
 Route::post('/indicadores/{id}/mediciones', [IndicatorController::class, 'measure'])->whereNumber('id');
+Route::get('/indicadores/{id}/mediciones/{measurement}/origen', [IndicatorController::class, 'source'])->whereNumber(['id', 'measurement']);
 
 require __DIR__.'/diligence.php';
 require __DIR__.'/exchange.php';

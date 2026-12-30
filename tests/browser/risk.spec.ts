@@ -88,10 +88,13 @@ test('evalúa y simula un riesgo, eleva el asunto y revisa un cuestionario de te
     await expect(entry).toBeVisible()
     if ((page.viewportSize()?.width ?? 0) >= 1280) {
         await search.fill(code)
+        const sort = page.getByRole('columnheader', { name: 'Escenario', exact: true })
+        await sort.click()
         await entry.getByRole('link', { name: 'Evaluar · ' + scenario }).press('Enter')
         await expect(field('kind')).toBeVisible()
         await page.getByRole('link', { name: 'Matriz de riesgos', exact: true }).click()
         await expect(search).toHaveValue(code)
+        await expect(sort).toHaveAttribute('aria-sort', 'ascending')
     }
     await page.getByRole('link', { name: scenario, exact: true }).click()
     const summary = page.getByRole('region', { name: 'Resumen del registro' })

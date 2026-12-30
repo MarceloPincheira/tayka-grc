@@ -206,6 +206,9 @@ it('completa la instalación sin comité previo y exige al comité para el cambi
         'code' => (new Google2FA)->getCurrentOtp($key),
         'password' => 'Nueva-contraseña-759', 'password_confirmation' => 'Nueva-contraseña-759',
     ])->assertOk();
+    $this->get('/')->assertInertia(fn (Assert $page) => $page->component('Workspace/Home')
+        ->where('perspective', 'osi')->has('companies', 0)->missing('records')
+        ->where('auth.nav', fn ($urls) => $urls->contains('/organizacion')));
     $this->get('/organizacion')->assertOk();
     $this->post('/accesos', array_replace($change, ['resource' => 'tecnico']))->assertSessionHasNoErrors();
     $pending = DB::table('privilege_requests')->where('status', 'committee')->firstOrFail();

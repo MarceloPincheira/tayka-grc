@@ -350,3 +350,45 @@ it('ordena los números de objeto de bitácora por valor dentro de cada tipo', f
     expect($ids('asc'))->toBe(['1', '2', '10', 'list', '3'])
         ->and($ids('desc'))->toBe(['3', 'list', '10', '2', '1']);
 });
+
+it('calcula vencimientos al corte y excluye altas posteriores aunque el plazo sea anterior', function () {
+    $cutoff = today()->subDays(4);
+    $base = ['company_id' => $this->company, 'owner_position_id' => $this->position, 'due_on' => $cutoff];
+    $current = DB::table('actions')->insertGetId($base + ['name' => 'Disponible', 'created_at' => $cutoff->copy()->addHours(18)]);
+    $later = DB::table('actions')->insertGetId($base + ['name' => 'Incorporación posterior', 'created_at' => today()]);
+    foreach ([$current, $later] as $action) {
+        DB::table('action_commitments')->insert(['action_id' => $action, 'recipient' => 'Revisión', 'due_on' => $cutoff, 'created_at' => $cutoff]);
+    }
+    DB::table('action_commitments')->insert(['action_id' => $current, 'recipient' => 'Registro posterior', 'due_on' => $cutoff, 'created_at' => today()]);
+
+    $this->get('/?until='.$cutoff->copy()->subDay()->toDateString())->assertInertia(fn (Page $page) => $page
+        ->has('records.actions', 0)->has('commitments', 0));
+    $this->get('/?until='.$cutoff->toDateString())->assertInertia(fn (Page $page) => $page
+        ->where('commitments.0.overdue', false)->has('commitments', 1)
+        ->has('records.actions', 1)->where('records.actions.0.id', $current));
+    $this->get('/?until='.$cutoff->copy()->addDay()->toDateString())->assertInertia(fn (Page $page) => $page
+        ->where('commitments.0.overdue', true)->has('commitments', 1));
+    $this->get('/')->assertInertia(fn (Page $page) => $page->has('commitments', 3)->has('records.actions', 2));
+});
+
+it('resuelve el acceso a las fuentes de indicadores en conjunto al consultar varias empresas', function () {
+    $reader = User::factory()->create();
+    $this->actingAs($reader);
+    grantWorkspace($reader, $this->company, 'dashboard');
+    grantWorkspace($reader, $this->company, 'incidents');
+    $consultas = function (): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->get('/?view=indicadores')->assertOk();
+        DB::disableQueryLog();
+
+        return collect(DB::getQueryLog())->filter(fn ($entry) => str_contains($entry['query'], 'privilege_requests')
+            && array_intersect(['incidents', 'document'], $entry['bindings']))->count();
+    };
+    $initial = $consultas();
+    foreach (range(1, 4) as $index) {
+        $company = DB::table('companies')->insertGetId(['name' => "Empresa de ensayo $index", 'country' => 'CL']);
+        grantWorkspace($reader, $company, 'dashboard');
+    }
+    expect($consultas())->toBeLessThanOrEqual($initial);
+});

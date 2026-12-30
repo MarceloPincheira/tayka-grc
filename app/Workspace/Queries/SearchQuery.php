@@ -57,7 +57,7 @@ final class SearchQuery
             $groups = $groups->where('company_id', $filters->company);
         }
         $selected = ['type' => $filters->type, 'company' => $filters->company];
-        $page = $matches->orderByDesc('rank')->orderBy('source')->orderBy('id')->orderBy('company_id')
+        $page = $matches->orderByDesc('exact_code')->orderByDesc('rank')->orderBy('source')->orderBy('id')->orderBy('company_id')
             ->paginate(self::PER_PAGE, page: $filters->page, total: $groups->sum('total'))
             ->appends(['q' => $filters->q, ...$selected]);
 
@@ -122,22 +122,29 @@ final class SearchQuery
         $search = 'unaccent(lower(?))';
         $source = $resource === 'inventory' ? InventoryQuery::visible($actor, $table) : DB::table($table);
         $target = $table === 'findings' ? 'findings.audit_id' : "$table.id";
-        $query = $source->select("$table.id", "$table.$field as title")
-            ->addSelect("$target as target_id")
+        $code = 'unaccent(lower(controls.code))';
+        $query = $source->select("$table.id", "$target as target_id")
             ->selectRaw('?::text as source', [$table])
             ->selectRaw("similarity($name, $search) as rank", [$term])
-            ->whereRaw("(strpos($name, $search) > 0 OR word_similarity($search, $name) >= 0.52)", [$term, $term]);
+            ->where(function (Builder $match) use ($table, $name, $code, $search, $term) {
+                $match->whereRaw("strpos($name, $search) > 0 OR word_similarity($search, $name) >= 0.52", [$term, $term]);
+                if ($table === 'controls') {
+                    $match->orWhereRaw("strpos($code, $search) > 0", [$term]);
+                }
+            });
 
         if ($table === 'controls') {
             $query->join('control_decisions as d', 'd.control_id', 'controls.id')
                 ->join('control_scopes as s', 's.id', 'd.scope_id')
+                ->selectRaw("controls.code || ' · ' || controls.name as title")
+                ->selectRaw("$code = $search as exact_code", [$term])
                 ->addSelect('s.company_id')
                 ->distinct();
 
             return Scope::restrict($query, $actor, $resource, $target, 's.company_id');
         }
 
-        $query->addSelect('company_id');
+        $query->addSelect("$table.$field as title")->selectRaw('false as exact_code')->addSelect('company_id');
 
         return $resource === 'inventory' ? $query : Scope::restrict($query, $actor, $resource, $target, "$table.company_id");
     }

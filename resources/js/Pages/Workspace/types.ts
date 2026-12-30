@@ -1,8 +1,8 @@
 export type Indicator = {
     id: number; company_id: number; name: string; unit: string; kind: string
     threshold: string | null; direction: string | null; objective: string | null
-    editable: boolean; has_measurements: boolean; metric: string | null; can_calculate: boolean
-    history: { period: string; value: string; period_from: string | null; metric: string | null }[]
+    editable: boolean; has_measurements: boolean; metric: string | null; can_calculate: boolean; can_view_source: boolean
+    history: { id: number; period: string; value: string; period_from: string | null; metric: string | null }[]
 }
 
 export type IndicatorMetric = { key: string; label: string; description: string; unit: string; companies: number[] }

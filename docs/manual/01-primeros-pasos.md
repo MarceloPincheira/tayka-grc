@@ -42,7 +42,7 @@ Imagina que recibes un aviso para revisar una prueba de restauración. Puedes le
 
 ## Buscar, ordenar y volver a un registro
 
-- **Buscar en toda la aplicación.** Pulsa **Ctrl + K** o **⌘ + K** fuera de campos de texto y diálogos. Escribe al menos dos caracteres y pulsa **Enter**. Usa los filtros **Tipo de registro** y **Empresa** si aparecen. Si no encuentras un registro, revisa la página de resultados y limpia los filtros antes de pedir acceso.
+- **Buscar en toda la aplicación.** Pulsa **Ctrl + K** o **⌘ + K** fuera de campos de texto y diálogos. Escribe al menos dos caracteres y pulsa **Enter**. Para buscar un control puedes escribir todo su código o solo una parte. Los códigos exactos aparecen primero. Usa los filtros **Tipo de registro** y **Empresa** si aparecen. Si no encuentras un registro, revisa la página de resultados y limpia los filtros antes de pedir acceso.
 - **Ordenar una tabla.** Pulsa el título de una columna para ordenar de menor a mayor y vuelve a pulsarlo para invertir el sentido. También puedes usar **Tab** y **Enter**. La flecha señala la columna activa. En móvil, algunos datos de la fila se agrupan y los controles de orden quedan encima. Las matrices de calor conservan los ejes.
 - **Guardar una referencia.** En la coincidencia, usa **Añadir a favoritos**. Al abrirla queda también en los recientes. Vuelve desde **Resumen → Favoritos y recientes**. Si se retira tu acceso, el favorito deja de dar acceso a la ficha.
 - **Investigar un cambio.** Abre **Historial** en la coincidencia para consultar autores, fechas y modificaciones. En controles y riesgos revisa también las evaluaciones. Para consultar operaciones de varias fichas usa la [bitácora](09-gobierno.md).

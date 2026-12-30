@@ -36,7 +36,14 @@ const cycle = computed(() => {
 })
 const creating = ref(props.resource === 'actions' && props.companies.length > 0 && query.value.has('origin_type'))
 const search = ref('')
-const entity = ref('')
+const initialCompany = props.resource === 'risks' ? Number(query.value.get('company')) : 0
+const entity = ref<number | ''>(Number.isSafeInteger(initialCompany) && initialCompany > 0 ? initialCompany : '')
+const entities = computed(() => new Map(props.records.map(item => [item.company_id, item.company])))
+const showCompanies = computed(() => !sgsiGroup.value || !!entity.value)
+const selectedScale = ref(query.value.get('escala') ?? '')
+const fromFilteredPanel = query.value.get('desde') === 'panel'
+const sortField = ref<string>()
+const sortOrder = ref<number>()
 const state = ref('')
 const evaluationState = ref<HTMLSelectElement>()
 const list = ref<HTMLElement>()
@@ -102,15 +109,25 @@ async function setCreating(show: boolean, success = false) {
 const editable = computed(() => props.records.some(item => item.manage))
 const due = (item: Entry) => nextDeadline(item)?.due_on ?? item.due_on
 const scopedResults = computed(() => props.records.filter(item =>
-    (!entity.value || item.company === entity.value)
+    (!entity.value || item.company_id === entity.value)
     && normalizeSearch(['#' + item.id, item.name, item.owner, item.company, item.asset, item.process, item.method && methods[item.method], item.service].join(' ')).includes(normalizeSearch(search.value))
 ))
 const results = computed(() => state.value
     ? scopedResults.value.filter(item => recordState(props.resource, item, props.today) === state.value)
     : scopedResults.value)
+const maximum = (entry: Entry, score: Score) => entry.method === 'asset' ? 80 : score.scale ** 2
+const relative = (entry: Entry, score?: Score) => score ? score.score / maximum(entry, score) : null
+const rows = computed(() => props.resource !== 'risks' ? results.value : results.value.map(entry => ({
+    ...entry,
+    priority: {
+        inherent: relative(entry, entry.inherent),
+        residual: relative(entry, entry.residual),
+        projected: relative(entry, entry.projected),
+    },
+})))
 function result(entry: Entry, score?: Score) {
     if (!score) return '—'
-    return formatRisk(score.score) + ' / ' + (entry.method === 'asset' ? 80 : score.scale ** 2)
+    return formatRisk(score.score) + ' / ' + maximum(entry, score)
 }
 const management = (item: Entry) => (item.manage ? config.value.task : 'Solo lectura') + ' · ' + item.name
 const styles = {
@@ -185,16 +202,17 @@ const styles = {
             <p v-if="saved" role="status" class="mb-4 rounded-lg bg-success-soft p-3 text-success">Registro guardado.</p>
             <div v-if="records.length" class="grid min-w-0 grid-cols-1 items-end gap-4"
                 :class="{
-                    '@xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]': resource === 'risks' ? !sgsiGroup : !!sgsiGroup,
-                    '@xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)]': resource !== 'risks' && !sgsiGroup,
+                    '@xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]': resource === 'risks' ? showCompanies : !showCompanies,
+                    '@xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)]': resource !== 'risks' && showCompanies,
                 }">
                 <TField id="buscar-registro" label="Buscar" v-model="search" :placeholder="resource === 'risks' || resource === 'actions' ? 'Nombre, número o cargo' : 'Nombre o número'">
                     <template #icon><Search /></template>
                 </TField>
-                <label v-if="!sgsiGroup" class="grid min-w-0 gap-1.5 font-medium">Empresa
+                <label v-if="showCompanies" class="grid min-w-0 gap-1.5 font-medium">Empresa
                     <select class="ds-input w-full min-w-0 font-normal" v-model="entity">
                         <option value="">Todas</option>
-                        <option v-for="company in new Set(records.map(item => item.company))" :key="company">{{ company }}</option>
+                        <option v-if="entity && !entities.has(entity)" :value="entity">Empresa sin registros visibles</option>
+                        <option v-for="[id, name] in entities" :key="id" :value="id">{{ name }}</option>
                     </select>
                 </label>
                 <label v-if="resource !== 'risks'" class="grid min-w-0 gap-1.5 font-medium">{{ config.filter }}
@@ -209,10 +227,14 @@ const styles = {
                 <TButton v-if="filtered" variant="ghost" size="sm" @click="clearFilters()">Limpiar filtros</TButton>
             </div>
             <template v-if="resource === 'risks' && records.length">
-                <RiskDistribution class="mt-5" :records :results="scopedResults" :detail-url="detailUrl" />
+                <p v-if="fromFilteredPanel" class="mt-3 text-sm text-muted">
+                    Esta matriz muestra datos vigentes. Los filtros de país, alcance, período y umbral del panel solo se aplican en Resumen.
+                </p>
+                <RiskDistribution v-model:selected="selectedScale" class="mt-5" :records :results="scopedResults" :detail-url="detailUrl" />
                 <div class="mb-3 flex flex-wrap items-end justify-between gap-3 border-t border-line pt-4">
                     <div>
                         <h2 class="ds-title">Escenarios registrados</h2>
+                        <p class="mt-1 text-xs text-muted">Los puntajes se ordenan por porcentaje del máximo de cada escala.</p>
                         <p class="ds-label mt-1" role="status">{{ results.length }} de {{ records.length }} registros</p>
                     </div>
                     <div class="flex flex-wrap items-end gap-2">
@@ -238,7 +260,7 @@ const styles = {
                     <h2 class="ds-title">Sin coincidencias</h2>
                     <p class="ds-description">Prueba otro término o limpia los filtros.</p>
                 </div>
-                <DataTable v-else unstyled :value="results" dataKey="id" :pt="styles">
+                <DataTable v-else unstyled :value="rows" v-model:sort-field="sortField" v-model:sort-order="sortOrder" dataKey="id" :pt="styles">
                     <Column field="name" :header="config.column" sortable>
                         <template #body="{data}">
                             <Link preserve-state class="inline-block py-0.5 font-semibold text-brand hover:underline" :href="detailUrl(data.id)">{{ data.name }}</Link>
@@ -257,17 +279,17 @@ const styles = {
                     <Column v-if="resource === 'risks' || resource === 'actions'" :header="resource === 'risks' ? 'Propietario' : 'Responsable'"
                         field="owner" body-class="hidden @3xl:table-cell" sortable />
                     <template v-if="resource === 'risks'">
-                        <Column header="Inherente" field="inherent.score" body-class="hidden @3xl:table-cell" sortable>
+                        <Column header="Inherente" field="inherent.score" sort-field="priority.inherent" body-class="hidden @3xl:table-cell" sortable>
                             <template #body="{data}">{{ result(data, data.inherent) }}</template>
                         </Column>
-                        <Column header="Residual actual" field="residual.score" sortable>
+                        <Column header="Residual actual" field="residual.score" sort-field="priority.residual" sortable>
                             <template #body="{data}">
                                 <strong>{{ data.residual ? result(data, data.residual) : data.inherent ? 'Sin residual' : 'Sin evaluar' }}</strong>
                                 <p v-if="data.residual" class="mt-0.5 text-xs text-muted">{{ date(data.residual.assessed_on) }}</p>
                                 <TStatus v-if="data.pending" tone="warning">Verificación pendiente</TStatus>
                             </template>
                         </Column>
-                        <Column header="Proyectado" field="projected.score" body-class="hidden @3xl:table-cell" sortable>
+                        <Column header="Proyectado" field="projected.score" sort-field="priority.projected" body-class="hidden @3xl:table-cell" sortable>
                             <template #body="{data}">{{ result(data, data.projected) }}</template>
                         </Column>
                     </template>

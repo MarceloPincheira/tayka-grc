@@ -9,11 +9,11 @@ import Choices from '../Shared/Choices.vue'
 import SourceFields from './SourceFields.vue'
 import { modules, methods, scoped, type Module, type Option, type Options } from '../models'
 
-const props = defineProps<{ resource: Module; companies: Option[]; options: Options; officer: boolean; query: URLSearchParams; entity: string; today: string }>()
+const props = defineProps<{ resource: Module; companies: Option[]; options: Options; officer: boolean; query: URLSearchParams; entity: number | ''; today: string }>()
 defineEmits<{ close: [saved: boolean] }>()
 const origin = props.options.origins?.[props.query.get('origin_type') ?? '']?.find(item => item.id === Number(props.query.get('origin_id')))
 const company = ref(props.companies.find(c => c.id === (origin?.company_id ?? Number(props.query.get('company_id'))))?.id
-    ?? props.companies.find(c => c.name === props.entity)?.id ?? props.companies[0]?.id)
+    ?? props.companies.find(c => c.id === props.entity)?.id ?? props.companies[0]?.id)
 const starts = ref('')
 const ends = ref('')
 const method = ref<keyof typeof methods>('simple')

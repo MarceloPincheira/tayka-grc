@@ -4,12 +4,15 @@ import { ChevronRight, Pencil, Plus } from 'lucide-vue-next'
 import { useForm } from '@inertiajs/vue3'
 import WorkDialog from '../../Compliance/Shared/WorkDialog.vue'
 import MeasureIndicator from './MeasureIndicator.vue'
+import MeasurementSource from './MeasurementSource.vue'
+import { indicatorValue } from './indicatorValue'
 import TButton from '../../../Design/TButton.vue'
 import TStatus from '../../../Design/TStatus.vue'
 import TField from '../../../Design/TField.vue'
 import { calendarDate, decimalValue, lookup, type Indicator, type IndicatorMetric, type Company } from '../types'
 const props = defineProps<{ companies:Company[]; editable:number[]; indicators:Indicator[]; metrics:IndicatorMetric[]; today?:string; from?:string; until?:string }>()
 const editing = ref<Indicator | null>()
+const source = ref<{ item: Indicator; row: Indicator['history'][number] }>()
 const form = useForm({ name: '', kind: 'KPI', company_id: '', objective: '', unit: '', threshold: '', direction: 'min', metric: '' })
 
 function open(item: Indicator | null) {
@@ -50,7 +53,6 @@ function save() {
         },
     })
 }
-const format=(n:string)=>Number(n).toLocaleString('es-CL',{maximumFractionDigits:4})
 const ok=(x:Indicator)=>x.direction==='max'?Number(x.history[0].value)<=Number(x.threshold):Number(x.history[0].value)>=Number(x.threshold)
 const unmeasured = computed(() => props.indicators.filter(row => !row.history.length).length)
 const outsideThreshold = (row: Indicator) => !!row.history.length && row.threshold !== null && !ok(row)
@@ -127,17 +129,21 @@ function useSuggestedName() {
                 <span class="font-semibold">{{ item.kind }} · {{ item.name }}</span>
                 <span class="grow text-muted">{{ lookup(companies,item.company_id) }}</span>
                 <span class="text-xs text-muted">{{ item.metric ? 'Calculado' : 'Manual' }}</span>
-                <strong v-if="item.history.length">{{ format(item.history[0].value) }} {{ item.unit }}</strong>
+                <strong v-if="item.history.length">{{ indicatorValue(item, item.history[0].value) }}</strong>
                 <span v-else class="text-xs text-muted">Sin mediciones en el período</span>
                 <TStatus v-if="item.history.length && item.threshold!==null" :tone="ok(item)?'success':'warning'">{{ ok(item)?'Dentro del umbral':'Fuera del umbral' }}</TStatus>
             </summary>
-            <p class="ds-description">{{ item.objective }} {{ item.threshold!==null?(item.direction==='max'?'Máximo ':'Mínimo ')+format(item.threshold)+' '+item.unit:'' }}</p>
+            <p class="ds-description">{{ item.objective }} {{ item.threshold!==null?(item.direction==='max'?'Máximo ':'Mínimo ')+indicatorValue(item, item.threshold):'' }}</p>
             <p v-if="item.metric" class="ds-description">{{ metricByKey.get(item.metric)?.description }}</p>
             <MeasureIndicator v-if="item.editable && (!item.metric || item.can_calculate)" :id="item.id" :history="item.history"
                 :from :until :today :unit="item.unit" :automatic="!!item.metric"/>
-            <p v-else-if="item.metric && item.editable" class="ds-description">Para calcular, necesitas acceso a los datos de esta empresa en el módulo de origen.</p>
-            <p v-for="row in item.history" :key="row.period" class="py-1 tabular-nums">
-                <template v-if="row.period_from">{{ calendarDate(row.period_from) }} al </template>{{ calendarDate(row.period) }} · {{ format(row.value) }} {{ item.unit }}
+            <p v-else-if="item.metric && !item.can_view_source" class="ds-description">Para consultar el origen de las mediciones, necesitas acceso a los datos de esta empresa en el módulo correspondiente.</p>
+            <p v-for="row in item.history" :key="row.id" class="flex flex-wrap items-center gap-x-3 py-1 tabular-nums">
+                <span><template v-if="row.period_from">{{ calendarDate(row.period_from) }} al </template>{{ calendarDate(row.period) }} · {{ indicatorValue(item, row.value) }}</span>
+                <TButton v-if="row.metric && row.period_from && item.can_view_source" variant="ghost" size="sm"
+                    :aria-label="'Ver origen de ' + item.name + ' al ' + calendarDate(row.period)" @click="source = { item, row }">
+                    Ver origen
+                </TButton>
             </p>
         </details>
         <TButton v-if="item.editable" size="sm" variant="secondary" class="shrink-0" :id="'editar-indicador-' + item.id"
@@ -145,5 +151,7 @@ function useSuggestedName() {
             <template #icon><Pencil/></template>Editar
         </TButton>
     </div>
+    <MeasurementSource v-if="source" :item="source.item" :row="source.row"
+        :company="lookup(companies, source.item.company_id)" @close="source = undefined"/>
 </section>
 </template>

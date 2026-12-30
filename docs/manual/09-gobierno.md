@@ -6,9 +6,9 @@ En **Resumen** puedes investigar una cifra. En **Gobierno** puedes medir su evol
 
 1. Abre **Resumen → Filtros del panel**. Elige **País**, **Empresa** si aparece, **Alcance** y las fechas. Con un sistema de gestión común, la consulta puede abarcar directamente el grupo. **Hasta** fija el corte y, si lo dejas vacío, se usa la fecha de hoy. Si el alcance elegido no estaba vigente en esa fecha, el panel muestra un aviso y selecciona **Todos**. Elige otro alcance disponible si quieres acotar el resultado.
 2. Pulsa **Aplicar** y despliega **Controles**. Compara la implementación con la verificación. Una sociedad que tiene varios servicios aplicables solo completa el control cuando los cubre todos. Un filtro de empresa acota lo que estás mirando y mantiene el denominador corporativo. Si aparece **Alcance parcial**, pide a alguien autorizado que contraste el resto.
-3. Pulsa **Volver al resumen**. En **Matriz de riesgos**, alterna **Inherente** y **Residual actual**. Elige el método y la escala. El total de la fase suma los métodos y el número del selector corresponde a la combinación elegida. Pulsa una celda con riesgos para investigar cuáles la componen. La última evaluación de cada fase anterior o igual al corte puede preceder a **Desde**.
+3. Pulsa **Volver al resumen**. En **Matriz de riesgos**, alterna **Inherente** y **Residual actual**. Elige el método y la escala. El total de la fase suma los métodos y el número del selector corresponde a la combinación elegida. Pulsa una celda con riesgos para investigar cuáles la componen. La última evaluación de cada fase anterior o igual al corte puede preceder a **Desde**. **Ver matriz** abre los datos vigentes de la empresa, el método y la escala seleccionados. Los filtros de país, alcance, período y umbral se aplican solo en el panel.
 4. Abre **Ver análisis** en **Análisis GAP**. Contrasta el nivel actual y el objetivo por alcance. Un control con dos alcances puede producir dos evaluaciones distintas. Si aún faltan datos para el radar, revisa la tabla de madurez.
-5. Consulta **Incidentes** para ver también los hallazgos y **Acciones** para comparar plazos internos y compromisos externos. Al entrar en una ficha operativa, revisa las fechas de sus datos vigentes antes de compararlos con el panel histórico.
+5. Consulta **Incidentes** para ver también los hallazgos y **Acciones** para comparar plazos internos y compromisos externos. Un plazo que vence el día del corte sigue en fecha. El panel muestra el avance actual de las acciones y el estado actual de los incidentes y hallazgos, incluso al consultar una fecha anterior.
 
 | Si el panel muestra | Qué significa | Qué revisar |
 | --- | --- | --- |
@@ -21,13 +21,14 @@ La última marca puede coexistir con otras. Evita sumar todas las etiquetas como
 
 ## Crear un indicador y comprobar su umbral
 
-Necesitas permiso de gestión del panel en la empresa. Para una métrica automática también necesitas acceso de lectura al módulo de origen. Abre **Gobierno → Indicadores**. Usa un **KPI** para seguir el desempeño, un **KRI** para vigilar una exposición o un **OKR** para asociar un resultado clave a un objetivo escrito.
+Necesitas permiso de gestión del panel en la empresa. Para calcular incidentes también necesitas permiso de consulta de incidentes en la empresa. Para contar lecturas necesitas permiso de gestión documental en esa empresa. Abre **Gobierno → Indicadores**. Usa un **KPI** para seguir el desempeño, un **KRI** para vigilar una exposición o un **OKR** para asociar un resultado clave a un objetivo escrito.
 
 1. Pulsa **Nuevo indicador**, selecciona la empresa y elige **Registro manual** o una métrica disponible en **Fuente de medición**. Para una métrica del sistema, lee su descripción y comprueba que mida lo que buscas.
 2. Elige tipo y nombre. Si es un OKR, completa el objetivo. Para un registro manual, indica la unidad, por ejemplo minutos.
 3. Usa **Mínimo** si necesitas alcanzar o superar un valor, o **Máximo** si necesitas mantenerte por debajo o en el límite. Escribe el umbral si quieres comparar el resultado. Pulsa **Guardar indicador**.
 4. Despliega el indicador. Para una medición manual, elige **Fecha**, escribe el valor y pulsa **Registrar medición**. Para una métrica del sistema, completa **Inicio del período** y **Fin del período** y pulsa **Calcular y registrar**.
 5. Comprueba la confirmación, la unidad y el historial. Si no ves el registro, amplía el período. Cada indicador admite una sola medición por fecha. En las métricas automáticas cuenta la fecha de fin. Tras la primera medición se conservan la fuente, el tipo y la unidad.
+6. En una medición calculada, pulsa **Ver origen**. Compara la cifra registrada con el recuento actual del mismo período. Puedes abrir el incidente o la versión documental disponible y consultar **Confirmaciones y constancias externas**. Si el recuento cambió, el sistema conserva la cifra guardada. Basta con acceso de consulta al panel y el permiso correspondiente sobre la fuente. Las mediciones manuales se identifican como **Manual**.
 
 ![Formulario de indicador con la fuente, el tipo, la unidad, el criterio y el umbral](imagenes/nuevo-indicador.png)
 

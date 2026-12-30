@@ -80,10 +80,14 @@ final class DashboardQuery
         $records = $this->records($actor, $companyIds, $riskIds, $filters);
         $commitments = $this->commitments($actor, $companyIds, $riskIds, $filters);
         $editable = Scope::companies($actor, 'dashboard', 'manage')->pluck('id')->intersect($companyIds)->values();
-        $indicatorMetrics = array_map(fn (IndicatorMetric $metric) => $metric->describe() + [
-            'companies' => $editable->filter(fn ($company) => $metric->authorized($actor, $company))->values()->all(),
-        ], IndicatorMetric::cases());
-        $indicators = $this->indicators($companyIds, $editable, array_column($indicatorMetrics, 'companies', 'key'), $from, $until);
+        $metricCompanies = [];
+        $indicatorMetrics = [];
+        foreach (IndicatorMetric::cases() as $metric) {
+            $allowed = $metric->authorizedCompanies($actor, $companyIds->values()->all());
+            $metricCompanies[$metric->value] = $allowed;
+            $indicatorMetrics[] = $metric->describe() + ['companies' => $editable->intersect($allowed)->values()->all()];
+        }
+        $indicators = $this->indicators($companyIds, $editable, $metricCompanies, $from, $until);
 
         Audit::record('dashboard.read', 'dashboard', 'executive', $filters);
 
@@ -227,6 +231,9 @@ final class DashboardQuery
             if (isset($filters['until']) || $table !== 'actions') {
                 $query->whereDate($date, '<=', $filters['until'] ?? today()->toDateString());
             }
+            if ($table === 'actions' && isset($filters['until'])) {
+                $this->registeredBy($query, 'actions.created_at', $filters['until']);
+            }
 
             $resource = $table === 'findings' ? 'audits' : $table;
             $recordId = $table === 'findings' ? 'findings.audit_id' : "$table.id";
@@ -247,6 +254,12 @@ final class DashboardQuery
         }
 
         return $records;
+    }
+
+    private function registeredBy(Builder $query, string $column, string $until): void
+    {
+        // Las altas antiguas sin marca de creación conservan su fecha de vencimiento como referencia.
+        $query->where(fn (Builder $dates) => $dates->whereNull($column)->orWhereDate($column, '<=', $until));
     }
 
     /** @param Collection<int, int> $riskIds */
@@ -278,6 +291,7 @@ final class DashboardQuery
      */
     private function commitments(User $actor, Collection $companyIds, ?Collection $riskIds, array $filters): Collection
     {
+        $cutoff = $filters['until'] ?? today()->toDateString();
         $query = DB::table('action_commitments as c')
             ->join('actions as a', 'a.id', 'c.action_id')
             ->whereIn('a.company_id', $companyIds)
@@ -285,6 +299,10 @@ final class DashboardQuery
             ->when($filters['from'] ?? null, fn ($query, $from) => $query->where('c.due_on', '>=', $from))
             ->when($filters['until'] ?? null, fn ($query, $until) => $query->where('c.due_on', '<=', $until))
             ->orderBy('c.due_on');
+        if (isset($filters['until'])) {
+            $this->registeredBy($query, 'a.created_at', $cutoff);
+            $this->registeredBy($query, 'c.created_at', $cutoff);
+        }
         if ($riskIds !== null) {
             $query->whereIn('a.id', $this->linkedRecords('actions', $riskIds));
         }
@@ -293,7 +311,7 @@ final class DashboardQuery
 
         return $query->get([
             'c.id', 'c.action_id', 'c.recipient', 'c.due_on', 'a.name', 'a.due_on as internal', 'a.company_id',
-        ])->map(fn ($row) => [...(array) $row, 'overdue' => $row->due_on < today()->toDateString()])->values();
+        ])->map(fn ($row) => [...(array) $row, 'overdue' => $row->due_on < $cutoff])->values();
     }
 
     /**
@@ -309,15 +327,18 @@ final class DashboardQuery
             ->select(['id', 'company_id', 'name', 'kind', 'unit', 'objective', 'threshold', 'direction', 'metric'])
             ->withExists('history as has_measurements')
             ->with(['history' => fn ($query) => $query
-                ->select(['value', 'period', 'indicator_id', 'metric', 'period_from'])
+                ->select(['id', 'value', 'period', 'indicator_id', 'metric', 'period_from'])
                 ->when($from, fn ($query) => $query->where('period', '>=', $from))
                 ->where('period', '<=', $until)
                 ->orderByDesc('period'),
             ])
             ->get()
             ->each(function (Indicator $item) use ($editable, $metricCompanies) {
-                $item->setAttribute('editable', $editable->containsStrict($item->company_id));
-                $item->setAttribute('can_calculate', in_array($item->company_id, $metricCompanies[$item->metric] ?? [], true));
+                $canEdit = $editable->containsStrict($item->company_id);
+                $canViewSource = in_array($item->company_id, $metricCompanies[$item->metric] ?? [], true);
+                $item->setAttribute('editable', $canEdit);
+                $item->setAttribute('can_view_source', $canViewSource);
+                $item->setAttribute('can_calculate', $canEdit && $canViewSource);
             });
     }
 }

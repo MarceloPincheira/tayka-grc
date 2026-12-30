@@ -10,6 +10,10 @@ Si cambias **Hasta** y el alcance elegido queda fuera de su vigencia o aún no t
 
 **Incidentes** incluye los hallazgos. **Acciones** separa el plazo interno de los compromisos externos pendientes. Un gestor puede registrar por empresa KPI, KRI y OKR y sus mediciones periódicas. Los umbrales son opcionales.
 
+Para plazos internos y externos se compara el vencimiento con **Hasta**, o con hoy si está vacío. Solo vencen los anteriores a esa fecha. Un corte explícito excluye las acciones y los compromisos registrados después de ese día. Si falta la fecha de alta, se utiliza la de vencimiento. El avance y el estado son los vigentes.
+
+**Ver origen** consulta la empresa y el período guardados en la medición automática. El recuento puede cambiar por altas o correcciones posteriores. El detalle muestra los registros disponibles al consultar, mantiene el valor original y advierte si varía el total. Un total idéntico no garantiza que coincidan todos los registros. Las [pruebas de origen](../../tests/Feature/Workspace/MeasurementSourceTest.php) cubren permisos, filtrado y paginación.
+
 ### Comparar las matrices de riesgo
 
 1. Comprueba el alcance. La matriz combina las empresas autorizadas para el panel con los escenarios que puedes consultar en **Riesgos**. Si eliges un servicio en **Alcance**, se incluyen los riesgos vinculados a controles visibles de ese alcance.

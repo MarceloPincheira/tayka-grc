@@ -62,7 +62,7 @@ La clasificación describe el contenido. Los permisos determinan el acceso. El p
 ## Revisar, aprobar, publicar o retirar una versión
 
 1. En **Documentos → Ver versión**, comprueba el contenido y abre **Aprobaciones e impacto**. El oficial puede fijar las **Aprobaciones requeridas**, marcar **Excluir al autor** y pulsar **Guardar regla**. Revisa el tipo y la empresa indicados porque la regla se aplica a todos los documentos de ese conjunto.
-2. En el último borrador, pulsa **Enviar a revisión**. Cada revisor autorizado elige **Aprobar** o **Solicitar cambios** y pulsa **Registrar decisión**. Si pide cambios, debe explicar la corrección en el comentario.
+2. En el último borrador, pulsa **Enviar a revisión**. Cada revisor autorizado elige **Aprobar** o **Solicitar cambios** y pulsa **Registrar decisión**. Si pide cambios, debe explicar la corrección en el comentario. Si cierras la ficha o cambias de versión antes de registrar tu decisión, cancela el aviso para seguir editando. Confirma solo si quieres descartar la decisión y el comentario.
 3. Ante una observación, abre **Crear versión corregida**, incorpora los cambios, guarda y vuelve a enviar. Consulta el recuento de aprobaciones de esa versión.
 4. Una vez aprobada, pulsa **Publicar versión**. Comprueba las fechas en **Historial de cambios**. **En pantalla** identifica la edición abierta y **Vigente** identifica la que corresponde hoy.
 5. Para retirar una publicación disponible, abre **Retirar versión → Marcar como obsoleta**. Si su entrada en vigor era futura, se cancela. El historial conserva las versiones y las evaluaciones vinculadas.
