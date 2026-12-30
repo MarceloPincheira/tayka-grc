@@ -8,6 +8,7 @@ El menú omite Mi trabajo y la agenda omite las capacitaciones. El buscador devu
 - Sugerir secciones autorizadas al escribir, con teclado y ratón, manteniendo la búsqueda de registros al enviar.
 - Abrir la pestaña correcta y ajustar el panel y los formularios para pantallas pequeñas.
 - Recorrer los destinos visibles con pruebas de navegación y accesibilidad.
+- Permitir que cada grupo del menú lateral se abra y cierre por separado y recordar la selección en la pestaña.
 
 ## Capabilities
 

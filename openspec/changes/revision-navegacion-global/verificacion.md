@@ -2,6 +2,14 @@
 
 La [guía de revisión](../../../docs/revision-navegacion.md) recoge los recorridos que se pueden repetir a mano. Se trabajó sobre una rama independiente después de la entrega de Capacitación. La verificación usa datos sintéticos y almacenamientos de prueba. Las capturas, descargas, credenciales y resultados de ejecución quedan fuera del repositorio.
 
+## Grupos independientes del menú lateral
+
+En escritorio y móvil, [el recorrido de navegación](../../../tests/browser/audit-navigation.spec.ts) reprodujo el cierre de Activos y riesgos al abrir Organización. Tras la corrección, los dos se mantienen disponibles al cambiar de página, volver a Resumen y recargar. El usuario puede cerrar cada grupo con el teclado o el puntero. El grupo de la página de destino se abre al entrar.
+
+Pasaron 13 recorridos de Playwright de navegación, 395 pruebas de Vitest, la comprobación de tipos y la compilación. Con un grupo abierto se comprobó el encaje del menú y con varios se verificó el acceso por teclado hasta el último enlace. También se probó el uso sin almacenamiento de sesión.
+
+Para OWASP A01, MITRE ATT&CK T1078 y CIS Controls 5 y 6, la comprobación local incluyó alternar cuentas en la misma pestaña, descartar grupos no autorizados y verificar la denegación de Bitácora por URL. Pasaron las 11 pruebas de [permisos de inventario](../../../tests/Feature/Workspace/InventoryAccessTest.php). La selección guardada solo contiene etiquetas y cada destino mantiene su control de permisos. Queda fuera la validación de perfiles de producción.
+
 ## Fallos reproducidos antes de la corrección
 
 - Vitest reprodujo 12 fallos iniciales de navegación. Otros ciclos aislaron el contexto de empresa, las pestañas del mapa y los filtros por título y tipo de tarea. Pest reprodujo omisiones en la agenda, destinos de revisión documental, acceso a una cuenta y enlaces de hallazgos.

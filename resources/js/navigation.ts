@@ -84,6 +84,11 @@ export function navigation(access: NavigationAccess): Group[] {
     ].filter(group => group.items.length > 0)
 }
 
+export function restoredGroups(menu: Group[], saved: unknown) {
+    const labels = menu.map(group => group.label)
+    return new Set(labels.filter(label => label && Array.isArray(saved) && saved.includes(label)))
+}
+
 export function selectedDestination(url: string) {
     const {pathname, searchParams: params} = new URL(url,'https://tayka.local')
     const view = params.get('view')

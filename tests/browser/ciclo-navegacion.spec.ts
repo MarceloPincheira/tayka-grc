@@ -16,6 +16,25 @@ async function expectLabelBesideIcon(link: Locator, name: string) {
     await expect(label).toBeInViewport({ ratio: 1 })
 }
 
+test('conserva los grupos en memoria al navegar sin almacenamiento de sesión', async ({ page }) => {
+    await loginOfficer(page)
+    await page.addInitScript(() => {
+        Object.defineProperty(window, 'sessionStorage', { get() { throw new DOMException('Bloqueado', 'SecurityError') } })
+    })
+    await page.goto('/riesgos')
+    const nav = page.getByRole('navigation', { name: 'Secciones' })
+    const risks = nav.getByRole('button', { name: 'Activos y riesgos' })
+    const compliance = nav.getByRole('button', { name: 'Cumplimiento' })
+    await expect(risks).toHaveAttribute('aria-expanded', 'true')
+    await compliance.click()
+    await nav.getByRole('link', { name: 'Controles', exact: true }).click()
+    await expect(page).toHaveURL('/controles')
+    await expect(risks).toHaveAttribute('aria-expanded', 'true')
+    await compliance.click()
+    await expect(compliance).toHaveAttribute('aria-expanded', 'false')
+    await expect(risks).toHaveAttribute('aria-expanded', 'true')
+})
+
 test('la etiqueta de Personas y cuentas sigue al icono tras desplazar la barra compacta', async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 969 })
     await loginOfficer(page)

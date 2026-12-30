@@ -54,8 +54,21 @@ El sistema SHALL mantener los destinos, formularios y controles legibles con 320
 - **THEN** la flecha se mantiene a la derecha, junto al título y el plazo de esa tarea
 
 #### Scenario: Menú completo en escritorio
-- **WHEN** el oficial abre la sección con más destinos en una pantalla de 1280 × 720 o 1440 × 900
+- **WHEN** el oficial tiene abierta únicamente la sección con más destinos en una pantalla de 1280 × 720 o 1440 × 900
 - **THEN** el primer enlace, el activo y el último quedan completamente visibles junto al acceso al perfil
+
+### Requirement: Grupos independientes en la barra lateral
+La navegación SHALL permitir varios grupos abiertos en escritorio y móvil, con un estado accesible independiente para cada botón.
+
+#### Scenario: Cambiar de tarea y cerrar un grupo
+- **WHEN** una persona despliega dos grupos y visita destinos de ambos y luego Resumen
+- **THEN** ambos siguen abiertos y solo el enlace actual tiene la marca de página activa
+- **AND** al cerrar un grupo con ratón o teclado, los demás conservan su estado y la lista se puede desplazar si hace falta
+
+#### Scenario: Recuperar la selección
+- **WHEN** la persona vuelve a abrir el menú móvil, restaura la barra desde el modo compacto o recarga la pestaña con almacenamiento disponible
+- **THEN** se mantienen los grupos elegidos de su cuenta que siguen autorizados y al entrar en una página se abre el grupo de destino
+- **AND** si el almacenamiento está bloqueado se puede seguir abriendo y cerrando grupos durante la navegación interna
 
 ### Requirement: Destino de revisión de accesos
 El sistema SHALL abrir directamente la cuenta de la persona indicada por un aviso de revisión organizacional.

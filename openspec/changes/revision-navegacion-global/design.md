@@ -13,6 +13,7 @@ Facilitar el primer uso y la ubicación de las tareas en móvil y escritorio. Co
 - Consultar la política de documentos para ofrecer plantillas solo a gestores. Ofrecer lecturas a los demás usuarios y respetar las categorías del inventario.
 - Reutilizar la consulta personal de capacitación para excluir registros ajenos y aprobados incluso si el actor es también gestor. El plazo conserva la fecha civil del curso.
 - Corregir anchos en origen sin ocultar el desbordamiento de la página.
+- Mantener un conjunto de grupos abiertos en el layout compartido. Cada destino añade su grupo y cada botón alterna únicamente el suyo. Recordar la selección del usuario por cuenta en la pestaña y restaurar solo grupos visibles. Si el almacenamiento está bloqueado, conservar la selección en memoria al navegar con Inertia.
 
 ## Risks / Trade-offs
 

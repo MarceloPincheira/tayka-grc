@@ -29,6 +29,9 @@ test('el menú vincula cada grupo con su tarea y conserva la selección al recar
         if (link === 'Inventario') await expect(main.getByRole('button',{name:'Proveedores'})).toHaveCount(0)
         if (link === 'Contratos') await expect(main.getByRole('button',{name:'Activos'})).toHaveCount(0)
         if (process.env.WORKSPACE_SNAPSHOTS) await page.screenshot({ path: test.info().outputPath(link+'.png') })
+        // Comprueba el espacio disponible con un grupo abierto por vez.
+        await toggle.click()
+        await expect(toggle).toHaveAttribute('aria-expanded', 'false')
     }
     await page.setViewportSize({width:1440,height:900})
     await reviewPage(page)

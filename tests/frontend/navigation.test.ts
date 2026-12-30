@@ -1,10 +1,18 @@
 import { expect, it } from 'vitest'
-import { navigation, selectedDestination, inventorySections, findDestinations, pendingRecordUrl, partyField } from '../../resources/js/navigation'
+import { navigation, selectedDestination, inventorySections, findDestinations, pendingRecordUrl, partyField, restoredGroups } from '../../resources/js/navigation'
 
 const officer = {
     nav: ['/', '/?view=indicadores', '/bandeja', '/inventario', '/controles', '/evidencias', '/terceros', '/organizacion', '/accesos', '/auditorias'],
     roles: ['oficial'], inventoryTypes: ['assets','services','processes','contracts','integrations'],
 }
+
+it('restaura solo los grupos visibles de la cuenta y descarta preferencias inválidas', () => {
+    const menu = navigation({ nav: ['/', '/inventario', '/evidencias'], roles: [], inventoryTypes: ['assets'] })
+    const saved = ['Cumplimiento', 'Organización', '', 'Activos y riesgos', 2, 'Cumplimiento']
+    expect(restoredGroups(menu, saved)).toEqual(new Set(['Cumplimiento', 'Activos y riesgos']))
+    expect(restoredGroups(menu, 'Cumplimiento')).toEqual(new Set())
+    expect(restoredGroups(menu, null)).toEqual(new Set())
+})
 
 it('separa las áreas por tarea y las filtra antes de mostrar sus grupos', () => {
     const groups = navigation(officer)

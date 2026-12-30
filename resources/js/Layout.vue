@@ -3,13 +3,13 @@ import {scopeFrom,scopeHref} from './Pages/Workspace/Shared/space'
 import {ref,computed,onBeforeUnmount,nextTick,watch} from 'vue'
 import {Link,usePage,router} from '@inertiajs/vue3'
 import {PanelLeft,PanelLeftClose,PanelLeftOpen,ChevronDown,ChevronRight,LogOut,Settings,X} from 'lucide-vue-next'
-import { navigation, selectedDestination, type NavigationAccess } from './navigation'
+import { navigation, restoredGroups, selectedDestination, type NavigationAccess } from './navigation'
 import TButton from './Design/TButton.vue'
 import AppearanceMenu from './Design/AppearanceMenu.vue'
 import WorkspaceSearch from './Pages/Workspace/Shared/WorkspaceSearch.vue'
 import NotificationBell from './Pages/Workspace/Shared/NotificationBell.vue'
 const page=usePage()
-const auth=computed(()=>page.props.auth as (NavigationAccess & {name:string,photo:string|null,unread:number})|null)
+const auth=computed(()=>page.props.auth as (NavigationAccess & {id:number,name:string,photo:string|null,unread:number})|null)
 const currentPath = computed(() => page.url.split(/[?#]/)[0])
 function revealCurrent() {
     const nav = drawer.value?.querySelector('nav')
@@ -86,10 +86,30 @@ const activeLink = computed(() => selectedDestination(page.url))
 const activeGroup = computed(() => menu.value.find(g => g.items.some(item => item.href === activeLink.value)))
 const locationLabel = computed(() => activeGroup.value?.items.find(item => item.href === activeLink.value)?.label
     ?? ({'/perfil':'Mi perfil','/buscar':'Búsqueda'} as Record<string,string>)[currentPath.value])
-const expanded = ref('')
-watch([activeLink, () => activeGroup.value?.label], () => {
-    expanded.value = activeGroup.value?.label ?? ''
-}, { immediate:true })
+const groupsKey = computed(() => auth.value ? 'tayka.sidebar.groups.' + auth.value.id : null)
+const expanded = ref(new Set<string>())
+watch([groupsKey, activeLink, () => activeGroup.value?.label], ([key, , label], [previousKey]) => {
+    if (key !== previousKey) {
+        let saved: unknown = null
+        try {
+            if (key) saved = JSON.parse(sessionStorage.getItem(key) ?? 'null')
+        } catch {
+            // La navegación funciona también sin almacenamiento o con preferencias dañadas.
+        }
+        expanded.value = restoredGroups(menu.value, saved)
+    }
+    if (label) expanded.value.add(label)
+}, { immediate: true })
+
+function toggleGroup(label: string) {
+    if (expanded.value.has(label)) expanded.value.delete(label)
+    else expanded.value.add(label)
+    try {
+        if (groupsKey.value) sessionStorage.setItem(groupsKey.value, JSON.stringify([...expanded.value]))
+    } catch {
+        // El layout de Inertia mantiene los grupos en memoria mientras se navega.
+    }
+}
 watch([activeLink, wide, drawer, compact], () => {
     if (wide.value) revealCurrent()
     alignMenuLabels()
@@ -125,13 +145,13 @@ onBeforeUnmount(() => {
         <button v-if="group.icon && !compact" type="button"
             class="my-0.5 flex w-full items-center gap-3 rounded-lg px-3 py-2 lg:py-(--nav-item-padding) text-left font-medium hover:bg-on-inverse/10"
             :class="activeGroup === group ? 'text-mint' : 'text-on-inverse'"
-            :aria-expanded="expanded === group.label" :aria-controls="'destinos-'+index"
-            @click="expanded = expanded === group.label ? '' : group.label">
+            :aria-expanded="expanded.has(group.label)" :aria-controls="'destinos-'+index"
+            @click="toggleGroup(group.label)">
             <component :is="group.icon" :size="17" aria-hidden="true"/>
             {{ group.label }}
-            <ChevronDown :size="15" class="ml-auto" :class="{'-rotate-90':expanded !== group.label}" aria-hidden="true"/>
+            <ChevronDown :size="15" class="ml-auto" :class="{'-rotate-90':!expanded.has(group.label)}" aria-hidden="true"/>
         </button>
-        <div v-show="!group.label || compact || expanded === group.label" :id="'destinos-'+index"
+        <div v-show="!group.label || compact || expanded.has(group.label)" :id="'destinos-'+index"
              :class="{'ml-5 border-l border-on-inverse/20 pl-2':group.label && !compact}">
             <Link v-for="item in group.items" :key="item.href" :href="scopeHref(item.href,scopeFrom(page.url))" @success="enterPage"
                 :aria-current="activeLink===item.href ? 'page' : undefined"

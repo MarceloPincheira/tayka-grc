@@ -149,7 +149,9 @@ Prueba a buscar «gestion» sin tilde y filtrar por «Pendiente». Abre «Gesti�
 
 Agrupa los destinos por tarea en [navigation.ts](../resources/js/navigation.ts). Deja a mano Resumen, Bandeja, Acciones y Comunicaciones. Reúne el trabajo de cada área en Cumplimiento, Activos y riesgos, Terceros, Organización y Gobierno. Mantén Excel al final. Muestra solo los destinos habilitados para la cuenta y omite grupos vacíos. La búsqueda de funciones utiliza los mismos permisos.
 
-Al entrar por un enlace, abre el grupo del destino y marca la opción con `aria-current`. La cabecera identifica dónde estás. Mantén la URL específica al cambiar de tarea, aunque varias compartan una misma página. Por ejemplo, las solicitudes se consultan en Evidencias y las políticas publicadas en Biblioteca.
+Cada botón de grupo controla su propia lista e indica su estado con `aria-expanded`. Al entrar por un enlace, abre el grupo del destino, conserva los demás y marca solo la opción actual con `aria-current`. Si hay varios grupos abiertos, permite desplazar la lista sin perder el acceso al perfil. Recuerda la selección por cuenta en la pestaña.
+
+La cabecera identifica dónde estás. Mantén la URL específica al cambiar de tarea, aunque varias compartan una misma página. Por ejemplo, las solicitudes se consultan en Evidencias y las políticas publicadas en Biblioteca.
 
 **Contraer barra lateral** deja 72 px para los iconos y devuelve el espacio al contenido. El nombre de cada opción aparece al pasar el puntero o enfocar con teclado. **Expandir barra lateral** recupera los 240 px. El navegador guarda la preferencia si admite almacenamiento local. En pantallas pequeñas el menú se abre completo.
 

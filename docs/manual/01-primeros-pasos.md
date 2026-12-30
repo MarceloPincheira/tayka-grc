@@ -25,7 +25,9 @@ Abre **Mi perfil** desde el pie de la barra lateral. En **Datos y foto** puedes 
 
 *Las tarjetas resumen el período elegido. «Ver matriz» permite comparar las dos fases en la misma pantalla.*
 
-En una pantalla pequeña, pulsa **Abrir menú** y despliega el grupo de opciones. En escritorio, **Contraer barra lateral** deja más espacio para las tablas. Para volver a ver los nombres usa **Expandir barra lateral**.
+Puedes abrir varios grupos de la barra lateral a la vez. Por ejemplo, despliega **Activos y riesgos** y **Organización** para alternar entre ambos. Pulsa de nuevo el nombre de un grupo para cerrar solo ese grupo. La pestaña recuerda tu selección al recargar si el navegador permite guardar preferencias.
+
+En una pantalla pequeña, pulsa **Abrir menú** para volver a los grupos abiertos. En escritorio, **Contraer barra lateral** deja más espacio para las tablas. **Expandir barra lateral** recupera los nombres y los grupos abiertos.
 
 ## Resolver un pendiente
 

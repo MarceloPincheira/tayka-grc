@@ -18,3 +18,9 @@
 - [x] 3.2 Documentar alcance, resultados y límites de la revisión de seguridad.
 
 Véanse los [resultados, límites y decisiones](verificacion.md).
+
+## 4. Grupos independientes
+
+- [x] 4.1 Reproducir el cierre al cambiar de grupo y comprobar la restauración de la selección.
+- [x] 4.2 Conservar varios grupos al navegar y restaurar la selección de la cuenta en la pestaña.
+- [x] 4.3 Validar teclado, móvil, barra compacta, desplazamiento y visibilidad por permisos.
