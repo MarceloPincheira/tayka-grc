@@ -188,24 +188,27 @@ $companyId = DB::table('companies')->where('name', 'Lectura Norte')->sole()->id;
 $fixtureAudit = ['company_id' => $companyId, 'name' => 'Expediente de consulta de prueba'];
 DB::table('audits')->updateOrInsert($fixtureAudit, ['starts_on' => today()->subDay(), 'ends_on' => today()->addMonth(), 'versions' => '[]']);
 $auditId = DB::table('audits')->where($fixtureAudit)->sole()->id;
-$custom = 'Consulta limitada de controles';
-if (! DB::table('permission_profile_versions')->where('name', $custom)->exists()) {
-    PermissionProfiles::save($officer, new PermissionProfileData(
-        $custom, 'Perfil exclusivo para las pruebas de navegación.', ['control.view'],
-    ));
-    $draft = DB::table('permission_profile_versions')->where('name', $custom)->sole();
-    PermissionProfiles::publish($officer, $draft->id, $draft->revision);
-}
 $templates = DB::table('permission_profile_versions as v')->join('permission_profiles as p', 'v.profile_id', 'p.id')
     ->whereNotNull('p.code')->where('v.status', 'published')->pluck('v.id', 'p.code');
-$templates['custom'] = DB::table('permission_profile_versions')->where('name', $custom)->sole()->id;
-foreach (['P02', 'P03', 'P04', 'P05', 'P06', 'tecnico', 'custom'] as $key) {
+foreach (['custom' => ['Consulta limitada de controles', 'control.view'], 'metadata' => ['Consulta limitada de eventos', 'audit_events.view']] as $key => [$custom, $permission]) {
+    if (! DB::table('permission_profile_versions')->where('name', $custom)->exists()) {
+        PermissionProfiles::save($officer, new PermissionProfileData(
+            $custom, 'Perfil exclusivo para las pruebas de navegación.', [$permission],
+        ));
+        $draft = DB::table('permission_profile_versions')->where('name', $custom)->sole();
+        PermissionProfiles::publish($officer, $draft->id, $draft->revision);
+    }
+    $templates[$key] = DB::table('permission_profile_versions')->where('name', $custom)->sole()->id;
+}
+$actors = ['member' => $member->id];
+foreach (['P02', 'P03', 'P04', 'P05', 'P06', 'tecnico', 'custom', 'metadata'] as $key) {
     $email = 'navegacion-'.strtolower($key).'@tayka.invalid';
     $password = Str::random(32);
     $account = User::factory()->make(['name' => "Navegación $key", 'email' => $email, 'password' => $password]);
     $user = User::where('email', $email)->first() ?? new User;
     $user->forceFill($account->getAttributes())->save();
     $user->syncRoles($key === 'tecnico' ? ['tecnico'] : []);
+    $actors[$key] = $user->id;
     if ($key !== 'tecnico') {
         $source = $key === 'P06'
             ? ['resource' => 'auditor', 'scope_kind' => 'R', 'company_id' => $companyId, 'scope_type' => 'audits', 'resource_id' => $auditId, 'ends_at' => now()->addWeek()]
@@ -219,3 +222,13 @@ foreach (['P02', 'P03', 'P04', 'P05', 'P06', 'tecnico', 'custom'] as $key) {
         File::put("$directory/$key-$index.json", json_encode(compact('email', 'password', 'recovery'), JSON_THROW_ON_ERROR));
     }
 }
+
+$example = ['company_id' => $companyId, 'name' => 'Acción de trazabilidad de prueba'];
+DB::table('actions')->updateOrInsert($example, [
+    'owner_position_id' => DB::table('positions')->where('name', 'OSI')->sole()->id,
+    'due_on' => today()->addMonth(), 'progress' => 63,
+]);
+$action = DB::table('actions')->where($example)->sole()->id;
+// Simula mantenimiento fuera de una sesión antes del recorrido con P05.
+DB::table('actions')->where('id', $action)->update(['progress' => 17]);
+File::put("$directory/event-context.json", json_encode(compact('actors', 'action'), JSON_THROW_ON_ERROR));

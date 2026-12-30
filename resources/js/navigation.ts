@@ -107,6 +107,7 @@ export function selectedDestination(url: string) {
     }
     if (pathname === '/riesgos/ciclos' || pathname.startsWith('/riesgos/ciclos/')) return '/riesgos'
     if (pathname.startsWith('/controles/')) return '/controles'
+    if (pathname === '/bitacora/sistema') return '/bitacora'
     return pathname
 }
 

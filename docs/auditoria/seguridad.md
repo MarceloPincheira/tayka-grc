@@ -199,3 +199,13 @@ Las pruebas usan datos sintéticos y la base PostgreSQL aislada. La revisión si
 | CIS Controls 6 | [Catálogo](../../resources/rbac.csv), [verificación](../../tests/Feature/Identity/CheckRbacTest.php) y [navegación](../../tests/browser/perfiles.spec.ts). Incluye recertificación y comprobación de acceso residual. | Antes de habilitar el servicio en cada instalación, ejecutar el verificador descrito en [operación](../operacion.md) y conciliar incidencias con el OSI. |
 
 El acceso delegado a la bitácora incluye metadatos del evento. La vista de cambios completos está reservada al OSI. Las cuentas P06 solo consultan el expediente liberado dentro del período permitido. Una revisión externa y el control independiente de las cuentas de infraestructura quedan a cargo de la instalación.
+
+## Eventos del sistema e integridad
+
+La [guía de verificación](integridad-eventos.md) describe qué se registra, cómo investigar, qué se excluye y cómo preservar comprobantes. La revisión local se limita a los escenarios ejercitados.
+
+| Referencia | Evidencia | Pendiente de operación |
+| --- | --- | --- |
+| [OWASP A09 de 2025](https://owasp.org/Top10/2025/A09_2025-Security_Logging_and_Alerting_Failures/) y [registro seguro](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html) | [Solicitudes](../../tests/Feature/SystemEvents/RequestEventsTest.php) comprueba accesos, errores e identidad descartada. [Consulta](../../tests/Feature/SystemEvents/ConsultationTest.php) comprueba restricciones y ocultación de detalles. | Integrar la revisión de señales y los fallos de persistencia en el monitoreo externo. |
+| [MITRE ATT&CK T1565.001](https://attack.mitre.org/techniques/T1565/001/) | [Integridad](../../tests/Feature/SystemEvents/IntegrityTest.php) simula un cambio directo, alteración del historial y pérdida de sus últimas entradas. | Separar propietarios, custodiar el comprobante más reciente y supervisar cambios de esquema desde fuera de la base. |
+| [CIS Control 8](https://www.cisecurity.org/controls/audit-log-management) | [Recorrido](../../tests/browser/ciclo-eventos.spec.ts) con cuentas separadas y [restauración](../../bin/verify-recovery) con comprobante independiente del respaldo. | Definir frecuencia de revisión, custodia, retención y ensayos con volumen real. |

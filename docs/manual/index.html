@@ -433,6 +433,8 @@
 <li><a href="#cap-02-crear-una-ficha-y-habilitar-la-cuenta">Crear una ficha y habilitar la cuenta</a></li>
 <li><a href="#cap-02-asignar-un-cargo-y-cambiar-de-titular">Asignar un cargo y cambiar de titular</a></li>
 <li><a href="#cap-02-distribuir-responsabilidades-y-resolver-vacantes">Distribuir responsabilidades y resolver vacantes</a></li>
+<li><a href="#cap-02-elegir-el-perfil-adecuado">Elegir el perfil adecuado</a></li>
+<li><a href="#cap-02-crear-un-perfil-y-mantener-sus-versiones">Crear un perfil y mantener sus versiones</a></li>
 <li><a href="#cap-02-solicitar-decidir-y-revocar-accesos">Solicitar, decidir y revocar accesos</a></li>
 <li><a href="#cap-02-tramitar-un-traslado-o-una-baja">Tramitar un traslado o una baja</a></li>
 <li><a href="#cap-02-programar-una-suplencia-del-oficial">Programar una suplencia del oficial</a></li>
@@ -440,8 +442,8 @@
 <section>
 <h2 id="cap-02-identificar-quién-debe-intervenir" tabindex="-1">Identificar quién debe intervenir</h2>
 <ul>
-<li><strong>Administración técnica</strong> gestiona el directorio y tramita solicitudes para otras cuentas. Necesita permisos funcionales para consultar expedientes.</li>
-<li><strong>Oficial de seguridad</strong> administra cargos y responsabilidades, revisa permisos y resuelve solicitudes ordinarias de otras personas.</li>
+<li><strong>Administración técnica</strong> mantiene el directorio y las cuentas. Para modificar los accesos de otra persona, solicita la intervención del OSI.</li>
+<li><strong>Oficial de seguridad (OSI)</strong> mantiene el SGSI. Es el único que administra roles, perfiles, permisos, asignaciones de acceso y campañas. También revisa y decide las solicitudes ordinarias de otras personas.</li>
 <li><strong>Integrante del comité</strong> participa en las decisiones que requieren votación.</li>
 <li>Si solo necesitas consultar tus propios permisos, abre <strong>Mis accesos</strong>. Revisa tus roles, las solicitudes y las fechas de vigencia.</li>
 </ul>
@@ -474,7 +476,7 @@
 <ol>
 <li>En <strong>Organización → Personas y cuentas</strong>, busca a la persona. Si falta, pulsa <strong>Crear ficha</strong>, indica su nombre completo y, si corresponde, contacto y empresa contratante. Pulsa <strong>Guardar ficha</strong>.</li>
 <li>Si necesita entrar, selecciona <strong>Crear cuenta</strong>. Completa <strong>Correo de acceso</strong> y <strong>Contraseña inicial</strong> con al menos 14 caracteres y un máximo de 72 bytes. Pulsa <strong>Guardar cuenta</strong>.</li>
-<li>Entrega la contraseña por un canal seguro. La persona deberá cambiarla al entrar. Comprueba <strong>Roles de la cuenta</strong> y abre <strong>Ver solicitudes de acceso</strong> para revisar sus autorizaciones.</li>
+<li>Entrega la contraseña por un canal seguro. La persona deberá cambiarla al entrar. Como OSI, comprueba <strong>Roles de la cuenta</strong> y abre <strong>Ver solicitudes de acceso</strong> para revisar sus autorizaciones. La cuenta nueva comienza sin perfiles asignados.</li>
 </ol>
 <p>Si pierde el segundo factor, abre <strong>Seguridad y baja → Restablecer TOTP</strong> cuando estés autorizado. Al confirmar se cierran las sesiones y se invalidan el factor y los códigos de recuperación anteriores.</p>
 </section>
@@ -500,16 +502,70 @@
 </ol>
 </section>
 <section>
+<h2 id="cap-02-elegir-el-perfil-adecuado" tabindex="-1">Elegir el perfil adecuado</h2>
+<p>Como OSI, abre <strong>Organización → Accesos → Perfiles</strong>. Usa <strong>Buscar perfil</strong> y el filtro de estado para localizar una versión. Despliega <strong>Permisos</strong> para revisar las operaciones y sus condiciones. Las cabeceras permiten ordenar en ambos sentidos.</p>
+<div class="tabla" role="region" aria-label="Tabla desplazable" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Perfil inicial</th>
+<th scope="col">Uso previsto</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P01 · OSI</td>
+<td>Mantener el SGSI y administrar los accesos del grupo. Corresponde al rol protegido de oficial.</td>
+</tr>
+<tr>
+<td>P02 · Dirección</td>
+<td>Consultar el resumen, las perspectivas y los indicadores autorizados.</td>
+</tr>
+<tr>
+<td>P03 · Responsable de controles</td>
+<td>Evaluar y probar controles, reutilizar resultados y consultar o crear solicitudes de evidencia.</td>
+</tr>
+<tr>
+<td>P04 · Gestor de riesgos</td>
+<td>Registrar y actualizar riesgos, evaluarlos, simular, tratar y tramitar excepciones.</td>
+</tr>
+<tr>
+<td>P05 · Responsable de acciones</td>
+<td>Revisar acciones, registrar causas y avances y aportar respaldos.</td>
+</tr>
+<tr>
+<td>P06 · Auditor</td>
+<td>Consultar durante un plazo definido el expediente habilitado de una auditoría. Solo permite lectura.</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>P01 y P06 son perfiles protegidos.</strong> Usa <strong>Asignar</strong> para iniciar el trámite correspondiente. Las plantillas P02 a P05 se pueden asignar directamente o duplicar para adaptar sus permisos. Los roles de soporte técnico y comité conservan sus funciones específicas.</p>
+</section>
+<section>
+<h2 id="cap-02-crear-un-perfil-y-mantener-sus-versiones" tabindex="-1">Crear un perfil y mantener sus versiones</h2>
+<ol>
+<li>Pulsa <strong>Nuevo perfil</strong>. Escribe un nombre único para el grupo y describe la <strong>Finalidad</strong>. Si prefieres partir de una versión publicada, pulsa <strong>Duplicar</strong> en su ficha, dale otro nombre, guarda la copia y abre <strong>Editar borrador</strong>. Las personas y fechas del original quedan fuera de la copia.</li>
+<li>Filtra los permisos por <strong>Área</strong> o escribe una acción, recurso o código en <strong>Buscar permiso</strong>. Marca las operaciones necesarias. Activa <strong>Solo seleccionados</strong> para comprobar la lista y los alcances compatibles.</li>
+<li>Revisa los requisitos pendientes. Pulsa <strong>Agregar requisitos</strong> si corresponde o desmarca las operaciones que los exigen. Por ejemplo, para delegar la actualización de un curso concreto, selecciona <strong>Versionar material y evaluación</strong> y añade <strong>Consultar curso y avance</strong>.</li>
+<li>Pulsa <strong>Guardar borrador</strong> para continuar más tarde. Si alguien guardó otra revisión mientras editabas, compara ambas listas antes de decidir si utilizas tu edición. Cierra el formulario y vuelve a abrir el borrador para partir de la última revisión.</li>
+<li>Pulsa <strong>Publicar</strong>, revisa los permisos añadidos y retirados y comprueba las solicitudes afectadas. Pulsa <strong>Confirmar publicación</strong>. Cada persona necesita una asignación aprobada para utilizar el perfil.</li>
+</ol>
+<p>Para modificar un perfil personalizado publicado, usa <strong>Nueva versión</strong>. Las concesiones vigentes o programadas conservan la versión aprobada. Las solicitudes pendientes de la versión anterior quedan en <strong>Requiere nueva solicitud</strong>. Para dejar de ofrecer un perfil, pulsa <strong>Retirar</strong> y <strong>Confirmar retiro</strong>. Consulta <strong>Historial de versiones</strong> y revisa cada concesión para reemplazarla o revocarla cuando corresponda.</p>
+</section>
+<section>
 <h2 id="cap-02-solicitar-decidir-y-revocar-accesos" tabindex="-1">Solicitar, decidir y revocar accesos</h2>
 <p><a class="ampliar" href="diagramas/accesos.svg" aria-label="Ampliar imagen. Recorrido de una solicitud desde la aprobación o el rechazo hasta la vigencia y la revisión del permiso"><img src="diagramas/accesos.svg" width="1080" height="326" alt="Recorrido de una solicitud desde la aprobación o el rechazo hasta la vigencia y la revisión del permiso"></a></p>
 <p><em>El rechazo cierra la solicitud. Tras la aprobación, comprueba si falta verificar la concesión o esperar a que empiece su vigencia.</em></p>
 <ol>
-<li>En <strong>Organización → Accesos</strong>, pulsa <strong>Solicitar acceso</strong>. Selecciona una cuenta activa, <strong>Rol o recurso</strong> y <strong>Acción</strong>. Los roles se aplican al grupo sin fecha de término.</li>
-<li>Para permisos funcionales, limita empresa, registro y fechas UTC según corresponda. Para consultar una ficha concreta de Inventario, indica empresa, tipo y número de ficha. Explica el <strong>Motivo</strong> y pulsa <strong>Registrar solicitud</strong>.</li>
-<li>Como oficial, filtra por cuenta y revisa el alcance. Elige <strong>Aprobar</strong> o <strong>Rechazar</strong> y pulsa <strong>Confirmar decisión</strong>. No puedes aprobar tu propio acceso. Fuera del arranque, las solicitudes sobre el rol o la cuenta de un oficial pasan al comité.</li>
-<li>Si incluye un enlace de Slack, la aprobación deja la solicitud <strong>Pendiente de verificación</strong>. Comprueba la concesión efectiva antes de pulsar <strong>Verificar concesión</strong> y documenta el fundamento.</li>
-<li>Comprueba si figura <strong>Concedida</strong> o <strong>Programada</strong>. Para retirar un permiso funcional, pulsa <strong>Revocar</strong>, justifica y confirma. Para un rol, tramita una solicitud con <strong>Retirar rol</strong>.</li>
+<li>En <strong>Organización → Accesos → Solicitudes</strong>, pulsa <strong>Solicitar acceso</strong>. Elige una cuenta activa y el <strong>Tipo de acceso</strong>. Para un perfil, selecciona la versión publicada. Para un permiso individual, busca la operación y comprueba que sus requisitos estén concedidos durante todo el período.</li>
+<li>Elige el <strong>Alcance</strong> más limitado que sirva para la tarea. <strong>Empresa</strong> cubre una sociedad. <strong>Registro</strong> exige la empresa y el número de la ficha correspondiente. Para dos sociedades puedes preparar dos solicitudes independientes. <strong>Grupo</strong> exige confirmar que abarca todas las empresas actuales y futuras.</li>
+<li>Indica el inicio en UTC y una fecha de término posterior, o marca <strong>Sin fecha de término</strong> cuando esté disponible. Los roles de grupo son indefinidos. Para <strong>P06 · Auditor</strong> selecciona <strong>Registro</strong>, empresa y auditoría e indica ambas fechas dentro del período permitido. Elige una cuenta compatible con la consulta exclusiva de auditoría.</li>
+<li>Explica el <strong>Motivo</strong>. Para perfiles y permisos, pulsa <strong>Vista previa</strong>. Revisa qué permisos serían nuevos, cuáles se repiten y qué condiciones o bloqueos existen. La consulta conserva los accesos actuales. Pulsa <strong>Registrar solicitud</strong> cuando estés conforme.</li>
+<li>Filtra por cuenta y revisa el alcance. Elige <strong>Aprobar</strong> o <strong>Rechazar</strong> y pulsa <strong>Confirmar decisión</strong>. Tras el arranque, los cambios de P01 o de los privilegios de un OSI pasan al comité. El beneficiario queda excluido de la aprobación, verificación y votación. Antes de retirar al último OSI, habilita un relevo.</li>
+<li>Si incluiste un enlace de Slack, la aprobación deja la solicitud <strong>Pendiente de verificación</strong>. Comprueba la concesión efectiva, pulsa <strong>Verificar concesión</strong> y documenta el fundamento.</li>
+<li>Comprueba si figura <strong>Concedida</strong> o <strong>Programada</strong>. El acceso autorizado comienza en el instante inicial y cesa al llegar al término, en UTC. Para retirar una concesión, pulsa <strong>Revocar</strong>, justifica y confirma. Para un rol, inicia una solicitud con <strong>Retirar rol</strong>.</li>
 </ol>
+<p>Para cambiar de perfil o versión, pulsa <strong>Reemplazar</strong> en la solicitud original. La cuenta y el alcance se conservan. Elige la nueva versión, compara los permisos y registra las fechas y el motivo. Tramita su aprobación. Si el cambio queda programado, la concesión original mantiene su vigencia hasta el reemplazo, siempre que siga activa.</p>
+<p>En <strong>Mis accesos</strong>, usa <strong>Buscar origen o permiso</strong> y despliega <strong>Ver permisos</strong>. Revisa el origen, la empresa o registro y la vigencia de cada autorización. Una operación puede seguir disponible tras una revocación si otro perfil o permiso vigente también la concede.</p>
 <p><a class="ampliar" href="imagenes/accesos.png" aria-label="Ampliar imagen. Solicitudes de acceso organizadas por cuenta, permiso, vigencia y estado"><img src="imagenes/accesos.png" width="1440" height="900" alt="Solicitudes de acceso organizadas por cuenta, permiso, vigencia y estado"></a></p>
 <p><em>Comprueba el número de solicitud y la empresa antes de confirmar una decisión.</em></p>
 </section>
@@ -533,8 +589,8 @@
 <h2 id="cap-02-recertificar-permisos" tabindex="-1">Recertificar permisos</h2>
 <ol>
 <li>Como oficial, abre <strong>Accesos → Campañas de revisión de accesos</strong>. Indica nombre y próxima revisión y pulsa <strong>Abrir campaña</strong>.</li>
-<li>Para cada concesión elige <strong>Mantener</strong>, <strong>Modificar</strong> o <strong>Revocar</strong>, fundamenta y pulsa <strong>Registrar decisión</strong>.</li>
-<li>Ejecuta los cambios en <strong>Accesos</strong>. La decisión por sí sola conserva el permiso. Vuelve a la campaña y pulsa <strong>Comprobar permiso efectivo</strong>. Para modificaciones, indica el número de la nueva concesión aprobada. Verifica que aparezca <strong>Comprobado</strong>.</li>
+<li>Revisa el perfil, la versión, el alcance y los permisos al abrir la campaña. Elige <strong>Mantener</strong>, <strong>Modificar</strong> o <strong>Revocar</strong>, fundamenta y pulsa <strong>Registrar decisión</strong>. Para otra cuenta OSI usa <strong>Proponer al comité</strong> y consulta el asunto. Otro OSI debe iniciar la revisión de tus propios accesos.</li>
+<li>Ejecuta los cambios en <strong>Accesos</strong>. La decisión por sí sola conserva el permiso. Vuelve a la campaña y pulsa <strong>Comprobar permiso efectivo</strong>. Para modificaciones, indica el número de la nueva concesión aprobada. Si aparecen otras concesiones que mantienen el permiso, revisa sus alcances antes de comprobar el retiro. Verifica que aparezca <strong>Comprobado</strong>.</li>
 </ol>
 <hr>
 <p><a href="#cap-01">← Primeros pasos y trabajo diario</a> · <a href="#cap-00">Índice del manual</a> · <a href="#cap-03">Inventario y dependencias →</a></p>
@@ -554,7 +610,8 @@
 <li><a href="#cap-03-vincular-un-contrato-y-sus-evidencias">Vincular un contrato y sus evidencias</a></li>
 <li><a href="#cap-03-registrar-un-cliente-y-una-integración">Registrar un cliente y una integración</a></li>
 <li><a href="#cap-03-recorrer-dependencias-y-comprobar-el-impacto">Recorrer dependencias y comprobar el impacto</a></li>
-<li><a href="#cap-03-guardar-y-repetir-una-consulta">Guardar y repetir una consulta</a></li></ol></details>
+<li><a href="#cap-03-guardar-y-repetir-una-consulta">Guardar y repetir una consulta</a></li>
+<li><a href="#cap-03-delegar-el-inventario">Delegar el inventario</a></li></ol></details>
 <section>
 <h2 id="cap-03-preparar-los-tipos-y-códigos-de-activo" tabindex="-1">Preparar los tipos y códigos de activo</h2>
 <ol>
@@ -646,6 +703,10 @@
 <hr>
 <p><a href="#cap-02">← Organización y accesos</a> · <a href="#cap-00">Índice del manual</a> · <a href="#cap-04">Controles y aplicabilidad →</a></p>
 </section>
+<section>
+<h2 id="cap-03-delegar-el-inventario" tabindex="-1">Delegar el inventario</h2>
+<p>En <strong>Accesos</strong>, el OSI puede duplicar o crear un perfil y elegir los permisos de consulta y edición del tipo que gestiona el responsable. Selecciona la empresa al asignarlo. Para encargar una sola ficha, comprueba que el perfil admita registro y especifica su tipo. Una autorización sobre un activo no incluye un servicio con el mismo número. Revisa por separado la reasignación de custodia y los vínculos.</p>
+</section>
 </article>
 <article id="cap-04" aria-labelledby="titulo-04">
 <header>
@@ -662,7 +723,8 @@
 <li><a href="#cap-04-evaluar-la-implementación-y-verificar-el-respaldo">Evaluar la implementación y verificar el respaldo</a></li>
 <li><a href="#cap-04-programar-una-medida-y-registrar-su-prueba">Programar una medida y registrar su prueba</a></li>
 <li><a href="#cap-04-registrar-resultados-de-cis-benchmarks">Registrar resultados de CIS Benchmarks</a></li>
-<li><a href="#cap-04-comparar-madurez-brechas-y-radar">Comparar madurez, brechas y radar</a></li></ol></details>
+<li><a href="#cap-04-comparar-madurez-brechas-y-radar">Comparar madurez, brechas y radar</a></li>
+<li><a href="#cap-04-trabajar-como-responsable-de-controles">Trabajar como responsable de controles</a></li></ol></details>
 <section>
 <h2 id="cap-04-encontrar-un-control-y-comprobar-su-cobertura" tabindex="-1">Encontrar un control y comprobar su cobertura</h2>
 <ol>
@@ -770,6 +832,10 @@
 <hr>
 <p><a href="#cap-03">← Inventario y dependencias</a> · <a href="#cap-00">Índice del manual</a> · <a href="#cap-05">Biblioteca y evidencias →</a></p>
 </section>
+<section>
+<h2 id="cap-04-trabajar-como-responsable-de-controles" tabindex="-1">Trabajar como responsable de controles</h2>
+<p>Con P03, elige la empresa autorizada y abre el control. Puedes consultar su estado, evaluar madurez y proyección, registrar pruebas y vincular respaldos del período a los que tengas acceso. También puedes consultar y crear solicitudes de evidencia. El OSI debe conceder aparte la descarga de archivos, la revisión del trabajo de terceros o la decisión de aplicabilidad. En <strong>Mis accesos</strong> comprueba la fuente y vigencia antes de pedir una ampliación.</p>
+</section>
 </article>
 <article id="cap-05" aria-labelledby="titulo-05">
 <header>
@@ -777,7 +843,8 @@
 <h1 id="titulo-05" tabindex="-1">Biblioteca y evidencias</h1>
 <p>En <strong>Cumplimiento → Biblioteca</strong> puedes publicar el procedimiento de revisión de accesos. En <strong>Cumplimiento → Evidencias</strong> puedes presentar el registro de la revisión de abril para acreditar que aplicaste ese procedimiento.</p>
 </header>
-<details><summary>En este capítulo</summary><ol><li><a href="#cap-05-encontrar-una-versión-y-confirmar-tu-lectura">Encontrar una versión y confirmar tu lectura</a></li>
+<details><summary>En este capítulo</summary><ol><li><a href="#cap-05-comprobar-tu-acceso">Comprobar tu acceso</a></li>
+<li><a href="#cap-05-encontrar-una-versión-y-confirmar-tu-lectura">Encontrar una versión y confirmar tu lectura</a></li>
 <li><a href="#cap-05-configurar-la-identidad-de-las-copias">Configurar la identidad de las copias</a></li>
 <li><a href="#cap-05-preparar-una-plantilla">Preparar una plantilla</a></li>
 <li><a href="#cap-05-crear-un-documento-o-preparar-una-nueva-versión">Crear un documento o preparar una nueva versión</a></li>
@@ -789,6 +856,17 @@
 <li><a href="#cap-05-presentar-revisar-y-corregir-una-evidencia">Presentar, revisar y corregir una evidencia</a></li>
 <li><a href="#cap-05-configurar-la-revisión-y-resolver-prórrogas">Configurar la revisión y resolver prórrogas</a></li>
 <li><a href="#cap-05-verificar-una-descarga-y-custodiar-el-original">Verificar una descarga y custodiar el original</a></li></ol></details>
+<section>
+<h2 id="cap-05-comprobar-tu-acceso" tabindex="-1">Comprobar tu acceso</h2>
+<p>Consulta <strong>Mis accesos</strong> para comprobar a qué empresa o documento se aplica cada permiso y hasta cuándo. El oficial de seguridad (OSI) administra los perfiles y las asignaciones. Una persona puede recibir permisos distintos en dos empresas.</p>
+<ul>
+<li><strong>Solo ficha</strong> permite identificar el documento y su estado. La vista previa, la descarga del original y la exportación de copias tienen permisos separados. Para comparar versiones necesitas acceso a las dos.</li>
+<li><strong>Crear documento</strong> ofrece las empresas autorizadas. <strong>Nueva versión</strong>, <strong>Adjuntar archivo</strong> y <strong>Enviar a revisión</strong> pueden corresponder a personas distintas.</li>
+<li><strong>Solicitar cambios</strong> requiere permiso de revisión. <strong>Aprobar</strong> requiere permiso de aprobación y cumplir la regla de independencia. La publicación y el retiro son decisiones separadas.</li>
+<li>Administrar lectores, registrar constancias externas y programar revisiones son permisos independientes. Si solo programas revisiones, podrás asignar la próxima fecha sin acceder al archivo ni a la nómina de lectores.</li>
+</ul>
+<p>Para delegar una revisión puntual, pide al OSI que limite el acceso al procedimiento y al periodo necesarios. Al cerrar la tarea, verifica con el OSI el retiro de la asignación.</p>
+</section>
 <section>
 <h2 id="cap-05-encontrar-una-versión-y-confirmar-tu-lectura" tabindex="-1">Encontrar una versión y confirmar tu lectura</h2>
 <ol>
@@ -810,7 +888,7 @@
 </section>
 <section>
 <h2 id="cap-05-preparar-una-plantilla" tabindex="-1">Preparar una plantilla</h2>
-<p>El oficial de seguridad configura los modelos del grupo. Quien gestiona procedimientos puede usar los modelos correspondientes.</p>
+<p>El oficial de seguridad configura los modelos del grupo. Si tienes acceso al catálogo de procedimientos, puedes usar los modelos disponibles.</p>
 <ol>
 <li>En <strong>Biblioteca → Plantillas</strong>, filtra por tipo y abre una miniatura. Elige <strong>Duplicar</strong> para crear una variante, <strong>Editar</strong> para revisar el diseño o <strong>Nueva plantilla</strong> para empezar en blanco.</li>
 <li>Define nombre y tipo. En <strong>Página y tipografía</strong>, ajusta formato, orientación y márgenes. Usa <strong>Editar encabezado</strong>, <strong>Editar pie de página</strong> e <strong>Insertar campo</strong> para colocar título, versión o paginación.</li>
@@ -824,7 +902,7 @@
 <p>El oficial gestiona las políticas y los anexos. Las personas autorizadas también pueden gestionar procedimientos.</p>
 <ol>
 <li>En <strong>Biblioteca → Documentos</strong>, busca el título o identificador. Usa <strong>Nueva versión</strong> para conservar el historial o <strong>Crear documento</strong> para una ficha nueva.</li>
-<li>Indica título y tipo. Revisa la empresa de registro o el nombre del grupo en el SGSI común. En <strong>Editor visual</strong>, elige una plantilla y revisa la clasificación de la información.</li>
+<li>Indica título y tipo. Revisa la empresa de registro o el nombre del grupo en el SGSI común. En <strong>Editor visual</strong>, elige una plantilla si está disponible y revisa la clasificación de la información.</li>
 <li>Sustituye las instrucciones del modelo. Inserta una <strong>Imagen</strong> local con su descripción o una <strong>Tabla</strong>. Revisa encabezado y pie de página.</li>
 <li>Si prefieres trabajar sin modelo, elige <strong>Sin plantilla · Markdown</strong>. Aplica títulos, listas y numeración o usa <strong>Importar Markdown</strong> para cargar un archivo UTF-8 de hasta 256 KiB. Revisa el texto antes de confirmar una sustitución.</li>
 <li>Anota el origen o los cambios en la nota interna. Completa <strong>Vigente desde</strong> y deja <strong>Vigente hasta</strong> vacío para publicar sin vencimiento.</li>
@@ -854,7 +932,7 @@
 <h2 id="cap-05-revisar-aprobar-publicar-o-retirar-una-versión" tabindex="-1">Revisar, aprobar, publicar o retirar una versión</h2>
 <ol>
 <li>En <strong>Documentos → Ver versión</strong>, comprueba el contenido y abre <strong>Aprobaciones e impacto</strong>. El oficial puede fijar las <strong>Aprobaciones requeridas</strong>, marcar <strong>Excluir al autor</strong> y pulsar <strong>Guardar regla</strong>. Revisa el tipo y la empresa indicados porque la regla se aplica a todos los documentos de ese conjunto.</li>
-<li>En el último borrador, pulsa <strong>Enviar a revisión</strong>. Cada revisor autorizado elige <strong>Aprobar</strong> o <strong>Solicitar cambios</strong> y pulsa <strong>Registrar decisión</strong>. Si pide cambios, debe explicar la corrección en el comentario. Si cierras la ficha o cambias de versión antes de registrar tu decisión, cancela el aviso para seguir editando. Confirma solo si quieres descartar la decisión y el comentario.</li>
+<li>En el último borrador, pulsa <strong>Enviar a revisión</strong>. Según tu permiso, elige <strong>Aprobar</strong> o <strong>Solicitar cambios</strong> y pulsa <strong>Registrar decisión</strong>. Si solicitas cambios, explica la corrección en el comentario. Si cierras la ficha o cambias de versión antes de registrar tu decisión, cancela el aviso para seguir editando. Confirma solo si quieres descartar la decisión y el comentario.</li>
 <li>Ante una observación, abre <strong>Crear versión corregida</strong>, incorpora los cambios, guarda y vuelve a enviar. Consulta el recuento de aprobaciones de esa versión.</li>
 <li>Una vez aprobada, pulsa <strong>Publicar versión</strong>. Comprueba las fechas en <strong>Historial de cambios</strong>. <strong>En pantalla</strong> identifica la edición abierta y <strong>Vigente</strong> identifica la que corresponde hoy.</li>
 <li>Para retirar una publicación disponible, abre <strong>Retirar versión → Marcar como obsoleta</strong>. Si su entrada en vigor era futura, se cancela. El historial conserva las versiones y las evaluaciones vinculadas.</li>
@@ -865,7 +943,7 @@
 <ol>
 <li>En <strong>Aprobaciones e impacto → Distribución dirigida</strong>, revisa la lista propuesta y pulsa <strong>Confirmar destinatarios</strong> si te corresponde. El aviso general de aprobación se conserva.</li>
 <li>Comprueba <strong>Lecturas pendientes</strong> y <strong>Confirmaciones y constancias externas</strong> en la versión publicada. Para una persona sin cuenta, selecciona su nombre, indica la fecha y una referencia verificable y pulsa <strong>Registrar constancia</strong>.</li>
-<li>En <strong>Aprobaciones e impacto</strong>, asigna responsable, próxima revisión e intervalo en días. Pulsa <strong>Programar revisión</strong>. Si el texto sigue siendo válido, la persona asignada puede escribir su conclusión y pulsar <strong>Ratificar y programar siguiente</strong>.</li>
+<li>En <strong>Aprobaciones e impacto</strong>, elige una persona que también tenga permiso para programar la revisión de ese documento. Indica la próxima fecha y el intervalo en días. Pulsa <strong>Programar revisión</strong>. Si el texto sigue siendo válido, la persona asignada puede escribir su conclusión y pulsar <strong>Ratificar y programar siguiente</strong>.</li>
 <li>En <strong>Impacto de la modificación</strong>, abre las referencias afectadas. Selecciona la referencia, el responsable y si requiere revisión. Explica el motivo y pulsa <strong>Registrar impacto</strong>. Comprueba el registro y la versión de origen.</li>
 </ol>
 </section>
@@ -928,7 +1006,8 @@
 <li><a href="#cap-06-interpretar-las-matrices-y-localizar-escenarios">Interpretar las matrices y localizar escenarios</a></li>
 <li><a href="#cap-06-decidir-cómo-tratar-el-riesgo">Decidir cómo tratar el riesgo</a></li>
 <li><a href="#cap-06-compartir-una-acción-y-verificar-su-resultado">Compartir una acción y verificar su resultado</a></li>
-<li><a href="#cap-06-organizar-y-cerrar-un-ciclo-de-evaluación">Organizar y cerrar un ciclo de evaluación</a></li></ol></details>
+<li><a href="#cap-06-organizar-y-cerrar-un-ciclo-de-evaluación">Organizar y cerrar un ciclo de evaluación</a></li>
+<li><a href="#cap-06-repartir-el-tratamiento">Repartir el tratamiento</a></li></ol></details>
 <section>
 <h2 id="cap-06-registrar-un-escenario-y-elegir-el-método" tabindex="-1">Registrar un escenario y elegir el método</h2>
 <p>Necesitas permiso de gestión de riesgos en la empresa, un cargo propietario y acceso al activo o proceso del inventario. Para asociar controles también necesitas poder consultarlos.</p>
@@ -1068,6 +1147,11 @@
 <hr>
 <p><a href="#cap-05">← Biblioteca y evidencias</a> · <a href="#cap-00">Índice del manual</a> · <a href="#cap-07">Incidentes, auditorías y continuidad →</a></p>
 </section>
+<section>
+<h2 id="cap-06-repartir-el-tratamiento" tabindex="-1">Repartir el tratamiento</h2>
+<p>Con <strong>Gestor de riesgos (P04)</strong> puedes crear y editar escenarios, evaluar, simular, preparar el tratamiento y proponer excepciones. El comité decide la excepción. La aceptación y la gestión de ciclos requieren facultades adicionales.</p>
+<p>Con <strong>Responsable de acciones (P05)</strong> abre <strong>Acciones</strong>, elige la tarea y registra causa, avance y respaldo de cierre. Puedes informar hasta el 99 %. La verificación, el cierre, el cambio de plazo y el cambio de responsable tienen permisos propios. Para limitar el encargo a una acción pide al OSI una asignación de registro.</p>
+</section>
 </article>
 <article id="cap-07" aria-labelledby="titulo-07">
 <header>
@@ -1078,6 +1162,7 @@
 <details><summary>En este capítulo</summary><ol><li><a href="#cap-07-registrar-un-incidente-y-sus-primeras-medidas">Registrar un incidente y sus primeras medidas</a></li>
 <li><a href="#cap-07-actualizar-el-seguimiento-y-cerrar-el-incidente">Actualizar el seguimiento y cerrar el incidente</a></li>
 <li><a href="#cap-07-preparar-una-auditoría-y-limitar-la-lectura-externa">Preparar una auditoría y limitar la lectura externa</a></li>
+<li><a href="#cap-07-asignar-y-utilizar-la-lectura-interna">Asignar y utilizar la lectura interna</a></li>
 <li><a href="#cap-07-convertir-un-hallazgo-en-una-acción">Convertir un hallazgo en una acción</a></li>
 <li><a href="#cap-07-analizar-el-impacto-de-una-interrupción">Analizar el impacto de una interrupción</a></li>
 <li><a href="#cap-07-probar-el-plan-de-recuperación">Probar el plan de recuperación</a></li></ol></details>
@@ -1111,22 +1196,34 @@
 <li>Si eres oficial y gestionas la auditoría, puedes elegir al <strong>Auditor externo de certificación</strong> al crearla. También puedes abrir <strong>Acceso individual de certificación</strong> en la ficha, seleccionar <strong>Auditor externo</strong> y pulsar <strong>Autorizar lectura</strong>.</li>
 <li>Verifica el nombre y número de la cuenta designada. Su acceso se limita al expediente y los hallazgos durante el período, incluidos ambos días. Las acciones internas, las decisiones del comité y las descargas quedan fuera de esa vista. Para finalizar el permiso antes, pulsa <strong>Revocar acceso</strong> junto a la cuenta.</li>
 </ol>
-<p>Si la cuenta no aparece, revisa si el período terminó o si la persona conserva permisos internos, asignaciones de evidencia, lecturas documentales activas o suplencias incompatibles. El auditor interno utiliza sus permisos habituales.</p>
+<p>Si la cuenta no aparece, revisa si el período terminó o si la persona conserva permisos internos, asignaciones de evidencia, lecturas documentales activas o suplencias incompatibles.</p>
+<p>Durante la auditoría, quien tenga permiso de cierre puede abrir <strong>Cerrar auditoría</strong> y pulsar <strong>Confirmar cierre de auditoría</strong>. El cierre es definitivo. Conserva el período original y registra la fecha efectiva y la cuenta responsable. Termina el acceso de los auditores internos y externos a los expedientes e impide registrar o modificar hallazgos.</p>
 <p><a class="ampliar" href="imagenes/auditorias.png" aria-label="Ampliar imagen. Auditorías disponibles y períodos de revisión"><img src="imagenes/auditorias.png" width="1440" height="900" alt="Auditorías disponibles y períodos de revisión"></a></p>
 <p><em>El período indica cuándo se realiza la auditoría. Comprueba también los hallazgos abiertos en el expediente.</em></p>
+</section>
+<section>
+<h2 id="cap-07-asignar-y-utilizar-la-lectura-interna" tabindex="-1">Asignar y utilizar la lectura interna</h2>
+<ol>
+<li>Como <strong>OSI (P01)</strong> abre <strong>Organización → Accesos → Perfiles</strong> y selecciona <strong>Auditor (P06)</strong>. Identifica a la persona, empresa y auditoría, y registra el motivo y las fechas. La autorización comienza a la hora indicada y termina justo antes de la hora final. Para incluir todo el último día, indica las 00:00 UTC del día siguiente.</li>
+<li>Confirma la solicitud de acceso. Si hay un rol, suplencia, encargo de evidencia o permiso de escritura incompatible durante ese período, resuelve el cruce antes de asignar la lectura.</li>
+<li>En la ficha de la auditoría, pulsa <strong>Compartir con auditores</strong> en los hallazgos que deban conocer las personas designadas. Para ocultarlos, pulsa <strong>Retirar de la vista de auditores</strong>. Las evidencias y la procedencia se conservan en la ficha interna.</li>
+<li>Para liberar respaldos, abre <strong>Gobierno → Revisión de dirección → Abrir auditoría</strong>. En <strong>Expedientes autorizados</strong>, elige al auditor, marca las versiones verificadas y pulsa <strong>Autorizar selección y generar expediente</strong>. Cada expediente se vincula a esa cuenta y al encargo vigente.</li>
+<li>Como <strong>Auditor (P06)</strong> consulta los hallazgos compartidos en <strong>Auditorías</strong> y el índice de los respaldos autorizados en <strong>Ver expedientes autorizados</strong>. P06 carece de descarga de originales. Comunica tus observaciones al OSI, que registra la procedencia y da seguimiento con su propia cuenta.</li>
+<li>Para terminar la lectura interna antes de tiempo, revoca la asignación desde <strong>Accesos</strong>. Al vencer o revocarse el encargo, los enlaces dejan de servir. Una nueva designación requiere volver a liberar los respaldos.</li>
+</ol>
 </section>
 <section>
 <h2 id="cap-07-convertir-un-hallazgo-en-una-acción" tabindex="-1">Convertir un hallazgo en una acción</h2>
 <ol>
 <li>Pulsa <strong>Añadir hallazgo</strong> desde la lista. Dentro de la ficha, usa <strong>Registrar hallazgo o no conformidad</strong>. Si ya hay pendientes, despliega <strong>Añadir hallazgo o no conformidad</strong>.</li>
-<li>Describe el hecho observado. En <strong>Tipo</strong>, elige <strong>Hallazgo</strong> o <strong>No conformidad</strong>. Selecciona las <strong>Evidencias del hallazgo</strong> y pulsa <strong>Registrar hallazgo</strong>. Comprueba su número en <strong>Hallazgos y no conformidades</strong>.</li>
+<li>Describe el hecho observado y su procedencia. En <strong>Tipo</strong>, elige <strong>Hallazgo</strong> o <strong>No conformidad</strong>. Como OSI, selecciona su visibilidad. Selecciona las <strong>Evidencias del hallazgo</strong> y pulsa <strong>Registrar hallazgo</strong>. Comprueba su número en <strong>Hallazgos y no conformidades</strong>.</li>
 <li>En el hallazgo, pulsa <strong>Crear acción</strong> para asignar una corrección aunque todavía no exista un riesgo asociado. Si ya hay una acción para el mismo problema, usa <strong>Añadir vínculo</strong> desde esa acción.</li>
 <li>Vuelve al expediente y pulsa <strong>Revisar hallazgo pendiente</strong>. En el hallazgo, abre <strong>Registrar seguimiento</strong>, actualiza el estado, añade las evidencias y pulsa <strong>Guardar seguimiento</strong>. Comprueba el recuento de <strong>Hallazgos abiertos</strong>.</li>
 </ol>
 </section>
 <section>
 <h2 id="cap-07-analizar-el-impacto-de-una-interrupción" tabindex="-1">Analizar el impacto de una interrupción</h2>
-<p>Para crear el análisis de impacto en el negocio (BIA), necesitas acceso al proceso del inventario y permiso para gestionar la continuidad de la empresa.</p>
+<p>Para crear el análisis de impacto en el negocio (BIA), necesitas acceso al proceso del inventario y los permisos <strong>Consultar continuidad</strong> y <strong>Registrar análisis de impacto</strong> en la empresa. El OSI puede delegar por separado el mantenimiento del plan, la programación de simulacros, sus resultados y la descarga de anexos y evidencias para un análisis concreto.</p>
 <ol>
 <li>Ve a <strong>Activos y riesgos → Continuidad</strong> (<code>/continuidad</code>) y pulsa <strong>Crear análisis</strong>. Indica empresa, nombre, cargo responsable y proceso.</li>
 <li>Completa <strong>Objetivos en minutos</strong>. Si el proceso tolera como máximo dos horas de interrupción, escribe 120. Fija el tiempo objetivo de recuperación (RTO), por ejemplo 75. Debe ser igual o inferior al máximo. Si admitirías perder los últimos diez minutos de datos, indica 10 en la pérdida máxima de datos (RPO).</li>
@@ -1160,7 +1257,8 @@
 <li><a href="#cap-08-distribuir-las-preguntas-y-confirmar-respuestas">Distribuir las preguntas y confirmar respuestas</a></li>
 <li><a href="#cap-08-revisar-el-conjunto-y-conservar-respuestas-reutilizables">Revisar el conjunto y conservar respuestas reutilizables</a></li>
 <li><a href="#cap-08-autorizar-un-paquete-con-la-información-necesaria">Autorizar un paquete con la información necesaria</a></li>
-<li><a href="#cap-08-entregar-el-archivo-y-dejar-constancia">Entregar el archivo y dejar constancia</a></li></ol></details>
+<li><a href="#cap-08-entregar-el-archivo-y-dejar-constancia">Entregar el archivo y dejar constancia</a></li>
+<li><a href="#cap-08-delegar-tareas-de-terceros">Delegar tareas de terceros</a></li></ol></details>
 <section>
 <h2 id="cap-08-crear-un-cuestionario-o-repetir-una-solicitud" tabindex="-1">Crear un cuestionario o repetir una solicitud</h2>
 <ol>
@@ -1207,6 +1305,10 @@
 <hr>
 <p><a href="#cap-07">← Incidentes, auditorías y continuidad</a> · <a href="#cap-00">Índice del manual</a> · <a href="#cap-09">Panel, comité y revisión de dirección →</a></p>
 </section>
+<section>
+<h2 id="cap-08-delegar-tareas-de-terceros" tabindex="-1">Delegar tareas de terceros</h2>
+<p>El OSI puede crear un perfil para consultar los terceros y añadir las operaciones del cuestionario que correspondan al encargo. Verifica en <strong>Mis accesos</strong> si la asignación es corporativa o está limitada a una empresa. Cuando distribuyas una solicitud, comprueba el destinatario y la vigencia del envío. La respuesta del destinatario queda limitada a su solicitud. El acceso a un cuestionario tampoco habilita por sí solo la descarga de toda la biblioteca.</p>
+</section>
 </article>
 <article id="cap-09" aria-labelledby="titulo-09">
 <header>
@@ -1220,7 +1322,9 @@
 <li><a href="#cap-09-conservar-un-corte-y-emitir-el-informe">Conservar un corte y emitir el informe</a></li>
 <li><a href="#cap-09-revisar-sugerencias-antes-de-emitir-el-informe">Revisar sugerencias antes de emitir el informe</a></li>
 <li><a href="#cap-09-cerrar-un-compromiso-de-dirección">Cerrar un compromiso de dirección</a></li>
-<li><a href="#cap-09-investigar-una-operación-en-la-bitácora">Investigar una operación en la bitácora</a></li></ol></details>
+<li><a href="#cap-09-investigar-una-operación-en-la-bitácora">Investigar una operación en la bitácora</a></li>
+<li><a href="#cap-09-reconstruir-un-cambio-inesperado">Reconstruir un cambio inesperado</a></li>
+<li><a href="#cap-09-consultar-como-dirección">Consultar como Dirección</a></li></ol></details>
 <section>
 <h2 id="cap-09-interpretar-el-panel-ejecutivo" tabindex="-1">Interpretar el panel ejecutivo</h2>
 <ol>
@@ -1332,8 +1436,23 @@
 </ol>
 <p><a class="ampliar" href="imagenes/bitacora.png" aria-label="Ampliar imagen. Bitácora con filtros de evento, usuario y objeto y cabeceras de orden"><img src="imagenes/bitacora.png" width="1440" height="900" alt="Bitácora con filtros de evento, usuario y objeto y cabeceras de orden"></a></p>
 <p><em>Apunta el identificador del registro, el autor y la hora si necesitas pedir una revisión interna.</em></p>
+</section>
+<section>
+<h2 id="cap-09-reconstruir-un-cambio-inesperado" tabindex="-1">Reconstruir un cambio inesperado</h2>
+<p>Abre <strong>Gobierno → Bitácora → Eventos del sistema</strong>. La consulta requiere permiso corporativo de bitácora. El OSI puede ver las diferencias autorizadas y el rol de conexión. Un lector delegado recibe metadatos. El perfil de auditor de expedientes conserva su alcance asignado.</p>
+<ol>
+<li>Elige <strong>Señal de revisión → Con señal</strong> y pulsa <strong>Filtrar</strong>. Para investigar un cambio concreto, limpia ese filtro e indica el tipo de objeto, su ID y la operación. Por ejemplo, busca <code>actions</code> y <code>data.update</code> para revisar un cambio de avance.</li>
+<li>Despliega la fila. Revisa el ID de cuenta, la hora con zona, el origen y el resultado. En <strong>Cambios registrados</strong> compara <strong>Antes</strong> y <strong>Después</strong>. Los campos que muestran <strong>Valor reservado</strong> cambiaron, pero su contenido queda protegido.</li>
+<li>Pulsa <strong>Seguir correlación</strong> para ver la petición, las modificaciones asociadas y el evento funcional, cuando exista. Si alguien envió un identificador de actor, <strong>Identidad enviada por el cliente</strong> indica que el servidor lo descartó. Comprueba el resultado de <code>request.completed</code> para saber cómo terminó la petición.</li>
+<li>Usa <strong>Ver historial del objeto</strong> para comprobar si hubo cambios posteriores. Una intervención sin contexto de aplicación puede proceder de mantenimiento o de una carga autorizada. Contrasta el rol de conexión y la hora con la ventana de trabajo.</li>
+<li>Conserva el número del evento, la correlación y los identificadores del registro. Si hay una discrepancia, solicita la comprobación del historial y preserva la evidencia antes de corregir los datos.</li>
+</ol>
 <hr>
 <p><a href="#cap-08">← Debida diligencia</a> · <a href="#cap-00">Índice del manual</a> · <a href="#cap-10">Capacitación, cambios y privacidad →</a></p>
+</section>
+<section>
+<h2 id="cap-09-consultar-como-dirección" tabindex="-1">Consultar como Dirección</h2>
+<p>Con <strong>Dirección (P02)</strong> entra a <strong>Resumen</strong> y abre <strong>Indicadores</strong>. Comprueba la empresa seleccionada. La ficha de origen y cada detalle conservan sus propios permisos. Para crear un indicador, cambiarlo o registrar una medición pide al OSI la operación correspondiente. La revisión por dirección tiene una autorización propia, adicional a la consulta de auditorías.</p>
 </section>
 </article>
 <article id="cap-10" aria-labelledby="titulo-10">
@@ -1356,11 +1475,17 @@
 <section>
 <h2 id="cap-10-comprobar-el-acceso-antes-de-empezar" tabindex="-1">Comprobar el acceso antes de empezar</h2>
 <ol>
-<li>Para crear registros necesitas <strong>Administrar</strong> en el módulo para la empresa o el grupo. Con <strong>Consultar</strong> puedes abrir las fichas autorizadas.</li>
-<li>Si falta una opción, revisa alcance y vigencia en <strong>Mis accesos</strong> o <strong>Organización → Accesos</strong>. En Cambios puedes <strong>Aprobar</strong> sin administrar el plan. Privacidad exige un permiso adicional para los expedientes.</li>
+<li>Para crear un registro, solicita al OSI el permiso de alta del módulo y su requisito de consulta sobre la empresa o el grupo. Para trabajar sobre una ficha existente, el OSI puede limitar la asignación a ese registro.</li>
+<li>Si falta una opción, revisa alcance y vigencia en <strong>Mis accesos</strong> o <strong>Organización → Accesos</strong>. El OSI puede conceder permisos individuales o <a href="#cap-02-crear-un-perfil-y-mantener-sus-versiones">crear un perfil</a>. Cada permiso se comprueba al ejecutar la tarea o descargar un respaldo.</li>
 <li>Prepara los respaldos de asistencia, evaluación externa, cambios y privacidad en PDF, JPG, PNG o TXT de hasta 3 MB.</li>
 </ol>
 <p>Si ves <strong>Esta página no tiene registros</strong>, pulsa <strong>Volver a la primera página</strong>. Si la ficha cambió mientras trabajabas, ábrela de nuevo y comprueba la versión antes de repetir una operación.</p>
+<h3>Ejemplos de delegación</h3>
+<ul>
+<li><strong>Capacitación.</strong> Para mantener un curso, el OSI puede asignar <strong>Consultar curso y avance</strong> y <strong>Versionar material y evaluación</strong> a su registro. La nómina, la asistencia, la calificación, los respaldos y los certificados tienen permisos separados. Los participantes acceden a su material, su evaluación y su certificado por la inscripción.</li>
+<li><strong>Cambios.</strong> Para delegar la ejecución, combina <strong>Consultar cambio</strong> y <strong>Registrar pasos y reversión</strong>. Asigna <strong>Aprobar o rechazar versión</strong> a quienes deban votar. Para cerrar necesitas también revisar el resultado. La descarga de evidencias se autoriza aparte.</li>
+<li><strong>Privacidad.</strong> Para conservar información, combina <strong>Consultar registro de tratamientos</strong> y <strong>Registrar conservación</strong>. Resolver una disposición vencida y descargar su respaldo son operaciones independientes. El acceso a expedientes se tramita por separado.</li>
+</ul>
 </section>
 <section>
 <h2 id="cap-10-crear-una-campaña-y-convocar-participantes" tabindex="-1">Crear una campaña y convocar participantes</h2>
@@ -1485,7 +1610,7 @@
 </section>
 <section>
 <h2 id="cap-10-atender-una-solicitud-de-derechos" tabindex="-1">Atender una solicitud de derechos</h2>
-<p>Necesitas consultar todos los tratamientos afectados y tener permiso sobre <strong>Expedientes de privacidad por tratamiento</strong> en cada uno. Para abrir o responder un expediente necesitas administrarlo.</p>
+<p>Necesitas consultar todos los tratamientos afectados y tener <strong>Consultar expediente</strong> en cada uno. Para abrir, responder, registrar un incidente o descargar un respaldo sensible, solicita también el permiso correspondiente sobre cada tratamiento vinculado.</p>
 <ol>
 <li>En <strong>Derechos de los titulares → Abrir expediente restringido</strong>, usa una referencia única en la empresa y sin datos personales. Indica derecho, recepción, fecha límite, responsable y tratamientos afectados. Pulsa <strong>Registrar solicitud</strong>.</li>
 <li>Verifica <strong>Solicitud seleccionada</strong> y el plazo. Una solicitud <strong>Vencida</strong> sigue abierta.</li>
@@ -1547,7 +1672,8 @@
 <li><a href="#cap-11-crear-un-lote-privado-y-cotejar-los-originales">Crear un lote privado y cotejar los originales</a></li>
 <li><a href="#cap-11-conciliar-una-tabla-aplicar-filas-y-revisar-la-reversión">Conciliar una tabla, aplicar filas y revisar la reversión</a></li>
 <li><a href="#cap-11-autorizar-una-aplicación-local-y-compartir-un-fragmento">Autorizar una aplicación local y compartir un fragmento</a></li>
-<li><a href="#cap-11-consultar-desde-chatgpt-o-claude-y-revocar-conexiones">Consultar desde ChatGPT o Claude y revocar conexiones</a></li></ol></details>
+<li><a href="#cap-11-consultar-desde-chatgpt-o-claude-y-revocar-conexiones">Consultar desde ChatGPT o Claude y revocar conexiones</a></li>
+<li><a href="#cap-11-comprobar-permisos-de-integración">Comprobar permisos de integración</a></li></ol></details>
 <section>
 <h2 id="cap-11-descargar-un-excel-y-comprobar-su-contenido" tabindex="-1">Descargar un Excel y comprobar su contenido</h2>
 <p>Necesitas consultar <strong>Intercambio Excel</strong> y el módulo de origen para la empresa o el grupo. Un permiso individual sobre una ficha es insuficiente.</p>
@@ -1636,6 +1762,10 @@
 </ol>
 <hr>
 <p><a href="#cap-10">← Capacitación, cambios y privacidad</a> · <a href="#cap-00">Índice del manual</a></p>
+</section>
+<section>
+<h2 id="cap-11-comprobar-permisos-de-integración" tabindex="-1">Comprobar permisos de integración</h2>
+<p>Antes de importar o exportar, comprueba en <strong>Mis accesos</strong> la operación de intercambio y las facultades sobre el módulo, la empresa y los registros. Revisa el lote con la misma cuenta que lo creó. Validar un lote, aplicarlo, revertirlo y descargar el resultado son operaciones distintas. Si el OSI retira el permiso, comprueba también las tareas pendientes. Para la asistencia local revisa el consentimiento y las fuentes habilitadas antes de conectar el cliente. La conexión conserva los límites de la cuenta.</p>
 </section>
 </article>
 </main>

@@ -7,6 +7,7 @@ use App\Mcp\Servers\ConsultationServer;
 use App\Mcp\Services\Connector;
 use App\Models\User;
 use App\Support\Services\Audit;
+use App\Support\Services\SystemEvents;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -30,6 +31,7 @@ final class RequireConnection
                 return $this->challenge();
             }
 
+            app(SystemEvents::class)->identify($actor);
             $connection = Connector::access($actor, $token->oauth_client_id);
             if (! $connection || $token->oauth_scopes !== ['mcp:use']) {
                 Audit::record('mcp.denied', 'oauth_client', $token->oauth_client_id);

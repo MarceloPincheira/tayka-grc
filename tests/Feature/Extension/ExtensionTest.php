@@ -64,6 +64,9 @@ it('preserva el BIA, planes versionados y resultados independientes frente a una
     $drill = DB::table('recovery_exercises')->sole()->id;
     $result = ['elapsed' => 60, 'loss' => 11, 'participants' => 'Equipo de redes', 'result' => 'Parcial', 'evidence' => extensionProof(), 'actions' => [$this->extensionAction]];
     $this->post("/continuidad/$id/simulacros/$drill", $result)->assertValid()->assertRedirect();
+    $event = DB::table('system_events')->where(['event' => 'data.update', 'object_type' => 'recovery_exercises', 'object_id' => (string) $drill])->sole();
+    expect(json_decode($event->details, true)['changes']['result'])->toBe(['redacted' => true])
+        ->and($event->details)->not->toContain($result['result'], $result['participants']);
     $this->post("/continuidad/$id/simulacros/$drill", $result)->assertInvalid('exercise');
     $this->post("/continuidad/$id/versiones", ['version' => 1, 'rpo' => 15] + $this->bia)->assertValid()->assertRedirect();
     $this->get("/continuidad?id=$id")->assertInertia(fn (Page $p) => $p->has('detail.versions', 2)

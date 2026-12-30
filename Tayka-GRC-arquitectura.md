@@ -208,6 +208,12 @@ El vencimiento conserva el valor y la fecha del último riesgo residual evaluado
 
 Las condiciones de acceso temporal se comprueban en cada operación, aunque se retrase el trabajo que formaliza el vencimiento. Los avisos de atraso llegan al oficial, que decide si corresponde escalar.
 
+### Registro técnico e investigación
+
+El servidor genera una correlación por solicitud y por tarea. El rol de conexión y la cuenta de la sesión son identidades distintas. El servicio de contexto fija los datos de sesión en la conexión de escritura y los limpia al terminar. Los disparadores de PostgreSQL registran las mutaciones en la misma transacción y limitan las diferencias a campos permitidos. La bitácora funcional conserva el motivo de negocio. El evento de petición deja constancia del resultado HTTP y puede existir aunque una transacción se revierta.
+
+La consulta de `system_events` requiere lectura corporativa de bitácora. El servidor limita el detalle de campos al OSI. El historial enlaza eventos y permite cotejar su cabecera con un comprobante externo. La [guía de operación](docs/auditoria/integridad-eventos.md) documenta los límites de atribución, el despliegue y decisiones abiertas sobre retención, tiempo de referencia, custodia y alertas.
+
 ## 7. Calidad y entrega
 
 GitHub Actions coordinará las verificaciones del repositorio. La revisión de seguridad asistida por IA se ejecutará bajo demanda y se mantendrá separada del conector de consultas.

@@ -41,6 +41,7 @@ it.each([
     ['/riesgos/ciclos','/riesgos'],
     ['/riesgos/ciclos?repetir=8','/riesgos'],
     ['/riesgos/ciclos/8','/riesgos'],
+    ['/bitacora/sistema?reason=review','/bitacora'],
 ])('identifica el destino de %s', (url, target) => {
     expect(selectedDestination(url)).toBe(target)
 })

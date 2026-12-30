@@ -16,6 +16,6 @@ it('reserva el primer nivel de cada módulo para las páginas públicas de Inert
         'Review/Direction',
         'Risk/Committee', 'Risk/Cycle', 'Risk/Cycles', 'Risk/Index',
         'Workspace/Audit', 'Workspace/Communication', 'Workspace/Home',
-        'Workspace/Inbox', 'Workspace/Inventory', 'Workspace/MyWork', 'Workspace/Search',
+        'Workspace/Inbox', 'Workspace/Inventory', 'Workspace/MyWork', 'Workspace/Search', 'Workspace/SystemEvents',
     ])
 })

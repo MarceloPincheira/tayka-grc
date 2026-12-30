@@ -212,12 +212,17 @@ Respalda la base, los objetos privados y las claves de la instalación. Para inc
 docker compose build web
 docker compose up -d --wait web
 just migrate
+docker compose exec -T web php artisan tayka:verificar-eventos
 just build
 docker compose up -d --wait horizon scheduler
 just status
 ```
 
 Las migraciones conservan los datos existentes. La carga de ejemplos sigue siendo opcional. Antes de recibir documentación, revisa los [límites de importación](docs/asistencia-local.md#operación-y-límites) y la política de retención de tu organización.
+
+### Investigar cambios y verificar el historial
+
+Antes de habilitar tráfico, migra la base y verifica la cobertura. En **Gobierno → Bitácora → Eventos del sistema** el OSI puede consultar la cuenta, la petición y las diferencias permitidas. La [guía de integridad y custodia](docs/auditoria/integridad-eventos.md) explica cómo crear el primer comprobante externo y contrastarlo después de una restauración. El historial empieza al aplicar la migración.
 
 ## Comandos de desarrollo
 

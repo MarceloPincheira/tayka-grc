@@ -18,7 +18,7 @@ export function currentOtp(base32: string) {
 export type RbacProfile = 'P01' | 'P02' | 'P03' | 'P04' | 'P05' | 'P06' | 'tecnico' | 'custom'
 
 /** Un archivo por código de recuperación. El cambio de nombre lo reserva entre procesos. */
-function takeCredential(profile: 'officer' | 'reader' | 'member' | 'reviewer' | 'holder' | Exclude<RbacProfile, 'P01'>): { email: string, password: string, recovery: string } {
+function takeCredential(profile: 'officer' | 'reader' | 'member' | 'reviewer' | 'holder' | 'metadata' | Exclude<RbacProfile, 'P01'>): { email: string, password: string, recovery: string } {
     const root = join(process.cwd(), 'storage/framework/testing/browser-identities')
     const slots: (string | number)[] = profile === 'officer'
         ? JSON.parse(readFileSync(join(root, 'officers.json'), 'utf8'))
@@ -46,6 +46,7 @@ export const loginHolder = (page: Page) => loginWithRecovery(page, takeCredentia
 export const loginReviewer = (page: Page) => loginWithRecovery(page, takeCredential('reviewer'))
 export const loginReader = (page: Page) => loginWithRecovery(page, takeCredential('reader'))
 export const loginMember = (page: Page) => loginWithRecovery(page, takeCredential('member'))
+export const loginEventReader = (page: Page) => loginWithRecovery(page, takeCredential('metadata'))
 
 export function loginRbac(page: Page, profile: RbacProfile) {
     if (profile === 'P01') return loginOfficer(page)

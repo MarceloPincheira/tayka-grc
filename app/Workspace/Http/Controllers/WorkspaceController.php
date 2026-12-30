@@ -5,11 +5,13 @@ namespace App\Workspace\Http\Controllers;
 use App\Support\Services\Audit;
 use App\Support\Services\Inbox;
 use App\Workspace\Data\AuditFiltersData;
+use App\Workspace\Data\SystemEventFiltersData;
 use App\Workspace\Queries\AuditEventsQuery;
 use App\Workspace\Queries\DashboardQuery;
 use App\Workspace\Queries\InboxQuery;
 use App\Workspace\Queries\PersonalWorkQuery;
 use App\Workspace\Queries\Scope;
+use App\Workspace\Queries\SystemEventsQuery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -103,5 +105,17 @@ final class WorkspaceController
         Audit::record('audit.read', 'audit_events', 'list', ['page' => $rows->currentPage()]);
 
         return Inertia::render('Workspace/Audit', compact('rows', 'filters'));
+    }
+
+    public function systemEvents(Request $request, SystemEventsQuery $events): Response
+    {
+        $actor = $request->user();
+        abort_unless($actor->allows('view', 'audit_events'), 403);
+        $filters = SystemEventFiltersData::validateAndCreate($request->query());
+        $canInspect = $actor->hasRole('oficial');
+        $rows = $events->page($filters, $canInspect);
+        Audit::record('system_events.read', 'system_events', 'list', ['page' => $rows->currentPage()]);
+
+        return Inertia::render('Workspace/SystemEvents', compact('rows', 'filters', 'canInspect'));
     }
 }

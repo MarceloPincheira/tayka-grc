@@ -47,7 +47,10 @@ function detail(changes: string) {
     <PageTitle title="Bitácora" :description="filters.type && filters.object
         ? 'Historial de ' + filters.type + ' · ' + filters.object
         : 'Consulta eventos por autor, operación u objeto.'">
-        <Link v-if="filters.type && filters.object" href="/bitacora" class="font-semibold text-brand">Ver todas las operaciones</Link>
+        <div class="flex flex-wrap gap-4">
+            <Link v-if="filters.type && filters.object" href="/bitacora" class="font-semibold text-brand">Ver todas las operaciones</Link>
+            <Link href="/bitacora/sistema" class="font-semibold text-brand hover:underline">Eventos del sistema</Link>
+        </div>
     </PageTitle>
     <section class="ds-panel">
         <form @submit.prevent="form.get('/bitacora')" class="mb-5 grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[1.4fr_1fr_1fr_1fr_auto]">
