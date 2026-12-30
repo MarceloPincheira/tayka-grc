@@ -11,7 +11,7 @@ import TaskDialog from './Shared/TaskDialog.vue'
 import Session from './Committee/Session.vue'
 import Delegations from './Committee/Delegations.vue'
 import { date, descriptions, origins as labels, normalizeSearch, title } from './models'
-import { committeeSection, type Committee } from './Committee/committee'
+import { committeeRule, committeeSection, type Committee } from './Committee/committee'
 
 const props = defineProps<Committee>()
 const primary = 'inline-flex min-h-10 items-center rounded-lg bg-brand px-4 py-2 font-semibold text-on-brand hover:bg-brand-hover'
@@ -181,7 +181,7 @@ onUnmounted(() => window.removeEventListener('hashchange', navigate))
                 <p v-if="t.status === 'pendiente_criterio'" class="rounded-lg bg-warning-soft p-3 text-warning">La persona propuesta integra el comité. Queda pendiente decidir cómo computar su voto. Se mantiene la unanimidad y la suplencia sigue sin activarse.</p>
                 <p v-if="t.status === 'no_activada'" class="text-danger">Se conserva la votación. Al resolverla, la designación, las cuentas o el período ya no cumplían los requisitos de la suplencia.</p>
                 <p v-if="t.deadline && !t.resolved_at"><strong>Plazo {{ date(t.deadline) }} UTC</strong> · Quórum {{ t.quorum }} de {{ t.electorate?.length }} · Mayoría {{ t.majority }} %</p>
-                <div v-if="(officer && ['agenda', 'postergado'].includes(t.status)) || (t.status === 'agenda' && t.origin_type === 'privilege')"
+                <div v-if="(officer && ['agenda', 'postergado'].includes(t.status)) || (t.status === 'agenda' && committeeRule(t.origin_type) === 'privilege')"
                     class="flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-line pt-3">
                     <details name="editar-comite" class="min-w-0 open:w-full" v-if="t.status === 'agenda'">
                         <summary :class="primary">Preparar votación</summary>
@@ -195,7 +195,7 @@ onUnmounted(() => window.removeEventListener('hashchange', navigate))
                             <label class="grid gap-1.5 font-medium">Plazo de votación (UTC)
                                 <input class="ds-input min-w-0" required type="datetime-local" name="deadline" />
                             </label>
-                            <p v-if="rules[t.origin_type]" class="sm:col-span-2">Quórum {{ rules[t.origin_type].quorum }} · Mayoría {{ rules[t.origin_type].majority }} %</p>
+                            <p v-if="rules[committeeRule(t.origin_type)]" class="sm:col-span-2">Quórum {{ rules[committeeRule(t.origin_type)].quorum }} · Mayoría {{ rules[committeeRule(t.origin_type)].majority }} %</p>
                             <template v-else>
                                 <label class="grid gap-1.5 font-medium">Quórum de {{ members.length }} integrantes
                                     <input name="quorum" class="ds-input" type="number" required min="1" :max="members.length" />
@@ -206,7 +206,7 @@ onUnmounted(() => window.removeEventListener('hashchange', navigate))
                             </template>
                         </TaskForm>
                     </details>
-                    <TaskDialog v-if="officer" :primary="t.status === 'postergado'" title="Editar asunto o asignar sesión" v-slot="{ saved }">
+                    <TaskDialog v-if="officer && committeeRule(t.origin_type) !== 'privilege'" :primary="t.status === 'postergado'" title="Editar asunto o asignar sesión" v-slot="{ saved }">
                         <TaskForm :action="'/comite/asuntos/' + t.id + '/editar'" submit="Guardar en agenda" @saved="saved">
                             <label class="grid gap-1.5 font-medium">Acuerdo
                                 <input name="title" class="ds-input" :value="t.title" maxlength="255" required />

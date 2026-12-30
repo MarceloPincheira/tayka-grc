@@ -86,3 +86,7 @@ Registrar el uso de un servicio deja pendiente la creación del contrato. El tex
 ---
 
 [← Organización y accesos](02-organizacion.md) · [Índice del manual](README.md) · [Controles y aplicabilidad →](04-controles.md)
+
+## Delegar el inventario
+
+En **Accesos**, el OSI puede duplicar o crear un perfil y elegir los permisos de consulta y edición del tipo que gestiona el responsable. Selecciona la empresa al asignarlo. Para encargar una sola ficha, comprueba que el perfil admita registro y especifica su tipo. Una autorización sobre un activo no incluye un servicio con el mismo número. Revisa por separado la reasignación de custodia y los vínculos.

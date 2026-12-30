@@ -7,6 +7,7 @@ use App\Extension\Models\TrainingCampaign;
 use App\Identity\Models\Position;
 use App\Identity\Policies\AccessPolicy;
 use App\Models\User;
+use App\Risk\Policies\AuditReaderPolicy;
 use Illuminate\Database\Eloquent\Builder;
 
 final class TrainingPolicy
@@ -26,10 +27,10 @@ final class TrainingPolicy
         });
     }
 
-    public static function get(User $actor, int $id, string $action = 'view'): TrainingCampaign
+    public static function get(User $actor, int $id, string $action = 'view', ?string $operation = null): TrainingCampaign
     {
         $record = self::visible($actor)->when($action !== 'view', fn ($q) => $q->lockForUpdate())->find($id);
-        abort_unless($record && ($action === 'view' || $actor->allows($action, 'training', $id, $record->company_id)), 403);
+        abort_unless($record && (($action === 'view' && $operation === null) || $actor->allows($action, 'training', $id, $record->company_id, $operation)), 403);
 
         return $record;
     }
@@ -37,14 +38,18 @@ final class TrainingPolicy
     /** @return Builder<TrainingCampaign> */
     public static function personal(User $actor): Builder
     {
+        if (! $actor->enabled() || AuditReaderPolicy::active($actor->id)) {
+            return TrainingCampaign::query()->whereRaw('false');
+        }
+
         return TrainingCampaign::query()->whereIn('company_id', Position::assignmentsFor($actor)->select('a.company_id'))
             ->whereHas('assignments', fn ($q) => $q->where('person_id', $actor->person_id));
     }
 
-    public static function individual(User $actor, TrainingCampaign $campaign, int $assignment, bool $own = false): TrainingAssignment
+    public static function individual(User $actor, TrainingCampaign $campaign, int $assignment, bool $own = false, ?string $operation = null): TrainingAssignment
     {
         $items = $campaign->assignments();
-        if ($own || ! $actor->allows('view', 'training', $campaign->id, $campaign->company_id)) {
+        if ($own || ! $actor->allows('view', 'training', $campaign->id, $campaign->company_id, $operation)) {
             abort_unless(self::personal($actor)->whereKey($campaign->id)->exists(), 403);
             $items->where('person_id', $actor->person_id);
         }

@@ -37,7 +37,7 @@ final class ManageControlMeasures
     /** @return Collection<int, \stdClass> */
     private function decisions(User $user, ControlMeasureData $data): Collection
     {
-        abort_unless($user->allows('manage', 'control'), 403);
+        abort_unless($user->allows('manage', 'control', null, null, 'frameworks.measure'), 403);
         Position::require($data->owner_position_id);
         $decisions = Coverage::onDate(today()->toDateString())->where('d.applicable', true)
             ->whereIn('d.id', $data->decision_ids)->lock('for share of d, s')->get();
@@ -73,12 +73,12 @@ final class ManageControlMeasures
 
     public function link(User $user, int $id, MeasureLinkData $data): void
     {
-        abort_unless($user->allows('manage', 'control'), 403);
+        abort_unless($user->allows('manage', 'control', null, null, 'frameworks.measure'), 403);
         DB::transaction(function () use ($user, $id, $data) {
             // Compartir el bloqueo con la edición y las pruebas evita reemplazar una aplicación concurrente.
             $today = today()->toDateString();
             ControlMeasure::query()->whereDate('created_at', '<=', $today)->lockForUpdate()->findOrFail($id);
-            abort_unless($user->refresh()->allows('manage', 'control'), 403);
+            abort_unless($user->refresh()->allows('manage', 'control', null, null, 'frameworks.measure'), 403);
             $sources = ControlMeasureQuery::activeApplications($today)
                 ->where('link.measure_id', $id)->lock('for share of d, s')->get();
             $target = Coverage::onDate($today)->where('d.applicable', true)
@@ -151,7 +151,7 @@ final class ManageControlMeasures
         if (! $cell) {
             throw ValidationException::withMessages(['decision_id' => 'Selecciona una decisión aplicable y vigente.']);
         }
-        abort_unless($user->allows($action, 'control', $cell->control_id, $cell->company_id), 403);
+        abort_unless($user->allows($action, 'control', $cell->control_id, $cell->company_id, $action === 'update' ? 'control.test' : 'control.review'), 403);
         $link = DB::table('control_measure_decisions')->where('measure_id', $measure)->where('decision_id', $decision)
             ->first([DB::raw('date(linked_at) as linked_on')]);
         if (! $link) {

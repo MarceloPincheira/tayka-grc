@@ -8,9 +8,9 @@ import TStatus from '../../../Design/TStatus.vue'
 import PostForm from '../Evidence/PostForm.vue'
 import TextInput from '../Shared/TextInput.vue'
 import WorkDialog from '../Shared/WorkDialog.vue'
-import { matches, type Company, type GroupDeclaration } from '../types'
+import { matches, type Company, type GroupDeclaration, type FrameworkAccess } from '../types'
 
-const props = defineProps<{ companies: Company[], declarations: GroupDeclaration[], corporateName?: string | null }>()
+const props = defineProps<{ access: FrameworkAccess, companies: Company[], declarations: GroupDeclaration[], corporateName?: string | null }>()
 const page = usePage<{ today: string, auth: { nav: string[] } }>()
 const latest = computed(() => props.declarations[0])
 const certificate = computed(() => props.declarations.find(item => item.current))
@@ -53,7 +53,7 @@ async function saved() {
             <section class="ds-panel grid gap-4" aria-labelledby="group-declaration">
                 <header class="flex flex-wrap items-center justify-between gap-3">
                     <h2 id="group-declaration" ref="heading" tabindex="-1">Declaración de alcance</h2>
-                    <TButton v-if="companies.length" :variant="latest ? 'secondary' : 'primary'" @click="edit">
+                    <TButton v-if="access.declaration && companies.length" :variant="latest ? 'secondary' : 'primary'" @click="edit">
                         <template #icon><Plus /></template>{{ latest ? 'Nueva versión' : 'Crear declaración' }}
                     </TButton>
                 </header>
@@ -116,11 +116,11 @@ async function saved() {
                     <p v-if="certificate">La cobertura del certificado vigente se mantiene hasta que se certifique la nueva versión o venza el certificado.</p>
                     <template v-if="latest.requested_at">
                         <p>Solicitud registrada el {{ date(latest.requested_at) }}. Registra el certificado cuando lo emita el organismo certificador.</p>
-                        <TButton class="justify-self-start" @click="issuing = latest; issuedOn = ''">Registrar certificado</TButton>
+                        <TButton v-if="access.certify" class="justify-self-start" @click="issuing = latest; issuedOn = ''">Registrar certificado</TButton>
                     </template>
                     <template v-else>
                         <p>La solicitud queda registrada en Tayka GRC. El envío al organismo certificador se realiza fuera de la aplicación.</p>
-                        <PostForm inline :action="url + '/' + latest.id + '/solicitar'" submit="Registrar solicitud de certificación" @saved="saved" />
+                        <PostForm v-if="access.request" inline :action="url + '/' + latest.id + '/solicitar'" submit="Registrar solicitud de certificación" @saved="saved" />
                     </template>
                 </div>
             </section>
@@ -143,7 +143,7 @@ async function saved() {
             </details>
         </section>
 
-        <WorkDialog v-if="editor" :title="editor.previous ? 'Nueva versión del alcance' : 'Crear declaración de alcance'" @close="editor = undefined">
+        <WorkDialog v-if="access.declaration && editor" :title="editor.previous ? 'Nueva versión del alcance' : 'Crear declaración de alcance'" @close="editor = undefined">
             <PostForm :action="url" submit="Guardar declaración" :disabled="!selected.length" @saved="saved">
                 <input type="hidden" name="previous_id" :value="editor.previous?.id ?? ''">
                 <p v-if="editor.previous" class="col-span-full text-muted">La versión {{ editor.previous.version }} se conservará en el historial. Deberás solicitar la certificación de la nueva versión.</p>
@@ -170,7 +170,7 @@ async function saved() {
                 </fieldset>
             </PostForm>
         </WorkDialog>
-        <WorkDialog v-if="issuing" title="Registrar certificado" @close="issuing = undefined">
+        <WorkDialog v-if="access.certify && issuing" title="Registrar certificado" @close="issuing = undefined">
             <PostForm :action="url + '/' + issuing.id + '/certificar'" submit="Guardar certificado" @saved="saved">
                 <p class="col-span-full text-muted">Registra los datos del certificado externo de {{ issuing.group_name }} para la versión {{ issuing.version }} de la declaración.</p>
                 <TextInput name="certificate_reference" label="Referencia del certificado" />

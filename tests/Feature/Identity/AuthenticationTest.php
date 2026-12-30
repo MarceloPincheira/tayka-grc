@@ -160,6 +160,8 @@ it('desactiva el arranque y aplica la caducidad de su recuperación antes del sc
     expect($user->refresh()->active)->toBeFalse();
     $this->artisan('tayka:bootstrap', ['email' => 'other@tayka.test'])->assertFailed();
     $this->artisan('tayka:bootstrap', ['email' => $user->email, '--recover' => true, '--restart-setup' => true, '--reason' => 'Pérdida de acceso'])->assertFailed();
+    $this->artisan('tayka:bootstrap', ['email' => $user->email, '--recover' => true, '--reason' => 'Pérdida de acceso'])->assertFailed();
+    $officer->update(['active' => false]);
     $this->artisan('tayka:bootstrap', ['email' => $user->email, '--recover' => true, '--minutes' => 10, '--reason' => 'Pérdida de acceso'])
         ->expectsQuestion('Contraseña', 'Emergencia-311-OK')->assertSuccessful();
     $this->assertDatabaseHas('audit_events', ['event' => 'bootstrap.recovered']);
@@ -210,7 +212,7 @@ it('completa la instalación sin comité previo y exige al comité para el cambi
         ->where('perspective', 'osi')->has('companies', 0)->missing('records')
         ->where('auth.nav', fn ($urls) => $urls->contains('/organizacion')));
     $this->get('/organizacion')->assertOk();
-    $this->post('/accesos', array_replace($change, ['resource' => 'tecnico']))->assertSessionHasNoErrors();
+    $this->post('/accesos', array_replace($change, ['resource' => 'tecnico', 'group_confirmed' => true]))->assertSessionHasNoErrors();
     $pending = DB::table('privilege_requests')->where('status', 'committee')->firstOrFail();
     $this->post("/accesos/$pending->id/aprobar")->assertForbidden();
     expect($user->fresh()->hasRole('tecnico'))->toBeFalse();

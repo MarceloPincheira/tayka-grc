@@ -38,7 +38,7 @@ final class InventoryQuery
     public static function suppliers(User $user, ?Collection $ids = null): Builder
     {
         $query = DB::table('suppliers');
-        if ($user->allows('view', 'inventory')) {
+        if ($user->allows('view', 'inventory', null, null, 'suppliers.view')) {
             return $query;
         }
         $contracts = self::visible($user, 'contracts')->select('supplier_id');
@@ -72,10 +72,10 @@ final class InventoryQuery
         $rows['suppliers'] = self::suppliers($user, $ids)->orderByRaw('coalesce(trade_name, legal_name, name), id')
             ->get(['id', 'name', 'legal_name', 'trade_name', 'revision']);
         $clientFields = ['id', 'name'];
-        if ($clientProfiles && $user->allows('manage', 'inventory')) {
+        if ($clientProfiles && $user->allows('manage', 'inventory', null, null, 'clients.update')) {
             $clientFields = [...$clientFields, ...InventoryPolicy::CLIENT_PROFILE_FIELDS];
         }
-        $rows['clients'] = DB::table('clients')->when(! $user->allows('view', 'inventory'), fn ($q) => $q->whereIn('id', $rows['integrations']->pluck('client_id')))
+        $rows['clients'] = DB::table('clients')->when(! $user->allows('view', 'inventory', null, null, 'clients.view'), fn ($q) => $q->whereIn('id', $rows['integrations']->pluck('client_id')))
             ->orderBy('name')->orderBy('id')->get($clientFields);
         $services = $rows['services']->keyBy('id');
         foreach (['integrations', 'contracts'] as $type) {
@@ -173,8 +173,9 @@ final class InventoryQuery
      * @param  Collection<int, \stdClass>  $edges
      * @param  InventoryNodes  $nodes
      * @param  Collection<int, int>  $manageable
+     * @param  array<string, Collection<int,int>>  $rights
      */
-    public static function prepareEditing(array $rows, Collection $edges, array $nodes, Collection $manageable, bool $global): void
+    public static function prepareEditing(array $rows, Collection $edges, array $nodes, Collection $manageable, bool $global, array $rights = []): void
     {
         $access = $manageable->flip();
         $today = today()->toDateString();
@@ -183,7 +184,8 @@ final class InventoryQuery
                 continue;
             }
             foreach ($records as $record) {
-                if ($type === 'clients' ? ! $global : ! $access->has($record->company_id)) {
+                $companies = $rights[$type.'.update'] ?? collect();
+                if ($type === 'clients' ? ! $global && $companies->isEmpty() : ! $access->has($record->company_id) && ! $companies->contains($record->company_id)) {
                     continue;
                 }
                 if ($type === 'contracts' && $record->ends_on && $record->ends_on < $today) {
@@ -192,7 +194,7 @@ final class InventoryQuery
                 $record->edit_version = InventoryPolicy::revision($type, $record);
             }
         }
-        $canManage = static fn ($company) => $company === null ? $global : $access->has($company);
+        $canManage = static fn ($company) => $company === null ? $global : ($access->has($company) || ($rights['inventory.link'] ?? collect())->contains($company));
         foreach ($edges as $edge) {
             if (isset($edge->id) && $canManage($nodes[$edge->source]['company_id']) && $canManage($nodes[$edge->target]['company_id'])) {
                 $edge->edit_version = InventoryPolicy::revision('dependencias', $edge);

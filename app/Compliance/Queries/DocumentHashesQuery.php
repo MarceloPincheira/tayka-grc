@@ -20,13 +20,13 @@ final class DocumentHashesQuery
     public function forVersion(User $actor, int $id): array
     {
         $version = $this->authorized($actor, $id);
-        $manage = DocumentPolicy::manage($actor, $version);
+        $manage = DocumentPolicy::manage($actor, $version, 'history');
         $issues = $this->issues($version, $manage);
         $history = $this->history($actor, $version, $manage);
 
         // Una revocación puede dejar acceso solo a la publicación vigente durante la consulta.
         $latest = $this->authorized($actor->refresh(), $id);
-        abort_if($manage && ! DocumentPolicy::manage($actor, $latest), 403);
+        abort_if($manage && ! DocumentPolicy::manage($actor, $latest, 'history'), 403);
         abort_if($version->status !== $latest->status || $version->sha256 !== $latest->sha256, 409);
 
         return [

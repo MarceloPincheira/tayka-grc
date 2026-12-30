@@ -24,7 +24,18 @@ final class ManageDirection
         return DB::transaction(function () use ($actor, $auditId, $data) {
             $op = $data->operation;
             $f = $data->fields;
-            $audit = ReviewPolicy::audit($actor, $auditId, true);
+            $permission = match ($op) {
+                'cortes' => 'direction.snapshot',
+                'expedientes' => 'direction.dossier',
+                'informes', 'indicadores', 'dictamen' => 'direction.report',
+                'plantillas' => 'direction.template',
+                'listas', 'respuestas' => 'direction.checklist',
+                'actas', 'enmiendas' => 'direction.minutes',
+                'acuerdos' => 'direction.agreement',
+                'cerrar' => 'direction.close',
+                default => abort(404),
+            };
+            $audit = ReviewPolicy::audit($actor, $auditId, true, false, $permission);
             $company = $audit->company_id;
             $author = ['author_id' => $actor->id, 'created_at' => now()];
             $key = ['audit_id' => $auditId];

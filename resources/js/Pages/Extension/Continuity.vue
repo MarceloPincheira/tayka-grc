@@ -151,7 +151,7 @@ const measures = {
 
             <section class="ds-panel grid min-w-0 gap-4">
                 <h2 class="ds-title">Planes de recuperación</h2>
-                <details v-if="manage">
+                <details v-if="abilities.plan">
                     <summary class="cursor-pointer font-semibold text-brand">Crear versión del plan</summary>
                     <Command :target="path + '/planes'" :version="detail.version" submit="Guardar plan">
                         <Input
@@ -187,7 +187,7 @@ const measures = {
                         </div>
                     </dl>
                     <a
-                        v-if="plan.attachment"
+                        v-if="abilities.file && plan.attachment"
                         class="font-semibold text-brand"
                         :href="path + '/planes/' + plan.id + '/anexo'"
                     >
@@ -198,7 +198,7 @@ const measures = {
 
             <section class="ds-panel grid min-w-0 gap-4">
                 <h2 class="ds-title">Simulacros</h2>
-                <details v-if="manage && detail.plans.length">
+                <details v-if="abilities.schedule && detail.plans.length">
                     <summary class="cursor-pointer font-semibold text-brand">Programar simulacro</summary>
                     <Command :target="path + '/simulacros'" submit="Programar">
                         <Input
@@ -236,12 +236,12 @@ const measures = {
                                 {{ result(exercise.loss, exercise.rpo) }}
                             </TStatus>
                         </div>
-                        <a :href="path + '/simulacros/' + exercise.id + '/evidencia'" class="font-semibold text-brand">
+                        <a v-if="abilities.file" :href="path + '/simulacros/' + exercise.id + '/evidencia'" class="font-semibold text-brand">
                             Descargar evidencia
                         </a>
                         <Actions :positions="positions" :items="exercise.actions" />
                     </template>
-                    <details v-else-if="manage">
+                    <details v-else-if="abilities.complete">
                         <summary class="cursor-pointer text-brand">Registrar resultado</summary>
                         <Command :target="path + '/simulacros/' + exercise.id" submit="Cerrar simulacro">
                             <Input label="Participantes" name="participants" />

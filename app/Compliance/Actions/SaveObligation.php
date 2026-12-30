@@ -17,7 +17,8 @@ final class SaveObligation
     public function execute(User $actor, LegalData $data, ?int $id): int
     {
         return DB::transaction(function () use ($id, $data, $actor) {
-            abort_unless($actor->allows('manage', 'control'), 403);
+            $company = ControlDecision::query()->with('scope')->findOrFail($data->decision_id)->scope->company_id;
+            abort_unless($actor->allows('manage', 'control', null, $company, 'legal.update'), 403);
             Position::require($data->owner_position_id);
             $this->checkPeriod($data);
 
@@ -25,6 +26,10 @@ final class SaveObligation
                 ? new LegalObligation
                 : LegalObligation::query()->lockForUpdate()->findOrFail($id);
 
+            if ($obligation->exists) {
+                $prior = ControlDecision::query()->with('scope')->findOrFail($obligation->decision_id)->scope->company_id;
+                abort_unless($actor->allows('manage', 'control', null, $prior, 'legal.update'), 403);
+            }
             $before = $obligation->exists ? $obligation->getRawOriginal() : null;
             $values = $data->except('clear_version')->toArray();
             $values['version_id'] = $this->supportVersion($actor, $data, $obligation);

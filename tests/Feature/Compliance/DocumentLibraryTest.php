@@ -214,8 +214,12 @@ it('excluye de la difusión a cuentas sin afiliación y a lectores de auditoría
     DB::table('audit_readers')->insert(['audit_id' => $audit, 'user_id' => $this->reader->id]);
     $v = libraryVersion(['organization_wide' => true]);
     foreach ([$this->reader, $unaffiliated] as $user) {
-        $this->actingAs($user)->get('/evidencias')->assertDontSee($v->title)->assertDontSee($v->source_note)
-            ->assertInertia(fn (Page $page) => $page->has('readings', 0)->has('versions', 0));
+        $response = $this->actingAs($user)->get('/evidencias')->assertDontSee($v->title)->assertDontSee($v->source_note);
+        if ($user->is($this->reader)) {
+            $response->assertForbidden();
+        } else {
+            $response->assertInertia(fn (Page $page) => $page->has('readings', 0)->has('versions', 0));
+        }
         $this->get("/evidencias/versiones/$v->id")->assertForbidden();
         $this->get("/evidencias/versiones/$v->id/exportar/pdf")->assertForbidden();
         $this->assertDatabaseMissing('inbox_messages', ['user_id' => $user->id, 'key' => "annex.approved.$v->id"]);
@@ -653,4 +657,126 @@ it('ofrece revisión documental a quien gestiona una versión concreta sin darle
     $this->get("/revision-documental?version_id=$version->id")
         ->assertRedirect("/evidencias?view=documentos&version_id=$version->id&panel=aprobaciones");
     $this->getJson("/revision-documental/$version->id/aprobaciones")->assertOk()->assertJsonStructure(['votes', 'references']);
+});
+
+it('RBAC separa crear por empresa de editar y enviar un único procedimiento a revisión', function () {
+    $draft = libraryVersion(['kind' => 'procedure'], []);
+    libraryVersion(['kind' => 'procedure', 'title' => 'Otro procedimiento'], []);
+    libraryVersion(['kind' => 'procedure', 'company_id' => $this->other], []);
+    foreach (['view', 'create'] as $action) {
+        rbacGrant($this->reader, 'document.'.$action, $this->company);
+    }
+    foreach (['update', 'submit'] as $action) {
+        rbacGrant($this->reader, 'document.'.$action, $this->company, $draft->document_id);
+    }
+    $this->actingAs($this->reader)->get('/evidencias')->assertInertia(fn (Page $page) => $page
+        ->where('manage', false)->where('can_create', true)->has('creationCompanies', 1)
+        ->where('creationCompanies.0.id', $this->company)->where('creationCompanies.0.can_upload', false)
+        ->has('users', 0)->has('people', 0)->has('history', 0)
+        ->has('versions', 1)->where('versions.0.id', $draft->id)
+        ->where('versions.0.can_update', true)->where('versions.0.can_submit', true)
+        ->where('versions.0.can_manage', false)->where('versions.0.can_file', false));
+    $this->post('/evidencias/documentos', ['kind' => 'procedure', 'company_id' => $this->other] + $this->base)->assertForbidden();
+    $this->post('/evidencias/documentos', ['kind' => 'procedure', 'title' => 'Nuevo procedimiento'] + $this->base)->assertValid()->assertRedirect();
+    $this->post("/evidencias/versiones/$draft->id/transicion", ['action' => 'review'])->assertValid()->assertRedirect();
+});
+
+it('RBAC distingue revisar, aprobar y publicar de descargar y retirar un procedimiento', function () {
+    $v = libraryVersion(['kind' => 'procedure'], ['review']);
+    $approver = User::factory()->create();
+    foreach ([$this->reader, $approver] as $actor) {
+        foreach (['view', 'file', $actor === $approver ? 'approve' : 'review'] as $action) {
+            rbacGrant($actor, 'document.'.$action, $this->company, $v->document_id);
+        }
+    }
+    $path = "/evidencias/versiones/$v->id";
+    $this->actingAs($this->reader)->get('/evidencias')->assertInertia(fn (Page $page) => $page
+        ->where('versions.0.can_review', true)->where('versions.0.can_approve', false)
+        ->where('versions.0.can_file', true)->where('versions.0.can_download', false));
+    $this->get("$path/vista")->assertOk();
+    $this->get($path)->assertForbidden();
+    $this->getJson("/revision-documental/$v->id/aprobaciones")->assertOk();
+    $this->post("$path/transicion", ['action' => 'approve'])->assertForbidden();
+    $this->actingAs($approver)->get('/evidencias')->assertInertia(fn (Page $page) => $page
+        ->where('versions.0.can_review', false)->where('versions.0.can_approve', true));
+    $this->post("$path/transicion", ['action' => 'observe', 'comment' => 'Ajustar la redacción.'])->assertForbidden();
+    $this->post("$path/transicion", ['action' => 'approve'])->assertValid()->assertRedirect();
+    rbacGrant($approver, 'document.publish', $this->company, $v->document_id);
+    $this->get('/evidencias')->assertInertia(fn (Page $page) => $page
+        ->where('versions.0.can_publish', true)->where('versions.0.can_obsolete', false));
+    $this->get("$path/vista")->assertOk();
+    $this->post("$path/transicion", ['action' => 'publish'])->assertValid()->assertRedirect();
+    $this->post("$path/transicion", ['action' => 'obsolete'])->assertForbidden();
+    rbacGrant($approver, 'document.obsolete', $this->company, $v->document_id);
+    $this->post("$path/transicion", ['action' => 'obsolete'])->assertValid()->assertRedirect();
+});
+
+it('RBAC separa la programación documental, la nómina y las constancias externas', function () {
+    $v = libraryVersion(['reader_ids' => [$this->officer->id]]);
+    DB::table('people')->insert(['name' => 'Participante sin cuenta']);
+    foreach (['view', 'schedule'] as $action) {
+        rbacGrant($this->reader, 'document.'.$action, $this->company, $v->document_id);
+    }
+    $url = "/revision-documental/$v->id";
+    $this->actingAs($this->reader)->get('/evidencias')->assertInertia(fn (Page $page) => $page
+        ->where('versions.0.can_schedule', true)->where('versions.0.can_readers', false)
+        ->where('readings.0.can_file', false)->has('users', 0)->has('readers', 0)->has('people', 0));
+    $this->getJson($url)->assertForbidden();
+    $this->getJson("$url/aprobaciones")->assertOk()->assertJsonPath('can_schedule', true);
+    $this->postJson("$url/programar", ['owner_id' => $this->reader->id, 'due_on' => '2026-09-10', 'days' => 30])->assertCreated();
+    rbacGrant($this->reader, 'document.readers', $this->company, $v->document_id);
+    $this->get('/evidencias')->assertInertia(fn (Page $page) => $page
+        ->where('versions.0.can_readers', true)->where('versions.0.can_external', false)
+        ->has('readers', 1)->has('people', 0));
+    rbacGrant($this->reader, 'document.external_reading', $this->company, $v->document_id);
+    $this->get('/evidencias')->assertInertia(fn (Page $page) => $page
+        ->where('versions.0.can_external', true)->where('versions.0.can_update', false)->has('people', 1));
+});
+
+it('RBAC exige el permiso específico para comparar, transcribir y descargar en revisión documental', function () {
+    $v = libraryVersion(['kind' => 'procedure'], ['review']);
+    $url = "/revision-documental/$v->id";
+    $file = $this->postJson("$url/adjuntar", [
+        'file' => UploadedFile::fake()->createWithContent('acta.pdf', "%PDF-1.5\n%%EOF"),
+        'format' => 'pdf', 'origin' => 'original',
+    ])->assertCreated()->json('id');
+    foreach (['view', 'file', 'approve'] as $operation) {
+        rbacGrant($this->reader, 'document.'.$operation, $this->company, $v->document_id);
+    }
+    $this->actingAs($this->reader)->getJson("$url/comparar/$v->id")->assertForbidden();
+    $this->postJson("$url/transcribir", ['file_id' => $file])->assertForbidden();
+    $this->get("$url/archivos/$file")->assertForbidden();
+    foreach (['compare', 'transcribe', 'download'] as $operation) {
+        rbacGrant($this->reader, 'document.'.$operation, $this->company, $v->document_id);
+    }
+    $this->getJson("$url/comparar/$v->id")->assertOk();
+    $this->postJson("$url/transcribir", ['file_id' => $file])->assertCreated();
+    $this->get("$url/archivos/$file")->assertOk();
+});
+
+it('RBAC preserva el original de lectura sin exponer los archivos internos de revisión', function () {
+    $v = libraryVersion(['reader_ids' => [$this->reader->id]]);
+    $url = "/revision-documental/$v->id";
+    $file = $this->postJson("$url/adjuntar", [
+        'file' => UploadedFile::fake()->createWithContent('acta.pdf', "%PDF-1.5\n%%EOF"),
+        'format' => 'pdf', 'origin' => 'original',
+    ])->assertCreated()->json('id');
+    $this->actingAs($this->reader)->get("/evidencias/versiones/$v->id")->assertOk();
+    $this->get("$url/archivos/$file")->assertForbidden();
+});
+
+it('RBAC no amplía la creación entre empresas al combinar gestión local antigua y permisos nuevos', function () {
+    libraryGrant('document', 'manage', null, $this->other);
+    $draft = libraryVersion(['kind' => 'procedure', 'company_id' => $this->other], []);
+    foreach (['view', 'create', 'update'] as $operation) {
+        rbacGrant($this->reader, 'document.'.$operation, $this->company);
+    }
+    $fields = ['title' => 'Procedimiento local', 'kind' => 'procedure', 'company_id' => $this->other] + $this->base;
+    $this->actingAs($this->reader)->post('/evidencias/documentos', $fields)->assertForbidden();
+    $this->post('/evidencias/documentos', [
+        'document_id' => $draft->document_id, 'base_version_id' => $draft->id,
+    ] + $fields)->assertForbidden();
+    $this->get('/evidencias')->assertInertia(fn (Page $page) => $page
+        ->has('creationCompanies', 1)->where('creationCompanies.0.id', $this->company)
+        ->where('versions.0.can_manage', true)->where('versions.0.can_update', false));
 });

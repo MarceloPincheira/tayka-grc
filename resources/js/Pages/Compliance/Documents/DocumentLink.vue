@@ -5,7 +5,7 @@ import DocumentReader from './DocumentReader.vue'
 import WorkDialog from '../Shared/WorkDialog.vue'
 
 defineOptions({ inheritAttrs: false })
-defineProps<{ id: number; previewable: boolean }>()
+withDefaults(defineProps<{ id: number; previewable: boolean; allowDownload?: boolean; allowExport?: boolean }>(), { allowDownload: true, allowExport: true })
 const open = ref(false)
 const title = ref('')
 </script>
@@ -21,7 +21,7 @@ const title = ref('')
     </component>
     <Teleport v-if="open && previewable" to="body">
         <WorkDialog reading :key="id" :title="title || 'Vista del documento'" @close="open=false; title=''">
-            <DocumentReader :id @title="title=$event"/>
+            <DocumentReader :id :allow-download :allow-export @title="title=$event"/>
         </WorkDialog>
     </Teleport>
 </template>

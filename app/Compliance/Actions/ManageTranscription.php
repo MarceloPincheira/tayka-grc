@@ -29,13 +29,15 @@ final class ManageTranscription
 {
     public function __construct(private ExtractDocumentText $converter) {}
 
-    private function authorize(User $user, int $id, bool $write, bool $lock = false): object
+    private function authorize(User $user, int $id, bool $write, bool $lock = false, bool $download = false): object
     {
         $query = DocumentPolicy::versions()->whereNull('doc.request_id')
             ->whereColumn('v.company_id', 'doc.company_id')->where('v.id', $id);
         $version = ($lock ? $query->lockForUpdate() : $query)->firstOrFail();
         $user->refresh();
-        if (! DocumentPolicy::download($user, $version) || ($write && ! DocumentPolicy::manage($user, $version))) {
+        if (! DocumentPolicy::download($user, $version)
+            || ($download && ! DocumentPolicy::download($user, $version, 'download'))
+            || ($write && ! DocumentPolicy::manage($user, $version, 'transcribe'))) {
             Audit::record('transcription.denied', 'document_version', $id);
             abort(403);
         }
@@ -124,10 +126,10 @@ final class ManageTranscription
      */
     public function read(User $user, int $id, ?int $revision = null, bool $download = false, bool $withLogo = false): array
     {
-        $version = $this->authorize($user, $id, false);
+        $version = $this->authorize($user, $id, false, download: $download);
         $records = DocumentTranscription::query()->where('version_id', $id)->latest('revision');
         $record = (clone $records)->when($revision !== null, fn ($q) => $q->where('revision', $revision))->first();
-        $manage = DocumentPolicy::manage($user, $version);
+        $manage = DocumentPolicy::manage($user, $version, 'transcribe');
         abort_if(! $record && ($revision !== null || $download || ! $manage), 404);
         if (! $record) {
             return ['current' => null, 'history' => [], 'can_manage' => true];
@@ -135,7 +137,7 @@ final class ManageTranscription
         $bytes = $this->original($version);
         $word = ! $download && $version->mime === ExtractDocumentText::DOCX ? WordTranscription::extract($bytes) : null;
         $logo = $download && $withLogo ? DocumentLogo::current() : null;
-        $version = $this->authorize($user, $id, false);
+        $version = $this->authorize($user, $id, false, download: $download);
         abort_unless(hash_equals($version->sha256, $record->source_sha256), 409);
         if ($download) {
             $suffix = $logo ? '-con-logo' : '';
@@ -144,7 +146,7 @@ final class ManageTranscription
 
             return ['name' => "documento-$version->document_id-v$version->number-r$revision$suffix.md", 'markdown' => $markdown];
         }
-        $manage = DocumentPolicy::manage($user, $version);
+        $manage = DocumentPolicy::manage($user, $version, 'transcribe');
         $history = $records->leftJoin('users', 'users.id', '=', 'document_transcriptions.author_id')
             ->get(['revision', 'document_transcriptions.created_at', 'users.name as author'])
             ->map(fn ($row) => [

@@ -22,7 +22,7 @@ final class Treatment
         $data = is_array($input) ? ActionData::validateAndCreate($input) : $input;
 
         return DB::transaction(function () use ($actor, $data) {
-            abort_unless($actor->allows('manage', 'actions', null, $data->company_id), 403);
+            abort_unless($actor->allows('manage', 'actions', null, $data->company_id, 'actions.create'), 403);
             abort_unless(Company::whereKey($data->company_id)->exists(), 403);
             Position::require($data->owner_position_id);
             $attributes = $data->only('company_id', 'name', 'owner_position_id', 'due_on')->toArray();
@@ -40,7 +40,25 @@ final class Treatment
     public function progress(User $actor, int $id, ActionProgressData $data): void
     {
         DB::transaction(function () use ($actor, $id, $data) {
-            $action = $this->policy->manage($actor, 'actions', $id);
+            $action = DB::table('actions')->lockForUpdate()->find($id);
+            abort_unless(is_object($action) && $actor->allows('view', 'actions', $id, $action->company_id), 403);
+            $reassigned = $action->owner_position_id !== $data->owner_position_id;
+            $permissions = [];
+            if ($reassigned || $data->due_on !== $action->due_on) {
+                $permissions[] = 'actions.update';
+            }
+            if ($data->versions) {
+                $permissions[] = 'actions.proof';
+            }
+            if ($data->progress === 100 || $action->progress === 100) {
+                $permissions[] = 'actions.close';
+            }
+            if ($data->progress < 100 && $action->progress !== $data->progress) {
+                $permissions[] = 'actions.progress';
+            }
+            foreach ($permissions ?: ['actions.progress'] as $permission) {
+                abort_unless($actor->allows('manage', 'actions', $id, $action->company_id, $permission), 403);
+            }
             if ($action->owner_position_id !== $data->previous_owner_position_id) {
                 throw ValidationException::withMessages([
                     'previous_owner_position_id' => 'El cargo responsable cambió. Revisa la acción antes de guardar.',
@@ -57,10 +75,14 @@ final class Treatment
                 $data->versions,
                 $action->versions,
             );
-            DB::table('actions')->where('id', $id)->update($changes + ['owner_id' => null, 'updated_at' => now()]);
+            if ($reassigned) {
+                $changes['owner_id'] = null;
+            }
+            DB::table('actions')->where('id', $id)->update($changes + ['updated_at' => now()]);
+            unset($changes['owner_id']);
             Audit::record('accion.avance', 'actions', $id, $changes + [
                 'previous_owner_position_id' => $action->owner_position_id,
-                'legacy_owner_removed' => $action->owner_id !== null,
+                'legacy_owner_removed' => $reassigned && $action->owner_id !== null,
             ]);
             self::checkCommitments($id);
         });
@@ -75,7 +97,7 @@ final class Treatment
     public function linkExisting(User $actor, int $id, array $input): void
     {
         DB::transaction(function () use ($actor, $id, $input) {
-            $action = $this->policy->manage($actor, 'actions', $id);
+            $action = $this->policy->manage($actor, 'actions', $id, 'link');
             $link = validator($input, [
                 'origin_type' => 'required|in:risk,incident,finding,topic',
                 'origin_id' => 'required|integer|min:1',
@@ -89,7 +111,7 @@ final class Treatment
     /** @param array{origin_type: string, origin_id: int|numeric-string, effect?: string|null} $link */
     public function link(User $actor, object $action, array $link): void
     {
-        abort_unless($actor->allows('manage', 'actions', $action->id, $action->company_id), 403);
+        abort_unless($actor->allows('manage', 'actions', $action->id, $action->company_id, 'actions.link'), 403);
         $type = $link['origin_type'];
         $id = (int) $link['origin_id'];
         $source = $this->policy->origin($actor, $type, $id, $action->company_id);

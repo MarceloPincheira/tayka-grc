@@ -81,7 +81,6 @@ it('impide renovar una recuperación vigente y descarta el reinicio tras finaliz
     $options = ['email' => $email, '--recover' => true, '--reason' => 'Pérdida de acceso inicial'];
     $restart = $options + ['--restart-setup' => true];
     $user = User::whereEmail($email)->firstOrFail();
-    User::factory()->create()->assignRole('oficial');
     $this->artisan('tayka:bootstrap', $restart)->expectsQuestion('Contraseña', 'Emergencia-303-OK')->assertSuccessful();
     $expires = $user->refresh()->expires_at;
     $this->travel(1)->minute();
@@ -91,10 +90,13 @@ it('impide renovar una recuperación vigente y descarta el reinicio tras finaliz
     $this->post('/login', ['email' => $email, 'password' => 'Emergencia-303-OK'])->assertRedirect('/mfa');
     $key = $this->postJson('/mfa/activar')->json('key');
     $this->postJson('/mfa/confirmar', ['code' => (new Google2FA)->getCurrentOtp($key)])->assertOk();
+    $officer = User::factory()->create()->assignRole('oficial');
     $this->post('/organizacion/finalizar')->assertRedirect('/login');
     $this->artisan('tayka:bootstrap', $restart)->assertFailed();
     $this->artisan('tayka:bootstrap', $options)->assertFailed();
     $this->travel(30)->minutes();
     $this->artisan('tayka:bootstrap', $restart)->assertFailed();
+    $this->artisan('tayka:bootstrap', $options)->assertFailed();
+    $officer->update(['active' => false]);
     $this->artisan('tayka:bootstrap', $options)->expectsQuestion('Contraseña', 'Emergencia-404-OK')->assertSuccessful();
 });

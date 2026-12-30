@@ -24,7 +24,7 @@ final class ReviewScheduleQuery
         foreach ($events as $event) {
             $entries[] = [
                 'kind' => $event->kind, 'author' => $event->author?->name, 'date' => $event->created_at,
-                'next' => $event->next_on, 'version' => isset($allowed[$event->version_id]) ? $event->version_id : null,
+                'next' => $event->next_on, 'version' => isset($allowed[$event->version_id]) && ($source !== 'actions' || $actor->allows('view', 'actions', $id, $event->company_id, 'actions.file')) ? $event->version_id : null,
                 'action' => $event->action_id && $actor->allows('view', 'actions', $event->action_id, $event->company_id) ? $event->action_id : null,
                 ...$event->details,
             ];
@@ -49,7 +49,7 @@ final class ReviewScheduleQuery
             $next = $history[0]['next'] ?? ($service->starts_on ? Carbon::parse($service->starts_on)->addDays($interval)->toDateString() : $today);
             $rows[] = ['id' => $service->id, 'company_id' => $service->company_id, 'name' => $service->getAttribute('provider').' · '.$service->service,
                 'supplier_id' => $service->supplier_id, 'owner' => $service->owner_position_id, 'active' => $active, 'next' => $active ? min($next, $service->ends_on ?? $next) : null,
-                'events' => $history, 'editable' => $active && $actor->allows('manage', 'inventory', null, $service->company_id)];
+                'events' => $history, 'editable' => $active && $actor->allows('manage', 'inventory', null, $service->company_id, 'services.review')];
         }
 
         return $rows;
@@ -131,7 +131,7 @@ final class ReviewScheduleQuery
         }
         foreach ($campaigns as $campaign) {
             $campaign->items = DB::table('access_checks as c')->join('users as u', 'u.id', 'c.user_id')
-                ->where('campaign_id', $campaign->id)->orderBy('c.id')->get(['c.grant_id', 'u.name', 'c.snapshot', 'c.reason', 'c.decision', 'c.decided_at', 'c.checked_at', 'c.decided_by', 'c.checked_by'])
+                ->where('campaign_id', $campaign->id)->orderBy('c.id')->get(['c.grant_id', 'c.user_id', 'u.name', 'c.committee_id', 'c.proposal', 'c.snapshot', 'c.reason', 'c.decision', 'c.decided_at', 'c.checked_at', 'c.decided_by', 'c.checked_by'])
                 ->each(function ($item) {
                     $item->snapshot = json_decode($item->snapshot, true);
                 });

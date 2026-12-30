@@ -187,3 +187,15 @@ Se ejecutaron `composer audit --locked` y `npm audit --audit-level=high` en cont
 Para las plantillas queda pendiente medir el consumo de memoria al abrir catálogos extensos con múltiples imágenes, además de revisar el contraste de cada diseño personalizado y la fidelidad en las aplicaciones de oficina del destinatario.
 
 Quedan pendientes la validación de la custodia de claves y objetos en el entorno de destino, las pruebas con la infraestructura de distribución real y la revisión de las audiencias por el responsable del SGSI. Las copias ya descargadas están fuera del control de revocación de la aplicación. El equipo debe gestionar su circulación y retiro.
+
+## Control de acceso por perfil
+
+Las pruebas usan datos sintéticos y la base PostgreSQL aislada. La revisión sigue el [alcance de autorización](../../openspec/changes/perfiles-de-permisos-rbac/design.md).
+
+| Referencia | Prueba reproducible | Límite operativo |
+| --- | --- | --- |
+| OWASP Top 10 A01 | [Matriz de permisos](../../tests/Feature/Rbac/PermissionsTest.php), [superficies de entrada](../../tests/Unit/AccessBoundariesTest.php), [archivos](../../tests/Feature/Compliance/ExportPermissionsTest.php) y [auditor](../../tests/Feature/Risk/AuditReaderTest.php). Se comprueban empresa, registro, vigencia, decisiones y denegación antes de entregar originales. | El inventario de entradas localiza rutas nuevas. Cada operación necesita además pruebas de comportamiento. |
+| MITRE ATT&CK T1098 | [Perfiles y reemplazos](../../tests/Feature/Identity/PermissionProfilesTest.php) ejercita autoasignación, alteración del trámite, rol de soporte, revocación, relevo, bajas concurrentes y fallo de bitácora. | Revisar cuentas privilegiadas y avisos en el entorno de destino. La cuenta técnica de instalación se controla en el host. |
+| CIS Controls 6 | [Catálogo](../../resources/rbac.csv), [verificación](../../tests/Feature/Identity/CheckRbacTest.php) y [navegación](../../tests/browser/perfiles.spec.ts). Incluye recertificación y comprobación de acceso residual. | Antes de habilitar el servicio en cada instalación, ejecutar el verificador descrito en [operación](../operacion.md) y conciliar incidencias con el OSI. |
+
+El acceso delegado a la bitácora incluye metadatos del evento. La vista de cambios completos está reservada al OSI. Las cuentas P06 solo consultan el expediente liberado dentro del período permitido. Una revisión externa y el control independiente de las cuentas de infraestructura quedan a cargo de la instalación.

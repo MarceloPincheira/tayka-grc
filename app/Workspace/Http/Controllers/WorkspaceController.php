@@ -99,7 +99,7 @@ final class WorkspaceController
     {
         abort_unless($request->user()->allows('view', 'audit_events'), 403);
         $filters = AuditFiltersData::validateAndCreate($request->query());
-        $rows = $events->page($filters);
+        $rows = $events->page($request->user(), $filters);
         Audit::record('audit.read', 'audit_events', 'list', ['page' => $rows->currentPage()]);
 
         return Inertia::render('Workspace/Audit', compact('rows', 'filters'));

@@ -16,7 +16,7 @@ final class ManageGroupDeclaration
     public function create(User $actor, GroupDeclarationData $data): void
     {
         DB::transaction(function () use ($actor, $data) {
-            $base = $this->lockLatest($actor, $data->previous_id);
+            $base = $this->lockLatest($actor, 'declaration', $data->previous_id);
             $companies = DB::table('companies')->whereIntegerInRaw('id', $data->company_ids)
                 ->orderBy('id')->sharedLock()->get(['id as company_id', 'name', 'country']);
             if ($companies->count() !== count($data->company_ids)) {
@@ -43,7 +43,7 @@ final class ManageGroupDeclaration
     public function requestCertification(User $actor, int $id): void
     {
         DB::transaction(function () use ($actor, $id) {
-            $declaration = $this->lockLatest($actor, $id);
+            $declaration = $this->lockLatest($actor, 'request', $id);
             if ($declaration->requested_at !== null) {
                 throw ValidationException::withMessages(['requested_at' => 'Ya se registró una solicitud para esta versión.']);
             }
@@ -55,7 +55,7 @@ final class ManageGroupDeclaration
     public function recordCertificate(User $actor, int $id, GroupCertificateData $data): void
     {
         DB::transaction(function () use ($actor, $id, $data) {
-            $declaration = $this->lockLatest($actor, $id);
+            $declaration = $this->lockLatest($actor, 'certify', $id);
             if ($declaration->requested_at === null) {
                 throw ValidationException::withMessages(['requested_at' => 'Registra primero la solicitud de certificación de esta versión.']);
             }
@@ -74,11 +74,11 @@ final class ManageGroupDeclaration
     }
 
     /** @return ($expectedId is null ? null : GroupDeclaration) */
-    private function lockLatest(User $actor, ?int $expectedId): ?GroupDeclaration
+    private function lockLatest(User $actor, string $operation, ?int $expectedId): ?GroupDeclaration
     {
         // También serializa dos altas simultáneas cuando aún no hay una primera fila que bloquear.
         DB::statement('LOCK TABLE sgsi_declarations IN SHARE ROW EXCLUSIVE MODE');
-        abort_unless($actor->refresh()->allows('manage', 'control'), 403);
+        abort_unless($actor->refresh()->allows('manage', 'control', null, null, 'frameworks.'.$operation), 403);
         $latest = GroupDeclaration::query()->orderByDesc('version')->first();
         if ($latest?->id !== $expectedId) {
             throw ValidationException::withMessages(['previous_id' => 'La declaración cambió. Actualiza la vista y revisa la última versión.']);

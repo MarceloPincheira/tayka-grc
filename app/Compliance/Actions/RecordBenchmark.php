@@ -25,7 +25,7 @@ final class RecordBenchmark
     public static function execute(User $user, BenchmarkData $data, int $companyId, ?string $key = null): int
     {
         return DB::transaction(function () use ($user, $data, $companyId, $key) {
-            abort_unless($user->allows('manage', 'control', null, $companyId), 403);
+            abort_unless($user->allows('manage', 'control', null, $companyId, 'benchmarks.record'), 403);
             abort_unless($user->allows('view', 'inventory', $data->asset_id, $companyId), 403);
 
             $asset = Asset::query()

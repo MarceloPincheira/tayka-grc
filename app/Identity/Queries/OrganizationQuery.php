@@ -138,7 +138,7 @@ final class OrganizationQuery
             'active' => $user->enabled(),
             'can_reset' => $canReset,
             'can_terminate' => ! $actor->is($user) && (! $user->hasRole('oficial') || $functional),
-            'roles' => $user->getRoleNames(),
+            'roles' => $functional || $actor->is($user) ? $user->getRoleNames() : collect(),
             'confirmed' => $user->hasEnabledTwoFactorAuthentication(),
         ];
     }

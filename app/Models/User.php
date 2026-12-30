@@ -44,8 +44,8 @@ class User extends Authenticatable implements OAuthenticatable
         return $this->active && ($this->expires_at === null || $this->expires_at->isFuture());
     }
 
-    public function allows(string $action, string $resource, ?int $id = null, ?int $companyId = null): bool
+    public function allows(string $action, string $resource, ?int $id = null, ?int $companyId = null, ?string $operation = null): bool
     {
-        return app(AccessPolicy::class)->allows($this, $action, $resource, $id, $companyId);
+        return app(AccessPolicy::class)->allows($this, $action, $resource, $id, $companyId, $operation);
     }
 }

@@ -15,8 +15,10 @@ export function currentOtp(base32: string) {
     return (number % 1000000).toString().padStart(6, '0')
 }
 
+export type RbacProfile = 'P01' | 'P02' | 'P03' | 'P04' | 'P05' | 'P06' | 'tecnico' | 'custom'
+
 /** Un archivo por código de recuperación. El cambio de nombre lo reserva entre procesos. */
-function takeCredential(profile: 'officer' | 'reader' | 'member' | 'reviewer' | 'holder'): { email: string, password: string, recovery: string } {
+function takeCredential(profile: 'officer' | 'reader' | 'member' | 'reviewer' | 'holder' | Exclude<RbacProfile, 'P01'>): { email: string, password: string, recovery: string } {
     const root = join(process.cwd(), 'storage/framework/testing/browser-identities')
     const slots: (string | number)[] = profile === 'officer'
         ? JSON.parse(readFileSync(join(root, 'officers.json'), 'utf8'))
@@ -45,7 +47,12 @@ export const loginReviewer = (page: Page) => loginWithRecovery(page, takeCredent
 export const loginReader = (page: Page) => loginWithRecovery(page, takeCredential('reader'))
 export const loginMember = (page: Page) => loginWithRecovery(page, takeCredential('member'))
 
-export async function loginWithRecovery(page: Page, credential: { email: string, password: string, recovery: string }) {
+export function loginRbac(page: Page, profile: RbacProfile) {
+    if (profile === 'P01') return loginOfficer(page)
+    return loginWithRecovery(page, takeCredential(profile), profile === 'P06' ? '/auditorias' : '/')
+}
+
+export async function loginWithRecovery(page: Page, credential: { email: string, password: string, recovery: string }, destination = '/') {
     await page.goto('/login')
     await page.getByLabel('Correo electrónico').fill(credential.email)
     await page.locator('input[type=password]').fill(credential.password)
@@ -53,6 +60,6 @@ export async function loginWithRecovery(page: Page, credential: { email: string,
     await page.getByRole('button', { name: 'Usar un código de recuperación' }).click()
     await page.getByLabel('Código de recuperación').fill(credential.recovery)
     await page.getByRole('button', { name: 'Verificar e ingresar' }).click()
-    await expect(page).toHaveURL('/')
+    await expect(page).toHaveURL(destination, { timeout: 15_000 })
     await expect(page.getByRole('button', { name: 'Cerrar sesión', includeHidden: true })).toBeAttached()
 }

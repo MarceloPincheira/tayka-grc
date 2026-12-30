@@ -81,6 +81,37 @@ it('respeta rangos, plantillas y fórmulas, confirma parcialmente y protege una 
     $this->post('/incorporacion/2/mapear', ['source' => 2, 'template' => 1])->assertSessionHasErrors('ranges');
 });
 
+it('distingue la importación de controles del mantenimiento manual y revalida al aplicar', function () {
+    $operator = User::factory()->create();
+    $grant = fn (string $code) => DB::table('privilege_requests')->insertGetId([
+        'user_id' => $operator->id, 'requested_by' => $this->officer->id, 'resource' => 'permission',
+        'action' => 'grant', 'scope_kind' => 'G', 'permission_code' => $code,
+        'status' => 'granted', 'reason' => 'Ensayo de importación', 'starts_at' => now(),
+    ]);
+    foreach (['intake.view', 'intake.upload', 'intake.review', 'intake.apply', 'frameworks.view'] as $code) {
+        $grant($code);
+    }
+    $manual = $grant('frameworks.catalog');
+    $control = ['code' => 'A-2', 'name' => 'Medida sintética', 'framework' => 'annex', 'edition' => '2026'];
+    $book = intakeBook(['Hoja' => [array_keys($control), array_values($control)]]);
+    $mapping = ['source' => 1, 'ranges' => [['module' => 'controls', 'sheet' => 'Hoja', 'header' => 1,
+        'columns' => array_combine(range('A', 'D'), array_keys($control)), 'range' => 'A1:D2']]];
+    $this->actingAs($operator)->post('/incorporacion', ['company' => $this->company, 'files' => [$book]])->assertRedirect();
+    $this->post('/incorporacion/1/mapear', $mapping)->assertForbidden();
+    DB::table('privilege_requests')->where('id', $manual)->update(['status' => 'revoked']);
+    $import = $grant('frameworks.import');
+    $this->post('/controles', $control + ['import' => true])->assertForbidden();
+    $this->post('/incorporacion/1/mapear', $mapping)->assertValid()->assertRedirect();
+    $plan = $this->get('/incorporacion/1')->assertOk()->inertiaProps('plan');
+    $apply = ['revision' => $plan['revision'], 'rows' => [0]];
+    DB::table('privilege_requests')->where('id', $import)->update(['status' => 'revoked']);
+    $this->post('/incorporacion/1/aplicar', $apply)->assertStatus(409);
+    $this->assertDatabaseCount('controls', 0);
+    $grant('frameworks.import');
+    $this->post('/incorporacion/1/aplicar', $apply)->assertValid()->assertRedirect();
+    $this->assertDatabaseHas('controls', ['code' => 'A-2', 'name' => 'Medida sintética']);
+});
+
 it('registra ocho destinos con cargo y referencias autorizadas, conserva procedencia y reconoce una recarga', function () {
     $asset = DB::table('assets')->insertGetId(['company_id' => $this->company, 'name' => 'Activo de origen']);
     $control = DB::table('controls')->insertGetId(['code' => 'A-1', 'name' => 'Medida de ensayo']);
@@ -229,6 +260,46 @@ it('exige conciliar coincidencias débiles dentro del lote antes de enviar al ca
     ])->assertRedirect();
     $plan = $this->get('/incorporacion/1')->inertiaProps('plan');
     expect($plan['totals'])->toBe(['create' => 2]);
+});
+
+it('exige editar el riesgo existente al vincular controles por incorporación y al revertir', function () {
+    $operator = User::factory()->create();
+    $grant = fn (string $code) => DB::table('privilege_requests')->insertGetId([
+        'user_id' => $operator->id, 'requested_by' => $this->officer->id, 'resource' => 'permission',
+        'action' => 'grant', 'scope_kind' => 'E', 'company_id' => $this->company, 'permission_code' => $code,
+        'status' => 'granted', 'reason' => 'Ensayo de incorporación', 'starts_at' => now(),
+    ]);
+    foreach (['intake.view', 'intake.upload', 'intake.review', 'intake.apply', 'intake.revert', 'risks.view', 'risks.create', 'control.view', 'assets.view'] as $code) {
+        $grant($code);
+    }
+    $update = $grant('risks.update');
+    $asset = DB::table('assets')->insertGetId(['company_id' => $this->company, 'name' => 'Activo de ensayo']);
+    $control = DB::table('controls')->insertGetId(['code' => 'C1', 'name' => 'Medida de ensayo']);
+    $edition = DB::table('control_editions')->insertGetId(['control_id' => $control, 'framework' => 'annex', 'edition' => '2026']);
+    $scope = DB::table('control_scopes')->insertGetId(['company_id' => $this->company, 'service' => 'Servicio', 'period_from' => '2026-01-01', 'period_until' => '2026-12-31', 'processes' => 'A', 'stakeholders' => 'B', 'needs' => 'C']);
+    DB::table('control_decisions')->insert(['scope_id' => $scope, 'control_id' => $control, 'edition_id' => $edition, 'applicable' => true, 'justification' => 'Prueba', 'created_at' => now(), 'author_id' => $this->officer->id]);
+    $values = ['name' => 'Retraso de prueba', 'owner_position_id' => $this->position, 'threat' => 'Evento', 'vulnerability' => 'Brecha', 'asset_id' => $asset, 'method' => 'simple'];
+    $risk = DB::table('risks')->insertGetId(['company_id' => $this->company] + $values);
+    $values += ['target_id' => $risk, 'controls' => $control];
+    $book = intakeBook(['Datos' => [array_keys($values), array_values($values)]]);
+    $this->actingAs($operator)->post('/incorporacion', ['company' => $this->company, 'files' => [$book]])->assertRedirect();
+    $range = ['sheet' => 'Datos', 'range' => 'A1:H2', 'header' => 1, 'module' => 'risks', 'columns' => array_combine(range('A', 'H'), array_keys($values))];
+    $this->post('/incorporacion/1/mapear', ['source' => 1, 'ranges' => [$range]])->assertValid()->assertRedirect();
+    $plan = $this->get('/incorporacion/1')->assertOk()->inertiaProps('plan');
+    expect($plan['rows'][0]['state'])->toBe('update');
+    $apply = ['revision' => $plan['revision'], 'rows' => [0]];
+    DB::table('privilege_requests')->where('id', $update)->update(['status' => 'revoked']);
+    $this->post('/incorporacion/1/aplicar', $apply)->assertForbidden();
+    $this->assertDatabaseCount('risk_controls', 0);
+    $update = $grant('risks.update');
+    $this->post('/incorporacion/1/aplicar', $apply)->assertValid()->assertRedirect();
+    $undo = ['revision' => $this->get('/incorporacion/1')->inertiaProps('plan.revision'), 'rows' => [0]];
+    DB::table('privilege_requests')->where('id', $update)->update(['status' => 'revoked']);
+    $this->post('/incorporacion/1/revertir', $undo)->assertForbidden();
+    $this->assertDatabaseHas('risk_controls', ['risk_id' => $risk, 'control_id' => $control]);
+    $grant('risks.update');
+    $this->post('/incorporacion/1/revertir', $undo)->assertValid()->assertRedirect();
+    $this->assertDatabaseCount('risk_controls', 0);
 });
 
 it('conserva la celda de cada uno de los vínculos complementarios y rechaza identificadores mal formados', function () {

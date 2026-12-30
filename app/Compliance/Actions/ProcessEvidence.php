@@ -70,7 +70,7 @@ final class ProcessEvidence
         Participants::lockPositionHolders($schedule->owner_position_id, $companies->all(), $schedule->requested_by);
         $actor = Participants::eligible()->find($schedule->requested_by);
         $authorized = $actor && $decisions->isNotEmpty() && $decisions->count() === count($schedule->decision_ids)
-            && $decisions->every(fn ($cell) => EvidencePolicy::request($actor, $cell));
+            && $decisions->every(fn ($cell) => EvidencePolicy::request($actor, $cell) && (! $schedule->interval_days || $actor->allows('create', 'evidence', null, $cell->company_id, 'evidence.schedule')));
         if ($authorized && $schedule->owner_position_id !== null && $companies
             ->every(fn ($company) => Position::holders($company, $schedule->owner_position_id) !== [])) {
             return $decisions;

@@ -50,10 +50,11 @@ final class IntakeRecords
     {
         return match ($module) {
             'positions' => app(AccessPolicy::class)->administer($actor),
-            'controls','legal_obligations' => $actor->allows('manage', 'control'),
-            'suppliers','clients' => $actor->allows('manage', 'inventory'),
-            'risks' => $actor->allows('manage', 'risks', null, $company),
-            default => isset(self::FIELDS[$module]) && $actor->allows('manage', 'inventory', null, $company),
+            'controls' => $actor->allows('manage', 'control', null, null, 'frameworks.import'),
+            'legal_obligations' => $actor->allows('manage', 'control', null, $company, 'legal.update'),
+            'suppliers','clients' => $actor->allows('manage', 'inventory', null, null, $module.'.create'),
+            'risks' => $actor->allows('manage', 'risks', null, $company, 'risks.create'),
+            default => isset(self::FIELDS[$module]) && $actor->allows('manage', 'inventory', null, $company, $module === 'supplier_services' ? 'suppliers.service' : $module.'.create'),
         };
     }
 
@@ -188,7 +189,7 @@ final class IntakeRecords
             return app(SaveCatalogEntry::class)->execute(CatalogEntryData::validateAndCreate(['type' => 'positions'] + ($record ? ['id' => $id, 'revision' => $record->revision] : []) + $values));
         }
         if ($module === 'controls') {
-            return app(ManageControlCatalog::class)->addEdition($actor, ControlEditionData::validateAndCreate($values));
+            return app(ManageControlCatalog::class)->importEdition($actor, ControlEditionData::validateAndCreate($values));
         }
         if ($module === 'legal_obligations') {
             return app(SaveObligation::class)->execute($actor, LegalData::validateAndCreate($values), $id);
@@ -198,6 +199,7 @@ final class IntakeRecords
             if (! $record) {
                 return $risks->register($actor, RiskData::validateAndCreate(['company_id' => $company] + $values));
             }
+            abort_unless($actor->allows('manage', 'risks', $id, $company, 'risks.update'), 403);
             if ($record->name !== $values['name']) {
                 $risks->rename($actor, 'risks', $id, new RiskTitleData($values['name'], $record->name));
             }

@@ -7,7 +7,9 @@ use App\Identity\Models\CorporateGroup;
 use App\Identity\Models\PrivilegeRequest;
 use App\Identity\Models\ProfilePhoto;
 use App\Identity\Policies\AccessPolicy;
+use App\Identity\Rbac\Permissions;
 use App\Models\User;
+use App\Risk\Policies\AuditReaderPolicy;
 use App\Support\Services\Inbox;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
@@ -31,19 +33,35 @@ final class NavigationQuery
     /** @return array<string, mixed> */
     public function forUser(User $actor): array
     {
-        $grants = $this->visibleGrants($actor);
+        $reader = AuditReaderPolicy::active($actor->id);
+        $grants = $reader ? collect() : $this->visibleGrants($actor);
+        $codes = $reader ? [] : Permissions::operationsFor($actor);
+        foreach ($codes as $code) {
+            [$resource,$verb] = explode('.', $code);
+            if (in_array($code, ['legal.view', 'frameworks.view', 'benchmarks.view'], true)) {
+                $grants->push((object) ['resource' => 'control', 'inventory_type' => null]);
+            }
+            if ($resource === 'exchange') {
+                $grants->push((object) ['resource' => 'exchange', 'inventory_type' => null]);
+            }
+            if ($verb !== 'view') {
+                continue;
+            }
+            $inventory = in_array($resource, InventoryQuery::ENTITIES, true);
+            $grants->push((object) ['resource' => $inventory ? 'inventory' : $resource, 'inventory_type' => $inventory ? $resource : null]);
+        }
         $categories = $grants->where('resource', 'inventory')->pluck('inventory_type');
-        $canViewAll = $actor->allows('view', 'inventory') || $categories->containsStrict(null);
+        $canViewAll = ! $reader && ($actor->allows('view', 'inventory') || $categories->containsStrict(null));
         $photo = ProfilePhoto::query()->whereKey($actor->id)->value('version');
 
         return [
-            'nav' => $this->destinations($actor, $grants->pluck('resource')->all()),
-            'sgsiGroup' => CorporateGroup::sharedSgsi()['name'] ?? null,
-            'inventoryTypes' => $canViewAll ? AccessPolicy::INVENTORY_TYPES : $categories->values()->all(),
+            'nav' => $reader ? ['/auditorias', '/revision-direccion', '/accesos'] : $this->destinations($actor, $grants->pluck('resource')->all()),
+            'sgsiGroup' => $reader ? null : (CorporateGroup::sharedSgsi()['name'] ?? null),
+            'inventoryTypes' => $canViewAll ? AccessPolicy::INVENTORY_TYPES : $categories->unique()->values()->all(),
             'id' => $actor->id,
             'name' => $actor->name,
             'roles' => $actor->getRoleNames(),
-            'unread' => Inbox::visible($actor, true)->count(),
+            'unread' => $reader ? 0 : Inbox::visible($actor, true)->count(),
             'photo' => $photo ? '/perfil/foto?v='.$photo : null,
             'theme' => $actor->theme,
         ];
@@ -59,7 +77,7 @@ final class NavigationQuery
         if ($actor->allows('manage', 'document')) {
             $links[] = '/evidencias?view=plantillas';
         }
-        if (Scope::hasCompanies($actor, 'dashboard')) {
+        if (Scope::hasCompanies($actor, 'dashboard', 'view', 'indicators.view')) {
             $links[] = '/?view=indicadores';
         }
         if ($actor->hasAnyRole(['tecnico', 'oficial', 'arranque'])) {
@@ -78,13 +96,13 @@ final class NavigationQuery
         }
 
         $links[] = '/asistencia-local';
-        if ($actor->allows('manage', 'exchange') || Scope::hasCompanies($actor, 'exchange', 'manage')) {
+        if ($actor->allows('manage', 'exchange') || Scope::hasCompanies($actor, 'exchange', 'manage', 'intake.view')) {
             $links[] = '/incorporacion';
         }
-        if ($actor->hasRole('oficial') || AccessPolicy::grants($actor, 'approve', 'document')->exists()) {
+        if ($actor->hasRole('oficial') || in_array('document', $resources, true) || AccessPolicy::grants($actor, 'approve', 'document')->exists()) {
             $links[] = '/evidencias?view=documentos';
         }
-        if (in_array('/auditorias', $links, true)) {
+        if (in_array('/auditorias', $links, true) && ($actor->hasRole('oficial') || $this->readsAudit($actor) || AccessPolicy::grants($actor, 'view', 'audits', 'direction.view')->exists())) {
             $links[] = '/revision-direccion';
         }
 
@@ -136,6 +154,7 @@ final class NavigationQuery
 
         return DB::table('audit_readers')
             ->join('audits', 'audits.id', 'audit_readers.audit_id')
+            ->whereNull('audits.closed_at')
             ->where('audit_readers.user_id', $actor->id)
             ->whereNull('audit_readers.revoked_at')
             ->where('audits.starts_on', '<=', $today)

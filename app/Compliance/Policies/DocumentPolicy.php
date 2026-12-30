@@ -3,11 +3,14 @@
 namespace App\Compliance\Policies;
 
 use App\Compliance\Models\DocumentVersion;
+use App\Compliance\Queries\DocumentCapabilities;
 use App\Compliance\Queries\DocumentReadingBatch;
 use App\Compliance\Services\VersionVault;
 use App\Identity\Models\Position;
 use App\Identity\Policies\AccessPolicy;
+use App\Identity\Rbac\Permissions;
 use App\Models\User;
+use App\Risk\Policies\AuditReaderPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
@@ -40,9 +43,34 @@ final class DocumentPolicy
         return $version->valid_until !== null && $version->valid_until < $date;
     }
 
-    public static function manage(User $user, object $version): bool
+    public static function manage(User $user, object $version, ?string $operation = null): bool
     {
-        return $user->allows('manage', 'document', $version->document_id, $version->company_id);
+        if ($operation !== null && ! in_array($operation, ['schedule', 'readers', 'external_reading', 'history'], true)
+            && in_array($version->kind ?? '', self::READING_KINDS, true) && ! $user->hasRole('oficial')) {
+            return false;
+        }
+
+        return $user->allows('manage', 'document', $version->document_id, $version->company_id, $operation ? 'document.'.$operation : null);
+    }
+
+    public static function draft(User $user, ?int $document, int $company): bool
+    {
+        // La creación de fichas y versiones exigía gestión global antes de la delegación.
+        return $user->allows('manage', 'document')
+            || Permissions::allows($user, $document === null ? 'document.create' : 'document.update', $document, $company);
+    }
+
+    public static function review(User $user, object $version): bool
+    {
+        if (self::manage($user, $version, 'review')) {
+            return true;
+        }
+
+        // El permiso antiguo de aprobación también permitía devolver la versión.
+        return ! in_array($version->kind, self::READING_KINDS, true)
+            && AccessPolicy::grants($user, 'approve', 'document')->where('resource', 'document')
+                ->where(fn ($q) => $q->whereNull('resource_id')->orWhere('resource_id', $version->document_id))
+                ->where(fn ($q) => $q->whereNull('company_id')->orWhere('company_id', $version->company_id))->exists();
     }
 
     public static function approve(User $user, object $version): bool
@@ -96,9 +124,9 @@ final class DocumentPolicy
     }
 
     /** El acceso ordinario depende de una concesión individual o del permiso vigente. */
-    public static function granted(User $user, object $version): ?string
+    public static function granted(User $user, object $version, string $operation = 'view'): ?string
     {
-        if (! $user->enabled()) {
+        if (! $user->enabled() || AuditReaderPolicy::active($user->id)) {
             return null;
         }
         $granted = DB::table('document_readers')->where('document_id', $version->document_id)
@@ -110,7 +138,7 @@ final class DocumentPolicy
                 ->min(DB::raw('greatest(starts_at, granted_at)'))
                 ?? $user->created_at?->toDateTimeString() ?? $version->created_at;
         }
-        $permission = AccessPolicy::grants($user, 'view', 'document')
+        $permission = AccessPolicy::grants($user, 'view', 'document', 'document.'.$operation)
             ->where(fn ($q) => $q->whereNull('resource_id')->orWhere('resource_id', $version->document_id))
             ->where(fn ($q) => $q->whereNull('company_id')->orWhere('company_id', $version->company_id))
             ->min(DB::raw('greatest(starts_at, granted_at)'));
@@ -157,9 +185,9 @@ final class DocumentPolicy
             ->where('starts_at', '<=', now())->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()));
     }
 
-    public static function download(User $user, object $version): bool
+    public static function download(User $user, object $version, string $operation = 'file'): bool
     {
-        if (! $user->enabled() || ! $version->confirmed_at || $version->damaged_at) {
+        if (! $user->enabled() || AuditReaderPolicy::active($user->id) || ! $version->confirmed_at || $version->damaged_at) {
             return false;
         }
         if ($version->request_id) {
@@ -168,8 +196,27 @@ final class DocumentPolicy
             return $item && EvidencePolicy::file($user, $item);
         }
 
-        return self::manage($user, $version) || ($version->status === 'review' && self::approve($user, $version))
-            || (self::granted($user, $version) !== null && self::current()->where('v.id', $version->id)->exists());
+        if (self::manage($user, $version)) {
+            return true;
+        }
+        if ($version->status === 'review' && self::approve($user, $version)
+            && $user->allows('approve', 'document', $version->document_id, $version->company_id, 'document.'.$operation)) {
+            return true;
+        }
+        if (self::granted($user, $version, $operation) === null) {
+            return false;
+        }
+        if (self::current()->where('v.id', $version->id)->exists()) {
+            return true;
+        }
+
+        // El acceso directo de un lector solo cubre publicaciones vigentes.
+        if (! $user->allows('view', 'document', $version->document_id, $version->company_id, 'document.'.$operation)) {
+            return false;
+        }
+        $rights = (new DocumentCapabilities($user))->forVersion($version);
+
+        return DocumentCapabilities::visible($version, $rights);
     }
 
     /** Solo metadatos de versiones ya autorizadas. La codificación se comprueba al abrir el original. */

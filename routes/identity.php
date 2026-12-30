@@ -3,6 +3,7 @@
 use App\Identity\Http\Controllers\GroupLogoController;
 use App\Identity\Http\Controllers\MfaController;
 use App\Identity\Http\Controllers\OrganizationController;
+use App\Identity\Http\Controllers\PermissionProfileController;
 use App\Identity\Http\Controllers\PrivilegeController;
 use App\Identity\Http\Controllers\ProfileController;
 use App\Identity\Http\Controllers\ProfileMfaController;
@@ -67,9 +68,15 @@ Route::middleware(['auth', EnsureAccess::class])->group(function () {
         Route::post('/asignaciones/{assignment}/finalizar', 'finishAssignment')->whereNumber('assignment');
         Route::post('/raci', 'raci');
     });
+    Route::prefix('accesos/perfiles')->whereNumber('id')->controller(PermissionProfileController::class)->group(function () {
+        Route::post('/', 'save');
+        Route::post('/{id}/publicar', 'publish');
+        Route::post('/{id}/retirar', 'retire');
+    });
     Route::prefix('accesos')->whereNumber('id')->controller(PrivilegeController::class)->group(function () {
         Route::get('/', 'index');
         Route::post('/', 'request');
+        Route::post('/anticipar', 'preview');
         Route::post('/{id}/{decision}', 'decide')->whereIn('decision', ['aprobar', 'rechazar', 'verificar', 'revocar']);
     });
 });

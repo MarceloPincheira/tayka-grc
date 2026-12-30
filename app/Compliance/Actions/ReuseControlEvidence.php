@@ -17,13 +17,13 @@ final class ReuseControlEvidence
     public function execute(User $actor, int $decisionId, int $versionId): void
     {
         DB::transaction(function () use ($actor, $decisionId, $versionId) {
-            abort_unless($actor->allows('manage', 'control'), 403);
             $today = today()->toDateString();
             $target = Coverage::decisions()
                 ->where('d.id', $decisionId)
                 ->where('d.applicable', true)
                 ->firstOrFail();
 
+            abort_unless($actor->allows('manage', 'control', $target->control_id, $target->company_id, 'control.reuse'), 403);
             if ($target->period_until < $today) {
                 throw ValidationException::withMessages([
                     'version_id' => 'El alcance ya terminó. Selecciona un período abierto.',

@@ -17,6 +17,7 @@ final class PrivilegeRequest extends Model
         $query->whereIn('user_id', $userIds)
             ->where('status', 'granted')
             ->where('starts_at', '<=', $now)
+            ->where(fn ($end) => $end->whereNull('replaced_at')->orWhere('replaced_at', '>', $now))
             ->where(fn ($end) => $end->whereNull('ends_at')->orWhere('ends_at', '>', $now));
     }
 }

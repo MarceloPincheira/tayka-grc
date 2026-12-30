@@ -29,7 +29,7 @@ final class RiskCycleQuery
     public function index(User $actor, ?int $repeat): array
     {
         $companies = Scope::restrict(DB::table('companies'), $actor, 'risks', null, 'companies.id')->orderBy('name')->pluck('name', 'id');
-        $managed = $companies->filter(fn ($name, $id) => $actor->allows('manage', 'risks', null, $id));
+        $managed = $companies->filter(fn ($name, $id) => $actor->allows('manage', 'risks', null, $id, 'risks.cycle'));
         $cycles = RiskCycle::whereIn('company_id', $companies->keys())
             ->select(['id', 'name', 'company_id', 'starts_on', 'ends_on', 'method', 'review_on', 'closed_at'])
             ->selectRaw("snapshot->>'company' as historical_company")
@@ -45,7 +45,7 @@ final class RiskCycleQuery
         $template = null;
         if ($repeat) {
             $source = $this->authorized($actor, $repeat);
-            abort_unless($actor->allows('manage', 'risks', null, $source->company_id), 403);
+            abort_unless($actor->allows('manage', 'risks', null, $source->company_id, 'risks.cycle'), 403);
             $template = $source->only('company_id', 'method', 'threshold', 'criteria') + [
                 'risk_ids' => $source->risks()->pluck('risks.id'),
             ];
@@ -55,10 +55,13 @@ final class RiskCycleQuery
     }
 
     /** Un permiso sobre un solo escenario no autoriza a ver el conjunto de la empresa. */
-    public function authorized(User $actor, int $id, bool $write = false): RiskCycle
+    public function authorized(User $actor, int $id, bool $write = false, ?int $risk = null): RiskCycle
     {
         $cycle = RiskCycle::query()->when($write, fn ($q) => $q->lockForUpdate())->find($id);
-        abort_unless($cycle && $actor->allows($write ? 'manage' : 'view', 'risks', null, $cycle->company_id), 403);
+        abort_unless($cycle && $actor->allows('view', 'risks', null, $cycle->company_id), 403);
+        if ($write) {
+            abort_unless($actor->allows('manage', 'risks', $risk, $cycle->company_id, $risk ? 'risks.treat' : 'risks.cycle'), 403);
+        }
         $ids = DB::table('risk_cycle_items')->where('cycle_id', $id)->pluck('risk_id');
         $valid = Risk::whereIn('id', $ids)->where('company_id', $cycle->company_id)->where('method', $cycle->method)
             ->orderBy('id')->when($write, fn ($q) => $q->lockForUpdate())->pluck('id');
@@ -76,7 +79,9 @@ final class RiskCycleQuery
         return [
             'cycle' => $cycle->only(self::FIELDS) + ['company' => $cut['company']],
             'rows' => $cut['rows'],
-            'manage' => $actor->allows('manage', 'risks', null, $cycle->company_id),
+            'manage' => $actor->allows('manage', 'risks', null, $cycle->company_id, 'risks.cycle'),
+            'treat' => $actor->allows('manage', 'risks', null, $cycle->company_id, 'risks.treat'),
+            'accept' => $actor->allows('manage', 'risks', null, $cycle->company_id, 'risks.accept'),
         ];
     }
 

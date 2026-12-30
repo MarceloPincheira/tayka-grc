@@ -27,7 +27,7 @@ final class SupplierService extends Model
     /** @return Builder<self> */
     public static function visible(User $actor): Builder
     {
-        return self::query()->whereIn('company_id', Scope::companies($actor, 'inventory')->pluck('id'));
+        return self::query()->whereIn('company_id', Scope::companies($actor, 'inventory', 'view', 'suppliers.view')->pluck('id'));
     }
 
     /**

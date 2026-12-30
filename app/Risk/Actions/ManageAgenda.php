@@ -52,11 +52,11 @@ final class ManageAgenda
     private function open(User $actor, Topic $topic, array $input): void
     {
         $canOpen = $actor->hasRole('oficial')
-            || $topic->origin_type === 'privilege'
+            || in_array($topic->origin_type, ['privilege', 'access_review'], true)
             || $topic->status === 'pendiente_criterio';
         abort_unless($canOpen, 403);
 
-        $rule = DB::table('committee_rules')->where('origin_type', $topic->origin_type)->first();
+        $rule = DB::table('committee_rules')->where('origin_type', $topic->origin_type === 'access_review' ? 'privilege' : $topic->origin_type)->first();
         $thresholds = $rule ? (array) $rule : validator($input, CommitteeRuleData::thresholds())->validate();
         $details = validator($input, [
             'deadline' => 'required|date|after:now',
@@ -71,6 +71,7 @@ final class ManageAgenda
     {
         abort_unless($actor->hasRole('oficial'), 403);
         abort_unless(in_array($topic->status, ['agenda', 'postergado']), 409);
+        abort_if($operation === 'editar' && in_array($topic->origin_type, ['privilege', 'access_review'], true), 403);
 
         if ($operation === 'postergar') {
             $topic->update(['status' => 'postergado', 'meeting_id' => null]);

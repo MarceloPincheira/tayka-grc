@@ -30,7 +30,7 @@ final class ExportDocument
     {
         try {
             // La conversión puede tardar. Bloqueamos la versión solo al verificar y entregar la copia.
-            $prepared = $this->prepare($actor, $id, $format);
+            $prepared = $this->prepare($actor, $id, $format, $bundle);
             $delivery = DB::transaction(fn () => $this->deliver($actor, $prepared, $bundle, $preview));
         } catch (HttpExceptionInterface $e) {
             if ($e->getStatusCode() === 403) {
@@ -53,9 +53,9 @@ final class ExportDocument
     }
 
     /** @return PreparedExport */
-    private function prepare(User $actor, int $id, string $format): array
+    private function prepare(User $actor, int $id, string $format, bool $bundle): array
     {
-        $version = $this->authorizedVersion($actor, $id);
+        $version = $this->authorizedVersion($actor, $id, $bundle);
         $sheet = TemplatePresentation::forVersion($version);
         $logo = ! $sheet && $format === 'docx' ? DocumentLogo::current() : null;
         $identity = DocumentIssue::identity($version, $format, $logo, $sheet);
@@ -86,14 +86,14 @@ final class ExportDocument
         $identity = $prepared['identity'];
         $id = $identity['version_id'];
         $format = $identity['format'];
-        $latest = $this->authorizedVersion($actor, $id, lock: true);
+        $latest = $this->authorizedVersion($actor, $id, $bundle, lock: true);
         $this->verifyPresentation($prepared, $latest);
 
         if ($preview) {
             $existing = DocumentIssue::query()->where($identity)->first();
             $copy = $existing?->verifiedBytes($latest->sha256) ?? $prepared['candidate'];
             abort_if($copy === null, 409);
-            abort_unless(DocumentPolicy::download($actor->refresh(), $latest), 403);
+            $this->authorizeFiles($actor, $latest, $bundle);
             Audit::record('document.export.preview', 'document_version', $id);
 
             return ['bytes' => $copy, 'issue_id' => null];
@@ -102,7 +102,7 @@ final class ExportDocument
         $issue = DocumentIssue::obtain($identity, $latest->sha256, $prepared['candidate'], $actor->id);
         $copy = $issue->verifiedBytes($latest->sha256);
         $delivery = $bundle ? DocumentIssue::bundle($prepared['prefix'], $format, $prepared['source'], $copy) : $copy;
-        abort_unless(DocumentPolicy::download($actor->refresh(), $latest), 403);
+        $this->authorizeFiles($actor, $latest, $bundle);
 
         if ($issue->wasRecentlyCreated) {
             Audit::record('document.export.issued', 'document_version', $id, [
@@ -133,7 +133,13 @@ final class ExportDocument
         );
     }
 
-    private function authorizedVersion(User $actor, int $id, bool $lock = false): object
+    private function authorizeFiles(User $actor, object $version, bool $bundle): void
+    {
+        abort_unless(DocumentPolicy::download($actor->refresh(), $version, 'export'), 403);
+        abort_if($bundle && ! DocumentPolicy::download($actor, $version, 'download'), 403);
+    }
+
+    private function authorizedVersion(User $actor, int $id, bool $bundle, bool $lock = false): object
     {
         $version = DocumentPolicy::versions()
             ->where('v.id', $id)
@@ -141,7 +147,7 @@ final class ExportDocument
             ->when($lock, fn ($query) => $query->lockForUpdate())
             ->first();
         abort_if($version === null, 404);
-        abort_unless(DocumentPolicy::download($actor->refresh(), $version), 403);
+        $this->authorizeFiles($actor, $version, $bundle);
         abort_unless($version->mime === VersionVault::MARKDOWN, 404);
 
         $version->current = DocumentPolicy::current()->where('v.id', $id)->exists();

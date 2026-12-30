@@ -7,6 +7,7 @@ import { documentKinds, type DocumentVersion } from '../types'
 
 type Detail = {
     manage: boolean
+    can_schedule: boolean
     owners: Named[]
     recipients: { id: number; name: string; due: string | null }[]
     confirmedRecipients: number[]
@@ -104,7 +105,7 @@ onMounted(() => run(load))
                 <TButton type="submit" variant="secondary">Guardar regla</TButton>
             </form>
             <form
-                v-if="current.manage"
+                v-if="current.can_schedule"
                 class="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2"
                 @submit.prevent="save('programar', schedule)"
             >
@@ -131,7 +132,7 @@ onMounted(() => run(load))
                 </label>
                 <TButton class="self-end" type="submit" :disabled="!schedule.owner_id">Programar revisión</TButton>
             </form>
-            <div v-if="current.schedule?.owner_id === actorId">
+            <div v-if="current.can_schedule && current.schedule?.owner_id === actorId">
                 <label class="ds-label min-w-0 max-w-full grid">
                     Conclusión
                     <textarea class="ds-input block w-full min-w-0 max-w-full" v-model="conclusion" maxlength="4000" />

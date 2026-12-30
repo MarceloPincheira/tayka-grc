@@ -29,3 +29,5 @@ pest()->beforeEach(function () {
         'connector.categories' => ['controls', 'maturity', 'risks', 'documents', 'evidence'],
     ]);
 })->in('Feature/Mcp');
+
+require_once __DIR__.'/Rbac.php';

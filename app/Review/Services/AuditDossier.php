@@ -6,6 +6,7 @@ use App\Compliance\Queries\Coverage;
 use App\Compliance\Services\VersionVault;
 use App\Models\User;
 use App\Review\Policies\ReviewPolicy;
+use App\Risk\Policies\AuditReaderPolicy;
 use App\Support\Services\Audit;
 use Illuminate\Support\Facades\DB;
 use ZipStream\ZipStream;
@@ -15,12 +16,13 @@ final class AuditDossier
     /** @param list<int> $versions
      * @return list<array<string,mixed>>
      */
-    private static function entries(User $author, object $audit, int $reader, array $versions): array
+    private static function entries(User $author, object $audit, int $reader, array $versions, ?int $grant): array
     {
-        abort_unless($author->allows('manage', 'audits', $audit->id, $audit->company_id)
+        abort_unless($author->allows('manage', 'audits', $audit->id, $audit->company_id, 'direction.dossier')
+            && (! $grant || $author->hasRole('oficial'))
             && $audit->starts_on <= today()->toDateString() && $audit->ends_on >= today()->toDateString()
             && User::find($reader)?->enabled()
-            && DB::table('audit_readers')->where(['audit_id' => $audit->id, 'user_id' => $reader])->whereNull('revoked_at')->exists()
+            && AuditReaderPolicy::admissions()->where(['audit_id' => $audit->id, 'user_id' => $reader, 'grant_id' => $grant ?? 0])->exists()
             && ! array_diff($versions, json_decode($audit->versions, true)), 403);
         $current = Coverage::valid(today()->toDateString())->whereIn('v.id', $versions)->pluck('v.id')->all();
         abort_if(array_diff($versions, $current) !== [], 403);
@@ -42,12 +44,12 @@ final class AuditDossier
     /** @param list<int> $versions */
     public static function generate(User $author, object $audit, int $reader, array $versions): int
     {
-        abort_unless($author->hasRole('oficial'), 403);
-        $index = self::entries($author, $audit, $reader, $versions);
+        $grant = AuditReaderPolicy::grant($reader, $audit->id) ?: null;
+        $index = self::entries($author, $audit, $reader, $versions, $grant);
         foreach ($versions as $id) {
             VersionVault::verifiedBytes(ReviewPolicy::evidence($author, $audit->company_id, $id));
         }
-        $id = DB::table('review_dossiers')->insertGetId(['author_id' => $author->id, 'created_at' => now(), 'reader_id' => $reader, 'audit_id' => $audit->id, 'entries' => encrypt($index)]);
+        $id = DB::table('review_dossiers')->insertGetId(['author_id' => $author->id, 'created_at' => now(), 'reader_id' => $reader, 'audit_id' => $audit->id, 'entries' => encrypt($index), 'privilege_request_id' => $grant]);
         Audit::record('expedientes.authorized', 'review_dossier', $id, ['reader_id' => $reader, 'versions' => $versions]);
 
         return $id;
@@ -58,10 +60,12 @@ final class AuditDossier
     {
         $dossier = DB::table('review_dossiers')->where('audit_id', $audit->id)->where('id', $id)->first();
         abort_unless($dossier && in_array($actor->id, [$dossier->author_id, $dossier->reader_id], true), 403);
+        $downloadable = ! $dossier->privilege_request_id || $actor->id === $dossier->author_id;
+        abort_if($download && ! $downloadable, 403);
         $author = User::findOrFail($dossier->author_id);
         $index = decrypt($dossier->entries);
         $versions = array_values(array_unique(array_column($index, 'id')));
-        $fresh = self::entries($author, $audit, $dossier->reader_id, $versions);
+        $fresh = self::entries($author, $audit, $dossier->reader_id, $versions, $dossier->privilege_request_id);
         foreach ($index as $entry) {
             abort_unless(collect($fresh)->where('id', $entry['id'])->where('decision', $entry['decision'])->where('sha256', $entry['sha256'])->isNotEmpty(), 403);
         }
@@ -69,7 +73,7 @@ final class AuditDossier
         if (! $download) {
             Audit::record('expedientes.view', 'review_dossier', $id);
 
-            return $details;
+            return $details + ['downloadable' => $downloadable];
         }
         $stream = fopen('php://temp/maxmemory:33554432', 'w+b');
         abort_if(! $stream, 503);
@@ -87,7 +91,7 @@ final class AuditDossier
             rewind($stream);
             $bytes = stream_get_contents($stream);
             abort_if(! $bytes, 503);
-            self::entries($author->refresh(), $audit, $dossier->reader_id, $versions);
+            self::entries($author->refresh(), $audit, $dossier->reader_id, $versions, $dossier->privilege_request_id);
             Audit::record('expedientes.download', 'review_dossier', $id);
 
             return $bytes;

@@ -24,7 +24,7 @@ final class ManageIntake
     public function map(User $actor, int $id, MappingData $data): void
     {
         DB::transaction(function () use ($actor, $id, $data) {
-            $batch = IntakePolicy::batch($actor, $id, true);
+            $batch = IntakePolicy::batch($actor, $id, true, 'review');
             $source = $batch->sources()->findOrFail($data->source);
             $ranges = $data->ranges;
             if ($data->template) {
@@ -53,7 +53,7 @@ final class ManageIntake
     public function resolve(User $actor, int $id, DateResolutionData $data): void
     {
         DB::transaction(function () use ($actor, $id, $data) {
-            $batch = IntakePolicy::batch($actor, $id, true);
+            $batch = IntakePolicy::batch($actor, $id, true, 'review');
             $source = $batch->sources()->lockForUpdate()->findOrFail($data->source);
             $source->bytes();
             $details = $source->details;
@@ -70,7 +70,7 @@ final class ManageIntake
     public function correct(User $actor, int $id, CorrectionData $data): void
     {
         DB::transaction(function () use ($actor, $id, $data) {
-            $batch = IntakePolicy::batch($actor, $id, true);
+            $batch = IntakePolicy::batch($actor, $id, true, 'review');
             $plan = $this->plan->build($actor, $batch);
             abort_unless(hash_equals($plan['revision'], $data->revision), 409);
             $rows = $batch->rows ?? [];
@@ -97,7 +97,7 @@ final class ManageIntake
     public function execute(User $actor, int $id, SelectionData $data, bool $undo): void
     {
         DB::transaction(function () use ($actor, $id, $data, $undo) {
-            $batch = IntakePolicy::batch($actor, $id, true);
+            $batch = IntakePolicy::batch($actor, $id, true, $undo ? 'revert' : 'apply');
             DB::table('companies')->where('id', $batch->company_id)->lockForUpdate()->first();
             $plan = $this->plan->build($actor, $batch, true);
             abort_unless(hash_equals($plan['revision'], $data->revision), 409);
@@ -126,7 +126,7 @@ final class ManageIntake
                     abort_if($checksum && ! hash_equals($checked[$sourceId], $checksum), 409);
                 }
                 if ($undo) {
-                    $rows[$index]['state'] = $this->reverse($batch, $row['effect']) ? 'reverted' : 'conflict';
+                    $rows[$index]['state'] = $this->reverse($actor, $batch, $row['effect']) ? 'reverted' : 'conflict';
                 } else {
                     $module = $row['module'];
                     $before = $row['target'] ? $this->snapshot($batch, $module, $row['target']) : null;
@@ -170,13 +170,16 @@ final class ManageIntake
         return ['record' => (array) $record] + compact('links', 'dependencies', 'references');
     }
 
-    private function reverse(IntakeBatch $batch, int $effect): bool
+    private function reverse(User $actor, IntakeBatch $batch, int $effect): bool
     {
         $entry = DB::table('intake_effects')->where('batch_id', $batch->id)->whereNull('undone_at')->lockForUpdate()->find($effect);
         abort_unless(is_object($entry), 409);
         $module = $entry->module;
         $id = $entry->record_id;
         $stored = Crypt::decrypt($entry->snapshot);
+        if ($module === 'risks' && $stored['before'] !== null) {
+            abort_unless($actor->allows('manage', 'risks', $id, $batch->company_id, 'risks.update'), 403);
+        }
         $current = $this->snapshot($batch, $module, $id);
         if ($current !== $stored['after']) {
             return false;

@@ -35,7 +35,7 @@ final class Privacy
                 Revision::creating($actor, 'privacy', $company, $data->owner_position_id);
                 $record = new ProcessingActivity(['company_id' => $company]);
             } else {
-                $record = PrivacyPolicy::get($actor, $id, 'manage');
+                $record = PrivacyPolicy::get($actor, $id, 'manage', 'privacy.update');
                 abort_unless($record->company_id === $company, 403);
                 Revision::current($record->version, $data->version);
                 Position::require($data->owner_position_id);
@@ -60,7 +60,7 @@ final class Privacy
     public function assess(User $actor, int $id, ImpactData $data): void
     {
         DB::transaction(function () use ($actor, $id, $data) {
-            $record = PrivacyPolicy::get($actor, $id, 'manage');
+            $record = PrivacyPolicy::get($actor, $id, 'manage', 'privacy.assess');
             $version = $this->current($record, $data->version);
             Position::require($data->owner_position_id);
             $assessment = ImpactAssessment::create($data->except('version')->toArray() + ['author_id' => $actor->id, 'version_id' => $version->id]);
@@ -71,7 +71,7 @@ final class Privacy
     public function retain(User $actor, int $id, RetentionData $data): void
     {
         DB::transaction(function () use ($actor, $id, $data) {
-            $record = PrivacyPolicy::get($actor, $id, 'manage');
+            $record = PrivacyPolicy::get($actor, $id, 'manage', 'privacy.retain');
             $version = $this->current($record, $data->version);
             Revision::require(in_array($data->category, $version->details['categories'], true), 'category', 'Selecciona una categoría del tratamiento.');
             $rule = RetentionRule::create($data->except('version')->toArray() + ['version_id' => $version->id]);
@@ -82,7 +82,7 @@ final class Privacy
     public function dispose(User $actor, int $id, int $item, RetentionDecisionData $data): void
     {
         DB::transaction(function () use ($actor, $id, $item, $data) {
-            $record = PrivacyPolicy::get($actor, $id, 'manage');
+            $record = PrivacyPolicy::get($actor, $id, 'manage', 'privacy.dispose');
             $rule = RetentionRule::whereIn('version_id', $record->versions()->select('id')->getQuery())->find($item);
             abort_unless($rule !== null, 403);
             Revision::require(! $rule->completed_at && $rule->due_on <= today()->toDateString(), 'decision', 'La regla aún no venció o ya se completó.');
@@ -96,7 +96,7 @@ final class Privacy
     {
         return DB::transaction(function () use ($actor, $id, $data) {
             $record = PrivacyPolicy::get($actor, $id);
-            PrivacyPolicy::requireCases($actor, $record, $data->activities, 'manage');
+            PrivacyPolicy::requireCases($actor, $record, $data->activities, 'manage', 'privacy_cases.request');
             Position::require($data->owner_position_id);
             $case = SubjectRequest::query()->firstOrCreate(['company_id' => $record->company_id, 'reference' => $data->reference],
                 $data->except('activities')->toArray() + ['author_id' => $actor->id]);
@@ -114,7 +114,7 @@ final class Privacy
             $record = PrivacyPolicy::get($actor, $id);
             $case = SubjectRequest::where('company_id', $record->company_id)->lockForUpdate()->find($item);
             abort_unless($case !== null, 403);
-            PrivacyPolicy::requireCases($actor, $record, $case->activities()->pluck('processing_activities.id')->all(), 'manage');
+            PrivacyPolicy::requireCases($actor, $record, $case->activities()->pluck('processing_activities.id')->all(), 'manage', 'privacy_cases.respond');
             Revision::require(! $case->delivered_on && $data->delivered_on >= $case->received_on, 'delivered_on', 'Revisa la fecha de recepción y si el expediente sigue abierto.');
             $case->update($data->except('evidence')->toArray() + ['responded_by' => $actor->id, 'proof_id' => ExtensionProof::store($actor, $data->evidence)]);
             Revision::trace($actor, $record->company_id, 'privacy.responded', 'subject_request', $case->id);
@@ -125,7 +125,7 @@ final class Privacy
     {
         DB::transaction(function () use ($actor, $id, $data) {
             $record = PrivacyPolicy::get($actor, $id);
-            PrivacyPolicy::requireCases($actor, $record, $data->activities, 'manage');
+            PrivacyPolicy::requireCases($actor, $record, $data->activities, 'manage', 'privacy_cases.incident');
             (new References($actor, $record->company_id))->select('incidents', [$data->incident_id], true);
             $categories = ActivityVersion::query()->join('processing_activities as a', 'a.id', 'record_id')
                 ->whereColumn('activity_versions.version', 'a.version')->whereIn('a.id', $data->activities)->get(['details'])
@@ -143,7 +143,7 @@ final class Privacy
         $record = PrivacyPolicy::get($actor, $id);
         $case = SubjectRequest::where('company_id', $record->company_id)->find($item);
         abort_unless($case !== null, 403);
-        PrivacyPolicy::requireCases($actor, $record, $case->activities()->pluck('processing_activities.id')->all());
+        PrivacyPolicy::requireCases($actor, $record, $case->activities()->pluck('processing_activities.id')->all(), 'view', 'privacy_cases.file');
 
         return ExtensionProof::download($case->proof_id);
     }
@@ -153,7 +153,7 @@ final class Privacy
         $record = PrivacyPolicy::get($actor, $id);
         $case = PrivacyIncident::where('company_id', $record->company_id)->find($item);
         abort_unless($case !== null, 403);
-        PrivacyPolicy::requireCases($actor, $record, $case->activities()->pluck('processing_activities.id')->all());
+        PrivacyPolicy::requireCases($actor, $record, $case->activities()->pluck('processing_activities.id')->all(), 'view', 'privacy_cases.file');
         (new References($actor, $record->company_id))->select('incidents', [$case->incident_id], true);
 
         return ExtensionProof::download($case->proof_id);
@@ -161,7 +161,7 @@ final class Privacy
 
     public function retentionProof(User $actor, int $id, int $item): Response
     {
-        $record = PrivacyPolicy::get($actor, $id);
+        $record = PrivacyPolicy::get($actor, $id, 'view', 'privacy.proof');
         $rules = RetentionRule::whereIn('version_id', $record->versions()->select('id')->getQuery())->select('id');
 
         return ExtensionProof::download(RetentionDecision::whereIn('rule_id', $rules)->find($item)?->proof_id);

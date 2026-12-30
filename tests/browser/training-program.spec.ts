@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { test, expect } from '@playwright/test'
-import { loginOfficer, loginHolder } from './auth'
+import { loginOfficer, loginHolder, loginMember } from './auth'
 import { assignEvidenceHolder } from './assignEvidenceHolder'
 import { reviewPage } from './reviewPage'
 
@@ -133,4 +133,42 @@ test('convoca desde la nómina, revisa un borrador y completa el cuestionario de
     await expect(page.getByLabel('Buscar capacitación')).toHaveValue(course)
     await capture('plan')
     await reviewPage(page)
+
+    // El OSI delega el material de esta convocatoria sin habilitar otros cursos ni certificados.
+    await page.goto('/accesos')
+    const modal = page.locator('main').getByRole('dialog')
+    const start = new Date().toISOString().slice(0, 16)
+    for (const key of ['training.view', 'training.material']) {
+        await button('Solicitar acceso').click()
+        await modal.getByRole('combobox', { name: 'Cuenta' }).selectOption({ label: 'Votante de pruebas' })
+        await modal.getByRole('combobox', { name: 'Tipo de acceso' }).selectOption('permission')
+        await modal.getByRole('combobox', { name: 'Permiso individual' }).selectOption(key)
+        await modal.getByRole('combobox', { name: 'Alcance' }).selectOption('R')
+        await modal.getByRole('combobox', { name: 'Empresa' }).selectOption({ label: company })
+        await modal.getByLabel('Identificador del registro').fill(campaignId!)
+        await modal.getByLabel('Inicio UTC').fill(start)
+        await modal.getByLabel('Sin fecha de término').check()
+        const reason = 'Supervisión ' + suffix + ' ' + key
+        await modal.getByLabel('Motivo').fill(reason)
+        await button('Registrar solicitud').click()
+        const grant = page.locator('main article').filter({ hasText: reason })
+        await grant.getByRole('button', { name: 'Aprobar', exact: true }).click()
+        await button('Confirmar decisión').click()
+        await expect(grant).toContainText('Concedida')
+    }
+    const managerSession = await browser.newContext({ baseURL: new URL(page.url()).origin, viewport: page.viewportSize() })
+    const manager = await managerSession.newPage()
+    try {
+        await loginMember(manager)
+        await manager.goto('/capacitacion?id=' + campaignId)
+        await expect(manager.getByRole('heading', { name: course })).toBeVisible()
+        await manager.locator('main summary').filter({ hasText: 'Titular de pruebas' }).click()
+        await expect(manager.getByRole('link', { name: 'Descargar certificado PDF' })).toHaveCount(0)
+        await manager.getByRole('button', { name: 'Material y evaluación' }).click()
+        await expect(manager.getByText('Actualizar material', { exact: true })).toBeVisible()
+        await expect(manager.getByRole('heading', { name: 'Mi evaluación' })).toHaveCount(0)
+        await reviewPage(manager)
+    } finally {
+        await managerSession.close()
+    }
 })

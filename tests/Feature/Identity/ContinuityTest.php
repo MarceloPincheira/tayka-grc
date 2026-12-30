@@ -141,7 +141,8 @@ it('revalida la elegibilidad de una suplencia incluso dentro de su vigencia', fu
 it('descarta acciones y alcances sin efecto operativo antes de crear una solicitud', function () {
     $data = ['user_id' => $this->holder->id, 'company_id' => $this->company, 'reason' => 'Solicitud interna'];
     $this->postJson('/accesos', $data + ['resource' => 'actions', 'action' => 'upload'])->assertInvalid('action');
-    $this->postJson('/accesos', $data + ['resource' => 'audit_events', 'action' => 'view'])->assertInvalid('company_id');
-    $this->postJson('/accesos', $data + ['resource' => 'dashboard', 'action' => 'view', 'resource_id' => 1])->assertInvalid('resource_id');
+    $data += ['resource' => 'permission', 'action' => 'grant', 'scope_kind' => 'E', 'starts_at' => now()->toDateTimeString(), 'indefinite' => true];
+    $this->postJson('/accesos', ['scope_kind' => 'G', 'permission_code' => 'actions.view'] + $data)->assertInvalid('company_id');
+    $this->postJson('/accesos', $data + ['permission_code' => 'dashboard.view', 'resource_id' => 1])->assertInvalid('resource_id');
     $this->assertDatabaseCount('privilege_requests', 0);
 });

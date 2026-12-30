@@ -16,8 +16,18 @@ final class ManageControlCatalog
 {
     public function addEdition(User $actor, ControlEditionData $data): int
     {
-        return DB::transaction(function () use ($actor, $data) {
-            abort_unless($actor->allows('manage', 'control'), 403);
+        return $this->saveEdition($actor, $data, 'frameworks.catalog');
+    }
+
+    public function importEdition(User $actor, ControlEditionData $data): int
+    {
+        return $this->saveEdition($actor, $data, 'frameworks.import');
+    }
+
+    private function saveEdition(User $actor, ControlEditionData $data, string $permission): int
+    {
+        return DB::transaction(function () use ($actor, $data, $permission) {
+            abort_unless($actor->allows('manage', 'control', null, null, $permission), 403);
 
             $control = Control::query()->firstOrCreate(['code' => $data->code], ['name' => $data->name]);
             $this->checkEdition($control, $data);
@@ -48,7 +58,7 @@ final class ManageControlCatalog
     public function linkEquivalent(User $actor, ControlEquivalenceData $data): void
     {
         DB::transaction(function () use ($actor, $data) {
-            abort_unless($actor->allows('manage', 'control'), 403);
+            abort_unless($actor->allows('manage', 'control', null, null, 'frameworks.map'), 403);
 
             $pair = ControlEquivalent::orderedPair($data->control_id, $data->equivalent_id);
             $frameworks = ControlEdition::query()

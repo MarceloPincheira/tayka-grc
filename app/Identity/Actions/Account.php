@@ -2,8 +2,11 @@
 
 namespace App\Identity\Actions;
 
+use App\Identity\Policies\AccessPolicy;
+use App\Identity\Policies\PrivilegePolicy;
 use App\Models\User;
 use App\Risk\Actions\Committee;
+use App\Risk\Policies\AuditReaderPolicy;
 use App\Support\Services\Audit;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -37,6 +40,8 @@ final class Account
     public static function terminate(int $personId, User $actor, string $reason): void
     {
         DB::transaction(function () use ($personId, $actor, $reason) {
+            PrivilegePolicy::lockAuthority();
+            abort_unless(app(AccessPolicy::class)->administer($actor->refresh()), 403);
             self::activePerson($personId);
             $user = User::where('person_id', $personId)->lockForUpdate()->first();
             if ($user) {
@@ -54,13 +59,18 @@ final class Account
         abort_if($actor->is($user) || $user->hasRole('arranque'), 403);
         abort_if($user->hasRole('oficial') && ! $actor->hasRole('oficial'), 403);
 
+        $officer = $user->hasRole('oficial');
         $user->active = false;
         $user->review_due_since = null;
         self::invalidate($user);
         $user->syncRoles([]);
         $user->syncPermissions([]);
+        AuditReaderPolicy::forget($user->id);
+        if ($officer && ! PrivilegePolicy::hasOfficer()) {
+            Audit::record('officer.recovery_required', 'user', $user->id);
+        }
         DB::table('privilege_requests')->where('user_id', $user->id)
-            ->whereIn('status', ['pending', 'committee', 'verification', 'granted'])
+            ->whereIn('status', ['pending', 'committee', 'verification', 'granted', 'review'])
             ->update(['status' => 'revoked', 'updated_at' => now()]);
         foreach (['document_readers', 'audit_readers'] as $table) {
             DB::table($table)->where('user_id', $user->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);

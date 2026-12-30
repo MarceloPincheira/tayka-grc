@@ -53,7 +53,7 @@ final class TrainingCertificate
     private function certificate(User $actor, int $id, int $item): array
     {
         $campaign = TrainingPolicy::get($actor, $id);
-        $entry = TrainingPolicy::individual($actor, $campaign, $item);
+        $entry = TrainingPolicy::individual($actor, $campaign, $item, operation: 'training.certificate');
         abort_unless($entry->passed_at !== null, 403);
         if ($campaign->attendance_required) {
             abort_unless($entry->proof_id !== null && $entry->attended_at !== null && $entry->attended_at <= $entry->passed_at, 403);

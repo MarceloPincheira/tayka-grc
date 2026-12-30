@@ -273,7 +273,7 @@ it('muestra auditorías solo durante el período autorizado o con permiso intern
     $id = DB::table('audits')->insertGetId(['name' => 'Certificación', 'company_id' => $this->company,
         'versions' => '[]', 'starts_on' => today()->addDay(), 'ends_on' => today()->addDays(2)]);
     DB::table('audit_readers')->insert(['audit_id' => $id, 'user_id' => $this->member->id]);
-    $check = fn (bool $visible) => $this->get('/')->assertInertia(fn (Page $p) => $p->where('auth.nav', fn ($nav) => $nav->contains('/auditorias') === $visible));
+    $check = fn (bool $visible) => $this->followingRedirects()->get('/')->assertInertia(fn (Page $p) => $p->where('auth.nav', fn ($nav) => $nav->contains('/auditorias') === $visible));
     $check(false);
     $this->travel(1)->day();
     $check(true);

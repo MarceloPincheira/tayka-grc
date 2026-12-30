@@ -1,6 +1,8 @@
 <?php
 
 use App\Compliance\Services\IsoCatalog;
+use App\Identity\Actions\PermissionProfiles;
+use App\Identity\Data\PermissionProfileData;
 use App\Mcp\Services\Connector;
 use App\Models\User;
 use Database\Seeders\ReviewSeeder;
@@ -178,4 +180,42 @@ foreach (IsoExamples::codes() as $code) {
         'additional' => $annex ? 'Nota de prueba.' : null, 'guide_page' => $annex ? 21 : null, 'guide_end_page' => $annex ? 24 : null,
         'sha27001' => str_repeat('a', 64), 'sha27002' => str_repeat('b', 64),
     ]);
+}
+
+// Reserva por perfil para comprobar la navegación sin consumir sesiones del OSI.
+$officer = User::where('email', 'oficial-0@tayka.invalid')->firstOrFail();
+$companyId = DB::table('companies')->where('name', 'Lectura Norte')->sole()->id;
+$fixtureAudit = ['company_id' => $companyId, 'name' => 'Expediente de consulta de prueba'];
+DB::table('audits')->updateOrInsert($fixtureAudit, ['starts_on' => today()->subDay(), 'ends_on' => today()->addMonth(), 'versions' => '[]']);
+$auditId = DB::table('audits')->where($fixtureAudit)->sole()->id;
+$custom = 'Consulta limitada de controles';
+if (! DB::table('permission_profile_versions')->where('name', $custom)->exists()) {
+    PermissionProfiles::save($officer, new PermissionProfileData(
+        $custom, 'Perfil exclusivo para las pruebas de navegación.', ['control.view'],
+    ));
+    $draft = DB::table('permission_profile_versions')->where('name', $custom)->sole();
+    PermissionProfiles::publish($officer, $draft->id, $draft->revision);
+}
+$templates = DB::table('permission_profile_versions as v')->join('permission_profiles as p', 'v.profile_id', 'p.id')
+    ->whereNotNull('p.code')->where('v.status', 'published')->pluck('v.id', 'p.code');
+$templates['custom'] = DB::table('permission_profile_versions')->where('name', $custom)->sole()->id;
+foreach (['P02', 'P03', 'P04', 'P05', 'P06', 'tecnico', 'custom'] as $key) {
+    $email = 'navegacion-'.strtolower($key).'@tayka.invalid';
+    $password = Str::random(32);
+    $account = User::factory()->make(['name' => "Navegación $key", 'email' => $email, 'password' => $password]);
+    $user = User::where('email', $email)->first() ?? new User;
+    $user->forceFill($account->getAttributes())->save();
+    $user->syncRoles($key === 'tecnico' ? ['tecnico'] : []);
+    if ($key !== 'tecnico') {
+        $source = $key === 'P06'
+            ? ['resource' => 'auditor', 'scope_kind' => 'R', 'company_id' => $companyId, 'scope_type' => 'audits', 'resource_id' => $auditId, 'ends_at' => now()->addWeek()]
+            : ['resource' => 'profile', 'scope_kind' => 'G', 'profile_version_id' => $templates[$key]];
+        DB::table('privilege_requests')->updateOrInsert(['user_id' => $user->id, 'reason' => 'Navegación por perfil de prueba'], [
+            ...$source, 'action' => 'grant', 'status' => 'granted', 'starts_at' => now()->subMinute(),
+            'requested_by' => $officer->id, 'decided_by' => $officer->id, 'granted_at' => now()->subMinute(),
+        ]);
+    }
+    foreach ($user->recoveryCodes() as $index => $recovery) {
+        File::put("$directory/$key-$index.json", json_encode(compact('email', 'password', 'recovery'), JSON_THROW_ON_ERROR));
+    }
 }

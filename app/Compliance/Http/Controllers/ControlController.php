@@ -5,6 +5,7 @@ namespace App\Compliance\Http\Controllers;
 use App\Compliance\Actions\ApplyControlScope;
 use App\Compliance\Actions\AssessControl;
 use App\Compliance\Actions\AssignPendingOwner;
+use App\Compliance\Actions\IsoImport;
 use App\Compliance\Actions\ManageControlCatalog;
 use App\Compliance\Actions\ReuseControlEvidence;
 use App\Compliance\Data\AssessmentData;
@@ -13,6 +14,7 @@ use App\Compliance\Data\ControlEquivalenceData;
 use App\Compliance\Data\ControlFiltersData;
 use App\Compliance\Data\ControlScopeData;
 use App\Compliance\Data\DecisionData;
+use App\Compliance\Data\IsoBatchData;
 use App\Compliance\Data\OwnerPositionData;
 use App\Compliance\Queries\ControlPageQuery;
 use App\Support\Services\Audit;
@@ -34,10 +36,19 @@ final class ControlController
         return Inertia::render('Compliance/Controls', $props);
     }
 
+    public function import(Request $request, IsoImport $import): RedirectResponse
+    {
+        $actor = $request->user();
+        abort_unless($actor->allows('manage', 'control', null, null, 'frameworks.import'), 403);
+        $import->install($actor, IsoBatchData::validateAndCreate($request->all()));
+
+        return back()->with('success', 'Catálogo verificado e instalado.');
+    }
+
     public function catalog(Request $request, ManageControlCatalog $catalog): RedirectResponse
     {
         $actor = $request->user();
-        abort_unless($actor->allows('manage', 'control'), 403);
+        abort_unless($actor->allows('manage', 'control', null, null, 'frameworks.catalog'), 403);
 
         $catalog->addEdition($actor, ControlEditionData::validateAndCreate($request->all()));
 
@@ -47,7 +58,7 @@ final class ControlController
     public function scope(Request $request, ApplyControlScope $action): RedirectResponse
     {
         $actor = $request->user();
-        abort_unless($actor->allows('manage', 'control'), 403);
+        abort_unless($actor->allows('manage', 'control', null, null, 'frameworks.scope'), 403);
 
         $scopeId = $action->create($actor, ControlScopeData::validateAndCreate($request->all()));
         Inertia::flash('created_scope_id', $scopeId);
@@ -58,7 +69,6 @@ final class ControlController
     public function decide(Request $request, ApplyControlScope $action): RedirectResponse
     {
         $actor = $request->user();
-        abort_unless($actor->allows('manage', 'control'), 403);
 
         $action->decide($actor, DecisionData::validateAndCreate($request->all()));
 
@@ -76,7 +86,7 @@ final class ControlController
     public function equivalent(Request $request, ManageControlCatalog $catalog): RedirectResponse
     {
         $actor = $request->user();
-        abort_unless($actor->allows('manage', 'control'), 403);
+        abort_unless($actor->allows('manage', 'control', null, null, 'frameworks.map'), 403);
 
         $catalog->linkEquivalent($actor, ControlEquivalenceData::validateAndCreate($request->all()));
 
@@ -86,7 +96,6 @@ final class ControlController
     public function reuse(Request $request, int $id, ReuseControlEvidence $reuse): RedirectResponse
     {
         $actor = $request->user();
-        abort_unless($actor->allows('manage', 'control'), 403);
 
         $data = $request->validate(['version_id' => 'required|integer']);
         $reuse->execute($actor, $id, (int) $data['version_id']);

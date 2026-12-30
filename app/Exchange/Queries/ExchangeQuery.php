@@ -23,7 +23,9 @@ final class ExchangeQuery
     /** @return Collection<int, stdClass> */
     public function companiesFor(User $user): Collection
     {
-        $companies = Scope::companies($user, 'exchange');
+        $companies = Scope::companies($user, 'exchange', 'view', 'exchange.export')
+            ->merge(Scope::companies($user, 'exchange', 'manage', 'exchange.preview'))
+            ->merge(Scope::companies($user, 'exchange', 'manage', 'exchange.template'))->unique('id')->values();
         abort_unless($companies->isNotEmpty() || $user->allows('view', 'exchange'), 403);
 
         return $companies;

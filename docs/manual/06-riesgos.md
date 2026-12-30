@@ -96,3 +96,9 @@ Necesitas permiso de gestión de riesgos en la empresa, un cargo propietario y a
 ---
 
 [← Biblioteca y evidencias](05-documentos.md) · [Índice del manual](README.md) · [Incidentes, auditorías y continuidad →](07-incidentes.md)
+
+## Repartir el tratamiento
+
+Con **Gestor de riesgos (P04)** puedes crear y editar escenarios, evaluar, simular, preparar el tratamiento y proponer excepciones. El comité decide la excepción. La aceptación y la gestión de ciclos requieren facultades adicionales.
+
+Con **Responsable de acciones (P05)** abre **Acciones**, elige la tarea y registra causa, avance y respaldo de cierre. Puedes informar hasta el 99 %. La verificación, el cierre, el cambio de plazo y el cambio de responsable tienen permisos propios. Para limitar el encargo a una acción pide al OSI una asignación de registro.

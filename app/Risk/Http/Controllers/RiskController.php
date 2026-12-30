@@ -105,7 +105,15 @@ final class RiskController
 
     public function finding(Request $request, int $id): RedirectResponse
     {
-        $this->cases->finding($request->user(), $id, $request->only('name', 'kind', 'versions'));
+        $this->cases->finding($request->user(), $id, $request->only('name', 'kind', 'versions', 'source', 'released'));
+
+        return back();
+    }
+
+    public function release(Request $request, int $id): RedirectResponse
+    {
+        $request->validate(['released' => 'required|boolean']);
+        $this->cases->release($request->user(), $id, $request->boolean('released'));
 
         return back();
     }
@@ -120,6 +128,13 @@ final class RiskController
     public function followUpFinding(Request $request, int $id): RedirectResponse
     {
         $this->cases->followUp($request->user(), 'findings', $id, $request->all());
+
+        return back();
+    }
+
+    public function closeAudit(Request $request, int $id): RedirectResponse
+    {
+        $this->cases->closeAudit($request->user(), $id);
 
         return back();
     }

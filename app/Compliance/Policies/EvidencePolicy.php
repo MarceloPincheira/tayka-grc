@@ -33,7 +33,7 @@ final class EvidencePolicy
 
     public static function assign(User $user, object $item): bool
     {
-        return $user->allows('manage', 'evidence', $item->id, $item->company_id)
+        return $user->allows('manage', 'evidence', $item->id, $item->company_id, 'evidence.assign')
             && Coverage::visibleTo($user, $item->control_id, $item->company_id);
     }
 
@@ -60,13 +60,14 @@ final class EvidencePolicy
 
     public static function file(User $user, object $item): bool
     {
-        return self::submit($user, $item) || $user->allows('view', 'evidence', $item->id, $item->company_id)
-            || $user->allows('approve', 'evidence', $item->id, $item->company_id);
+        return self::owns($user, $item) || $user->allows('view', 'evidence', $item->id, $item->company_id, 'evidence.file')
+            || $user->allows('upload', 'evidence', $item->id, $item->company_id, 'evidence.file')
+            || $user->allows('approve', 'evidence', $item->id, $item->company_id, 'evidence.file');
     }
 
     public static function view(User $user, object $item): bool
     {
-        return self::file($user, $item) || ($item->status !== 'approved' && self::extend($user, $item)
+        return $user->allows('view', 'evidence', $item->id, $item->company_id) || self::file($user, $item) || ($item->status !== 'approved' && self::extend($user, $item)
             && DB::table('evidence_events')->where('request_id', $item->id)->where('kind', 'extension')->whereNull('approved')->exists());
     }
 
@@ -114,6 +115,18 @@ final class EvidencePolicy
                 $requests->selectSub(self::grant($actor, $action)->selectRaw('true')->limit(1), $alias);
             }
         }
+
+        foreach (['file', 'history'] as $right) {
+            $allowed = AccessPolicy::scopedGrants($actor, 'view', 'evidence', 'r.id', 'r.company_id', 'evidence.'.$right);
+            $legacy = self::grant($actor, 'approve')->where('resource', 'evidence');
+            $upload = self::grant($actor, 'upload')->where('resource', 'evidence');
+            if ($actor->allows('view', 'evidence', null, null, 'evidence.'.$right)) {
+                $requests->selectRaw("true as grant_$right");
+            } else {
+                $requests->selectSub(DB::query()->selectRaw('true')->whereExists($allowed)->orWhereExists($legacy)->orWhereExists($upload), 'grant_'.$right);
+            }
+        }
+        $requests->selectSub(AccessPolicy::scopedGrants($actor, 'manage', 'evidence', 'r.id', 'r.company_id', 'evidence.assign')->selectRaw('true')->limit(1), 'grant_assign');
 
         return $requests->leftJoinSub(self::ownedBy($actor)->select('r.id'), 'owned', 'owned.id', 'r.id')
             ->selectRaw('owned.id IS NOT NULL as is_mine');

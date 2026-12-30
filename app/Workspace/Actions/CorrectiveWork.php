@@ -27,7 +27,7 @@ final class CorrectiveWork
                 && Coverage::visibleTo($actor, $decision->control_id, $company), 404);
             abort_if(DB::table('corrective_runs')->where('run_id', $runId)->exists(), 409);
             if (isset($fields['action'])) {
-                $action = OperationsPolicy::authorizeSource($actor, 'actions', $fields['action'], 'manage');
+                $action = OperationsPolicy::authorizeSource($actor, 'actions', $fields['action'], 'manage', 'actions.link');
                 abort_unless($action->company_id === $company && $action->progress < 100, 409);
             } else {
                 $action = $this->treatment->create($actor, [
@@ -45,7 +45,18 @@ final class CorrectiveWork
     public function record(User $actor, int $id, string $kind, array $fields): void
     {
         DB::transaction(function () use ($actor, $id, $kind, $fields) {
-            $action = OperationsPolicy::authorizeSource($actor, 'actions', $id, 'manage');
+            $operation = match ($kind) {
+                'cause' => 'actions.cause',
+                'executed' => 'actions.progress',
+                'verify' => 'actions.verify',
+                default => abort(403),
+            };
+            $action = OperationsPolicy::authorizeSource($actor, 'actions', $id, 'manage', $operation);
+            if ($kind !== 'verify') {
+                abort_unless($actor->allows('manage', 'actions', $id, $action->company_id, 'actions.proof'), 403);
+            } elseif ($fields['effective']) {
+                abort_unless($actor->allows('manage', 'actions', $id, $action->company_id, 'actions.close'), 403);
+            }
             abort_unless(DB::table('corrective_runs')->where('action_id', $id)->exists(), 404);
             OperationsPolicy::authorizeProof($actor, $action->company_id, $fields['version']);
             $history = OperationalEvent::where(['source' => 'actions', 'source_id' => $id])->latest('id');

@@ -17,7 +17,7 @@ import { date, descriptions, scoped, verificationLinks, type Entry, type Options
 
 const props = defineProps<{ entry: Entry; options: Options; officer: boolean; today: string }>()
 const pendingControls = computed(() => verificationLinks(props.entry))
-const kind = ref('simulacion')
+const kind = ref(props.entry.can.simulate ? 'simulacion' : 'inherente')
 const initial = computed(() => props.entry.projected ?? props.entry.residual ?? props.entry.inherent)
 const scale = ref(initial.value?.scale ?? 5)
 const impact = ref(initial.value?.impact ?? 1)
@@ -41,14 +41,14 @@ function resetPoint() {
     preview.value = false
 }
 watch(kind, resetPoint)
-const exception = ref('aceptacion')
+const exception = ref(props.entry.can.accept ? 'aceptacion' : 'excepcion')
 const review = ref('')
 const decisionVersion = ref(0)
 const decisionForm = ref<HTMLDetailsElement>()
 async function decisionSaved() {
     if (decisionForm.value) decisionForm.value.open = false
     decisionVersion.value++
-    exception.value = 'aceptacion'
+    exception.value = props.entry.can.accept ? 'aceptacion' : 'excepcion'
     review.value = ''
     await nextTick()
     document.getElementById('decision-' + props.entry.decisions[0]?.id)?.focus()
@@ -88,7 +88,7 @@ const selected = computed(() => Object.keys((kind.value === 'simulacion' ? props
             <TaskForm class="mt-4" :action="'/riesgos/' + entry.id + '/evaluaciones'" @saved="resetPoint" @busy="saving = $event" :submit="kind === 'simulacion' ? 'Guardar borrador privado' : 'Registrar evaluación'">
                 <label class="grid gap-1.5 font-medium">Tipo de evaluación
                     <select v-model="kind" name="kind" class="ds-input">
-                        <option value="simulacion">Simulación privada</option><option value="inherente">Inherente</option><option value="residual">Residual actual</option>
+                        <option v-if="entry.can.simulate" value="simulacion">Simulación privada</option><option v-if="entry.can.assess" value="inherente">Inherente</option><option v-if="entry.can.assess" value="residual">Residual actual</option>
                     </select>
                 </label>
                 <label class="grid gap-1.5 font-medium">Fecha de evaluación
@@ -155,12 +155,12 @@ const selected = computed(() => Object.keys((kind.value === 'simulacion' ? props
             <p v-if="d.compensation">Controles compensatorios · {{ d.compensation }}</p>
             <p class="text-xs text-muted">Revisión {{ date(d.review_on) }} · Vencimiento {{ date(d.expires_on) }}</p>
         </article>
-        <details ref="decisionForm" name="editar-registro" v-if="entry.manage">
+        <details ref="decisionForm" name="editar-registro" v-if="entry.can.accept || entry.can.exception">
             <summary class="font-semibold text-brand">Aceptar riesgo o solicitar una excepción</summary>
             <TaskForm :key="decisionVersion" class="mt-4" :action="'/riesgos/' + entry.id + '/decisiones'" :submit="exception === 'excepcion' ? 'Solicitar al comité' : 'Registrar aceptación'" @saved="decisionSaved">
                 <label class="grid content-start gap-1.5 font-medium">Decisión
                     <select name="kind" class="ds-input" v-model="exception">
-                        <option value="aceptacion">Aceptación</option><option value="excepcion">Excepción</option>
+                        <option v-if="entry.can.accept" value="aceptacion">Aceptación</option><option v-if="entry.can.exception" value="excepcion">Excepción</option>
                     </select>
                 </label>
                 <p class="self-center text-muted">{{ exception === 'excepcion' ? 'El comité revisará la solicitud. Indica los controles compensatorios y la fecha de revisión.' : 'La aceptación tendrá vigencia al guardarse. Si defines un vencimiento, no se renovará automáticamente.' }}</p>

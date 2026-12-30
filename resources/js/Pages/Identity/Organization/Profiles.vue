@@ -11,7 +11,7 @@ import SelectEntry from '../Shared/SelectEntry.vue'
 import { dateTime, interval, nameOf, roles, rosterLabels, rosterProfile, searchAfterRename, searchRoster, type Company, type Employment, type Entry, type HeldPosition, type Person, type User } from './organization'
 
 const props = defineProps<{
-    selectedPerson?: number, people: Person[], companies: Company[], users: User[], employments: Employment[],
+    canManageAccess: boolean, selectedPerson?: number, people: Person[], companies: Company[], users: User[], employments: Employment[],
     holdings?: Map<number, HeldPosition[]>, positions?: Entry[],
 }>()
 const emit = defineEmits<{ select: [id: number], assign: [id: number] }>()
@@ -67,7 +67,7 @@ const held = computed(() => profile.value ? labels.value.get(profile.value.id) ?
 const facts = computed(() => [
     { label: 'Empresa contratante', value: current.value ? nameOf(props.companies, current.value) : 'Sin empresa contratante' },
     { label: 'Cuenta', value: user.value?.email ?? 'Sin cuenta' },
-    ...(user.value ? [{
+    ...(props.canManageAccess && user.value ? [{
         label: 'Roles de la cuenta', value: user.value.roles.map(role => roles[role] ?? role).join(' · ') || 'Sin roles organizacionales',
     }] : []),
 ])
@@ -125,7 +125,7 @@ function apply() {
                     </TStatus>
                 </template>
                 <TButton v-if="!profile.terminated_at && !user" aria-haspopup="dialog" @click="action = 'cuenta'">Crear cuenta</TButton>
-                <Link v-else-if="user?.active" :href="'/accesos?cuenta=' + user.id + '&desde=ficha'"
+                <Link v-else-if="canManageAccess && user?.active" :href="'/accesos?cuenta=' + user.id + '&desde=ficha'"
                     class="inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-on-brand hover:bg-brand-hover">
                     {{ user.review_due_since ? 'Revisar permisos pendientes' : 'Ver solicitudes de acceso' }}
                     <ArrowUpRight :size="16" aria-hidden="true" />

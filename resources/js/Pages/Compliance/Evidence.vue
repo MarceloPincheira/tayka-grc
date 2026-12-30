@@ -30,7 +30,7 @@ const props=defineProps<Evidence>()
 const page=usePage<{ auth: { nav: string[]; sgsiGroup:string|null } }>()
 const sgsiGroup=computed(()=>page.props.auth.sgsiGroup)
 const query=new URL(page.url,'https://tayka.local').searchParams
-const canList=computed(()=>!!(props.manage || props.versions.length || page.props.auth.nav.includes('/evidencias?view=documentos')))
+const canList=computed(()=>!!(props.can_create || props.manage || props.versions.length || page.props.auth.nav.includes('/evidencias?view=documentos')))
 const tabs=computed(()=>[
     {id:'solicitudes',label:'Seguimiento',icon:ListChecks},
     ...(props.officer?[{id:'programaciones',label:'Programaciones',icon:CalendarDays},{id:'reglas',label:'Reglas de revisión',icon:Settings2}]:[]),
@@ -173,11 +173,11 @@ const inReview=computed(()=>props.items.filter(i=>i.status==='review').length)
                         <template v-if="reading.organization_wide"> · Toda la organización</template>
                     </p>
                 </div>
-                <TButton v-if="reading.previewable" size="sm" variant="secondary" aria-haspopup="dialog" @click="selectReading(reading.id)">
+                <TButton v-if="reading.can_file && reading.previewable" size="sm" variant="secondary" aria-haspopup="dialog" @click="selectReading(reading.id)">
                     <template #icon><BookOpen/></template>Leer documento
                 </TButton>
-                <a v-else :href="'/evidencias/versiones/'+reading.id"  :aria-label="'Descargar '+reading.title+' · v'+reading.number"><Download :size="16" aria-hidden="true"/>Descargar</a>
-                <TButton v-if="reading.transcribed" size="sm" variant="secondary" aria-haspopup="dialog" @click="selectReading(reading.id)">
+                <a v-else-if="reading.can_download" :href="'/evidencias/versiones/'+reading.id"  :aria-label="'Descargar '+reading.title+' · v'+reading.number"><Download :size="16" aria-hidden="true"/>Descargar</a>
+                <TButton v-if="reading.can_file && reading.transcribed" size="sm" variant="secondary" aria-haspopup="dialog" @click="selectReading(reading.id)">
                     <template #icon><BookOpen/></template>Ver transcripción
                 </TButton>
                 <TStatus v-if="reading.read_on" tone="success">Lectura del {{reading.read_on}}</TStatus>
@@ -194,11 +194,12 @@ const inReview=computed(()=>props.items.filter(i=>i.status==='review').length)
                         <template v-if="openedReading.sgsi_group_name"> · {{ openedReading.sgsi_group_name }}</template>
                         · Vigencia · {{ documentPeriod(openedReading.valid_from, openedReading.valid_until) }}
                     </p>
-                    <Transcription v-if="openedReading.transcribed" :key="openedReading.id" :id="openedReading.id" transcribed read-only/>
-                    <DocumentReader v-else-if="openedReading.previewable" :id="openedReading.id"/>
+                    <Transcription v-if="openedReading.can_file && openedReading.transcribed" :allow-download="openedReading.can_download" :key="openedReading.id" :id="openedReading.id" transcribed read-only/>
+                    <DocumentReader v-else-if="openedReading.can_file && openedReading.previewable" :allow-download="openedReading.can_download" :allow-export="openedReading.can_export" :id="openedReading.id"/>
                     <template v-else>
-                        <a :href="'/evidencias/versiones/'+openedReading.id"><Download :size="16" aria-hidden="true"/>Descargar original</a>
-                        <DocumentHashes :id="openedReading.id"/>
+                        <a v-if="openedReading.can_download" :href="'/evidencias/versiones/'+openedReading.id"><Download :size="16" aria-hidden="true"/>Descargar original</a>
+                        <DocumentHashes v-if="openedReading.can_file" :id="openedReading.id"/>
+                        <p v-else-if="!openedReading.can_download" class="text-muted">Tu acceso permite consultar la ficha.</p>
                     </template>
                     <div v-if="openedReading.due_on || openedReading.read_on" class="border-t border-line pt-4">
                         <TStatus v-if="openedReading.read_on" tone="success">Lectura del {{openedReading.read_on}}</TStatus>

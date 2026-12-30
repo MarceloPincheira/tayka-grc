@@ -79,7 +79,7 @@ final class DashboardQuery
         $riskIds = $scope ? $risks->pluck('id') : null;
         $records = $this->records($actor, $companyIds, $riskIds, $filters);
         $commitments = $this->commitments($actor, $companyIds, $riskIds, $filters);
-        $editable = Scope::companies($actor, 'dashboard', 'manage')->pluck('id')->intersect($companyIds)->values();
+        $editable = Scope::companies($actor, 'dashboard', 'manage', 'indicators.create')->pluck('id')->intersect($companyIds)->values();
         $metricCompanies = [];
         $indicatorMetrics = [];
         foreach (IndicatorMetric::cases() as $metric) {
@@ -87,7 +87,9 @@ final class DashboardQuery
             $metricCompanies[$metric->value] = $allowed;
             $indicatorMetrics[] = $metric->describe() + ['companies' => $editable->intersect($allowed)->values()->all()];
         }
-        $indicators = $this->indicators($companyIds, $editable, $metricCompanies, $from, $until);
+        $updates = Scope::companies($actor, 'dashboard', 'manage', 'indicators.update')->pluck('id');
+        $measurements = Scope::companies($actor, 'dashboard', 'manage', 'indicators.measure')->pluck('id');
+        $indicators = $this->indicators($companyIds->intersect(Scope::companies($actor, 'dashboard', 'view', 'indicators.view')->pluck('id'))->values(), $updates, $measurements, $metricCompanies, $from, $until);
 
         Audit::record('dashboard.read', 'dashboard', 'executive', $filters);
 
@@ -316,11 +318,12 @@ final class DashboardQuery
 
     /**
      * @param  Collection<int, int>  $companyIds
+     * @param  Collection<int, int>  $measurements
      * @param  Collection<int, int>  $editable
      * @param  array<string, list<int>>  $metricCompanies
      * @return Collection<int, Indicator>
      */
-    private function indicators(Collection $companyIds, Collection $editable, array $metricCompanies, ?string $from, string $until): Collection
+    private function indicators(Collection $companyIds, Collection $editable, Collection $measurements, array $metricCompanies, ?string $from, string $until): Collection
     {
         return Indicator::whereIn('company_id', $companyIds)
             ->orderBy('name')->orderBy('id')
@@ -333,12 +336,13 @@ final class DashboardQuery
                 ->orderByDesc('period'),
             ])
             ->get()
-            ->each(function (Indicator $item) use ($editable, $metricCompanies) {
+            ->each(function (Indicator $item) use ($editable, $measurements, $metricCompanies) {
                 $canEdit = $editable->containsStrict($item->company_id);
                 $canViewSource = in_array($item->company_id, $metricCompanies[$item->metric] ?? [], true);
                 $item->setAttribute('editable', $canEdit);
                 $item->setAttribute('can_view_source', $canViewSource);
-                $item->setAttribute('can_calculate', $canEdit && $canViewSource);
+                $item->setAttribute('can_measure', $measurements->containsStrict($item->company_id));
+                $item->setAttribute('can_calculate', $measurements->containsStrict($item->company_id) && $canViewSource);
             });
     }
 }

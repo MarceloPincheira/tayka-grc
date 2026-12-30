@@ -14,7 +14,7 @@ final class ManageAssetCoding
 {
     public function save(User $actor, ?int $id, AssetCodingData $data): void
     {
-        abort_unless($actor->allows('manage', 'inventory'), 403);
+        abort_unless($actor->allows('manage', 'inventory', null, null, 'inventory.coding'), 403);
         try {
             DB::transaction(function () use ($id, $data) {
                 $coding = $id === null ? new AssetCoding : AssetCoding::query()->lockForUpdate()->findOrFail($id);

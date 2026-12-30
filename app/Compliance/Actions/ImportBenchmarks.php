@@ -3,6 +3,7 @@
 namespace App\Compliance\Actions;
 
 use App\Compliance\Data\BenchmarkData;
+use App\Compliance\Policies\BenchmarkPolicy;
 use App\Exchange\Queries\ExportQuery;
 use App\Exchange\Services\Workbook;
 use App\Models\User;
@@ -20,7 +21,7 @@ final class ImportBenchmarks
         $hash = hash_file('sha256', $file->getRealPath());
 
         DB::transaction(function () use ($actor, $hash, $rows) {
-            abort_unless($actor->refresh()->allows('manage', 'control'), 403);
+            abort_unless(BenchmarkPolicy::import($actor->refresh()), 403);
 
             foreach ($rows as $row) {
                 $number = $row['number'];

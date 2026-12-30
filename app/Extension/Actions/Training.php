@@ -41,7 +41,7 @@ final class Training
     public function sync(User $actor, int $id, int $version): int
     {
         return DB::transaction(function () use ($actor, $id, $version) {
-            $campaign = TrainingPolicy::get($actor, $id, 'manage');
+            $campaign = TrainingPolicy::get($actor, $id, 'manage', 'training.roster');
             Revision::current($campaign->version, $version);
             $count = $this->enroll($campaign);
             if ($count) {
@@ -69,7 +69,7 @@ final class Training
     public function material(User $actor, int $id, MaterialData $data): void
     {
         DB::transaction(function () use ($actor, $id, $data) {
-            $campaign = TrainingPolicy::get($actor, $id, 'manage');
+            $campaign = TrainingPolicy::get($actor, $id, 'manage', 'training.material');
             Revision::current($campaign->version, $data->version);
             Revision::append($actor, $campaign, CourseContent::prepare($actor, $campaign, $data));
             $campaign->assignments()->whereNull('passed_at')->update(['read_at' => null]);
@@ -93,7 +93,7 @@ final class Training
     public function attendance(User $actor, int $id, int $item, AttendanceData $data): void
     {
         DB::transaction(function () use ($actor, $id, $item, $data) {
-            $campaign = TrainingPolicy::get($actor, $id, 'manage');
+            $campaign = TrainingPolicy::get($actor, $id, 'manage', 'training.attendance');
             $entry = TrainingPolicy::individual($actor, $campaign, $item);
             Revision::current($campaign->version, $data->version);
             Revision::require($campaign->starts_on <= today()->toDateString(), 'evidence', 'La capacitación aún no comienza.');
@@ -107,7 +107,7 @@ final class Training
     public function attempt(User $actor, int $id, int $item, AttemptData $data): void
     {
         DB::transaction(function () use ($actor, $id, $item, $data) {
-            $campaign = TrainingPolicy::get($actor, $id, 'manage');
+            $campaign = TrainingPolicy::get($actor, $id, 'manage', 'training.assess');
             $entry = TrainingPolicy::individual($actor, $campaign, $item);
             Revision::current($campaign->version, $data->version);
             Revision::require($campaign->starts_on <= today()->toDateString(), 'score', 'La capacitación aún no comienza.');
@@ -159,7 +159,7 @@ final class Training
 
     public function proof(User $actor, int $id, int $item, ?int $event = null): Response
     {
-        $entry = TrainingPolicy::individual($actor, TrainingPolicy::get($actor, $id), $item);
+        $entry = TrainingPolicy::individual($actor, TrainingPolicy::get($actor, $id), $item, operation: 'training.file');
 
         return $event === null
             ? ExtensionProof::download($entry->proof_id, 'asistencia')

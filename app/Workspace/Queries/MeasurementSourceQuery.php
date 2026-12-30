@@ -14,7 +14,7 @@ final class MeasurementSourceQuery
     {
         $indicator = Indicator::findOrFail($id);
         $company = $indicator->company_id;
-        abort_unless($actor->allows('view', 'dashboard', null, $company), 403);
+        abort_unless($actor->allows('view', 'dashboard', null, $company, 'indicators.view'), 403);
         $entry = $indicator->history()->findOrFail($measurement);
         $metric = IndicatorMetric::tryFrom($entry->metric ?? '');
         abort_if(! $metric || $metric->value !== $indicator->metric || ! $entry->period_from, 404);

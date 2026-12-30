@@ -94,3 +94,7 @@ Un diagnóstico se actualiza al consultar el sistema. Un corte permite volver a 
 ---
 
 [← Debida diligencia](08-terceros.md) · [Índice del manual](README.md) · [Capacitación, cambios y privacidad →](10-operaciones.md)
+
+## Consultar como Dirección
+
+Con **Dirección (P02)** entra a **Resumen** y abre **Indicadores**. Comprueba la empresa seleccionada. La ficha de origen y cada detalle conservan sus propios permisos. Para crear un indicador, cambiarlo o registrar una medición pide al OSI la operación correspondiente. La revisión por dirección tiene una autorización propia, adicional a la consulta de auditorías.

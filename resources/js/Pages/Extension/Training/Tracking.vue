@@ -12,7 +12,8 @@ import { shortDate } from '../shared/types'
 import type { Campaign, Entry } from './program'
 import { filterParticipants, progressLabel, type ParticipantStatus } from './tracking'
 
-const props = defineProps<{ course: Campaign; manage: boolean }>()
+const props = defineProps<{ course: Campaign; abilities: Record<string, boolean> }>()
+const manage = computed(() => props.abilities.assess || props.abilities.attendance)
 const path = computed(() => '/capacitacion/' + props.course.id)
 const assignment = (entry: Entry) => path.value + '/asignaciones/' + entry.id
 const search = ref('')
@@ -46,7 +47,7 @@ function resetFilters() {
             </p>
         </div>
 
-        <div v-if="manage && course.new_people" class="flex flex-wrap items-center justify-between gap-x-4 rounded-lg bg-selected px-4 py-1">
+        <div v-if="abilities.roster && course.new_people" class="flex flex-wrap items-center justify-between gap-x-4 rounded-lg bg-selected px-4 py-1">
             <p class="flex items-center gap-2 py-2 font-medium">
                 <UserPlus :size="18" aria-hidden="true" class="shrink-0 text-brand" />
                 {{ course.new_people === 1
@@ -100,7 +101,7 @@ function resetFilters() {
                 </summary>
 
                 <div v-if="opened.has(entry.id)" class="grid min-w-0 gap-4 px-2 py-4">
-                    <Certificate v-if="entry.passed_at" :course-id="course.id" :entry="entry" />
+                    <Certificate v-if="entry.passed_at && (entry.own || abilities.certificate)" :course-id="course.id" :entry="entry" />
                     <dl class="grid gap-3 sm:grid-cols-3">
                         <div>
                             <dt class="ds-label">Lectura del material</dt>
@@ -111,7 +112,7 @@ function resetFilters() {
                             <dd class="mt-1">
                                 <template v-if="entry.attended_at">
                                     Registrada el {{ shortDate(entry.attended_at) }}
-                                    <a v-if="entry.attendance_format" :href="assignment(entry) + '/asistencia'" class="mt-1 flex items-center gap-2 text-sm text-muted underline underline-offset-4 hover:text-brand">
+                                    <a v-if="entry.attendance_format && (entry.own || abilities.file)" :href="assignment(entry) + '/asistencia'" class="mt-1 flex items-center gap-2 text-sm text-muted underline underline-offset-4 hover:text-brand">
                                         <Download :size="15" aria-hidden="true" class="shrink-0" /> Archivo de asistencia · {{ entry.attendance_format }}
                                     </a>
                                 </template>
@@ -132,7 +133,7 @@ function resetFilters() {
                                 Intento {{ index + 1 }} · {{ shortDate(attempt.created_at) }} · Material v{{ attempt.material_version }} ·
                                 <strong class="font-semibold text-ink tabular-nums">{{ attempt.score }}/100 · {{ attempt.passed ? 'Aprobado' : 'Insuficiente' }}</strong>
                             </span>
-                            <a v-if="attempt.format" :href="assignment(entry) + '/intentos/' + attempt.id" class="inline-flex items-center gap-2 text-sm text-muted underline underline-offset-4 hover:text-brand">
+                            <a v-if="attempt.format && (entry.own || abilities.file)" :href="assignment(entry) + '/intentos/' + attempt.id" class="inline-flex items-center gap-2 text-sm text-muted underline underline-offset-4 hover:text-brand">
                                 <Download :size="15" aria-hidden="true" /> Archivo del intento {{ index + 1 }} · {{ attempt.format }}
                                 <span class="sr-only">de {{ entry.participant }}</span>
                             </a>
@@ -140,7 +141,7 @@ function resetFilters() {
                     </ul>
                     <template v-if="manage && course.started">
                         <Command
-                            v-if="!entry.attended_at"
+                            v-if="abilities.attendance && !entry.attended_at"
                             :target="assignment(entry) + '/asistencia'"
                             :version="course.version"
                             submit="Registrar asistencia"
@@ -149,7 +150,7 @@ function resetFilters() {
                             <Input label="Evidencia de asistencia" type="file" name="evidence" class="col-span-full" />
                         </Command>
                         <Command
-                            v-if="!entry.passed_at && course.minimum_score !== null && !course.quiz.length"
+                            v-if="abilities.assess && !entry.passed_at && course.minimum_score !== null && !course.quiz.length"
                             :target="assignment(entry) + '/intentos'"
                             :version="course.version"
                             submit="Registrar intento"

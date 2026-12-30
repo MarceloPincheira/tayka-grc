@@ -84,6 +84,7 @@ final class OrganizationController
     public function account(Request $request, int $person, AdministerAccounts $action): RedirectResponse
     {
         $actor = $this->administrator($request);
+        $request->validate(['role' => 'missing', 'roles' => 'missing', 'permissions' => 'missing', 'permission_code' => 'missing', 'profile_version_id' => 'missing']);
         $data = AccountRegistrationData::validateAndCreate([
             'email' => strtolower(trim((string) $request->string('email'))),
             'password' => $request->input('password'),

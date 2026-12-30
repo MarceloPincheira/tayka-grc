@@ -18,7 +18,7 @@ final class ManageSupplier
     public function identify(User $actor, int $supplier, SupplierIdentityData $data): void
     {
         DB::transaction(function () use ($actor, $supplier, $data) {
-            abort_unless($actor->allows('manage', 'inventory'), 403);
+            abort_unless($actor->allows('manage', 'inventory', null, null, 'suppliers.update'), 403);
             $current = DB::table('suppliers')->lockForUpdate()->find($supplier, ['legal_name', 'trade_name', 'revision']);
             abort_unless(is_object($current), 404);
             $this->checkRevision($current->revision, $data->revision);
@@ -34,7 +34,7 @@ final class ManageSupplier
             // Serializar también altas concurrentes, cuando todavía no existe ninguna fila de servicio.
             $provider = InventoryQuery::suppliers($actor)->lockForUpdate()->find($supplier, ['id']);
             abort_unless($provider !== null, 403);
-            $manageable = Scope::companies($actor, 'inventory', 'manage')->pluck('id');
+            $manageable = Scope::companies($actor, 'inventory', 'manage', 'suppliers.service')->pluck('id');
             $current = $service === null ? null : SupplierService::query()->where('supplier_id', $supplier)
                 ->whereIn('company_id', $manageable)->lockForUpdate()->find($service);
             abort_if($service !== null && ! $current, 403);

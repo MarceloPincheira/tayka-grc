@@ -28,7 +28,7 @@ async function cancel() {
                 <ArrowLeft aria-hidden="true" :size="16" /> Volver al listado
             </Link>
             <PageTitle :title="detail.name" :description="detail.company + ' · Responsable del curso · ' + detail.owner" />
-            <CourseDetail :key="detail.id" :course="detail" :manage="manage" :personal="mine" :today="today" />
+            <CourseDetail :key="detail.id" :course="detail" :abilities="abilities" :personal="mine" :today="today" />
         </template>
         <template v-else-if="creating">
             <PageTitle title="Crear campaña" description="Antes de publicar podrás revisar la convocatoria y los requisitos para obtener el certificado." />

@@ -4,8 +4,10 @@ namespace App\Risk\Actions;
 
 use App\Models\User;
 use App\Risk\Data\SubstitutionData;
+use App\Risk\Policies\AuditReaderPolicy;
 use App\Risk\Policies\RiskPolicy;
 use App\Support\Services\Audit;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 final class ManageSubstitution
@@ -29,6 +31,7 @@ final class ManageSubstitution
             $holder = User::role('oficial')->findOrFail($data->holder_id);
             $delegate = User::lockForUpdate()->findOrFail($data->delegate_id);
             abort_unless($holder->enabled() && RiskPolicy::eligibleDelegate($delegate), 403);
+            abort_if(AuditReaderPolicy::conflicts($delegate->id, CarbonImmutable::parse($data->starts_at), CarbonImmutable::parse($data->ends_at)), 403);
 
             if ($data->emergency) {
                 abort_if($actor->is($holder), 403);

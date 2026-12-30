@@ -31,7 +31,7 @@ final class DirectionController
     {
         try {
             $actor = $request->user();
-            $audit = ReviewPolicy::audit($actor, $auditId, false, $operation === 'expedientes');
+            $audit = ReviewPolicy::audit($actor, $auditId, false, $operation === 'expedientes', $operation === 'informes' ? 'direction.download' : 'direction.view');
             $result = match ($operation) {
                 'diagnostico' => HistoricalReview::capture($actor, $audit, ReviewData::validateAndCreate(['operation' => $operation, 'fields' => $request->query()])->fields),
                 'catalogo' => DirectionRecords::catalog($actor, $audit),

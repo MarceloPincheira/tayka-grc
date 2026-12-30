@@ -13,6 +13,7 @@ import ControlPanel from './Controls/ControlPanel.vue'
 import GroupControlPanel from './Controls/GroupControlPanel.vue'
 import {coverageName, controlDestination} from './Controls/coverageView'
 import Catalog from './Catalog/Catalog.vue'
+import { initialCatalogView } from './Catalog/catalogAccess'
 import GroupDeclarations from './Scope/GroupDeclarations.vue'
 import Maturity from './Maturity/Maturity.vue'
 import {filterObligations,validityLabels,type LegalValidity} from './Legal/legalMatrix'
@@ -34,12 +35,16 @@ const groupTab=isoTab+1
 const page=usePage<{ auth: { sgsiGroup: string | null } }>()
 const sgsiGroup=computed(()=>page.props.auth.sgsiGroup)
 const requested=new URL(page.url,'https://tayka.local').searchParams
-const requestedTab=requested.get('tab')
-const benchmarkOpen=ref(props.manage && requestedTab==='benchmarks')
+const defaultView = initialCatalogView({
+    matrix: !!props.matrix.length, legal: !!props.legalCells.length, frameworks: props.frameworkAccess.view,
+    benchmarks: props.benchmarkAccess.view, iso: !props.scopes.length && props.editions.some(e=>e.iso), manage: props.manage,
+})
+const requestedTab = requested.get('tab') || (props.frameworkAccess.view && requested.get('catalog')==='iso' ? 'iso' : defaultView)
+const benchmarkOpen=ref(props.benchmarkAccess.view && requestedTab==='benchmarks')
 const viewIndex = tabs.findIndex(view => view.id === requestedTab)
-const tab = ref(benchmarkOpen.value ? marcosTab : requestedTab==='medidas' ? 0 :
-    viewIndex >= 0 ? viewIndex : !props.manage ? 0 : requestedTab==='grupo' ? groupTab :
-    requested.get('catalog')==='iso' || (!props.scopes.length && props.editions.some(e=>e.iso)) ? isoTab : 0)
+const tab = ref(benchmarkOpen.value ? marcosTab : viewIndex >= 0 ? viewIndex :
+    props.frameworkAccess.view && requestedTab==='grupo' ? groupTab :
+    props.frameworkAccess.view && requestedTab==='iso' ? isoTab : 0)
 function openTab(index:number) {
     missingDestination.value=false
     if (index!==marcosTab) benchmarkOpen.value=false
@@ -75,7 +80,14 @@ const order = useTableSort(() => rows.value, {
     detail: row => [row.code, row.name],
 })
 const cells=computed(()=>rows.value.flatMap(row=>row.cells))
-const legalCells=computed(()=>props.matrix.flatMap(row=>row.cells))
+const legalCells=computed(()=>{
+    const visible = new Map(props.matrix.flatMap(row=>row.cells).map(cell=>[cell.id,cell]))
+    return props.legalCells.map(cell=>({
+        ...cell, documents:visible.get(cell.id)?.documents??[], openable:visible.has(cell.id),
+        writable:props.legalEditable.includes(cell.company_id),
+    }))
+})
+const legalWrite=computed(()=>legalCells.value.some(cell=>cell.writable))
 const obligations=computed(()=>filterObligations(props.obligations,legalCells.value,search.value,{
     date:legalDate.value, validity:legalValidity.value,
 }))
@@ -171,7 +183,7 @@ function apply(clear=false) {
                     El detalle muestra tu selección. La verificación del grupo exige respaldo en todas las sociedades aplicables.
                 </p>
             </div>
-            <div v-if="manage" class="flex flex-wrap gap-2" role="group" aria-label="Alcance y referencias">
+            <div v-if="frameworkAccess.view" class="flex flex-wrap gap-2" role="group" aria-label="Alcance y referencias">
                 <TButton :variant="tab===groupTab?'primary':'secondary'" :aria-pressed="tab===groupTab" :disabled="loading" @click="openTab(groupTab)"><template #icon><Building2/></template>Alcance del grupo</TButton>
                 <TButton :variant="tab===isoTab?'primary':'secondary'" :aria-pressed="tab===isoTab" :disabled="loading" @click="openTab(isoTab)"><template #icon><BookOpen/></template>Catálogo ISO</TButton>
             </div>
@@ -200,7 +212,7 @@ function apply(clear=false) {
                         <h2>Matriz legal y regulatoria</h2>
                         <p class="ds-description" role="status">{{obligations.length===1?'1 obligación':obligations.length+' obligaciones'}} · Alcances vigentes al {{legalDate.split('-').reverse().join('/')}}</p>
                     </div>
-                    <TButton v-if="manage && legalCells.length" :disabled="loading" aria-haspopup="dialog" @click="legalMatrix?.create()">
+                    <TButton v-if="legalWrite" :disabled="loading" aria-haspopup="dialog" @click="legalMatrix?.create()">
                         <template #icon><Plus/></template>Agregar obligación
                     </TButton>
                 </div>
@@ -247,7 +259,7 @@ function apply(clear=false) {
             <p v-if="failed" role="alert" class="text-danger">No se pudieron consultar los controles. Abre los filtros para reintentar.</p>
             <p v-if="loading && tab>=2" role="status" class="text-muted">Consultando controles…</p>
             <fieldset :disabled="loading" :aria-busy="loading" aria-label="Resultados de controles" class="grid grid-cols-1 gap-4 disabled:opacity-60">
-                <LegalMatrix ref="legalMatrix" v-if="tab===2" :cells="legalCells" :preferred="cells[0]?.id" :filtered="!!search || legalValidity!=='all'" :obligations :positions :staffed :manage @open="selected=$event"/>
+                <LegalMatrix ref="legalMatrix" v-if="tab===2" :cells="legalCells" :preferred="cells[0]?.id" :filtered="!!search || legalValidity!=='all'" :obligations :positions :staffed :manage="legalWrite" @open="selected=$event"/>
                 <Maturity v-else-if="tab===3" :maturity :matrix :key="JSON.stringify(props.filters)" @open="selected=$event" @open-group="groupControl=$event"/>
                 <p v-else-if="!rows.length" class="empty">
                     <template v-if="search || activeFilters.length">Sin coincidencias. Cambia la búsqueda o limpia los filtros.</template>
@@ -275,10 +287,10 @@ function apply(clear=false) {
                 </div>
             </fieldset>
         </section>
-        <GroupDeclarations v-else-if="manage && tab===groupTab" :companies :declarations :corporate-name="corporateName"/>
+        <GroupDeclarations v-else-if="frameworkAccess.view && tab===groupTab" :access="frameworkAccess" :companies :declarations :corporate-name="corporateName"/>
         <Catalog v-else :data="props" :benchmark-open="benchmarkOpen" :iso="tab===isoTab"
             @scope="registration={mode:'scope'}" @decide="registration={mode:'decide',editionId:$event}"/>
-        <ApplicabilityDialog v-if="manage && registration" v-bind="registration" :data="props" @close="registration=undefined"/>
+        <ApplicabilityDialog v-if="registration && (registration.mode==='scope' ? frameworkAccess.scope : manage)" v-bind="registration" :data="props" @close="registration=undefined"/>
         <GroupControlPanel v-if="groupRow && !cell" :row="groupRow" :measures="measures" :group-name="groupName" :companies="groupCompanies" :restore-id="returningEntry" @close="closeGroup" @open="openEntry"/>
         <ControlPanel v-if="cell" :key="cell.id" :cell :data="props" @close="closeEntry"/>
     </div>

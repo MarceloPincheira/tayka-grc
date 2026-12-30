@@ -379,7 +379,7 @@ it('limita la certificación al expediente y hallazgos, incluso con la sesión a
         'starts_on' => today()->addDay()->toDateString(), 'ends_on' => today()->addDays(2)->toDateString(),
     ] + $this->audit)->assertRedirect()->assertValid();
     $audit = DB::table('audits')->sole()->id;
-    $this->post("/auditorias/$audit/hallazgos", ['name' => 'Hallazgo visible', 'kind' => 'hallazgo', 'versions' => [$version]])->assertValid();
+    $this->post("/auditorias/$audit/hallazgos", ['name' => 'Hallazgo visible', 'kind' => 'hallazgo', 'released' => true, 'versions' => [$version]])->assertValid();
     $finding = DB::table('findings')->sole()->id;
     $member = User::factory()->create()->assignRole('comite');
     $this->post('/comite/asuntos', ['origin_type' => 'finding', 'origin_id' => $finding, 'title' => 'Acuerdo interno'])->assertValid();

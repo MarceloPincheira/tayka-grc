@@ -37,7 +37,7 @@ final class RecordDocumentReading
                 ->whereNotNull('v.published_at')
                 ->lockForUpdate()
                 ->firstOrFail();
-            abort_unless(DocumentPolicy::manage($actor, $version), 403);
+            abort_unless($actor->allows('manage', 'document', $version->document_id, $version->company_id, 'document.external_reading'), 403);
 
             $reading = $validate();
             $this->requireActiveVersion($version, $reading->read_on);

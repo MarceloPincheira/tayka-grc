@@ -48,6 +48,7 @@ final class AdministerAccounts
         DB::transaction(function () use ($actor, $user, $reason) {
             abort_unless($actor->hasRole('oficial') && $this->policy->administer($actor), 403);
             $target = User::lockForUpdate()->findOrFail($user);
+            abort_if($actor->is($target), 403);
             if (! $target->enabled() || ! $target->review_due_since) {
                 throw ValidationException::withMessages(['reason' => 'Esta cuenta no tiene revisiones pendientes.']);
             }

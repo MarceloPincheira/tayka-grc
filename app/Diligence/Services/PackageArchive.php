@@ -180,7 +180,7 @@ final class PackageArchive
         abort_unless($item->id === $package->questionnaire_id, 403);
         abort_unless($item->accessible($actor), 403);
         if (! $actor->hasRole('oficial')) {
-            abort_unless($package->sender_id === $actor->id && $item->accessible($actor, 'update'), 403);
+            abort_unless($package->sender_id === $actor->id && $item->accessible($actor, 'update', 'diligence.answer'), 403);
         }
 
         $profile = DeliveryProfile::forQuestionnaire($item)->find($package->profile_id);

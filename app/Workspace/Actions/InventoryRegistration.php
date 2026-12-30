@@ -25,7 +25,7 @@ final class InventoryRegistration
     public function store(User $actor, InventoryRecordData $item): int
     {
         return DB::transaction(function () use ($actor, $item) {
-            abort_unless($actor->allows('manage', 'inventory', null, $item->company_id), 403);
+            abort_unless($actor->allows('manage', 'inventory', null, $item->company_id, $item->type.'.create'), 403);
             if ($item->type === 'assets') {
                 AssetCoding::requireActive($item->kind, 'kind');
             }
@@ -120,7 +120,7 @@ final class InventoryRegistration
     public function attach(User $actor, int $id, InventoryEvidenceData $data): void
     {
         DB::transaction(function () use ($actor, $id, $data) {
-            $contract = InventoryPolicy::editable($actor, 'contracts', $id);
+            $contract = InventoryPolicy::editable($actor, 'contracts', $id, 'proof');
             InventoryPolicy::requireVersion($actor, $contract->company_id, $data->version_id);
             if ($contract->document_version_id === $data->version_id || ! DB::table('contract_evidence')->insertOrIgnore([
                 'contract_id' => $id, 'version_id' => $data->version_id, 'created_by' => $actor->id, 'created_at' => now(),
@@ -134,7 +134,7 @@ final class InventoryRegistration
     public function terminate(User $actor, int $id, InventoryTerminationData $data): void
     {
         DB::transaction(function () use ($actor, $id, $data) {
-            $contract = InventoryPolicy::editable($actor, 'contracts', $id);
+            $contract = InventoryPolicy::editable($actor, 'contracts', $id, 'terminate');
             if ($contract->starts_on > $data->ends_on || ($contract->ends_on && $contract->ends_on < $data->ends_on)) {
                 throw ValidationException::withMessages(['ends_on' => 'Elige una fecha dentro de la vigencia actual del contrato.']);
             }

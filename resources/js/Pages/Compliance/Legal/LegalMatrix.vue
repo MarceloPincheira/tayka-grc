@@ -3,7 +3,7 @@ import { router, usePage } from '@inertiajs/vue3'
 import PositionField from '../../../Design/PositionField.vue'
 import {computed,ref} from 'vue'
 import {ChevronRight} from 'lucide-vue-next'
-import {legalStatus,type Cell,type Legal} from '../types'
+import {legalStatus,type LegalCell,type Legal} from '../types'
 import type {Name} from '../types'
 import TStatus from '../../../Design/TStatus.vue'
 import TButton from '../../../Design/TButton.vue'
@@ -13,7 +13,7 @@ import WorkDialog from '../Shared/WorkDialog.vue'
 import PostForm from '../Evidence/PostForm.vue'
 import TextInput from '../Shared/TextInput.vue'
 
-const props=defineProps<{cells:Cell[]; preferred?:number; filtered:boolean; obligations:Legal[]; manage:boolean; positions:Name[]; staffed:Record<number,number[]>}>()
+const props=defineProps<{cells:LegalCell[]; preferred?:number; filtered:boolean; obligations:Legal[]; manage:boolean; positions:Name[]; staffed:Record<number,number[]>}>()
 defineEmits<{open:[id:number]}>()
 const dialog=ref(false)
 const editing=ref<Legal>()
@@ -28,6 +28,7 @@ function closeDetail() {
         router.replace({ url: url.pathname + url.search, preserveState: true, preserveScroll: true })
     }
 }
+const editable=computed(()=>props.cells.filter(cell=>cell.writable))
 const byDecision=computed(()=>new Map(props.cells.map(c=>[c.id,c])))
 const order = useTableSort(() => props.obligations, {
     regulation: item => [item.regulation, item.article],
@@ -50,7 +51,7 @@ const label=(id:number)=>{
 }
 function open(item?:Legal){
     editing.value=item
-    selected.value=item?.decision_id??props.preferred??props.cells[0]?.id
+    selected.value=item?.decision_id??editable.value.find(c=>c.id===props.preferred)?.id??editable.value[0]?.id
     duty.value=item?.duty??''
     from.value=item?.valid_from??cell.value?.period_from??''
     until.value=item?.valid_until??cell.value?.period_until??''
@@ -84,10 +85,11 @@ function changeScope(){
                             <span class="line-clamp-2 wrap-anywhere">{{item.regulation}}</span><ChevronRight :size="16" class="shrink-0" aria-hidden="true"/>
                         </button>
                         <p class="mt-1 line-clamp-1 text-xs text-muted">{{item.article}}</p>
-                        <button class="mt-1 line-clamp-1 text-left text-xs font-semibold text-brand hover:underline"
+                        <button v-if="byDecision.get(item.decision_id)?.openable" class="mt-1 line-clamp-1 text-left text-xs font-semibold text-brand hover:underline"
                             aria-haspopup="dialog" :aria-label="label(item.decision_id)" @click="$emit('open',item.decision_id)">
                             {{byDecision.get(item.decision_id)?.code}} · {{byDecision.get(item.decision_id)?.company}}
                         </button>
+                        <span v-else class="text-xs">{{ label(item.decision_id) }}</span>
                     </td>
                     <td data-label="Obligación y responsable" class="sm:w-[36%]">
                         <p class="line-clamp-2">{{item.duty}}</p>
@@ -104,7 +106,7 @@ function changeScope(){
                             <span v-else>Sin evidencia visible</span>
                         </p>
                     </td>
-                    <td v-if="manage"><TButton size="sm" variant="secondary" :aria-label="'Editar obligación de '+item.regulation+' · '+item.article" @click="open(item)">Editar</TButton></td>
+                    <td v-if="manage"><TButton v-if="byDecision.get(item.decision_id)?.writable" size="sm" variant="secondary" :aria-label="'Editar obligación de '+item.regulation+' · '+item.article" @click="open(item)">Editar</TButton></td>
                 </tr></tbody>
             </table>
         </div>
@@ -120,20 +122,20 @@ function changeScope(){
                 <div><dt class="ds-label">Responsable</dt><dd>{{detail.owner}}</dd></div>
                 <div><dt class="ds-label">Vigencia</dt><dd>{{date(detail.valid_from)}} al {{date(detail.valid_until)}}</dd></div>
                 <div class="col-span-full"><dt class="ds-label">País, empresa, alcance y control</dt>
-                    <dd><button aria-haspopup="dialog" class="text-left font-semibold text-brand hover:underline"
-                        @click="$emit('open',detail.decision_id); closeDetail()">{{label(detail.decision_id)}}</button></dd>
+                    <dd><button v-if="byDecision.get(detail.decision_id)?.openable" aria-haspopup="dialog" class="text-left font-semibold text-brand hover:underline"
+                        @click="$emit('open',detail.decision_id); closeDetail()">{{label(detail.decision_id)}}</button><span v-else>{{label(detail.decision_id)}}</span></dd>
                 </div>
             </dl>
             <section><h3>Obligación</h3><p class="mt-2 leading-6 whitespace-pre-wrap">{{detail.duty}}</p></section>
             <a v-if="detail.version_id" :href="'/evidencias/versiones/'+detail.version_id">Evidencia #{{detail.version_id}}</a>
             <p v-else class="text-muted">Sin evidencia visible</p>
-            <TButton v-if="manage" class="justify-self-start" @click="open(detail); closeDetail()">Editar obligación</TButton>
+            <TButton v-if="byDecision.get(detail.decision_id)?.writable" class="justify-self-start" @click="open(detail); closeDetail()">Editar obligación</TButton>
         </div>
     </WorkDialog>
     <WorkDialog v-if="dialog" :title="editing?'Editar obligación':'Agregar obligación'" @close="dialog=false">
         <PostForm :action="'/controles/obligaciones'+(editing?'/'+editing.id:'')" submit="Guardar obligación" :disabled="!positions.length" @saved="dialog=false">
             <label class="col-span-full">País, empresa, alcance y control<select v-model="selected" name="decision_id" required @change="changeScope">
-                <option v-for="c in cells" :key="c.id" :value="c.id">{{label(c.id)}}</option>
+                <option v-for="c in editable" :key="c.id" :value="c.id">{{label(c.id)}}</option>
             </select></label>
             <TextInput label="Norma" name="regulation" :value="editing?.regulation"/>
             <TextInput label="Artículo" name="article" :value="editing?.article"/>

@@ -26,11 +26,11 @@ beforeEach(function () {
 
 function corporateInventoryGrant(User $reader, int $company, string $action): void
 {
-    test()->post('/accesos', [
+    DB::table('privilege_requests')->insert([
+        'status' => 'granted', 'starts_at' => now(), 'requested_by' => test()->officer->id, 'decided_by' => test()->officer->id,
         'user_id' => $reader->id, 'action' => $action, 'resource' => 'inventory', 'company_id' => $company,
         'reason' => 'Gestión de servicios de prueba', 'ends_at' => now()->addHour()->toDateTimeString(),
-    ])->assertValid();
-    test()->post('/accesos/'.DB::table('privilege_requests')->sole()->id.'/aprobar')->assertValid();
+    ]);
 }
 
 it('activa el SGSI común, conserva su custodia al editar el nombre y vuelve al modo por empresa', function () {

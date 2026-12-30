@@ -31,7 +31,7 @@ final class CommunicationQuery
             'topics' => $topics,
             'chat' => $entries->where('kind', '!=', 'private')->values(),
             'notes' => $entries->where('kind', 'private')->values(),
-            'writable' => $company && $actor->allows('manage', 'communication', null, $company),
+            'writable' => $company && $actor->allows('manage', 'communication', null, $company, 'communication.post'),
         ];
     }
 

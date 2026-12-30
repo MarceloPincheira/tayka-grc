@@ -128,7 +128,10 @@ final class CoverageProjection
             }
         }
 
-        $cell['editable'] = $this->actor->allows('update', 'control', $cell['control_id'], $company);
+        $cell['editable'] = $this->actor->allows('update', 'control', $cell['control_id'], $company, 'control.assess');
+        $cell['testable'] = $this->actor->allows('update', 'control', $cell['control_id'], $company, 'control.test');
+        $cell['reusable'] = $this->actor->allows('manage', 'control', $cell['control_id'], $company, 'control.reuse');
+        $cell['assignable'] = $this->actor->allows('manage', 'control', $cell['control_id'], $company, 'control.owner');
         $cell['requestable'] = $this->actor->allows('create', 'evidence', null, $company);
         $cell['documents'] = $documents;
         $cell['versions'] = array_column($documents, 'id');

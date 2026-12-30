@@ -2,8 +2,10 @@
 
 namespace App\Compliance\Queries;
 
+use App\Compliance\Data\ControlFiltersData;
 use App\Compliance\Policies\DocumentPolicy;
 use App\Compliance\Policies\EvidencePolicy;
+use App\Identity\Policies\AccessPolicy;
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
@@ -12,6 +14,22 @@ use stdClass;
 
 final class ControlDocumentQuery
 {
+    /** @return Collection<int, stdClass> */
+    public static function legalCells(User $actor, ControlFiltersData $filters, string $today): Collection
+    {
+        $scope = $filters->toArray();
+        $cells = Coverage::onDate($filters->cutoff($today))
+            ->when($filters->company(), fn ($q, $id) => $q->where('s.company_id', $id))
+            ->when($scope['country'] ?? null, fn ($q, $country) => $q->where('c.country', $country))
+            ->when($scope['control_id'] ?? null, fn ($q, $id) => $q->where('d.control_id', $id))
+            ->when($scope['scope_id'] ?? null, fn ($q, $id) => $q->where('d.scope_id', $id));
+        if (! $actor->allows('view', 'control', null, null, 'legal.view')) {
+            $cells->whereExists(AccessPolicy::scopedGrants($actor, 'view', 'control', 'd.control_id', 's.company_id', 'legal.view'));
+        }
+
+        return $cells->select(['d.id', 'd.owner_position_id', 's.company_id', 's.period_from', 's.period_until', 's.service', 'c.country', 'c.name as company', 'k.code', 'k.name'])->get();
+    }
+
     private static function evidenceWithScope(string $date): Builder
     {
         return Coverage::valid($date)

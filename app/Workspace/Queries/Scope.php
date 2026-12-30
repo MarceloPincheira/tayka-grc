@@ -6,6 +6,7 @@ use App\Compliance\Policies\EvidencePolicy;
 use App\Identity\Models\Company;
 use App\Identity\Policies\AccessPolicy;
 use App\Models\User;
+use App\Risk\Policies\AuditReaderPolicy;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -17,27 +18,27 @@ final class Scope
      *
      * @return Collection<int, \stdClass>
      */
-    public static function companies(User $user, string $resource, string $action = 'view'): Collection
+    public static function companies(User $user, string $resource, string $action = 'view', ?string $operation = null): Collection
     {
-        return self::companyQuery($user, $resource, $action)->orderBy('name')->get(['id', 'name', 'country']);
+        return self::companyQuery($user, $resource, $action, $operation)->orderBy('name')->get(['id', 'name', 'country']);
     }
 
-    public static function hasCompanies(User $user, string $resource, string $action = 'view'): bool
+    public static function hasCompanies(User $user, string $resource, string $action = 'view', ?string $operation = null): bool
     {
-        return self::companyQuery($user, $resource, $action)->exists();
+        return self::companyQuery($user, $resource, $action, $operation)->exists();
     }
 
-    private static function companyQuery(User $user, string $resource, string $action): Builder
+    private static function companyQuery(User $user, string $resource, string $action, ?string $operation = null): Builder
     {
         $query = Company::query()->toBase();
-        if (! $user->enabled()) {
+        if (! $user->enabled() || AuditReaderPolicy::active($user->id)) {
             return $query->whereRaw('false');
         }
         if ($user->hasRole('oficial')) {
             return $query;
         }
 
-        $grants = AccessPolicy::grants($user, $action, $resource)
+        $grants = AccessPolicy::grants($user, $action, $resource, $operation)
             ->whereNull('resource_id')
             ->pluck('company_id');
 

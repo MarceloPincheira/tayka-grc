@@ -18,9 +18,9 @@ final class AssignPendingOwner
     public function decision(User $actor, int $id, OwnerPositionData $data): void
     {
         DB::transaction(function () use ($actor, $id, $data) {
-            abort_unless($actor->allows('manage', 'control'), 403);
             $decision = ControlDecision::query()->with('scope')->lockForUpdate()->findOrFail($id);
 
+            abort_unless($actor->allows('manage', 'control', $decision->control_id, $decision->scope->company_id, 'control.owner'), 403);
             if ($decision->scope->period_until < today()->toDateString()) {
                 throw ValidationException::withMessages(['owner_position_id' => 'El alcance ya terminó.']);
             }

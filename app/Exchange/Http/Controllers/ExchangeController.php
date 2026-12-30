@@ -40,7 +40,7 @@ final class ExchangeController
     public function template(Request $request, int $company, RegisterTemplate $action): RedirectResponse
     {
         $user = $request->user();
-        $this->policy->authorize($user, $company, 'actions', true);
+        $this->policy->authorize($user, $company, 'actions', true, 'template');
         $data = TemplateData::validateAndCreate($request->all());
         $template = $action->execute($user, $company, $data);
 

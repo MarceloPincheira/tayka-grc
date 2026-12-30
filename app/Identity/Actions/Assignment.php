@@ -3,6 +3,9 @@
 namespace App\Identity\Actions;
 
 use App\Identity\Data\AssignmentData;
+use App\Identity\Models\Position;
+use App\Models\User;
+use App\Risk\Policies\AuditReaderPolicy;
 use App\Support\Services\Audit;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -37,6 +40,13 @@ final class Assignment
                 throw ValidationException::withMessages(['ends_at' => 'Indica una fecha final posterior al inicio.']);
             }
             Account::activePerson($data->person_id);
+            $account = User::where('person_id', $data->person_id)->lockForUpdate()->first();
+            if ($account && AuditReaderPolicy::conflicts($account->id, $start, $end) && (
+                DB::table('evidence_requests')->where(['company_id' => $data->company_id, 'owner_position_id' => $data->position_id])->exists()
+                || Position::scheduledResponsibilities()->where(['s.company_id' => $data->company_id, 'e.owner_position_id' => $data->position_id])->exists()
+            )) {
+                throw ValidationException::withMessages(['person_id' => 'La lectura de auditoría coincide con encargos de evidencia del cargo.']);
+            }
             $scope = $data->only('company_id', 'area_id', 'position_id', 'function_id')->toArray();
             if ($data->replaces_id) {
                 $previous = DB::table('assignments')->where($scope)->lockForUpdate()->find($data->replaces_id);

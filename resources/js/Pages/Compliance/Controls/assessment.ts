@@ -1,6 +1,6 @@
 import type { Cell, Controls } from '../types'
 
-type Decision = Pick<Cell, 'applicable' | 'editable' | 'requestable' | 'owner_position_id' | 'period_until' |
+type Decision = Pick<Cell, 'applicable' | 'assignable' | 'reusable' | 'editable' | 'requestable' | 'owner_position_id' | 'period_until' |
     'implemented' | 'verified'> & {
     documents: Pick<Cell['documents'][number], 'available_today'>[]
     open_requests: Pick<Cell['open_requests'][number], 'id'>[]
@@ -8,10 +8,10 @@ type Decision = Pick<Cell, 'applicable' | 'editable' | 'requestable' | 'owner_po
 
 export function controlActions(cell: Decision, { manage, today, filters }: Pick<Controls, 'manage' | 'today' | 'filters'>) {
     const open = cell.period_until >= today
-    const assign = open && manage && !cell.owner_position_id && (!filters.date || filters.date === today)
+    const assign = open && (manage || !!cell.assignable) && !cell.owner_position_id && (!filters.date || filters.date === today)
     const assess = open && cell.applicable && cell.editable
     const request = open && cell.applicable && cell.requestable
-    const reuse = open && cell.applicable && manage
+    const reuse = open && cell.applicable && (manage || !!cell.reusable)
     const needsEvidence = !cell.verified && (cell.implemented || !cell.documents.some(file => file.available_today))
     const firstRequest = request && !cell.open_requests.length && (needsEvidence || !assess)
     const primary = assign ? 'assign' : firstRequest ? 'request' : assess ? 'assess' : null

@@ -124,12 +124,14 @@ final class DocumentReview
     public static function approvals(User $actor, object $v, ?Collection $notes = null): array
     {
         $manage = DocumentPolicy::manage($actor, $v);
+        $schedule = DocumentPolicy::manage($actor, $v, 'schedule');
         $links = DocumentImpact::references($actor, $v);
         $notes ??= ReviewNote::query()->where('version_id', $v->id)
             ->whereIn('kind', ['distribuir', 'ratificar', 'impacto'])->orderBy('id')->get();
 
         return [
             'manage' => $manage,
+            'can_schedule' => $schedule,
             'recipients' => $actor->hasRole('oficial') ? self::recipients($v) : [],
             'confirmedRecipients' => $actor->hasRole('oficial') ? ($notes->where('kind', 'distribuir')->last()?->details['recipients'] ?? []) : [],
             'rule' => DB::table('review_rules')->where(['company_id' => $v->company_id, 'kind' => $v->kind])->first(['count', 'independent']),
@@ -138,7 +140,7 @@ final class DocumentReview
             'schedule' => DB::table('review_schedules')->where('version_id', $v->id)->first(),
             'reviews' => $notes->where('kind', 'ratificar')->map(fn ($n) => $n->present())->values(),
             'references' => $links, 'impacts' => $notes->where('kind', 'impacto')->filter(fn ($n) => isset($links[$n->details['ref']]))->map(fn ($n) => $n->present())->values(),
-            'owners' => $manage ? Participants::eligible()->get()->filter(fn ($u) => DocumentPolicy::manage($u, $v))->map->only(['id', 'name'])->values() : [],
+            'owners' => $schedule ? Participants::eligible()->get()->filter(fn ($u) => DocumentPolicy::manage($u, $v, 'schedule'))->map->only(['id', 'name'])->values() : [],
         ];
     }
 }

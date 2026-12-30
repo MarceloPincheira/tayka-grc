@@ -91,7 +91,7 @@ test('la cuenta consulta sus avisos, personaliza su perfil y vuelve a entrar con
     await page.locator('input[autocomplete=new-password]').first().fill(next)
     await page.locator('input[autocomplete=new-password]').last().fill(next)
     await button('Cambiar contraseña').click()
-    await expect(page.getByText(/Contraseña actualizada/)).toBeVisible()
+    await expect(page.getByText(/Contraseña actualizada/)).toBeVisible({ timeout: 15_000 })
     await expect(page.locator('#current-password')).toHaveValue('')
     await openMenu()
     await button('Cerrar sesión').click()

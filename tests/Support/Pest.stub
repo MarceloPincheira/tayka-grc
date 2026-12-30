@@ -34,6 +34,7 @@ namespace Pest\PendingCalls;
  * @property int $reviewControl
  * @property int $reviewDecision
  * @property int $reviewAudit
+ * @property array<string,mixed> $auditGrant
  * @property array<string,mixed> $reviewFilter
  * @property int $person
  * @property int $other

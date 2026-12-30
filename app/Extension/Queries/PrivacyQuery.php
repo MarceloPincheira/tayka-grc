@@ -9,6 +9,7 @@ use App\Extension\Models\RetentionRule;
 use App\Extension\Models\SubjectRequest;
 use App\Extension\Policies\PrivacyPolicy;
 use App\Identity\Models\Position;
+use App\Identity\Policies\AccessPolicy;
 use App\Models\User;
 use Illuminate\Support\Arr;
 
@@ -55,10 +56,14 @@ final class PrivacyQuery
         if (! PrivacyPolicy::cases($actor, $record)) {
             return $detail;
         }
-        $activities = PrivacyPolicy::visible($actor)->where('company_id', $record->company_id)->orderBy('name')->get()
-            ->filter(fn ($a) => PrivacyPolicy::cases($actor, $a));
-        $visible = $activities->pluck('id')->all();
-        $permitted = $activities->filter(fn ($a) => PrivacyPolicy::cases($actor, $a, 'manage'));
+        $activities = PrivacyPolicy::visible($actor)->where('company_id', $record->company_id)->orderBy('name');
+        $accessible = fn (string $action, string $code) => (clone $activities)
+            ->when(! $actor->hasRole('oficial'), fn ($q) => $q->whereExists(AccessPolicy::scopedGrants(
+                $actor, $action, 'privacy_cases', 'processing_activities.id', 'processing_activities.company_id', "privacy_cases.$code"
+            )));
+        $visible = $accessible('view', 'view')->pluck('id')->all();
+        $responses = $accessible('manage', 'respond')->pluck('id');
+        $files = $accessible('view', 'file')->pluck('id');
         $belongs = fn ($query) => $query->where('company_id', $record->company_id)
             ->whereHas('activities', fn ($q) => $q->whereKey($record->id))
             ->whereDoesntHave('activities', fn ($q) => $q->whereNotIn('processing_activities.id', $visible))
@@ -66,17 +71,23 @@ final class PrivacyQuery
         $requests = $belongs(SubjectRequest::query())->get()->map(fn ($row) => $row->only([
             'id', 'reference', 'right', 'received_on', 'due_on', 'delivered_on', 'reason', 'resolution', 'owner_position_id', 'responded_by',
         ]) + ['activities' => $row->activities->map(fn ($a) => $a->only(['id', 'name'])),
-            'respond' => ! $row->delivered_on && ! $row->activities->pluck('id')->diff($permitted->pluck('id'))->count(),
+            'respond' => ! $row->delivered_on && $row->activities->pluck('id')->diff($responses)->isEmpty(),
+            'file' => $row->activities->pluck('id')->diff($files)->isEmpty(),
             'overdue' => ! $row->delivered_on && $row->due_on < today()->toDateString()]);
         $items = $refs->options('incidents');
         $incidents = $belongs(PrivacyIncident::query())->whereIn('incident_id', $items->keys())->get()->map(fn ($row) => $row->only([
             'id', 'incident_id', 'categories', 'impact', 'measures', 'notification', 'reason', 'created_at', 'author_id',
-        ]) + ['activities' => $row->activities->map(fn ($a) => $a->only(['id', 'name'])), 'name' => $items[$row->incident_id]->name]);
-        $cases = PrivacyPolicy::cases($actor, $record, 'manage');
+        ]) + ['activities' => $row->activities->map(fn ($a) => $a->only(['id', 'name'])), 'name' => $items[$row->incident_id]->name,
+            'file' => $row->activities->pluck('id')->diff($files)->isEmpty()]);
+        $cases = PrivacyPolicy::cases($actor, $record, 'manage', 'privacy_cases.request');
+        $canReport = PrivacyPolicy::cases($actor, $record, 'manage', 'privacy_cases.incident');
 
         return $detail + compact('requests', 'incidents', 'cases') + ($cases ? [
-            'activities' => $permitted->map(fn ($a) => $a->only(['id', 'name']))->values(),
-            'origins' => $items->values(), 'positions' => Position::options(),
+            'activities' => $accessible('manage', 'request')->get(['id', 'name']),
+            'positions' => Position::options(),
+        ] : []) + ($canReport ? [
+            'incidentActivities' => $accessible('manage', 'incident')->get(['id', 'name']),
+            'origins' => $items->values(),
         ] : []);
     }
 }

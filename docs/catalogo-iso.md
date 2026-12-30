@@ -23,6 +23,10 @@ El vínculo con 27002 se establece por código. Por ejemplo, A.5.1 corresponde a
 
 La consulta global se reserva al gestor. Para las demás personas, el servidor comprueba que la edición esté en una decisión del control y empresa autorizados y que exista en el período consultado. La fecha histórica no restablece un permiso vencido. Los listados incluyen datos de identificación y el propósito breve. El texto completo se solicita al abrir una ficha, se entrega como texto sin HTML y la respuesta se marca como privada y sin almacenamiento. Los eventos de consulta registran usuario, edición y resultado sin copiar el texto.
 
+## Importar desde Controles
+
+El OSI puede delegar la consulta e importación de marcos a un perfil corporativo. Con esa asignación, entra en **Controles → Marcos y alcances** y selecciona el lote JSON generado localmente por el extractor de la instalación. El límite es 8 MiB. Conserva el lote solo en el entorno autorizado y evita incluirlo en respaldos de código. La validación comprueba las mismas referencias y conflictos que el instalador local. La bitácora registra la cuenta de la sesión y los totales de las altas. El operador del host conserva la entrada técnica de consola, sin atribución personal de aplicación.
+
 ## Instalación local reproducible
 
 Usa los originales autorizados fuera del repositorio. Se necesita el servicio `web` en ejecución, Python 3.10 o posterior con un entorno virtual y Bash. Desde la raíz del proyecto, sustituye las dos rutas por las de esos originales.

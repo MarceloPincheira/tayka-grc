@@ -148,13 +148,24 @@ La interfaz web, los comandos y las tareas programadas reutilizan los mismos cas
 
 | Actor | Facultades y límites |
 | --- | --- |
-| Superadministrador de arranque | Configura los perfiles iniciales y puede aprobar lo necesario para habilitar la instalación. Se desactiva al finalizar. Su recuperación mediante Artisan es excepcional, temporal y auditada. |
-| Administrador técnico | Gestiona cuentas, parámetros e integraciones. El cargo no concede acceso implícito a riesgos, documentos o evidencias. Tampoco permite elevar sus propios permisos. |
+| Superadministrador de arranque | Habilita al primer OSI si no existe uno activo. Se desactiva al finalizar. Su recuperación mediante Artisan es excepcional, temporal y auditada. |
+| Administrador técnico | Gestiona el soporte de cuentas y parámetros técnicos. El cargo no concede acceso implícito a riesgos, documentos o evidencias. Tampoco permite elevar sus propios permisos. |
 | Oficial de Seguridad de la Información | Administra el GRC y aprueba permisos funcionales. El sistema aplica las decisiones y registra su resultado. |
 | Comité existente | Aprueba los cambios de privilegios del propio oficial. La suplencia de emergencia requiere unanimidad conforme al alcance funcional. |
 | Auditor externo de certificación | Dispone de una cuenta individual de lectura durante el período autorizado y para los registros incluidos en la auditoría. |
 
 **Ciclo de vida.** La desvinculación revoca todas las sesiones, asignaciones temporales y suplencias en el grupo. Se mantienen la identidad histórica y la autoría. Un traslado entre empresas conserva la cuenta y exige revisar las asignaciones que cambien. Una aprobación externa de acceso sigue pendiente de verificación hasta comprobar la concesión efectiva.
+
+### Perfiles, versiones y asignaciones
+
+El [catálogo](resources/rbac.csv) identifica cada operación, ámbito y condición. El OSI (P01, rol interno `oficial`) mantiene el SGSI y es el único que crea, duplica, publica y retira perfiles e inicia su asignación ordinaria. El técnico no elige roles al crear cuentas. El comité decide los cambios protegidos sin heredar las facultades del oficial.
+
+Las plantillas Dirección (P02), Responsable de controles (P03), Gestor de riesgos (P04) y Responsable de acciones (P05) se instalan sin titulares. El auditor (P06) requiere una designación temporal sobre un expediente concreto. Toda entrada de auditor se limita a las fuentes liberadas. El cierre o fin de la designación bloquea la lectura externa.
+
+1. El servidor obtiene la cuenta de la sesión. `AccessPolicy` valida acción y familia. `Permissions` consulta las fuentes vigentes, incluyendo requisitos y cortes por reemplazo. El [mapa de entradas](tests/Support/AccessBoundaries.php) vincula controladores, herramientas y trabajos a su control de acceso.
+2. Un permiso de grupo (G) se aplica al grupo, uno de empresa (E) a esa empresa y uno de registro (R) al tipo, empresa e identificador correspondientes. `Scope` restringe conjuntos antes de contar y paginar. La política específica comprueba la acción sobre el objeto, su estado y las incompatibilidades. La descarga y la ejecución diferida vuelven a evaluar la autorización.
+3. Publicar fija una lista de códigos. Sustituir una asignación solo corta la anterior cuando entra en vigor la nueva. Así, al quitar P04 a un titular de P02 y P04 que conserva además una consulta individual de riesgos, permanecen el panel y esa consulta, con sus propios límites. La consulta no le permite evaluar.
+4. La compatibilidad histórica se acota a los pares definidos en `AccessPolicy::actionsFor` y sus familias explícitas. Se mantiene la acción exacta y el alcance autorizado de la gestión anterior, con controles adicionales por tipo de inventario y bitácora global. Las concesiones nuevas fijan versión o código de operación. Se rechazan códigos desconocidos. El OSI revisa las solicitudes pendientes de soporte y resuelve incompatibilidades antes de designar auditores.
 
 ## 5. Datos y evidencias
 

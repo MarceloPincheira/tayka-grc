@@ -28,7 +28,7 @@ final class ManageAnswers
     public function assign(User $actor, int $id, Closure $validate): void
     {
         DB::transaction(function () use ($actor, $id, $validate) {
-            [$item, $answer] = $this->lockedAnswer($actor, $id);
+            [$item, $answer] = $this->lockedAnswer($actor, $id, 'manage', 'diligence.assign');
             abort_if($item->reviewed_at !== null, 409);
             AnswerResponsibilities::assign($item, $answer, $validate());
         });
@@ -110,7 +110,7 @@ final class ManageAnswers
     public function commit(User $actor, int $id, Closure $validate): void
     {
         DB::transaction(function () use ($actor, $id, $validate) {
-            [$item, $answer] = $this->lockedAnswer($actor, $id);
+            [$item, $answer] = $this->lockedAnswer($actor, $id, 'manage', 'diligence.commit');
             abort_unless($answer->answered_at !== null, 409);
 
             $data = $validate();
@@ -152,11 +152,11 @@ final class ManageAnswers
      *
      * @return array{Questionnaire, Answer}
      */
-    private function lockedAnswer(User $actor, int $id, string $permission = 'manage'): array
+    private function lockedAnswer(User $actor, int $id, string $permission = 'manage', ?string $code = null): array
     {
         $questionnaireId = Answer::query()->whereKey($id)->value('questionnaire_id');
         $item = Questionnaire::query()->lockForUpdate()->findOrFail($questionnaireId);
-        abort_unless($item->accessible($actor, $permission), 403);
+        abort_unless($item->accessible($actor, $permission, $code), 403);
 
         return [$item, $item->answers()->lockForUpdate()->findOrFail($id)];
     }

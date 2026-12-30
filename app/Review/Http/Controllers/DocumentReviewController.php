@@ -28,7 +28,7 @@ final class DocumentReviewController
     public function approvals(Request $request, int $id): JsonResponse
     {
         $actor = $request->user();
-        $version = ReviewPolicy::version($actor, $id);
+        $version = ReviewPolicy::version($actor, $id, operation: 'approvals');
 
         return response()->json(DocumentReview::approvals($actor, $version), 200, ['Cache-Control' => 'private, no-store']);
     }
@@ -43,8 +43,8 @@ final class DocumentReviewController
     public function compare(Request $request, int $id, int $other): JsonResponse
     {
         $actor = $request->user();
-        $a = ReviewPolicy::version($actor, $id);
-        $b = ReviewPolicy::version($actor, $other);
+        $a = ReviewPolicy::version($actor, $id, operation: 'compare');
+        $b = ReviewPolicy::version($actor, $other, operation: 'compare');
         abort_unless($a->document_id === $b->document_id, 403);
         $side = fn ($v) => ['id' => $v->id, 'number' => $v->number, 'format' => DocumentReview::format($v), 'text' => DocumentReview::text($v)];
 
@@ -53,7 +53,7 @@ final class DocumentReviewController
 
     public function download(Request $request, int $id, string $kind, int $file): Response
     {
-        $v = ReviewPolicy::version($request->user(), $id);
+        $v = ReviewPolicy::version($request->user(), $id, operation: 'download');
         [$bytes,$format] = DocumentReview::download($v, $kind, $file);
         Audit::record('review.download', 'document_version', $id, ['file' => $file, 'kind' => $kind]);
 

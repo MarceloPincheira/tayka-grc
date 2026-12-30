@@ -134,7 +134,7 @@ function createPerson() {
                 <p class="text-xs leading-5 text-muted">Puedes asignar la empresa más adelante. La ficha y la cuenta de acceso se crean por separado.</p>
             </div>
         </IdentityDialog>
-        <Profiles v-if="people.length" :selected-person :people :users :companies :employments
+        <Profiles v-if="people.length" :selected-person :people :users :companies :employments :can-manage-access="functional || bootstrap"
             :holdings="holders?.byPerson" :positions="catalogs.positions" @select="selectPerson" @assign="assigningPerson = $event" />
         <p v-else class="ds-panel text-muted">Crea la primera ficha para registrar una persona. Después podrás habilitar su cuenta.</p>
         <Assignments v-if="functional && assigningPerson" :data :person-id="assigningPerson" @close="assigningPerson = undefined" />

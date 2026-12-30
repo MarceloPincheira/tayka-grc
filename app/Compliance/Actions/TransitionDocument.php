@@ -21,7 +21,7 @@ final class TransitionDocument
         if (in_array($data['action'], ['approve', 'publish'])) {
             $candidate = DocumentPolicy::versions()->where('v.id', $id)->whereNull('doc.request_id')->firstOrFail();
             abort_unless($data['action'] === 'approve' ? DocumentPolicy::approve($actor, $candidate)
-                : DocumentPolicy::manage($actor, $candidate), 403);
+                : DocumentPolicy::manage($actor, $candidate, 'publish'), 403);
             VersionVault::verifyForDecision($candidate);
         }
         DB::transaction(function () use ($actor, $id, $data) {
@@ -29,7 +29,12 @@ final class TransitionDocument
             $v = DocumentPolicy::versions()->where('v.id', $id)->whereNull('doc.request_id')->lockForUpdate()->firstOrFail();
             $action = $data['action'];
             $decision = in_array($action, ['approve', 'observe']);
-            abort_unless($decision ? DocumentPolicy::approve($user, $v) : DocumentPolicy::manage($user, $v), 403);
+            abort_unless(match ($action) {
+                'approve' => DocumentPolicy::approve($user, $v),
+                'observe' => DocumentPolicy::review($user, $v),
+                'review' => DocumentPolicy::manage($user, $v, 'submit'),
+                default => DocumentPolicy::manage($user, $v, $action),
+            }, 403);
             abort_unless($v->confirmed_at && ! $v->damaged_at, 409);
             [$expected,$next] = match ($action) {
                 'review' => ['draft', 'review'],'approve' => ['review', 'approved'],'observe' => ['review', 'observed'],

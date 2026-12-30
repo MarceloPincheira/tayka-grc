@@ -8,7 +8,7 @@ import ProgressSummary from './ProgressSummary.vue'
 import Tracking from './Tracking.vue'
 import Learning from './Learning.vue'
 
-const props = defineProps<{ course: Campaign; manage: boolean; personal: boolean; today: string }>()
+const props = defineProps<{ course: Campaign; abilities: Record<string, boolean>; personal: boolean; today: string }>()
 const own = computed(() => props.course.assignments.find(entry => entry.own))
 const canTrack = computed(() => props.course.counts && !(props.personal && own.value))
 const track = ref(Boolean(canTrack.value && !own.value))
@@ -36,8 +36,8 @@ const status = computed(() => courseState(props.course, props.today, track.value
         </div>
         <div v-if="canTrack && course.counts" v-show="track" class="grid min-w-0 gap-5">
             <ProgressSummary title="Avance de la campaña" :counts="course.counts" />
-            <Tracking :course="course" :manage="manage" />
+            <Tracking :course="course" :abilities="abilities" />
         </div>
-        <Learning v-show="!track" :key="course.version" :course="course" :entry="own" :manage="manage && !personal" />
+        <Learning v-show="!track" :key="course.version" :course="course" :entry="own" :manage="abilities.material && !personal" />
     </div>
 </template>

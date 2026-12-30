@@ -24,7 +24,9 @@ it('permite una ficha sin sesión y conserva la misma cuenta y rol al trasladarl
     $this->post('/organizacion/personas', ['name' => 'Ana Pérez', 'company_id' => $first])->assertRedirect();
     $person = DB::table('people')->value('id');
     $this->assertDatabaseMissing('users', ['person_id' => $person]);
-    $this->post("/organizacion/personas/$person/cuenta", ['email' => 'ana@test.cl', 'password' => 'Cadena-inicial-147', 'role' => 'oficial'])->assertRedirect();
+    $account = ['email' => 'operaciones@example.test', 'password' => 'Cadena-inicial-147'];
+    $this->postJson("/organizacion/personas/$person/cuenta", $account + ['role' => 'oficial'])->assertInvalid('role');
+    $this->post("/organizacion/personas/$person/cuenta", $account)->assertRedirect()->assertValid();
     $user = User::where('person_id', $person)->firstOrFail();
     expect($user->hasRole('oficial'))->toBeFalse();
     $user->assignRole('comite');
@@ -58,7 +60,7 @@ it('revoca todos los accesos de una baja y conserva la identidad y la autoría',
     $person = DB::table('people')->insertGetId(['name' => 'Pedro']);
     $user = User::factory()->create(['person_id' => $person])->assignRole('comite');
     DB::table('sessions')->insert(['id' => 'prueba', 'user_id' => $user->id, 'payload' => '', 'last_activity' => time()]);
-    $this->actingAs($officer)->post('/accesos', ['user_id' => $user->id, 'action' => 'view', 'resource' => 'document', 'ends_at' => now()->addDay()->toDateTimeString(), 'reason' => 'Revisión limitada']);
+    $this->actingAs($officer)->post('/accesos', ['user_id' => $user->id, 'resource' => 'permission', 'action' => 'grant', 'starts_at' => now()->toDateTimeString(), 'permission_code' => 'document.view', 'scope_kind' => 'G', 'group_confirmed' => true, 'ends_at' => now()->addDay()->toDateTimeString(), 'reason' => 'Revisión limitada']);
     $this->post('/accesos/'.DB::table('privilege_requests')->value('id').'/aprobar')->assertRedirect();
     expect($user->allows('view', 'document'))->toBeTrue();
     $this->post("/organizacion/personas/$person/baja", ['reason' => 'Término de contrato'])->assertRedirect();
@@ -123,7 +125,7 @@ it('conserva los cargos y el alcance de los permisos al cambiar de contratante y
         ->and($owner->allows('view', 'actions', null, $first))->toBeFalse()
         ->and($owner->allows('view', 'actions', null, $second))->toBeFalse();
     $this->post('/accesos', [
-        'user_id' => $owner->id, 'resource' => 'actions', 'action' => 'view',
+        'user_id' => $owner->id, 'resource' => 'permission', 'action' => 'grant', 'starts_at' => now()->toDateTimeString(), 'permission_code' => 'actions.view', 'scope_kind' => 'E', 'indefinite' => true,
         'company_id' => $first, 'reason' => 'Revisión de acciones de Norte',
     ])->assertSessionHasNoErrors();
     $this->post('/accesos/'.DB::table('privilege_requests')->value('id').'/aprobar')->assertSessionHasNoErrors();
@@ -178,7 +180,7 @@ it('reserva al oficial el restablecimiento de cuentas con permisos sin rol, supl
     $company = DB::table('companies')->insertGetId(['name' => 'Norte', 'country' => 'Chile']);
     [$grantee, $delegate, $auditor, $reader, $assignee] = User::factory()->count(5)->create();
     $this->actingAs($officer)->post('/accesos', [
-        'user_id' => $grantee->id, 'resource' => 'actions', 'action' => 'view',
+        'user_id' => $grantee->id, 'resource' => 'permission', 'action' => 'grant', 'starts_at' => now()->toDateTimeString(), 'permission_code' => 'actions.view', 'scope_kind' => 'E', 'indefinite' => true,
         'company_id' => $company, 'reason' => 'Revisar pendientes',
     ])->assertSessionHasNoErrors();
     $this->post('/accesos/'.DB::table('privilege_requests')->value('id').'/aprobar')->assertSessionHasNoErrors();

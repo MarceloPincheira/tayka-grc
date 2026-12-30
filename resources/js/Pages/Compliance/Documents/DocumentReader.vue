@@ -10,7 +10,13 @@ import { isSha256, rowsWithHashes, type DocumentHashes as Hashes } from './docum
 import { useDocumentText } from './documentText'
 
 const TemplatePage = defineAsyncComponent(() => import('../Templates/TemplatePage.vue'))
-const props = defineProps<{ id: number; collapsible?: boolean; startExpanded?: boolean }>()
+const props = withDefaults(defineProps<{
+    id: number
+    collapsible?: boolean
+    startExpanded?: boolean
+    allowDownload?: boolean
+    allowExport?: boolean
+}>(), { allowDownload: true, allowExport: true })
 const emit = defineEmits<{ title: [name: string] }>()
 const { preview, previewLayout, pending, failed, unsupported, retry } = useDocumentText(() => props.id)
 watch(preview, file => emit('title', file
@@ -27,7 +33,14 @@ function closePdf() {
     if (pdf.value) URL.revokeObjectURL(pdf.value)
     pdf.value = ''
 }
+watch(() => props.allowExport, allowed => {
+    if (!allowed) closePdf()
+})
+watch(() => props.allowDownload, allowed => {
+    if (!allowed) includeSource.value = false
+})
 watch(() => props.id, () => {
+    includeSource.value = false
     closePdf()
     hashes.value = undefined
     lastDownload.value = undefined
@@ -38,7 +51,7 @@ onScopeDispose(() => {
     closePdf()
 })
 async function showPdf() {
-    if (pdf.value) return closePdf()
+    if (pdf.value || !props.allowExport) return closePdf()
     const version = props.id
     error.value = ''
     exporting.value = 'preview'
@@ -48,7 +61,7 @@ async function showPdf() {
         })
         if (!response.ok || !response.headers.get('content-type')?.startsWith('application/pdf')) throw Error()
         const blob = await response.blob()
-        if (!controller.signal.aborted && props.id === version) pdf.value = URL.createObjectURL(blob)
+        if (!controller.signal.aborted && props.id === version && props.allowExport) pdf.value = URL.createObjectURL(blob)
     } catch {
         error.value = 'No se pudo generar la vista de impresión. Comprueba el acceso y vuelve a intentarlo.'
     } finally {
@@ -57,11 +70,11 @@ async function showPdf() {
 }
 
 async function download(format: 'docx' | 'pdf' | 'md', markdownUrl?: string) {
-    if (exporting.value) return
+    if (exporting.value || !(format === 'md' ? props.allowDownload : props.allowExport)) return
     error.value = ''
     exporting.value = format
     const version = props.id
-    const bundle = format !== 'md' && includeSource.value
+    const bundle = format !== 'md' && props.allowDownload && includeSource.value
     const url = markdownUrl ?? '/evidencias/versiones/' + version + '/exportar/' + format + (bundle ? '?markdown=1' : '')
     try {
         const response = await fetch(url, {
@@ -98,7 +111,7 @@ async function download(format: 'docx' | 'pdf' | 'md', markdownUrl?: string) {
 <template>
     <div class="grid min-w-0 gap-4">
         <div v-if="preview?.mime==='text/markdown'" class="grid min-w-0 gap-3">
-            <MarkdownDownloads :url="'/evidencias/versiones/'+id" :logo="preview.logo_available" :designed="!!preview.template" @portable="download('md', $event)">
+            <MarkdownDownloads :allow-download="allowDownload" :allow-export="allowExport" :url="'/evidencias/versiones/'+id" :logo="preview.logo_available" :designed="!!preview.template" @portable="download('md', $event)">
                 <TButton variant="secondary" size="sm" :loading="exporting==='docx'" :disabled="!!exporting" @click="download('docx')">
                     <template #icon><FileText/></template>Exportar Word
                 </TButton>
@@ -106,22 +119,22 @@ async function download(format: 'docx' | 'pdf' | 'md', markdownUrl?: string) {
                     <template #icon><FileDown/></template>Exportar PDF
                 </TButton>
             </MarkdownDownloads>
-            <div v-if="preview.template" class="flex flex-wrap items-center gap-2 rounded-lg bg-soft p-3">
+            <div v-if="preview.template && allowExport" class="flex flex-wrap items-center gap-2 rounded-lg bg-soft p-3">
                 <span class="mr-auto text-sm font-semibold">{{preview.template.name}} · Revisión {{preview.template.revision}}<span v-if="!pdf" class="block text-xs font-normal text-muted">Vista continua · Consulta la paginación en el PDF</span></span>
                 <a v-if="pdf" :href="pdf" target="_blank" rel="noopener" class="text-sm font-semibold text-brand">Abrir PDF</a>
                 <TButton variant="secondary" size="sm" :loading="exporting==='preview'" :disabled="!!exporting" @click="showPdf">
                     {{ pdf ? 'Volver a la lectura' : 'Vista previa PDF' }}
                 </TButton>
             </div>
-            <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <div v-if="allowExport" class="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span class="text-muted">Se conserva una copia de cada formato exportado en el estado actual de la versión.</span>
-                <label class="inline-flex items-center gap-2">
+                <label v-if="allowDownload" class="inline-flex items-center gap-2">
                     <input v-model="includeSource" type="checkbox" :disabled="!!exporting">
                     Incluir el Markdown original en un ZIP
                 </label>
             </div>
         </div>
-        <a v-else-if="preview || unsupported" class="mr-auto inline-flex items-center gap-1.5 font-semibold text-brand hover:underline" :href="'/evidencias/versiones/'+id">
+        <a v-else-if="allowDownload && (preview || unsupported)" class="mr-auto inline-flex items-center gap-1.5 font-semibold text-brand hover:underline" :href="'/evidencias/versiones/'+id">
             <Download :size="16" aria-hidden="true"/>Descargar original
         </a>
         <p v-if="error" class="text-danger" role="alert">{{error}}</p>

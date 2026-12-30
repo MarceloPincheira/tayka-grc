@@ -5,6 +5,7 @@ namespace App\Risk\Actions;
 use App\Identity\Models\Company;
 use App\Models\User;
 use App\Risk\Data\CaseReportData;
+use App\Risk\Policies\AuditReaderPolicy;
 use App\Risk\Policies\RiskPolicy;
 use App\Support\Services\Audit;
 use Carbon\CarbonImmutable;
@@ -22,7 +23,7 @@ final class CaseReports
     /** @param array<string, mixed> $input */
     public function register(User $actor, string $resource, CaseReportData $report, array $input): void
     {
-        abort_unless($actor->allows('manage', $resource, null, $report->company_id), 403);
+        abort_unless($actor->allows('manage', $resource, null, $report->company_id, "$resource.create"), 403);
         abort_unless(Company::whereKey($report->company_id)->exists(), 403);
 
         DB::transaction(function () use ($actor, $resource, $report, $input) {
@@ -54,6 +55,25 @@ final class CaseReports
         if ($reader) {
             $this->authorizeReader($actor, DB::table('audits')->find($id), $reader, false);
         }
+    }
+
+    public function closeAudit(User $actor, int $id): void
+    {
+        DB::transaction(function () use ($actor, $id) {
+            $audit = $this->policy->manage($actor, 'audits', $id, 'close');
+            abort_unless($actor->allows('view', 'audits', $id, $audit->company_id), 403);
+            $now = now();
+            abort_unless($audit->starts_on <= $now->toDateString() && $audit->ends_on >= $now->toDateString(), 409);
+
+            DB::table('audits')->where('id', $id)->update(['closed_at' => $now, 'closed_by' => $actor->id, 'updated_at' => $now]);
+            $external = DB::table('audit_readers')->where('audit_id', $id)->whereNull('revoked_at')->update(['revoked_at' => $now]);
+            $readers = DB::table('privilege_requests')->where(['resource' => 'auditor', 'resource_id' => $id, 'company_id' => $audit->company_id])
+                ->whereIn('status', ['granted', 'pending', 'verification', 'committee'])->where('ends_at', '>', $now)
+                ->where(fn ($q) => $q->whereNull('replaced_at')->orWhere('replaced_at', '>', $now))
+                ->lockForUpdate()->pluck('id');
+            DB::table('privilege_requests')->whereIn('id', $readers)->update(['status' => 'revoked', 'updated_at' => $now]);
+            Audit::record('auditoria.cerrada', 'audits', $id, ['closed_at' => $now, 'reader_grants' => $readers->all(), 'external_readers' => $external]);
+        });
     }
 
     /** @param array<string, mixed> $input */
@@ -90,6 +110,7 @@ final class CaseReports
             }
             DB::table('audit_readers')->updateOrInsert($key, ['revoked_at' => null]);
         }
+        AuditReaderPolicy::forget($reader);
         Audit::record($revoke ? 'auditoria.revocada' : 'auditoria.autorizada', 'audits', $audit->id, $key);
     }
 
@@ -97,11 +118,15 @@ final class CaseReports
     public function finding(User $actor, int $auditId, array $input): void
     {
         DB::transaction(function () use ($actor, $auditId, $input) {
-            $audit = $this->policy->manage($actor, 'audits', $auditId);
+            $audit = $this->policy->manage($actor, 'audits', $auditId, 'finding');
             $data = validator($input, self::EVIDENCE + [
                 'name' => 'required|string|max:255',
                 'kind' => 'required|in:hallazgo,no_conformidad',
+                'source' => 'nullable|string|max:255',
+                'released' => 'sometimes|boolean',
             ])->validate();
+            $data['released'] = (bool) ($data['released'] ?? false);
+            abort_if($data['released'] && ! $actor->hasRole('oficial'), 403);
             $data['versions'] = $this->policy->attach($actor, $audit->company_id, $data['versions'] ?? []);
             $id = DB::table('findings')->insertGetId($data + [
                 'audit_id' => $auditId,
@@ -112,8 +137,19 @@ final class CaseReports
             Audit::record('hallazgo.registrado', 'findings', $id, [
                 'audit_id' => $auditId,
                 'kind' => $data['kind'],
+                'released' => $data['released'],
                 'versions' => $data['versions'],
             ]);
+        });
+    }
+
+    public function release(User $actor, int $id, bool $released): void
+    {
+        DB::transaction(function () use ($actor, $id, $released) {
+            abort_unless($actor->hasRole('oficial'), 403);
+            $finding = $this->findingForUpdate($actor, $id);
+            DB::table('findings')->where('id', $id)->update(['released' => $released, 'updated_at' => now()]);
+            Audit::record('hallazgo.publicacion', 'findings', $id, ['audit_id' => $finding->audit_id, 'released' => $released]);
         });
     }
 
@@ -144,6 +180,7 @@ final class CaseReports
     /** @param list<int|numeric-string> $risks */
     private function linkRisks(User $actor, int $id, int $company, array $risks): void
     {
+        abort_if($risks && ! $actor->allows('manage', 'incidents', $id, $company, 'incidents.link'), 403);
         foreach ($risks as $risk) {
             abort_unless($this->policy->origin($actor, 'risk', $risk, $company) !== null, 403);
             DB::table('incident_risks')->insertOrIgnore(['incident_id' => $id, 'risk_id' => $risk]);
@@ -164,6 +201,9 @@ final class CaseReports
                 $rules += self::RISKS + ['measures' => 'required|string|max:10000'];
             }
             $data = validator($input, $rules)->validate();
+            if ($incident && ($record->status === 'cerrado' || $data['status'] === 'cerrado')) {
+                abort_unless($actor->allows('manage', 'incidents', $id, $record->company_id, 'incidents.close'), 403);
+            }
             $risks = $data['risks'] ?? [];
             unset($data['risks']);
             $data['versions'] = $this->policy->attach(
@@ -188,7 +228,8 @@ final class CaseReports
     {
         $record = DB::table('findings')->lockForUpdate()->find($id);
         abort_unless(is_object($record), 403);
-        $this->policy->manage($actor, 'audits', $record->audit_id);
+        $audit = $this->policy->manage($actor, 'audits', $record->audit_id, 'finding');
+        abort_unless($record->company_id === $audit->company_id, 403);
 
         return $record;
     }

@@ -23,25 +23,25 @@ final class PrivacyPolicy
         });
     }
 
-    public static function get(User $actor, int $id, string $action = 'view'): ProcessingActivity
+    public static function get(User $actor, int $id, string $action = 'view', ?string $operation = null): ProcessingActivity
     {
         $record = self::visible($actor)->when($action !== 'view', fn ($q) => $q->lockForUpdate())->find($id);
-        abort_unless($record && ($action === 'view' || $actor->allows($action, 'privacy', $id, $record->company_id)), 403);
+        abort_unless($record && (($action === 'view' && $operation === null) || $actor->allows($action, 'privacy', $id, $record->company_id, $operation)), 403);
 
         return $record;
     }
 
-    public static function cases(User $actor, ProcessingActivity $record, string $action = 'view'): bool
+    public static function cases(User $actor, ProcessingActivity $record, string $action = 'view', ?string $operation = null): bool
     {
-        return $actor->allows($action, 'privacy_cases', $record->id, $record->company_id)
+        return $actor->allows($action, 'privacy_cases', $record->id, $record->company_id, $operation)
             && $actor->allows('view', 'privacy', $record->id, $record->company_id);
     }
 
     /** @param list<int|numeric-string> $ids */
-    public static function requireCases(User $actor, ProcessingActivity $record, array $ids, string $action = 'view'): void
+    public static function requireCases(User $actor, ProcessingActivity $record, array $ids, string $action = 'view', ?string $operation = null): void
     {
         $activities = self::visible($actor)->where('company_id', $record->company_id)->whereKey($ids)->get();
         abort_unless($activities->contains('id', $record->id) && $activities->count() === count($ids)
-            && $activities->every(fn ($item) => self::cases($actor, $item, $action)), 403);
+            && $activities->every(fn ($item) => self::cases($actor, $item, $action, $operation)), 403);
     }
 }

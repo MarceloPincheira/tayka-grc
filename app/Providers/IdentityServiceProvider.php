@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Identity\Console\Commands\BootstrapCommand;
+use App\Identity\Console\Commands\CheckRbacCommand;
 use App\Models\User;
 use App\Support\Services\Audit;
 use Illuminate\Auth\Events\Login;
@@ -24,7 +25,7 @@ final class IdentityServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        $this->commands([BootstrapCommand::class]);
+        $this->commands([BootstrapCommand::class, CheckRbacCommand::class]);
 
         RateLimiter::for('identity-login', fn (Request $request) => [
             Limit::perMinute(5)->by('login:'.strtolower((string) $request->string('email')).'|'.$request->ip()),

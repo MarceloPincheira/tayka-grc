@@ -15,14 +15,15 @@ import { rowsWithHashes, type DocumentHashes as Hashes } from './documentHashes'
 import type { TranscribedDraft } from './libraryContent'
 import { correctionPayload, editableBody, type TranscriptionResult } from './transcription'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
     id: number
     transcribed: boolean
     readOnly?: boolean
     generate?: boolean
     startExpanded?: boolean
     allowDraft?: boolean
-}>()
+    allowDownload?: boolean
+}>(), { allowDownload: true })
 const emit = defineEmits<{
     dirty: [value: boolean]
     draft: [value: TranscribedDraft]
@@ -179,7 +180,7 @@ async function load(action: 'read' | 'generate' | 'correct', revision?: number) 
                     </TButton>
                 </div>
             </div>
-            <div class="flex flex-wrap items-start gap-x-5 gap-y-2 text-sm">
+            <div v-if="allowDownload" class="flex flex-wrap items-start gap-x-5 gap-y-2 text-sm">
                 <a class="inline-flex items-center gap-1.5 font-semibold text-brand hover:underline" :href="'/evidencias/versiones/' + id">
                     <Download :size="16" aria-hidden="true"/>Descargar original
                 </a>
@@ -195,7 +196,7 @@ async function load(action: 'read' | 'generate' | 'correct', revision?: number) 
                 </dl>
             </details>
             <p v-if="!current.editor_json || !body" class="text-sm text-muted">
-                {{ body ? 'Se recuperó el formato disponible en el texto. Comprueba las tablas y listas con el original.' : 'El formato supera los límites del editor. Puedes consultar el texto y descargar el original.' }}
+                {{ body ? 'Se recuperó el formato disponible en el texto. Comprueba las tablas y listas con el original.' : 'El formato supera los límites del editor. Puedes consultar el texto.' }}
             </p>
             <form v-if="body" ref="paper" class="grid min-w-0 grid-cols-1 gap-3" :inert="pending" @submit.prevent="load('correct')">
                 <DocumentViewport :collapsible="!readOnly && !editing" :start-expanded>

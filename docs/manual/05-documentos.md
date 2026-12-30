@@ -2,6 +2,17 @@
 
 En **Cumplimiento → Biblioteca** puedes publicar el procedimiento de revisión de accesos. En **Cumplimiento → Evidencias** puedes presentar el registro de la revisión de abril para acreditar que aplicaste ese procedimiento.
 
+## Comprobar tu acceso
+
+Consulta **Mis accesos** para comprobar a qué empresa o documento se aplica cada permiso y hasta cuándo. El oficial de seguridad (OSI) administra los perfiles y las asignaciones. Una persona puede recibir permisos distintos en dos empresas.
+
+- **Solo ficha** permite identificar el documento y su estado. La vista previa, la descarga del original y la exportación de copias tienen permisos separados. Para comparar versiones necesitas acceso a las dos.
+- **Crear documento** ofrece las empresas autorizadas. **Nueva versión**, **Adjuntar archivo** y **Enviar a revisión** pueden corresponder a personas distintas.
+- **Solicitar cambios** requiere permiso de revisión. **Aprobar** requiere permiso de aprobación y cumplir la regla de independencia. La publicación y el retiro son decisiones separadas.
+- Administrar lectores, registrar constancias externas y programar revisiones son permisos independientes. Si solo programas revisiones, podrás asignar la próxima fecha sin acceder al archivo ni a la nómina de lectores.
+
+Para delegar una revisión puntual, pide al OSI que limite el acceso al procedimiento y al periodo necesarios. Al cerrar la tarea, verifica con el OSI el retiro de la asignación.
+
 ## Encontrar una versión y confirmar tu lectura
 
 1. Abre **Biblioteca → Mis lecturas**. Busca por título, elige el tipo de documento o marca **Solo pendientes de confirmación**.
@@ -22,7 +33,7 @@ Si recibiste un aviso de aprobación y falta el documento, comprueba publicació
 
 ## Preparar una plantilla
 
-El oficial de seguridad configura los modelos del grupo. Quien gestiona procedimientos puede usar los modelos correspondientes.
+El oficial de seguridad configura los modelos del grupo. Si tienes acceso al catálogo de procedimientos, puedes usar los modelos disponibles.
 
 1. En **Biblioteca → Plantillas**, filtra por tipo y abre una miniatura. Elige **Duplicar** para crear una variante, **Editar** para revisar el diseño o **Nueva plantilla** para empezar en blanco.
 2. Define nombre y tipo. En **Página y tipografía**, ajusta formato, orientación y márgenes. Usa **Editar encabezado**, **Editar pie de página** e **Insertar campo** para colocar título, versión o paginación.
@@ -36,7 +47,7 @@ En **Historial** verifica autor y fecha. Cada documento conserva su revisión de
 El oficial gestiona las políticas y los anexos. Las personas autorizadas también pueden gestionar procedimientos.
 
 1. En **Biblioteca → Documentos**, busca el título o identificador. Usa **Nueva versión** para conservar el historial o **Crear documento** para una ficha nueva.
-2. Indica título y tipo. Revisa la empresa de registro o el nombre del grupo en el SGSI común. En **Editor visual**, elige una plantilla y revisa la clasificación de la información.
+2. Indica título y tipo. Revisa la empresa de registro o el nombre del grupo en el SGSI común. En **Editor visual**, elige una plantilla si está disponible y revisa la clasificación de la información.
 3. Sustituye las instrucciones del modelo. Inserta una **Imagen** local con su descripción o una **Tabla**. Revisa encabezado y pie de página.
 4. Si prefieres trabajar sin modelo, elige **Sin plantilla · Markdown**. Aplica títulos, listas y numeración o usa **Importar Markdown** para cargar un archivo UTF-8 de hasta 256 KiB. Revisa el texto antes de confirmar una sustitución.
 5. Anota el origen o los cambios en la nota interna. Completa **Vigente desde** y deja **Vigente hasta** vacío para publicar sin vencimiento.
@@ -62,7 +73,7 @@ La clasificación describe el contenido. Los permisos determinan el acceso. El p
 ## Revisar, aprobar, publicar o retirar una versión
 
 1. En **Documentos → Ver versión**, comprueba el contenido y abre **Aprobaciones e impacto**. El oficial puede fijar las **Aprobaciones requeridas**, marcar **Excluir al autor** y pulsar **Guardar regla**. Revisa el tipo y la empresa indicados porque la regla se aplica a todos los documentos de ese conjunto.
-2. En el último borrador, pulsa **Enviar a revisión**. Cada revisor autorizado elige **Aprobar** o **Solicitar cambios** y pulsa **Registrar decisión**. Si pide cambios, debe explicar la corrección en el comentario. Si cierras la ficha o cambias de versión antes de registrar tu decisión, cancela el aviso para seguir editando. Confirma solo si quieres descartar la decisión y el comentario.
+2. En el último borrador, pulsa **Enviar a revisión**. Según tu permiso, elige **Aprobar** o **Solicitar cambios** y pulsa **Registrar decisión**. Si solicitas cambios, explica la corrección en el comentario. Si cierras la ficha o cambias de versión antes de registrar tu decisión, cancela el aviso para seguir editando. Confirma solo si quieres descartar la decisión y el comentario.
 3. Ante una observación, abre **Crear versión corregida**, incorpora los cambios, guarda y vuelve a enviar. Consulta el recuento de aprobaciones de esa versión.
 4. Una vez aprobada, pulsa **Publicar versión**. Comprueba las fechas en **Historial de cambios**. **En pantalla** identifica la edición abierta y **Vigente** identifica la que corresponde hoy.
 5. Para retirar una publicación disponible, abre **Retirar versión → Marcar como obsoleta**. Si su entrada en vigor era futura, se cancela. El historial conserva las versiones y las evaluaciones vinculadas.
@@ -71,7 +82,7 @@ La clasificación describe el contenido. Los permisos determinan el acceso. El p
 
 1. En **Aprobaciones e impacto → Distribución dirigida**, revisa la lista propuesta y pulsa **Confirmar destinatarios** si te corresponde. El aviso general de aprobación se conserva.
 2. Comprueba **Lecturas pendientes** y **Confirmaciones y constancias externas** en la versión publicada. Para una persona sin cuenta, selecciona su nombre, indica la fecha y una referencia verificable y pulsa **Registrar constancia**.
-3. En **Aprobaciones e impacto**, asigna responsable, próxima revisión e intervalo en días. Pulsa **Programar revisión**. Si el texto sigue siendo válido, la persona asignada puede escribir su conclusión y pulsar **Ratificar y programar siguiente**.
+3. En **Aprobaciones e impacto**, elige una persona que también tenga permiso para programar la revisión de ese documento. Indica la próxima fecha y el intervalo en días. Pulsa **Programar revisión**. Si el texto sigue siendo válido, la persona asignada puede escribir su conclusión y pulsar **Ratificar y programar siguiente**.
 4. En **Impacto de la modificación**, abre las referencias afectadas. Selecciona la referencia, el responsable y si requiere revisión. Explica el motivo y pulsa **Registrar impacto**. Comprueba el registro y la versión de origen.
 
 ## Solicitar evidencias y programar entregas

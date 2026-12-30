@@ -10,7 +10,7 @@ import PageTitle from './Shared/PageTitle.vue'
 import Pager from './Shared/Pager.vue'
 import { dateTime, type Pagination } from './types'
 
-type Entry = { id: number; actor: string; user_id: number; event: string; object_type: string; object_id: string; result: string; created_at: string; changes: string }
+type Entry = { id: number; actor: string; user_id: number; event: string; object_type: string; object_id: string; result: string; created_at: string; changes?: string }
 const props = defineProps<{ rows: Pagination<Entry>; filters: { event?: string; actor?: number; object?: string; type?: string; sort?: string; direction?: string } }>()
 const form = useForm({event: props.filters.event ?? '', actor: String(props.filters.actor ?? ''), object: props.filters.object ?? '', type: props.filters.type ?? '',
     sort: props.filters.sort ?? '', direction: props.filters.direction ?? '' })
@@ -81,7 +81,8 @@ function detail(changes: string) {
                     <TButton size="sm" variant="ghost" @click="filterBy('event',row.event)">Filtrar por evento</TButton>
                     <TButton size="sm" variant="ghost" @click="history(row)">Ver historial del objeto</TButton>
                 </div>
-                <pre class="max-h-64 overflow-auto rounded-lg border border-line bg-white p-3 text-xs whitespace-pre-wrap wrap-anywhere">{{ detail(row.changes) }}</pre>
+                <pre v-if="row.changes" class="max-h-64 overflow-auto rounded-lg border border-line bg-white p-3 text-xs whitespace-pre-wrap wrap-anywhere">{{ detail(row.changes) }}</pre>
+                <p v-else class="text-sm text-muted">Tu permiso incluye los datos del evento. El detalle del cambio está reservado al OSI.</p>
             </div>
         </details>
         <Pager :page="rows"/>

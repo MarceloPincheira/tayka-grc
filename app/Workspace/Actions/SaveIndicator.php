@@ -19,7 +19,7 @@ final class SaveIndicator
     {
         DB::transaction(function () use ($actor, $id, $input) {
             $indicator = Indicator::lockForUpdate()->findOrFail($id);
-            abort_unless($actor->allows('manage', 'dashboard', null, $indicator->company_id), 403);
+            abort_unless($actor->allows('manage', 'dashboard', null, $indicator->company_id, 'indicators.measure'), 403);
 
             $metric = IndicatorMetric::tryFrom($indicator->metric ?? '');
             abort_if($metric && ! $metric->authorized($actor, $indicator->company_id), 403);
@@ -41,7 +41,7 @@ final class SaveIndicator
         DB::transaction(function () use ($actor, $input, $id) {
             $indicator = $id === null ? new Indicator : Indicator::lockForUpdate()->findOrFail($id);
             $company = $indicator->company_id ?? $input->company_id;
-            abort_unless($actor->allows('manage', 'dashboard', null, $company), 403);
+            abort_unless($actor->allows('manage', 'dashboard', null, $company, $id ? 'indicators.update' : 'indicators.create'), 403);
 
             $metric = IndicatorMetric::tryFrom($input->metric ?? '');
             abort_if($metric && $indicator->metric !== $metric->value && ! $metric->authorized($actor, $company), 403);
