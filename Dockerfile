@@ -1,5 +1,5 @@
 FROM composer:2 AS composer
-FROM php:8.4-cli-alpine3.25
+FROM php:8.6-cli-alpine3.25
 RUN apk upgrade --no-cache \
     && apk add --no-cache unzip git libpq libzip icu-libs icu-data-full libpng libjpeg-turbo freetype \
     && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS linux-headers postgresql-dev libzip-dev icu-dev libpng-dev libjpeg-turbo-dev freetype-dev \
