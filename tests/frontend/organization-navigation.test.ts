@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assignmentDraft, currentHolders, organizationTab, profileFromQuery, searchAfterRename } from '../../resources/js/Pages/Identity/Organization/organization'
+import { assignmentDraft, currentHolders, filterAssignments, organizationTab, profileFromQuery, rosterProfile, searchAfterRename, searchRoster } from '../../resources/js/Pages/Identity/Organization/organization'
 
 describe('Destinos de Organización', () => {
     it('preserva los dos contextos de Responsabilidades y el enlace antiguo a catálogos', () => {
@@ -34,6 +34,32 @@ describe('Destinos de Organización', () => {
         expect(selected('cuenta=8')).toBeUndefined()
         expect(selected('cuenta=9')).toBeUndefined()
         expect(selected('persona=99')).toBeUndefined()
+        expect(selected('persona=7&persona=10')).toBeUndefined()
+        expect(selected('persona=7&cuenta=7')).toBeUndefined()
+        expect(selected('persona=0xA')).toBeUndefined()
+        expect(selected('cuenta=7.0')).toBeUndefined()
+    })
+
+    it('una búsqueda que oculta la ficha elegida nunca abre otra sin seleccionarla', () => {
+        const profiles = [{ id: 7, name: 'Persona Alfa' }, { id: 10, name: 'Persona Beta' }]
+        const matches = searchRoster(profiles, 'beta', new Map())
+        expect(rosterProfile(matches, 7)).toBeUndefined()
+        expect(rosterProfile(matches, 10)).toEqual(profiles[1])
+        expect(rosterProfile(profiles, 7)).toEqual(profiles[0])
+        expect(rosterProfile(profiles, undefined)).toEqual(profiles[0])
+        expect(rosterProfile([], 7)).toBeUndefined()
+    })
+
+    it('combina la ficha con empresa y vigencia y admite el listado general', () => {
+        const first = { id: 1, person_id: 2, company_id: 4, starts_at: '2000-01-01', ends_at: null,
+            position_id: 3, area_id: 8, function_id: 6 }
+        const ended = { ...first, id: 2, ends_at: '2001-01-01' }
+        const elsewhere = { ...first, id: 3, company_id: 7 }
+        const all = [first, ended, elsewhere, { ...first, id: 4, person_id: 8 }]
+        expect(filterAssignments(all, 2, null, '')).toEqual([first, ended, elsewhere])
+        expect(filterAssignments(all, 2, 4, 'Vigente')).toEqual([first])
+        expect(filterAssignments(all, 2, 4, 'Finalizada')).toEqual([ended])
+        expect(filterAssignments(all, undefined, null, '')).toEqual(all)
     })
 })
 

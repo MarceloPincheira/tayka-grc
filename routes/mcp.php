@@ -1,5 +1,6 @@
 <?php
 
+use App\Assistance\Http\Controllers\LocalApiController;
 use App\Mcp\Http\Controllers\DiscoveryController;
 use App\Mcp\Http\Middleware\RequireConnection;
 use App\Mcp\OAuth\Http\Middleware\EnsureEnabled;
@@ -17,3 +18,11 @@ Route::middleware(EnsureEnabled::class)->group(function () {
         ->withoutMiddleware(AddWwwAuthenticateHeader::class)
         ->middleware(['throttle:120,1,mcp', RequireConnection::class]);
 });
+
+Route::prefix('api/local')->controller(LocalApiController::class)
+    ->middleware('throttle:120,1,local')->group(function () {
+        Route::get('/', 'discover');
+        Route::post('device', 'start')->middleware('throttle:12,1,devices');
+        Route::post('token', 'token');
+        Route::post('tools', 'tools');
+    });

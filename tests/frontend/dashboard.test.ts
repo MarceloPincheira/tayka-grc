@@ -1,6 +1,7 @@
+import { riskBaseBand } from '../../resources/js/Design/guidedRisk'
 import { describe, expect, it, test } from 'vitest'
 import { controlLink, maturityLink, decimalValue, searchText } from '../../resources/js/Pages/Workspace/types'
-import { cellBand, gapSummary, riskGroups } from '../../resources/js/Pages/Workspace/Dashboard/overview'
+import { gapSummary, riskGroups, scopeAtDate } from '../../resources/js/Pages/Workspace/Dashboard/overview'
 
 describe('Indicadores', () => {
     it('acepta coma decimal sin redondear ni interpretar separadores de miles', () => {
@@ -13,6 +14,14 @@ describe('Indicadores', () => {
 })
 
 describe('Detalle de cobertura', () => {
+    it('conserva el alcance hasta su último día y lo descarta fuera de las fechas autorizadas', () => {
+        const scope = { from: '2026-04-03', until: '2026-04-30' }
+        expect(scopeAtDate(scope, '2026-04-02')).toBe(false)
+        expect(scopeAtDate(scope, '2026-04-03')).toBe(true)
+        expect(scopeAtDate(scope, '2026-04-30')).toBe(true)
+        expect(scopeAtDate(scope, '2026-05-01')).toBe(false)
+    })
+
     it('conserva fecha de corte, país, empresa y alcance del panel, sin parámetros ajenos al control', () => {
         expect(controlLink(19, { company: 12, scope: '51', country: 'Perú', until: '2026-04-30', from: '2026-01-01', critical: 80 }))
             .toBe('/controles?control_id=19&country=Per%C3%BA&company_id=12&scope_id=51&date=2026-04-30')
@@ -63,23 +72,16 @@ test('conserva los filtros compatibles al abrir madurez y separa el umbral del p
         .toBe('/controles?tab=madurez&country=Per%C3%BA&company_id=8&scope_id=10&date=2026-01-01')
 })
 
-test('la banda de una celda guiada usa el riesgo ajustado más alto y deja las vacías sin clasificar', () => {
-    const point = { method: 'process' as const, scale: 5, likelihood: 5, impact: 5, score: 5 }
-    expect(cellBand('process', 5, 5, 5, [])).toBeUndefined()
-    expect(cellBand('process', 5, 5, 5, [point, { ...point, score: 10 }])?.label).toBe('Crítico')
-})
-
-it('agrupa los valores del radar por control sin alterar su numeración', async () => {
-    const { groupGapPoints } = await import('../../resources/js/Pages/Workspace/Dashboard/overview')
-    const rows = [{ theme: 'A', label: 'A · Norte' }, { theme: 'B', label: 'B · Norte' }, { theme: 'A', label: 'A · Sur' }]
-    expect(groupGapPoints(rows)).toEqual([
-        { code: 'A', items: [{ index: 1, point: rows[0] }, { index: 3, point: rows[2] }] },
-        { code: 'B', items: [{ index: 2, point: rows[1] }] },
-    ])
-})
-
-it('mantiene separados los controles distintos que comparten código', async () => {
-    const { groupGapPoints } = await import('../../resources/js/Pages/Workspace/Dashboard/overview')
-    const points = [{ theme: '5.1', controlKey: 1 }, { theme: '5.1', controlKey: 2 }]
-    expect(groupGapPoints(points)).toHaveLength(2)
+test('la banda de la cuadrícula depende del producto de los ejes y la metodología', () => {
+    expect(riskBaseBand('asset', 4, 1, 4)?.label).toBe('Bajo')
+    expect(riskBaseBand('asset', 4, 2, 3)?.label).toBe('Medio')
+    expect(riskBaseBand('asset', 4, 3, 3)?.label).toBe('Alto')
+    expect(riskBaseBand('asset', 4, 4, 4)?.label).toBe('Crítico')
+    expect(riskBaseBand('process', 5, 1, 2)?.label).toBe('Bajo')
+    expect(riskBaseBand('process', 5, 1, 3)?.label).toBe('Moderado')
+    expect(riskBaseBand('process', 5, 3, 3)?.label).toBe('Alto')
+    expect(riskBaseBand('process', 5, 2, 5)?.label).toBe('Crítico')
+    expect(riskBaseBand('process', 5, 5, 3)?.label).toBe('Extremo')
+    expect(riskBaseBand('simple', 5, 4, 4)?.label).toBe('Alto')
+    expect(riskBaseBand('simple', 6, 4, 4)).toBeUndefined()
 })

@@ -1,6 +1,6 @@
 # Experiencia de uso
 
-Consulta también los [recorridos desde el alta hasta el cierre](flujos-escritorio.md) y las capturas de las decisiones intermedias.
+Consulta la [revisión de navegación y agenda](../revision-navegacion.md), los [recorridos desde el alta hasta el cierre](flujos-escritorio.md) y las capturas de las decisiones intermedias.
 
 ## Revisión de escritorio por módulo
 
@@ -12,10 +12,10 @@ Se priorizó el trabajo en escritorio a 1280 × 720 y 1440 × 900. El criterio f
 | Resumen | Los filtros y la cobertura desplazaban los indicadores fuera de la vista. | Primero se muestran las cinco tarjetas. Selecciona Indicadores para ir a KPI, KRI y OKR. Al aplicar filtros se ve el resumen con la empresa y el período. |
 | Bandeja | El estado de lectura costaba distinguirlo al recorrer mensajes. | Cambia entre Todos y Sin leer. Revisa el contador, la fecha y el estado. Abre un aviso o márcalo como leído desde la fila. |
 | Inventario | Había que desplegar cada activo para comparar sus cargos. | Busca por nombre, número o cargo, filtra por empresa y compara propietario y criticidad. Abre el detalle para ver custodio, evidencias o dependencias. |
-| Controles | Los filtros ocupaban el inicio de la vista. Al desplazarse por muchas sociedades se perdía la referencia. | Busca junto al título, abre Filtros cuando los necesites y recorre la matriz conservando su cabecera y primera columna. Comprueba el acceso al catálogo ISO y a la declaración del grupo. |
-| Ficha de control | La lectura competía con los formularios y el historial. | Abre el panel desde una tabla filtrada. Comprueba madurez, responsable y próxima revisión. Recorre las pestañas con el teclado y vuelve al control de origen. |
+| Controles | El porcentaje de implementación podía confundirse con el resultado de la verificación. | En **Estado de controles**, selecciona **Por verificar**. Compara la implementación con las solicitudes respaldadas, el responsable y la fecha de revisión. Abre una fila con varios alcances y comprueba qué corresponde a cada empresa y servicio. |
+| Ficha de control | Para solicitar o revisar evidencias había que salir de la ficha. | Abre un control con un único alcance. Recorre las pestañas con el teclado. Consulta las medidas y pruebas en **Implementación**. En **Evidencias**, crea una solicitud, comprueba que incluye el alcance de origen y revisa una entrega sin perder el filtro de la tabla. |
 | Biblioteca | Los documentos y sus destinatarios se gestionaban junto a las solicitudes. | Abre las lecturas vigentes desde el menú. En Documentos, **Leer versión** abre la publicación vigente. Puedes consultar el borrador en su ficha y abrir ediciones anteriores desde el historial. |
-| Evidencias | Se mezclaban las solicitudes, las lecturas y la configuración de revisión. | Filtra por estado, abre el detalle desde la fila y revisa por separado las versiones, programaciones, reglas y prórrogas. |
+| Evidencias | Costaba distinguir entregas urgentes, revisiones y vencimientos. | En **Seguimiento**, combina una prioridad con empresa, control, responsable, período o plazo. Desde una solicitud abre la ficha vinculada. Comprueba que **Mi trabajo** abre esa misma solicitud y que las acciones corresponden a la cuenta. Consulta las programaciones y las reglas en sus pestañas. |
 | Riesgos | Era difícil comparar la exposición y pasar a la evaluación. | Ordena por propietario o por puntaje. Abre Evaluar y regresa al listado con los filtros. Recorre la matriz de simulación con las flechas. |
 | Acciones | El seguimiento y el alta competían por espacio. | Ordena por responsable, plazo o avance. Usa Actualizar desde la fila. Distingue el plazo interno del compromiso externo. |
 | Incidentes | Gravedad, fecha y situación quedaban dispersas. | Filtra por estado, ordena por gravedad y abre Registrar seguimiento en el incidente correspondiente. |
@@ -30,7 +30,7 @@ Se priorizó el trabajo en escritorio a 1280 × 720 y 1440 × 900. El criterio f
 | Perfil e ingreso | Contraseña y datos personales se editaban en la misma pantalla. | Abre Datos y foto o Seguridad. Comprueba el foco al pasar del segundo factor al código de recuperación. |
 | Búsqueda | Dos registros con el mismo nombre podían parecer duplicados. | Los resultados muestran la empresa. Afina por tipo y sociedad dentro de las primeras 100 coincidencias autorizadas. |
 
-El [recorrido de revisión](../../tests/browser/ux-review.spec.ts) usa los 26 destinos del menú del oficial con datos de ejemplo, el perfil y la búsqueda. La galería reúne 84 capturas de navegación y dos adicionales de **Biblioteca** que muestran el listado de versiones y el visor en escritorio. Las dos resoluciones de escritorio se revisan por ancho y composición. Se ejecuta axe a 1280 × 720 y, como control de regresiones, a 390 × 844. Los [casos de riesgo](../../tests/browser/risk.spec.ts), [inventario y organización](../../tests/browser/workspace.spec.ts), [perfil y avisos](../../tests/browser/personal.spec.ts) y [entregas](../../tests/browser/audit-delivery.spec.ts) comprueban operaciones adicionales. La [matriz de seguridad](seguridad.md) registra el alcance de las denegaciones.
+El [recorrido de revisión](../../tests/browser/ux-review.spec.ts) usa los 36 destinos del menú del oficial con datos de ejemplo, el perfil y la búsqueda. La galería reúne 114 capturas de navegación y dos adicionales de **Biblioteca** que muestran el listado de versiones y el visor en escritorio. Las dos resoluciones de escritorio se revisan por ancho y composición. Se ejecuta axe a 1280 × 720 y, como control de regresiones, a 390 × 844. Los [casos de riesgo](../../tests/browser/risk.spec.ts), [inventario y organización](../../tests/browser/workspace.spec.ts), [perfil y avisos](../../tests/browser/personal.spec.ts) y [entregas](../../tests/browser/audit-delivery.spec.ts) comprueban operaciones adicionales. La [matriz de seguridad](seguridad.md) registra el alcance de las denegaciones.
 
 ## Recorridos por perfil
 

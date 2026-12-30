@@ -16,18 +16,19 @@ export type Employment = Period & { person_id: number, company_id: number }
 export type Assignment = Employment & { area_id: number, position_id: number, function_id: number }
 export type HeldPosition = Pick<Assignment, 'company_id' | 'position_id'>
 export type Vacancy = { company_id: number | null, company: string | null, position_id: number, position: string }
-export function assignmentDraft(vacancy?: Pick<Vacancy, 'position_id' | 'company_id'>) {
+export function assignmentDraft(vacancy?: Pick<Vacancy, 'position_id' | 'company_id'>, personId?: number) {
     return {
         company_id: vacancy?.company_id ?? null, position_id: vacancy?.position_id ?? null,
         area_id: null as number | null, function_id: null as number | null,
-        person_id: null as number | null, replaces_id: null as number | null, starts_at: '', ends_at: '',
+        person_id: personId ?? null, replaces_id: null as number | null, starts_at: '', ends_at: '',
     }
 }
 export type Catalog = 'areas' | 'positions' | 'functions'
-export type CatalogEntry = Entry & { description: string | null, revision: number }
+export type CatalogEntry = Entry & { description: string | null, duties?: string | null, revision: number }
+export type PositionFunction = Pick<Assignment, 'position_id' | 'function_id'>
 export const catalogs = {
     areas: { singular: 'Área', label: 'Áreas', create: 'Nueva área', edit: 'Editar área', key: 'area_id', example: 'Seguridad de la información', hint: 'Indica qué procesos abarca el área.' },
-    positions: { singular: 'Cargo', label: 'Cargos', create: 'Nuevo cargo', edit: 'Editar cargo', key: 'position_id', example: 'Oficial de seguridad', hint: 'Resume las responsabilidades del cargo.' },
+    positions: { singular: 'Cargo', label: 'Cargos', create: 'Nuevo cargo', edit: 'Editar cargo', key: 'position_id', example: 'Oficial de seguridad', hint: 'Resume el objetivo del puesto.' },
     functions: { singular: 'Función', label: 'Funciones', create: 'Nueva función', edit: 'Editar función', key: 'function_id', example: 'Revisar accesos', hint: 'Describe la actividad, su frecuencia y el resultado esperado.' },
 } as const
 export function catalogFromQuery(value: string | null): Catalog {
@@ -36,15 +37,33 @@ export function catalogFromQuery(value: string | null): Catalog {
 export function normalize(text: string) {
     return text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
 }
+export function rosterLabels(holdings: Map<number, HeldPosition[]> | undefined, companies: Entry[], positions?: Entry[]) {
+    const labels = new Map<number, string[]>()
+    if (!holdings || !positions) return labels
+    const company = new Map(companies.map(item => [item.id, item.name]))
+    const position = new Map(positions.map(item => [item.id, item.name]))
+    for (const [id, held] of holdings) {
+        labels.set(id, held.map(item => position.get(item.position_id) + ' · ' + company.get(item.company_id)))
+    }
+    return labels
+}
+export function searchRoster<T extends Entry>(people: T[], query: string, labels: Map<number, string[]>) {
+    const term = normalize(query.trim())
+    return term ? people.filter(person => normalize(person.name).includes(term)
+        || labels.get(person.id)?.some(item => normalize(item).includes(term))) : people
+}
+export function rosterProfile<T extends Entry>(matches: T[], selected?: number): T | undefined {
+    return selected === undefined ? matches[0] : matches.find(item => item.id === selected)
+}
 export function searchAfterRename(query: string, ...fields: string[]) {
     return normalize(fields.join(' ')).includes(normalize(query.trim())) ? query : ''
 }
 export function filterCatalog(entries: CatalogEntry[], query: string) {
     const search = normalize(query.trim())
-    return search ? entries.filter(item => normalize(item.name + ' ' + (item.description ?? '')).includes(search)) : entries
+    return search ? entries.filter(item => normalize([item.name, item.description, item.duties].join(' ')).includes(search)) : entries
 }
-export type Resource = Entry & { company_id?: number }
-export type Kind = 'suppliers' | 'assets' | 'clients'
+export type Resource = Entry & { company_id?: number; owner_position_id?: number | null; custodian_position_id?: number | null }
+export type Kind = 'suppliers' | 'assets' | 'clients' | 'processes'
 export type Activity = Period & {
     type: Kind
     activity: string
@@ -60,7 +79,8 @@ export type Activity = Period & {
 }
 export type Pending = Entry & { owner_id: number | null, due_on: string | null, kind: string }
 export interface Directory {
-    corporateGroup: { name: string | null, revision: number }
+    corporateGroup: { name: string | null, revision: number, registration_company_id: number | null }
+    canManageGroupScope: boolean
     groupLogo: GroupLogo | null
     people: Person[]
     users: User[]
@@ -69,6 +89,7 @@ export interface Directory {
     functional: boolean
     bootstrap: boolean
     assignments: Assignment[]
+    positionFunctions: PositionFunction[]
     catalogs: Record<Catalog, CatalogEntry[]>
     resources: Record<Kind, Resource[]>
     raci: Activity[]
@@ -90,9 +111,11 @@ export function organizationTab(params: URLSearchParams, functional: boolean): k
     return 'personas'
 }
 export function profileFromQuery(params: URLSearchParams, people: Pick<Person, 'id'>[], users: Pick<User, 'id' | 'person_id'>[]) {
-    const id = params.has('persona')
-        ? Number(params.get('persona'))
-        : users.find(user => user.id === Number(params.get('cuenta')))?.person_id
+    const requested = [...params.getAll('persona'), ...params.getAll('cuenta')]
+    if (requested.length !== 1 || !/^[1-9]\d*$/.test(requested[0])) return
+    const key = Number(requested[0])
+    if (!Number.isSafeInteger(key)) return
+    const id = params.has('persona') ? key : users.find(user => user.id === key)?.person_id
     return people.find(person => person.id === id)?.id
 }
 
@@ -114,6 +137,10 @@ export function period(item: Period) {
     if (item.ends_at && instant(item.ends_at) <= instant(item.starts_at)) return 'Cancelada'
     if (item.ends_at && instant(item.ends_at) <= Date.now()) return 'Finalizada'
     return instant(item.starts_at) > Date.now() ? 'Programada' : 'Vigente'
+}
+export function filterAssignments(assignments: Assignment[], person: number | undefined, company: number | null, state: string) {
+    return assignments.filter(item => (person === undefined || item.person_id === person)
+        && (company === null || item.company_id === company) && (!state || period(item) === state))
 }
 export function currentHolders(assignments: Assignment[], people: Pick<Person, 'id' | 'terminated_at'>[]) {
     const active = new Set(people.filter(p => !p.terminated_at || instant(p.terminated_at) > Date.now()).map(p => p.id))

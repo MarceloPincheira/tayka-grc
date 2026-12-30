@@ -193,8 +193,15 @@ it('requiere un cargo elegible para la biblioteca y entrega el aviso de revalida
         ->where('answers.0.libraryOwners.empresa', 'OSI')->where('libraryPositions.0.name', 'OSI'));
     $this->travel(3)->days();
     $this->artisan('grc:revisar-entregas')->assertSuccessful();
-    $this->assertDatabaseHas('notice_outbox', ['key' => "biblioteca.$library->id", 'user_id' => $first->id]);
+    $target = "/terceros?id=$answer->questionnaire_id#pregunta-$answer->id";
+    $this->assertDatabaseHas('notice_outbox', ['key' => "biblioteca.$library->id", 'user_id' => $first->id, 'url' => $target]);
+    $notice = DB::table('inbox_messages')->where(['key' => "biblioteca.$library->id", 'user_id' => $first->id])->sole();
+    expect($notice->url)->toBe($target);
+    DB::table('inbox_messages')->where('id', $notice->id)->update(['url' => "/terceros?id=$answer->questionnaire_id"]);
+    $this->actingAs($first)->post("/bandeja/$notice->id/abrir")->assertRedirect($target);
     DB::table('assignments')->where('person_id', $first->person_id)->update(['ends_at' => now()]);
+    $this->post("/bandeja/$notice->id/abrir")->assertNotFound();
+    $this->actingAs($this->officer);
     diligenceHolder($next, $this->company, $this->position, $area);
     diligencePermissions($next, $this->officer, $this->company);
     $this->artisan('grc:revisar-entregas')->assertSuccessful();
@@ -247,6 +254,11 @@ it('conserva la evidencia original, filtra el ZIP y difiere la confirmación, lo
     $this->post("/terceros/$item->id/paquetes", $pack)->assertRedirect()->assertValid();
     $package = DB::table('diligence_packages')->sole();
     expect($package->sent_at)->toBeNull();
+    $destination = "/terceros?id=$item->id&tab=entregas#entrega-$package->id";
+    $this->assertDatabaseHas('notice_outbox', ['key' => "paquete.$package->id", 'url' => $destination]);
+    DB::table('inbox_messages')->where('key', "paquete.$package->id")->update(['url' => "/terceros?id=$item->id"]);
+    $notice = DB::table('inbox_messages')->where('key', "paquete.$package->id")->sole();
+    $this->post("/bandeja/$notice->id/abrir")->assertRedirect($destination);
     $url = "/terceros/paquetes/$package->id";
     $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
     $response = $this->actingAs($this->officer)->get($url)->assertOk()->assertHeader('Content-Type', 'application/zip');
@@ -279,7 +291,11 @@ it('conserva la evidencia original, filtra el ZIP y difiere la confirmación, lo
     $this->get("/terceros?id=$next")->assertInertia(fn (AssertableInertia $p) => $p->has('answers.0.suggestions', 0)->has('answers.0.stale', 1)->where('alerts.0.recipient', 'Banco'));
     $this->assertDatabaseCount('diligence_alerts', 1);
     expect(DB::table('diligence_library')->sole()->invalidated_at)->toBeString();
-    $this->assertDatabaseHas('notice_outbox', ['key' => "entrega.$package->id.$version"]);
+    $this->assertDatabaseHas('notice_outbox', ['key' => "entrega.$package->id.$version", 'url' => $destination]);
+    $notice = DB::table('inbox_messages')->where('key', "entrega.$package->id.$version")->sole();
+    expect($notice->url)->toBe($destination);
+    DB::table('inbox_messages')->where('id', $notice->id)->update(['url' => "/terceros?id=$item->id"]);
+    $this->post("/bandeja/$notice->id/abrir")->assertRedirect($destination);
 });
 
 it('crea o vincula una acción común y conserva los compromisos de cada destinatario', function () {

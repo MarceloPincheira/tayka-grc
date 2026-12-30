@@ -8,6 +8,7 @@ use App\Support\Services\Audit;
 use App\Workspace\Data\IndicatorData;
 use App\Workspace\Data\MeasurementData;
 use App\Workspace\Models\Indicator;
+use App\Workspace\Queries\IndicatorMetric;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -20,8 +21,16 @@ final class SaveIndicator
             $indicator = Indicator::lockForUpdate()->findOrFail($id);
             abort_unless($actor->allows('manage', 'dashboard', null, $indicator->company_id), 403);
 
-            $data = MeasurementData::validateAndCreate(['indicator_id' => $id] + $input);
+            $metric = IndicatorMetric::tryFrom($indicator->metric ?? '');
+            abort_if($metric && ! $metric->authorized($actor, $indicator->company_id), 403);
+
+            $data = MeasurementData::validateAndCreate(['indicator_id' => $id, 'automatic' => $metric !== null] + $input);
             $fields = $data->only('period', 'value')->toArray();
+            if ($metric && $data->period_from !== null) {
+                $fields['value'] = $metric->calculate($indicator->company_id, $data->period_from, $data->period);
+                $fields['period_from'] = $data->period_from;
+                $fields['metric'] = $metric->value;
+            }
             $indicator->history()->create($fields + ['user_id' => $actor->id]);
             Audit::record('indicator.measured', 'indicators', $id, $fields);
         });
@@ -33,6 +42,10 @@ final class SaveIndicator
             $indicator = $id === null ? new Indicator : Indicator::lockForUpdate()->findOrFail($id);
             $company = $indicator->company_id ?? $input->company_id;
             abort_unless($actor->allows('manage', 'dashboard', null, $company), 403);
+
+            $metric = IndicatorMetric::tryFrom($input->metric ?? '');
+            abort_if($metric && $indicator->metric !== $metric->value && ! $metric->authorized($actor, $company), 403);
+            $input->unit = $metric?->unit() ?? $input->unit;
 
             $this->validateCompanyAndName($input, $company, $id);
             $this->preserveHistory($indicator, $input);
@@ -73,10 +86,10 @@ final class SaveIndicator
             return;
         }
 
-        foreach (['unit', 'kind'] as $field) {
+        foreach (['metric', 'unit', 'kind'] as $field) {
             if ($indicator->$field !== $input->$field) {
                 throw ValidationException::withMessages([
-                    $field => 'El indicador ya tiene mediciones. Conserva el tipo y la unidad originales.',
+                    $field => 'El indicador ya tiene mediciones. Conserva la fuente, el tipo y la unidad originales.',
                 ]);
             }
         }

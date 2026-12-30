@@ -1,11 +1,20 @@
 export type Indicator = {
     id: number; company_id: number; name: string; unit: string; kind: string
     threshold: string | null; direction: string | null; objective: string | null
-    editable: boolean; has_measurements: boolean; history: { period: string; value: string }[]
+    editable: boolean; has_measurements: boolean; metric: string | null; can_calculate: boolean; can_view_source: boolean
+    history: { id: number; period: string; value: string; period_from: string | null; metric: string | null }[]
 }
 
+export type IndicatorMetric = { key: string; label: string; description: string; unit: string; companies: number[] }
 export type Company = { id: number; name: string; country: string }
-export type Notice = { id: number; message: string; url: string | null; read_at: string | null; created_at: string }
+export type Notice = {
+    id: number
+    message: string
+    action: string | null
+    hint?: string | null
+    read_at?: string | null
+    created_at: string
+}
 export type Pagination<T> = { data: T[]; prev_page_url: string | null; next_page_url: string | null; current_page: number }
 export const dateTime = (input: string) => new Intl.DateTimeFormat('es-CL', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(input))
 export const calendarDate = (input: string | null) => input ? input.slice(0,10).split('-').reverse().join('/') : 'Sin fecha'

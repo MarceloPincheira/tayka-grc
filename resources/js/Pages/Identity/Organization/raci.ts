@@ -1,6 +1,8 @@
+import type { ComputedRef } from 'vue'
+import { useTableSort } from '../../../Design/tableSort'
 import type { Directory, Entry, Kind } from './organization'
 
-export const kinds: Record<Kind, string> = { assets: 'Activo', suppliers: 'Proveedor', clients: 'Cliente' }
+export const kinds: Record<Kind, string> = { assets: 'Activo', processes: 'Proceso', suppliers: 'Proveedor', clients: 'Cliente' }
 export const roles = {
     responsible_position_id: 'R · Ejecuta',
     accountable_position_id: 'A · Responde por el resultado',
@@ -27,6 +29,7 @@ export function buildMatrix(data: Directory, query: string, history: boolean, ki
     const companies = byId(data.companies)
     const resources = {
         assets: byId(data.resources.assets),
+        processes: byId(data.resources.processes),
         suppliers: byId(data.resources.suppliers),
         clients: byId(data.resources.clients),
     }
@@ -57,4 +60,11 @@ export function buildMatrix(data: Directory, query: string, history: boolean, ki
         }),
     }))
     return { columns, rows }
+}
+
+export function useRaciSort(matrix: ComputedRef<ReturnType<typeof buildMatrix>>) {
+    return useTableSort(() => matrix.value.rows, ({ item, resource, company }, column) => {
+        if (column === 'activity') return [item.activity, resource, company, item.starts_at]
+        return roleKeys.filter(key => item[key] === Number(column)).map(key => roles[key][0]).join('')
+    })
 }

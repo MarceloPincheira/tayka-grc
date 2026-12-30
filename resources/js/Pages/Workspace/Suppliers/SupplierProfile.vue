@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useForm } from '@inertiajs/vue3'
+import { useForm, usePage } from '@inertiajs/vue3'
+import ContextPanel from '../Operations/ContextPanel.vue'
 import { Plus } from 'lucide-vue-next'
 import TButton from '../../../Design/TButton.vue'
 import TStatus from '../../../Design/TStatus.vue'
@@ -22,6 +23,8 @@ const props = defineProps<{
     today: string
 }>()
 defineEmits<{ edit: [] }>()
+const page = usePage()
+const serviceReview = computed(() => Number(new URL(page.url, window.location.origin).searchParams.get('reevaluar')))
 const url = '/inventario/proveedores/' + props.supplier.id
 const allowed = computed(() => props.companies.filter(company => props.manageable.includes(company.id)))
 const editing = ref<SupplierService | null>()
@@ -89,6 +92,8 @@ const status = (service: SupplierService) => serviceStatus(service, props.today)
                 </div>
                 <TButton v-if="manageable.includes(item.company_id) && status(item) !== 'Finalizado'" size="sm" variant="secondary"
                     class="justify-self-start" aria-haspopup="dialog" @click="editService(item)">Editar o cerrar</TButton>
+                <ContextPanel kind="servicio" :id="item.id" label="Reevaluación del servicio" class="md:col-span-full"
+                    :auto="serviceReview === item.id" />
             </li>
         </ul>
     </div>

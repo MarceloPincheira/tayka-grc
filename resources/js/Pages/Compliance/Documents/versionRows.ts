@@ -8,12 +8,17 @@ export const classifications = {
 
 export type Classification = keyof typeof classifications
 export type VersionRow = {
+    sha256?: string
     number: number
     author: string
     approver: string
     approved_on: string
     classification: string
     published: boolean
+}
+
+export function versionApprovalDate(value: string) {
+    return /^\d{2}\/\d{2}\/\d{4}$/.test(value) ? value.split('/').reverse().join('-') : null
 }
 
 export function draftVersionRows(number: number, author: string, classification: Classification, previous: VersionRow[] = []): VersionRow[] {

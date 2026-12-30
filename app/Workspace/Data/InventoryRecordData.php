@@ -2,15 +2,17 @@
 
 namespace App\Workspace\Data;
 
+use App\Workspace\Models\Asset;
 use App\Workspace\Policies\InventoryPolicy;
 use App\Workspace\Queries\InventoryQuery;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
+use Illuminate\Validation\Rules\In;
 use Illuminate\Validation\Rules\Unique;
 use Spatie\LaravelData\Data;
 use Spatie\LaravelData\Support\Validation\ValidationContext;
 
-/** @phpstan-type FieldRules array<string, string|list<string|Unique|Exists>> */
+/** @phpstan-type FieldRules array<string, string|list<string|Unique|Exists|In>> */
 final class InventoryRecordData extends Data
 {
     public function __construct(
@@ -37,6 +39,11 @@ final class InventoryRecordData extends Data
         public ?string $permissions = null,
         public ?string $data = null,
         public ?string $operations = null,
+        public ?string $tax_id = null,
+        public ?string $country = null,
+        public ?string $contact_name = null,
+        public ?string $contact_email = null,
+        public ?string $contact_phone = null,
     ) {}
 
     /** @return FieldRules */
@@ -46,13 +53,17 @@ final class InventoryRecordData extends Data
     }
 
     /** @return FieldRules */
-    public static function fields(string $type, int $company, ?int $exceptId = null): array
+    public static function fields(string $type, int $company, ?int $exceptId = null, ?object $existing = null): array
     {
         abort_unless(in_array($type, InventoryQuery::ENTITIES, true), 404);
         $base = ['company_id' => 'required|integer|exists:companies,id'];
         foreach (InventoryPolicy::positionFields($type) as $field => $legacy) {
-            $base[$field] = 'required|integer|min:1';
-            $base[$legacy] = 'missing';
+            $base[$field] = $type === 'processes' && $field === 'custodian_position_id'
+                ? 'nullable|integer|min:1'
+                : 'required|integer|min:1';
+            if ($legacy !== null) {
+                $base[$legacy] = 'missing';
+            }
         }
         $text = 'required|string|max:255';
         $unique = Rule::unique($type, 'name');
@@ -67,9 +78,21 @@ final class InventoryRecordData extends Data
             Rule::exists('services', 'id')->where('company_id', $company)]];
 
         return match ($type) {
-            'assets' => $base + $name + ['kind' => 'required|in:Información,Sistema', 'sensitivity' => $text, 'criticality' => $text],
+            'assets' => $base + $name + [
+                'kind' => ['required', 'string', Rule::exists('asset_codings', 'name')->where(fn ($query) => $query->where('active', true)
+                    ->orWhere('name', $existing->kind ?? null))],
+                'sensitivity' => ['required', 'string', Rule::in([...Asset::SENSITIVITY, $existing->sensitivity ?? ''])],
+                'criticality' => ['required', 'string', Rule::in([...Asset::CRITICALITY, $existing->criticality ?? ''])],
+            ],
             'services','processes' => $base + $name,
-            'clients' => $name,
+            'clients' => $name + [
+                'legal_name' => 'nullable|string|max:180',
+                'tax_id' => 'nullable|string|max:64',
+                'country' => 'nullable|string|max:100',
+                'contact_name' => 'nullable|string|max:180',
+                'contact_email' => 'nullable|string|email|max:254',
+                'contact_phone' => 'nullable|string|max:40',
+            ],
             'suppliers' => $name + ['legal_name' => 'nullable|string|max:180', 'trade_name' => 'nullable|string|max:180'],
             'contracts' => $base + $service + ['supplier_id' => 'required|integer|min:1', 'service' => $text,
                 'criticality' => $text, 'evaluation' => 'required|string|max:4000', 'starts_on' => 'required|date_format:Y-m-d',

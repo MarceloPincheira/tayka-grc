@@ -59,15 +59,26 @@ final class Connector
             return null;
         }
         $client = Client::find($id);
-        if (! $client || $client->revoked || ! $client->confidential()
-            || ! in_array($client->name, config('connector.providers'), true)
-            || $client->grant_types !== ['authorization_code', 'refresh_token']
-            || count($client->redirect_uris) !== 1
-            || ! self::acceptsRedirect($client->name, $client->redirect_uris[0])) {
-            return null;
-        }
 
-        return $client->name;
+        return $client && self::acceptsClient($client) ? $client->name : null;
+    }
+
+    public static function registered(string $provider): bool
+    {
+        return self::enabled() && Client::query()
+            ->where('name', $provider)
+            ->where('revoked', false)
+            ->cursor()
+            ->contains(fn (Client $client) => self::acceptsClient($client));
+    }
+
+    private static function acceptsClient(Client $client): bool
+    {
+        return ! $client->revoked && $client->confidential()
+            && in_array($client->name, config('connector.providers'), true)
+            && $client->grant_types === ['authorization_code', 'refresh_token']
+            && count($client->redirect_uris) === 1
+            && self::acceptsRedirect($client->name, $client->redirect_uris[0]);
     }
 
     public static function access(User $user, string $clientId): ?Connection

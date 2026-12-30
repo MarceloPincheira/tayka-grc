@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { router, usePage } from '@inertiajs/vue3'
 import PositionField from '../../../Design/PositionField.vue'
 import {computed,ref} from 'vue'
 import {ChevronRight} from 'lucide-vue-next'
@@ -6,6 +7,8 @@ import {legalStatus,type Cell,type Legal} from '../types'
 import type {Name} from '../types'
 import TStatus from '../../../Design/TStatus.vue'
 import TButton from '../../../Design/TButton.vue'
+import TSortHeader from '../../../Design/TSortHeader.vue'
+import { useTableSort } from '../../../Design/tableSort'
 import WorkDialog from '../Shared/WorkDialog.vue'
 import PostForm from '../Evidence/PostForm.vue'
 import TextInput from '../Shared/TextInput.vue'
@@ -14,8 +17,25 @@ const props=defineProps<{cells:Cell[]; preferred?:number; filtered:boolean; obli
 defineEmits<{open:[id:number]}>()
 const dialog=ref(false)
 const editing=ref<Legal>()
-const detail=ref<Legal>()
+const page = usePage()
+const requested = new URL(page.url, location.origin).searchParams.get('item')
+const detail = ref(props.obligations.find(item => String(item.id) === requested))
+function closeDetail() {
+    detail.value = undefined
+    const url = new URL(page.url, location.origin)
+    if (url.searchParams.has('item')) {
+        url.searchParams.delete('item')
+        router.replace({ url: url.pathname + url.search, preserveState: true, preserveScroll: true })
+    }
+}
 const byDecision=computed(()=>new Map(props.cells.map(c=>[c.id,c])))
+const order = useTableSort(() => props.obligations, {
+    regulation: item => [item.regulation, item.article],
+    duty: item => [item.duty, item.owner],
+    validity: item => [item.valid_from, item.valid_until],
+    status: item => [legalStatus[item.status], item.version_id],
+    action: item => [item.regulation, item.article],
+})
 const tone=(item:Legal)=>item.status==='compliant'?'success':item.status==='non_compliant'?'danger':'warning'
 const date=(value:string)=>value.split('-').reverse().join('/')
 const selected=ref<number>()
@@ -50,8 +70,14 @@ function changeScope(){
     <section class="grid gap-4">
         <div v-if="obligations.length" class="matrix-scroll" tabindex="0" role="region" aria-label="Obligaciones por control">
             <table class="record-table sm:min-w-[55rem]">
-                <thead><tr><th>Norma y artículo</th><th>Obligación y responsable</th><th>Vigencia</th><th>Estado y evidencia</th><th v-if="manage">Acción</th></tr></thead>
-                <tbody><tr v-for="item in obligations" :key="item.id">
+                <thead><tr>
+                    <TSortHeader :order column="regulation" label="Norma y artículo" />
+                    <TSortHeader :order column="duty" label="Obligación y responsable" />
+                    <TSortHeader :order column="validity" label="Vigencia" />
+                    <TSortHeader :order column="status" label="Estado y evidencia" />
+                    <TSortHeader v-if="manage" :order column="action" label="Acción" />
+                </tr></thead>
+                <tbody><tr v-for="item in order.rows.value" :key="item.id">
                     <td class="sm:w-[30%]">
                         <button class="flex w-full items-center gap-2 text-left font-bold text-brand hover:underline"
                             aria-haspopup="dialog" :aria-label="'Ver obligación de '+item.regulation+' · '+item.article" @click="detail=item">
@@ -84,7 +110,7 @@ function changeScope(){
         </div>
         <p v-else class="empty">{{filtered?'Sin coincidencias. Cambia la búsqueda o limpia los filtros.':cells.length?'No hay obligaciones para estos controles.':'Registra la aplicabilidad o ajusta los filtros para seleccionar un control.'}}</p>
     </section>
-    <WorkDialog v-if="detail" panel title="Detalle de la obligación" @close="detail=undefined">
+    <WorkDialog v-if="detail" panel title="Detalle de la obligación" @close="closeDetail">
         <div class="grid gap-5">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div class="min-w-0 flex-1"><h3>{{detail.regulation}}</h3><p class="text-muted">{{detail.article}}</p></div>
@@ -95,13 +121,13 @@ function changeScope(){
                 <div><dt class="ds-label">Vigencia</dt><dd>{{date(detail.valid_from)}} al {{date(detail.valid_until)}}</dd></div>
                 <div class="col-span-full"><dt class="ds-label">País, empresa, alcance y control</dt>
                     <dd><button aria-haspopup="dialog" class="text-left font-semibold text-brand hover:underline"
-                        @click="$emit('open',detail.decision_id); detail=undefined">{{label(detail.decision_id)}}</button></dd>
+                        @click="$emit('open',detail.decision_id); closeDetail()">{{label(detail.decision_id)}}</button></dd>
                 </div>
             </dl>
             <section><h3>Obligación</h3><p class="mt-2 leading-6 whitespace-pre-wrap">{{detail.duty}}</p></section>
             <a v-if="detail.version_id" :href="'/evidencias/versiones/'+detail.version_id">Evidencia #{{detail.version_id}}</a>
             <p v-else class="text-muted">Sin evidencia visible</p>
-            <TButton v-if="manage" class="justify-self-start" @click="open(detail); detail=undefined">Editar obligación</TButton>
+            <TButton v-if="manage" class="justify-self-start" @click="open(detail); closeDetail()">Editar obligación</TButton>
         </div>
     </WorkDialog>
     <WorkDialog v-if="dialog" :title="editing?'Editar obligación':'Agregar obligación'" @close="dialog=false">

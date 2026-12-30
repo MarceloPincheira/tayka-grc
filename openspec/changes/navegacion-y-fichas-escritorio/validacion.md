@@ -23,7 +23,7 @@ Se siguió la [matriz de validación del proyecto](../desarrollo-completo-tayka-
 | OWASP A07, MITRE ATT&CK T1078, CIS Controls 5 y 6 | [Autenticación](../../../tests/Feature/Identity/AuthenticationTest.php) y [cambio de segundo factor](../../../tests/Feature/Identity/ProfileMfaTest.php). El enlace a Seguridad abre la sección sin iniciar el cambio de credenciales. |
 | OWASP A09 y CIS Control 8 | [Espacio de trabajo](../../../tests/Feature/Workspace/WorkspaceTest.php) comprueba el permiso de bitácora, los historiales por tipo e identificador y las búsquedas restringidas. |
 
-La revisión no incluye operación en producción, evaluación independiente ni certificación. Quedan pendientes la revisión con usuarios de cada perfil y la decisión sobre recordar grupos desplegados. Por ahora se recuerda la barra compacta en el navegador y se despliega el grupo del destino actual.
+La revisión no incluye operación en producción, evaluación independiente ni certificación. Queda pendiente la revisión con usuarios de cada perfil. La [revisión de navegación global](../revision-navegacion-global/verificacion.md#grupos-independientes-del-menú-lateral) documenta cómo se recuerdan los grupos desplegados en cada pestaña.
 
 ## Comprobaciones locales
 

@@ -11,6 +11,8 @@ use App\Workspace\Data\InventoryEvidenceData;
 use App\Workspace\Data\InventoryReassignmentData;
 use App\Workspace\Data\InventoryRecordData;
 use App\Workspace\Data\InventoryTerminationData;
+use App\Workspace\Models\AssetCoding;
+use App\Workspace\Models\PersonalEntry;
 use App\Workspace\Policies\InventoryPolicy;
 use App\Workspace\Queries\InventoryQuery;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -20,12 +22,18 @@ use Illuminate\Validation\ValidationException;
 
 final class InventoryRegistration
 {
-    public function store(User $actor, InventoryRecordData $item): void
+    public function store(User $actor, InventoryRecordData $item): int
     {
-        DB::transaction(function () use ($actor, $item) {
+        return DB::transaction(function () use ($actor, $item) {
             abort_unless($actor->allows('manage', 'inventory', null, $item->company_id), 403);
+            if ($item->type === 'assets') {
+                AssetCoding::requireActive($item->kind, 'kind');
+            }
             $data = $item->recordFields();
-            $positions = array_intersect_key($data, InventoryPolicy::positionFields($item->type));
+            $positions = array_filter(
+                array_intersect_key($data, InventoryPolicy::positionFields($item->type)),
+                fn ($position) => $position !== null,
+            );
             foreach ($positions as $field => $position) {
                 Position::require($position, $field);
             }
@@ -47,6 +55,8 @@ final class InventoryRegistration
                 'company_id' => $item->company_id, 'fields' => array_keys($data),
                 ...$positions,
             ]);
+
+            return $id;
         });
     }
 
@@ -57,11 +67,17 @@ final class InventoryRegistration
             if (! hash_equals(InventoryPolicy::revision($edit->type, $record), $edit->edit_version)) {
                 throw ValidationException::withMessages(['edit_version' => 'El registro cambió. Actualiza la página y vuelve a abrir la ficha.']);
             }
+            if ($edit->type === 'assets') {
+                PersonalEntry::owned($actor, 'draft', (string) $edit->id)->delete();
+            }
             $table = $edit->type === 'dependencias' ? 'dependencies' : $edit->type;
             $editable = Arr::only($edit->fields, InventoryPolicy::CORRECTIONS[$edit->type]);
             $changes = array_diff_assoc($editable, (array) $record);
             if (! $changes) {
                 return;
+            }
+            if ($table === 'assets' && isset($changes['kind'])) {
+                AssetCoding::requireActive($changes['kind'], 'fields.kind');
             }
             try {
                 DB::table($table)->where('id', $edit->id)->update($changes + ['updated_at' => now()]);
@@ -81,17 +97,22 @@ final class InventoryRegistration
     {
         DB::transaction(function () use ($actor, $type, $id, $data) {
             $record = InventoryPolicy::editable($actor, $type, $id);
-            $legacy = InventoryPolicy::positionFields($type)[$data->field] ?? null;
-            if ($legacy === null) {
+            $fields = InventoryPolicy::positionFields($type);
+            if (! array_key_exists($data->field, $fields)) {
                 throw ValidationException::withMessages(['field' => 'La responsabilidad indicada no corresponde a esta ficha.']);
             }
             if ($record->{$data->field} !== $data->previous_id || $data->previous_id === $data->new_id) {
                 throw ValidationException::withMessages(['previous_id' => 'La responsabilidad cambió. Revisa la ficha antes de volver a intentarlo.']);
             }
             Position::require($data->new_id, 'new_id');
-            DB::table($type)->where('id', $id)->update([$data->field => $data->new_id, $legacy => null, 'updated_at' => now()]);
+            $legacy = $fields[$data->field];
+            $changes = [$data->field => $data->new_id, 'updated_at' => now()];
+            if ($legacy !== null) {
+                $changes[$legacy] = null;
+            }
+            DB::table($type)->where('id', $id)->update($changes);
             Audit::record('inventory.reassigned', $type, $id, $data->toArray() + [
-                'company_id' => $record->company_id, 'legacy_assignment_removed' => $record->{$legacy} !== null,
+                'company_id' => $record->company_id, 'legacy_assignment_removed' => $legacy !== null && $record->{$legacy} !== null,
             ]);
         });
     }

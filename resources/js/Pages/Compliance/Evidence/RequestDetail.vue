@@ -1,24 +1,40 @@
 <script setup lang="ts">
 import {computed,nextTick,ref,watch} from 'vue'
 import {Link} from '@inertiajs/vue3'
+import {ArrowUpRight,ChevronLeft,ChevronRight} from 'lucide-vue-next'
 import EvidenceVersion from './EvidenceVersion.vue'
-import {eventNames,stateNames,type Evidence,type EvidenceItem,type RequestScope} from '../types'
-import {evidenceStep} from '../../../priorities'
+import {eventNames,stateNames,type Evidence,type EvidenceItem} from '../types'
+import {requestOwner,requestStep} from './requestBatches'
+import {documentPeriod,versionDate} from '../Documents/libraryContent'
 import RecordSummary from '../../../Design/RecordSummary.vue'
 import WorkDialog from '../Shared/WorkDialog.vue'
 import UploadField from '../Shared/UploadField.vue'
 import PostForm from './PostForm.vue'
 import TStatus from '../../../Design/TStatus.vue'
+import TButton from '../../../Design/TButton.vue'
 import PositionField from '../../../Design/PositionField.vue'
-const props=defineProps<{item:EvidenceItem; decision?:RequestScope} & Pick<Evidence,'today'|'positions'|'staffed'>>()
-defineEmits<{close:[]}>()
+const props=defineProps<{
+    item:EvidenceItem; index:number; total:number; previous?:number; next?:number; embedded?:boolean
+} & Pick<Evidence,'today'|'positions'|'staffed'>>()
+const emit=defineEmits<{close:[];move:[id:number]}>()
 const current=computed(()=>props.item.versions[0])
-const step=computed(()=>evidenceStep(props.item.status,props.item.can_submit,
-    props.item.can_review && !!current.value && !current.value.damaged_at))
+const step=computed(()=>requestStep(props.item))
 const verdict=ref('')
 const heading=ref<HTMLElement>()
-watch(()=>props.item.status,async()=>{
+const body=ref<HTMLElement>()
+const dirty=ref(false)
+function move(id?:number) {
+    if(!id || body.value?.querySelector('form[inert], button[aria-busy="true"]')) return
+    if(dirty.value && !window.confirm('Hay cambios sin guardar. ¿Quieres descartarlos y cambiar de solicitud?')) return
+    emit('move',id)
+}
+function leaveRequest() {
+    if(body.value?.querySelector('form[inert], button[aria-busy="true"]')) return false
+    return !dirty.value || window.confirm('Hay cambios sin guardar. ¿Quieres descartarlos y abrir el control?')
+}
+watch([()=>props.item.id,()=>props.item.status],async()=>{
     verdict.value=''
+    followed()
     await nextTick()
     heading.value?.focus()
 })
@@ -32,6 +48,7 @@ const follow=ref(props.item.can_submit?'promise':'follow')
 const proposedDate=ref('')
 const note=ref('')
 function followed() {
+    dirty.value=false
     follow.value=props.item.can_submit?'promise':'follow'
     proposedDate.value=''
     note.value=''
@@ -39,23 +56,38 @@ function followed() {
 const request=computed(()=>'/evidencias/solicitudes/'+props.item.id)
 </script>
 <template>
-    <WorkDialog panel :title="item.title+' · '+item.code" @close="$emit('close')">
-        <article :key="item.status" class="grid gap-4">
+    <WorkDialog panel :title="item.title+' · '+item.code" :dirty @close="$emit('close')">
+        <template v-if="!embedded || total>1" #header>
+            <div role="group" aria-label="Recorrer solicitudes" class="flex flex-wrap items-center justify-between gap-2 px-5 pb-2 sm:px-7">
+                <TButton variant="secondary" size="sm" :disabled="!previous" @click="move(previous)">
+                    <template #icon><ChevronLeft/></template>Anterior
+                </TButton>
+                <p class="text-sm font-medium tabular-nums text-muted" aria-live="polite" aria-atomic="true">
+                    <span class="sr-only">Solicitud </span>{{index+1}} de {{total}}
+                </p>
+                <TButton variant="secondary" size="sm" :disabled="!next" @click="move(next)">
+                    Siguiente<ChevronRight aria-hidden="true"/>
+                </TButton>
+            </div>
+        </template>
+        <article ref="body" :key="item.id+'-'+item.status" class="grid gap-4" @input="dirty=true">
             <RecordSummary :facts="[
-                { label: 'Responsable', value: item.owner || 'Sin asignar' },
-                { label: 'Plazo vigente', value: item.due_on },
-                { label: 'Plazo original', value: item.original_due_on },
+                { label: 'Responsable', value: requestOwner(item) },
+                { label: 'Plazo vigente', value: versionDate(item.due_on) },
+                { label: 'Plazo original', value: versionDate(item.original_due_on) },
             ]">
                 <template #status>
                     <h3 ref="heading" tabindex="-1">{{item.company}} · {{item.service}}</h3>
                     <TStatus role="status" :tone="item.late?'danger':item.status==='approved'?'success':item.status==='review'?'info':'warning'">{{stateNames[item.status]}}{{item.late?' · Atrasada':''}}</TStatus>
                 </template>
+                <Link v-if="!embedded && item.control_url" :href="item.control_url" :on-before="leaveRequest">
+                    Abrir control<ArrowUpRight aria-hidden="true" :size="16"/>
+                </Link>
             </RecordSummary>
-            <p class="text-sm text-muted">Período del {{item.period_from}} al {{item.period_until}}</p>
-            <div v-if="item.status==='approved' && decision && decision.period_from<=today && today<=decision.period_until" class="grid gap-2 rounded-lg bg-soft p-3">
-                <p>La evidencia aprobada queda vinculada al control. Consulta su implementación y verifica si el respaldo cubre todo el período.</p>
-                <Link :href="'/controles?tab=aplicabilidad&control_id='+decision.control_id+'&scope_id='+decision.scope_id">Ver control en Aplicabilidad</Link>
-            </div>
+            <p class="text-sm text-muted">Período del {{ documentPeriod(item.period_from, item.period_until) }}</p>
+            <p v-if="item.status==='approved' && item.control_url" class="rounded-lg bg-soft p-3">
+                La evidencia aprobada queda vinculada al control. Revisa si cubre todo el período.
+            </p>
             <section v-if="item.versions.length">
                 <h3>Última versión</h3>
                 <EvidenceVersion v-if="current" :version="current"/>
@@ -87,7 +119,7 @@ const request=computed(()=>'/evidencias/solicitudes/'+props.item.id)
             <details v-if="item.can_assign" name="request-task" class="rounded-lg border border-line p-4">
                 <summary>Asignar cargo responsable</summary>
                 <p class="ds-description">Los titulares del cargo en {{item.company}} recibirán acceso a esta solicitud y sus archivos. La asignación personal anterior termina aquí. Las próximas solicitudes de la serie conservan su configuración.</p>
-                <PostForm class="mt-3" :action="request+'/cargo'" submit="Asignar cargo" :disabled="!positions.length">
+                <PostForm class="mt-3" :action="request+'/cargo'" submit="Asignar cargo" :disabled="!positions.length" @saved="dirty=false">
                     <PositionField :positions :staffed :company-id="item.company_id" task/>
                 </PostForm>
             </details>
@@ -111,12 +143,12 @@ const request=computed(()=>'/evidencias/solicitudes/'+props.item.id)
             <section v-if="item.events.length">
                 <h3>Seguimiento</h3>
                 <div v-for="event in item.events" :key="event.id" class="mt-4 grid gap-2 border-t border-line pt-4">
-                    <strong>{{eventNames[event.kind]}} · {{event.created_at.slice(0,10)}}</strong>
-                    <p>{{event.note}} {{event.date?' · '+event.date:''}}</p>
+                    <strong>{{eventNames[event.kind]}} · {{versionDate(event.created_at)}}</strong>
+                    <p>{{event.note}} {{event.date?' · '+versionDate(event.date):''}}</p>
                     <p v-if="event.kind==='extension'" class="text-muted">{{event.approved===null?'Sin resolución':event.approved?'Aprobada':'Rechazada'}} {{event.comment}}</p>
                     <details v-if="event.can_decide && item.status!=='approved'" name="request-task">
                         <summary>Revisar solicitud de prórroga</summary>
-                        <PostForm :action="'/evidencias/prorrogas/'+event.id" submit="Resolver prórroga">
+                        <PostForm :action="'/evidencias/prorrogas/'+event.id" submit="Resolver prórroga" @saved="dirty=false">
                             <label>Decisión<select name="approved" required><option value="">Elegir decisión</option><option value="1">Aprobar</option><option value="0">Rechazar</option></select></label>
                             <label>Motivo<textarea name="comment" required maxlength="4000"/></label>
                         </PostForm>

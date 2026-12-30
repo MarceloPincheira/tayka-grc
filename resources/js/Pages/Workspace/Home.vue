@@ -1,35 +1,48 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { Link, usePage, useForm, router } from '@inertiajs/vue3'
-import { ArrowUpRight, Inbox, ClipboardCheck, ShieldAlert, ListChecks, CircleAlert, Filter, Network, Target, ChevronRight, ChevronDown } from 'lucide-vue-next'
+import { ArrowUpRight, CalendarDays, Inbox, ClipboardCheck, ShieldAlert, ListChecks, CircleAlert, Filter, Network, Target, ChevronRight, ChevronDown } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TProgress from '../../Design/TProgress.vue'
+import NoticeList from './Shared/NoticeList.vue'
+import Shortcuts from './Shared/Shortcuts.vue'
 import PageTitle from './Shared/PageTitle.vue'
 import Indicators from './Dashboard/Indicators.vue'
 import GapOverview from './Dashboard/GapOverview.vue'
 import RiskDistribution from './Dashboard/RiskDistribution.vue'
-import { distribution, type DashboardRisk as Risk, type GapCell } from './Dashboard/overview'
+import { distribution, scopeAtDate, type DashboardScope, type DashboardRisk as Risk, type GapCell } from './Dashboard/overview'
 import { formatRisk } from '../../Design/guidedRisk'
-import { calendarDate, controlLink, type Indicator, type Company, type Notice } from './types'
+import { descriptions } from '../Risk/models'
+import { calendarDate, controlLink, type Indicator, type IndicatorMetric, type Company, type Notice } from './types'
 
 type Cell=GapCell & {implemented:boolean;verified:boolean;history:{date:string;level:number|null;implemented:boolean}[]}
 type Control={id:number;name:string;code:string;coverage:number|null;verified:boolean;cells:Cell[]}
-type Item={id:number;name:string;date:string;status:string;progress:number|null}
+type Item={id:number;url:string;name:string;date:string;status:string;progress:number|null}
 type Due={id:number;action_id:number;name:string;recipient:string;due_on:string;internal:string;overdue:boolean}
 
 
 const props=defineProps<{
+    perspective:string;profiles:Record<string,string>;partial:boolean
+    deliveries:{kind:string;title:string;url:string;due_on:string|null}[]
     companies:Company[];inbox:Notice[];filter:Record<string,string>;controls?:Control[];risks?:Risk[];
-    today?:string;records?:Record<string,Item[]>;commitments?:Due[];indicators?:Indicator[];editable?:number[];scopes?:Record<string,{company:number;name:string}>
+    today?:string;records?:Record<string,Item[]>;commitments?:Due[];indicators?:Indicator[];indicatorMetrics?:IndicatorMetric[];editable?:number[];scopes?:Record<string,DashboardScope>
 }>()
-const auth=usePage().props.auth as {name:string;nav:string[];roles:string[]}
-const form=useForm({critical:props.filter.critical??'',company:props.filter.company??'',country:props.filter.country??'',scope:props.filter.scope??'',from:props.filter.from??'',until:props.filter.until??''})
+const auth=usePage().props.auth as {name:string;nav:string[];roles:string[];sgsiGroup:string|null}
+const canOpen = (url: string) => auth.nav.includes(url.split(/[?#]/)[0])
+const form=useForm({perspective:props.perspective,critical:props.filter.critical??'',company:props.filter.company??'',country:props.filter.country??'',scope:props.filter.scope??'',from:props.filter.from??'',until:props.filter.until??''})
 const allowedCompanies=computed(()=>props.companies.filter(c=>!form.country || form.country===c.country))
 const scopeOptions=computed(()=>Object.entries(props.scopes??{}).filter(([,s])=>
+    scopeAtDate(s, form.until || props.today || '') &&
     (!form.company||s.company===Number(form.company)) && allowedCompanies.value.some(c=>c.id===s.company)
 ))
+const scopeUnavailable = computed(() => form.scope && !scopeOptions.value.some(([id]) => id === String(form.scope)))
+const activeScope = computed({
+    get: () => scopeUnavailable.value ? '' : form.scope,
+    set: (value: string) => { form.scope = value },
+})
 const filtersOpen = ref(false)
+const emptyInbox = ref<HTMLElement>()
 const filterSummary = computed(() => [
     props.filter.country,
     props.companies.find(c => c.id === Number(props.filter.company))?.name,
@@ -40,6 +53,14 @@ const filterSummary = computed(() => [
 ].filter(Boolean).join(' · '))
 const page = usePage()
 const active = ref(props.indicators && new URL(page.url, window.location.origin).searchParams.get('view') === 'indicadores' ? 'indicators' : 'overview')
+function applyFilters() {
+    form.scope = activeScope.value
+    form.get(active.value === 'indicators' ? '/?view=indicadores' : '/', {
+        preserveState: true,
+        onSuccess: () => { filtersOpen.value = false },
+        onError: () => { filtersOpen.value = true },
+    })
+}
 function selectCard(key:string) {
     active.value = key
     const url = new URL(page.url, window.location.origin)
@@ -54,35 +75,58 @@ const deadlines = computed(() => [
         .map(a => ({ id: a.id, name: a.name, date: a.date, type: 'Acción' })),
     ...(props.commitments ?? []).map(c => ({ id: c.action_id, name: c.name, date: c.due_on, type: 'Compromiso con ' + c.recipient })),
 ].sort((a,b) => a.date.localeCompare(b.date)))
+const cutoff = computed(() => props.filter.until || props.today || '')
+const overdue = computed(() => deadlines.value.filter(row => row.date < cutoff.value).length)
+const quantity = (count: number, one: string, many: string) => count + ' ' + (count === 1 ? one : many)
 const riskSummary = computed(() => {
-    if (props.filter.critical) return (props.risks?.filter(r=>r.critical).length ?? 0) + ' críticos'
+    if (props.filter.critical) return quantity(props.risks?.filter(r => r.critical).length ?? 0, 'crítico', 'críticos')
     const { missing, withoutResidual } = distribution(props.risks ?? [], 'residual')
     return missing + ' sin evaluar' + (withoutResidual ? ' · ' + withoutResidual + ' sin residual' : '')
 })
 const summaries=computed(()=>[
     {key:'controls',name:'Controles',value:props.controls?.length,icon:ClipboardCheck,note:pending.value.length+' por verificar'},
     {key:'risks',name:'Riesgos',value:props.risks?.length,icon:ShieldAlert,note:riskSummary.value},
-    {key:'incidents',name:'Incidentes',value:props.records?.incidents.length,icon:CircleAlert,note:openIncidents.value.length+' sin cerrar · '+(props.records?.findings.length??0)+' hallazgos'},
-    {key:'actions',name:'Acciones',value:props.records?.actions.length,icon:ListChecks,note:deadlines.value.filter(row => row.date < (props.today ?? '')).length+' plazos vencidos'},
+    {key:'incidents',name:'Incidentes',value:props.records?.incidents.length,icon:CircleAlert,note:openIncidents.value.length+' sin cerrar · '+quantity(props.records?.findings.length ?? 0, 'hallazgo', 'hallazgos')},
+    {key:'actions',name:'Acciones',value:props.records?.actions.length,icon:ListChecks,note:quantity(overdue.value, 'plazo vencido', 'plazos vencidos')},
     {key:'indicators',name:'Indicadores',value:props.indicators?.length,icon:Target,note:'KPI, KRI y OKR'}
 ])
 const labels:Record<string,string>={incidents:'Incidentes',findings:'Hallazgos',actions:'Acciones'}
-const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias',actions:'/acciones'}
 </script>
 <template>
-    <PageTitle :title="records?'Panel ejecutivo':'Resumen'" :description="records?'Estado del SGSI al '+calendarDate(filter.until || today || null):'Te damos la bienvenida, '+auth.name+'.'">
+    <PageTitle :title="active==='indicators'?'Indicadores':records?'Panel ejecutivo':'Resumen'" :description="active==='indicators'?'Consulta las mediciones y su evolución por empresa.':records?'Estado del SGSI al '+calendarDate(cutoff || null):'Te damos la bienvenida, '+auth.name+'.'">
         <div class="flex flex-wrap items-center gap-3">
             <button v-if="records" type="button" class="flex min-w-0 items-center gap-2 rounded-lg border border-line bg-white px-4 py-2.5 text-left font-semibold text-brand hover:border-brand"
                 aria-controls="filtros-panel" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">
                 <Filter :size="17" class="shrink-0"/>
                 <span>{{ filtersOpen ? 'Ocultar filtros' : 'Filtros del panel' }}
-                    <span class="block text-xs font-normal text-muted wrap-anywhere sm:ml-3 sm:inline sm:text-sm">{{ filterSummary || 'Todas las empresas y alcances' }}</span>
+                    <span class="block text-xs font-normal text-muted wrap-anywhere sm:ml-3 sm:inline sm:text-sm">{{ filterSummary || auth.sgsiGroup || 'Todas las empresas y alcances' }}</span>
                 </span>
                 <ChevronDown :size="17" class="ml-auto shrink-0" :class="{'rotate-180':filtersOpen}" aria-hidden="true"/>
             </button>
-            <Link href="/bandeja" class="flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 font-semibold text-on-brand"><Inbox :size="17"/>Ver bandeja</Link>
+            <Link v-if="active!=='indicators' && canOpen('/mi-trabajo')" href="/mi-trabajo" class="flex items-center gap-2 rounded-lg border border-line bg-white px-4 py-2.5 font-semibold text-brand hover:border-brand">
+                <CalendarDays :size="17" aria-hidden="true"/>Mi trabajo
+            </Link>
+            <Link v-if="active!=='indicators' && canOpen('/bandeja')" href="/bandeja" class="flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 font-semibold text-on-brand"><Inbox :size="17"/>Ver bandeja</Link>
         </div>
     </PageTitle>
+    <Shortcuts v-if="active!=='indicators'"/>
+    <section v-if="active!=='indicators'" class="mb-4 flex flex-wrap items-center gap-4 rounded-panel border border-line bg-white p-4">
+        <label v-if="Object.keys(profiles).length > 1" class="flex flex-wrap items-center gap-3 font-medium">Perspectiva del panel
+            <select class="ds-input" :value="perspective" @change="router.get('/',{...filter,perspective:($event.target as HTMLSelectElement).value})">
+                <option v-for="(label,key) in profiles" :key="key" :value="key">{{label}}</option>
+            </select>
+        </label>
+        <p v-if="partial" class="text-muted">Alcance parcial · Los resultados se limitan a tus permisos.</p>
+        <div v-if="perspective==='responsable'" class="w-full">
+            <h2 class="ds-title">Mis entregas</h2>
+            <p v-if="!deliveries.length" class="text-muted">Sin pendientes personales.</p>
+            <Link v-for="item in deliveries.slice(0,5)" :key="item.kind+item.url" :href="item.url" class="block py-1 text-brand">{{item.title}} · {{item.due_on??'Sin plazo'}}</Link>
+        </div>
+        <Link v-else-if="perspective==='auditor' && canOpen('/auditorias')" class="text-brand" href="/auditorias">Revisar auditorías · {{quantity(records?.findings.length ?? 0, 'hallazgo visible', 'hallazgos visibles')}}</Link>
+        <button v-else-if="records && perspective==='direccion'" class="text-brand" @click="selectCard('indicators')">Tendencias de {{quantity(indicators?.length ?? 0, 'indicador', 'indicadores')}}</button>
+        <button v-else-if="records" class="text-brand" @click="selectCard('controls')">Revisar brechas · {{quantity(pending.length, 'control', 'controles')}} por verificar</button>
+        <p v-if="filter.scope || filter.company" class="text-muted">Los datos muestran la selección. La verificación de grupo conserva todos los alcances aplicables.</p>
+    </section>
     <section v-if="!records" class="grid gap-5">
         <div v-if="auth.nav.includes('/organizacion')" class="ds-panel">
             <Network class="mb-4 text-brand"/>
@@ -92,23 +136,26 @@ const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias'
         </div>
         <div class="ds-panel">
             <h2 class="ds-title">Avisos sin leer</h2>
-            <p v-if="!inbox.length" class="ds-description">Estás al día. Aquí aparecerán las solicitudes que requieren tu atención.</p>
-            <Link v-for="m in inbox" :key="m.id" as="button" method="post" :href="'/bandeja/'+m.id+'/abrir'" :preserve-state="false"
-                class="mt-3 block w-full border-t border-line py-3 text-left font-medium wrap-anywhere hover:text-brand hover:underline">{{ m.message }}</Link>
+            <p v-if="!inbox.length" ref="emptyInbox" tabindex="-1" class="ds-description">No tienes avisos sin leer. Consulta tus pendientes en Mi trabajo.</p>
+            <NoticeList :messages="inbox" class="mt-3" @empty="emptyInbox?.focus()" />
         </div>
     </section>
     <div v-else class="grid min-w-0 gap-5">
-        <form id="filtros-panel" @submit.prevent="form.get(active==='indicators'?'/?view=indicadores':'/', {preserveState:true, onSuccess: () => filtersOpen = false, onError: () => filtersOpen = true})"
+        <form id="filtros-panel" @submit.prevent="applyFilters"
             class="ds-panel grid-cols-1 items-end gap-3 md:grid-cols-3 2xl:grid-cols-4" :class="filtersOpen ? 'grid' : 'hidden'">
             <label class="ds-label grid min-w-0 gap-2">País<select class="ds-input" v-model="form.country" @change="form.company='';form.scope=''"><option value="">Todos</option><option v-for="c in new Set(companies.map(c=>c.country))" :key="c">{{ c }}</option></select></label>
-            <label class="ds-label grid min-w-0 grow gap-2">Empresa<select class="ds-input min-w-0" v-model="form.company" @change="form.scope=''"><option value="">Grupo</option><option v-for="c in allowedCompanies" :key="c.id" :value="c.id">{{ c.name }}</option></select></label>
-            <label class="ds-label grid min-w-0 grow gap-2">Alcance<select class="ds-input min-w-0" v-model="form.scope"><option value="">Todos</option><option v-for="[id,scope] in scopeOptions" :key="id" :value="id">{{ scope.name }}</option></select></label>
+            <label v-if="!auth.sgsiGroup || form.company" class="ds-label grid min-w-0 grow gap-2">Empresa<select class="ds-input min-w-0" v-model="form.company" @change="form.scope=''"><option value="">{{auth.sgsiGroup || 'Grupo'}}</option><option v-for="c in allowedCompanies" :key="c.id" :value="c.id">{{ c.name }}</option></select></label>
+            <label class="ds-label grid min-w-0 grow gap-2">Alcance<select class="ds-input min-w-0" v-model="activeScope"><option value="">Todos</option><option v-for="[id,scope] in scopeOptions" :key="id" :value="id">{{ scope.name }}</option></select></label>
             <label class="ds-label grid min-w-0 gap-2">Desde<input type="date" v-model="form.from" class="ds-input"/></label>
             <label class="ds-label grid min-w-0 gap-2">Hasta<input type="date" :min="form.from" v-model="form.until" class="ds-input"/></label>
             <label class="ds-label grid min-w-0 gap-2">Umbral crítico residual (%)<input type="number" v-model="form.critical" min="1" max="100" placeholder="Sin definir" class="ds-input"/></label>
+            <p v-if="scopeUnavailable" role="status" class="col-span-full text-sm text-muted">El alcance elegido no está disponible en la fecha de corte. Se consultarán todos los alcances permitidos.</p>
             <div class="flex gap-3 items-center md:col-span-3 2xl:col-span-2 2xl:justify-end"><TButton type="submit" :loading="form.processing"><template #icon><Filter/></template>Aplicar</TButton><Link :href="active==='indicators'?'/?view=indicadores':'/'" class="px-2 py-2.5 font-medium text-brand">Limpiar</Link></div>
         </form>
-        <div class="grid grid-cols-2 gap-3 md:grid-cols-5">
+        <p v-if="filter.until && filter.until !== today && active !== 'indicators'" class="text-sm text-muted">
+            Los vencimientos se comparan con el {{ calendarDate(cutoff) }}. Se muestran el avance actual de las acciones y el estado actual de los incidentes y hallazgos.
+        </p>
+        <div v-if="active!=='indicators'" class="grid grid-cols-2 gap-3 md:grid-cols-5">
             <button v-for="card in summaries" :key="card.key" class="min-w-0 rounded-panel border border-line bg-white p-4 text-left hover:border-brand aria-pressed:border-brand aria-pressed:ring-1 aria-pressed:ring-brand max-md:last:col-span-2 max-md:last:grid max-md:last:grid-cols-[1fr_auto] max-md:last:items-center max-md:last:gap-x-4"
                 :aria-pressed="active===card.key" @click="selectCard(active===card.key?'overview':card.key)">
                 <span class="flex items-center justify-between gap-1 text-[13px] font-medium text-muted">{{ card.name }} <component :is="card.icon" :size="18" class="text-brand"/></span>
@@ -120,7 +167,8 @@ const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias'
             <ChevronRight class="rotate-180" :size="16" aria-hidden="true"/>Volver al resumen
         </button>
         <div v-if="active==='overview'" class="grid min-w-0 gap-5 lg:grid-cols-2">
-            <RiskDistribution :risks="risks??[]"/>
+            <RiskDistribution :risks="risks??[]" :company="filter.company || scopes?.[filter.scope]?.company"
+                :filtered="!!(filter.country || filter.scope || filter.from || filter.until || filter.critical)"/>
             <GapOverview :controls="controls??[]" :filter="filter"/>
             <section class="ds-panel lg:col-span-2" aria-labelledby="follow-up">
                 <h2 id="follow-up" class="ds-title">Requieren atención</h2>
@@ -130,21 +178,21 @@ const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias'
                             Acciones y compromisos pendientes ({{ deadlines.length }}) <ChevronRight :size="16"/>
                         </button>
                         <p v-if="!deadlines.length" class="ds-description">Sin plazos pendientes.</p>
-                        <Link v-for="(due, index) in deadlines.slice(0,3)" :key="index" :href="'/acciones?id='+due.id" class="mt-2 flex items-center justify-between gap-3 border-t border-line pt-2 hover:underline">
+                        <component :is="canOpen('/acciones') ? Link : 'div'" v-for="(due, index) in deadlines.slice(0,3)" :key="index" :href="canOpen('/acciones') ? '/acciones?id='+due.id : undefined" class="mt-2 flex items-center justify-between gap-3 border-t border-line pt-2 [a&]:hover:underline">
                             <span class="wrap-anywhere">{{ due.name }}<span class="block text-xs text-muted">{{ due.type }}</span></span>
-                            <TStatus v-if="today && due.date<today" tone="danger">Venció el {{ calendarDate(due.date) }}</TStatus>
+                            <TStatus v-if="due.date < cutoff" tone="danger">Venció el {{ calendarDate(due.date) }}</TStatus>
                             <span v-else class="text-sm tabular-nums">{{ calendarDate(due.date) }}</span>
-                        </Link>
+                        </component>
                     </div>
                     <div>
                         <button class="inline-flex items-center gap-1 font-semibold text-brand hover:underline" @click="active='controls'">
                             Controles por verificar ({{ pending.length }}) <ChevronRight :size="16"/>
                         </button>
                         <p v-if="!pending.length" class="ds-description">Sin verificaciones pendientes.</p>
-                        <Link v-for="c in pending.slice(0,3)" :key="c.id" :href="controlLink(c.id, filter)" class="mt-2 block border-t border-line pt-2 wrap-anywhere hover:underline">
+                        <component :is="canOpen('/controles') ? Link : 'div'" v-for="c in pending.slice(0,3)" :key="c.id" :href="canOpen('/controles') ? controlLink(c.id, filter) : undefined" class="mt-2 block border-t border-line pt-2 wrap-anywhere [a&]:hover:underline">
                             {{ c.code }} · {{ c.name }}
                             <span class="block text-xs text-muted">{{ c.cells.filter(cell=>cell.applicable && !cell.verified).map(cell=>cell.company+' · '+cell.service).join(' / ') }}</span>
-                        </Link>
+                        </component>
                     </div>
                 </div>
             </section>
@@ -168,39 +216,39 @@ const urls:Record<string,string>={incidents:'/incidentes',findings:'/auditorias'
                     </summary>
                     <ul class="mt-2 space-y-1 text-xs text-muted"><li v-for="(h,j) in cell.history" :key="j">{{ calendarDate(h.date) }} · {{ h.implemented?'Implementado':'En proceso' }} · Madurez {{ h.level??'sin evaluar' }}</li></ul>
                 </details>
-                <Link class="mb-4 block font-medium text-brand" :href="controlLink(control.id, filter)">Consultar control ↗</Link>
+                <Link v-if="canOpen('/controles')" class="mb-4 block font-medium text-brand" :href="controlLink(control.id, filter)">Consultar control ↗</Link>
             </details>
         </section>
         <section v-else-if="active==='risks'" class="ds-panel">
             <h2 class="ds-title">Última evaluación residual</h2>
-            <p class="ds-description">Abre cada riesgo para consultar sus decisiones y acciones vinculadas.</p>
+            <p v-if="canOpen('/riesgos')" class="ds-description">Abre cada riesgo para consultar sus decisiones y acciones vinculadas.</p>
             <p class="mt-2 text-xs text-muted">{{ filter.critical?'Crítico a partir del '+filter.critical+' % del puntaje máximo de cada escala.':'Define un umbral en los filtros para identificar riesgos críticos según su escala.' }}</p>
             <p v-if="!risks?.length" class="pt-5 text-muted">Sin riesgos en este alcance.</p>
-            <Link v-for="r in risks" :key="r.id" :href="'/riesgos?id='+r.id" class="mt-3 flex flex-wrap items-center gap-3 border-t border-line py-3">
-                <strong class="min-w-0 wrap-anywhere grow text-brand">{{ r.name }} ↗</strong>
+            <component :is="canOpen('/riesgos') ? Link : 'div'" v-for="r in risks" :key="r.id" :href="canOpen('/riesgos') ? '/riesgos?id='+r.id : undefined" class="mt-3 flex flex-wrap items-center gap-3 border-t border-line py-3">
+                <strong class="min-w-0 wrap-anywhere grow" :class="{ 'text-brand': canOpen('/riesgos') }">{{ r.name }}<span v-if="canOpen('/riesgos')"> ↗</span></strong>
                 <TStatus v-if="r.critical" tone="danger">Crítico</TStatus>
                 <TStatus v-if="r.pending" tone="warning">Verificación pendiente</TStatus>
                 <span>{{ calendarDate(r.date) }}</span>
                 <strong>{{ r.score===null?(r.inherent?'Sin residual':'Sin evaluar'):formatRisk(r.score)+' / '+r.maximum }}</strong>
-            </Link>
+            </component>
         </section>
-        <Indicators v-else-if="active==='indicators'" :companies="companies" :editable="editable??[]" :indicators="indicators??[]" :from="filter.from" :until="filter.until"/>
+        <Indicators v-else-if="active==='indicators'" :companies="companies" :editable="editable??[]" :indicators="indicators??[]" :metrics="indicatorMetrics??[]" :today="today" :from="filter.from" :until="filter.until"/>
         <template v-else>
             <section v-for="key in active==='incidents'?['incidents','findings']:['actions']" :key="key" class="ds-panel">
                 <h2 class="ds-title">{{ labels[key] }}</h2>
                 <p v-if="!records[key]?.length" class="ds-description">Sin registros para este período.</p>
-                <Link v-for="row in records[key]" :key="row.id+'-'+row.name" :href="urls[key]+'?id='+row.id" class="mt-3 flex flex-wrap items-center gap-4 border-t border-line py-3">
-                    <strong class="min-w-0 wrap-anywhere grow text-brand">{{ row.name }} ↗</strong><span>{{ calendarDate(row.date) }}</span>
-                    <TProgress class="min-w-40" v-if="row.progress!==null" :value="row.progress" :label="row.name"/><span v-else>{{ row.status }}</span>
-                </Link>
+                <component :is="canOpen(row.url) ? Link : 'div'" v-for="row in records[key]" :key="row.url" :href="canOpen(row.url) ? row.url : undefined" class="mt-3 flex flex-wrap items-center gap-4 border-t border-line py-3">
+                    <strong class="min-w-0 wrap-anywhere grow" :class="{ 'text-brand': canOpen(row.url) }">{{ row.name }}<span v-if="canOpen(row.url)"> ↗</span></strong><span>{{ calendarDate(row.date) }}</span>
+                    <TProgress class="min-w-40" v-if="row.progress!==null" :value="row.progress" :label="row.name"/><span v-else>{{ descriptions[row.status] ?? 'Sin estado' }}</span>
+                </component>
             </section>
             <section v-if="active==='actions'" class="ds-panel">
                 <h2 class="ds-title">Compromisos externos</h2>
                 <p v-if="!commitments?.length" class="ds-description">Sin compromisos pendientes.</p>
-                <Link v-for="c in commitments" :key="c.id" :href="'/acciones?id='+c.action_id" class="mt-3 flex flex-wrap items-center gap-4 border-t border-line py-3">
+                <component :is="canOpen('/acciones') ? Link : 'div'" v-for="c in commitments" :key="c.id" :href="canOpen('/acciones') ? '/acciones?id='+c.action_id : undefined" class="mt-3 flex flex-wrap items-center gap-4 border-t border-line py-3">
                     <strong class="min-w-0 wrap-anywhere grow">{{ c.name }} · {{ c.recipient }}</strong><span>Interno {{ calendarDate(c.internal) }}</span>
                     <TStatus :tone="c.overdue?'danger':'info'">Externo {{ calendarDate(c.due_on) }}</TStatus>
-                </Link>
+                </component>
             </section>
         </template>
     </div>

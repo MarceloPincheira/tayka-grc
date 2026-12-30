@@ -9,6 +9,8 @@ use App\Workspace\Queries\InventoryQuery;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/inventario', [InventoryController::class, 'index']);
+Route::post('/inventario/codificaciones', [InventoryController::class, 'coding']);
+Route::patch('/inventario/codificaciones/{id}', [InventoryController::class, 'coding'])->whereNumber('id');
 Route::post('/inventario/dependencias', [InventoryController::class, 'link']);
 Route::prefix('inventario/proveedores/{supplier}')->whereNumber(['supplier', 'service'])->controller(InventoryController::class)->group(function () {
     Route::patch('/', 'identify');
@@ -31,6 +33,7 @@ Route::controller(CommunicationController::class)->group(function () {
 Route::post('/indicadores', [IndicatorController::class, 'store']);
 Route::post('/indicadores/{id}', [IndicatorController::class, 'update'])->whereNumber('id');
 Route::post('/indicadores/{id}/mediciones', [IndicatorController::class, 'measure'])->whereNumber('id');
+Route::get('/indicadores/{id}/mediciones/{measurement}/origen', [IndicatorController::class, 'source'])->whereNumber(['id', 'measurement']);
 
 require __DIR__.'/diligence.php';
 require __DIR__.'/exchange.php';

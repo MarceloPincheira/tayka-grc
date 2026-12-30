@@ -68,6 +68,7 @@ format-check:
 frontend-test:
     docker compose run --rm -T node node --run check
     docker compose run --rm -T node node --run test
+    docker compose run --rm -T node node --test tests/connector/local.test.mjs
 
 # Ejecutar los recorridos de navegador con base aislada.
 browser-test:

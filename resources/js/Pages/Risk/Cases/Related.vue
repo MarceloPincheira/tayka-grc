@@ -16,11 +16,21 @@ defineProps<{ entry: Finding; kind: string; officer: boolean; company: number; a
                 <Link v-if="officer && kind !== 'incident'" :href="'/comite?origin_type=' + kind + '&origin_id=' + entry.id">Elevar al comité</Link>
             </div>
         </div>
-        <div v-for="task in entry.actions" :key="task.id" class="grid gap-3 rounded-lg bg-soft p-3 md:grid-cols-[1fr_10rem]">
-            <div>
+        <div v-for="task in entry.actions" :key="task.id" class="grid gap-3 rounded-lg bg-soft p-3 md:grid-cols-[minmax(0,1fr)_10rem]">
+            <div class="min-w-0 wrap-anywhere">
                 <Link :href="'/acciones?id=' + task.id" class="font-semibold text-brand hover:underline">#{{ task.id }} · {{ task.name }}</Link>
                 <p class="text-xs text-muted">{{ task.owner }} · Plazo interno · {{ date(task.due_on) }}</p>
                 <p v-if="task.effect" class="mt-2 whitespace-pre-wrap">Efecto evaluado · {{ task.effect }}</p>
+                <details v-for="run in task.runs" :key="run.id" class="mt-3 border-t border-line pt-2 text-sm">
+                    <summary class="cursor-pointer font-semibold">Prueba de origen #{{ run.id }} · {{ run.name }}</summary>
+                    <p class="mt-2">{{ run.control }} · {{ run.service }} · {{ date(run.period_from) }} – {{ date(run.period_until) }}</p>
+                    <p class="mt-2 font-medium">Pasos incumplidos el {{ date(run.performed_on) }}</p>
+                    <ul class="list-disc pl-5">
+                        <li v-for="(step, index) in run.steps" :key="index">{{ step }}</li>
+                    </ul>
+                    <a v-if="run.version_id" class="mt-2 inline-block font-semibold text-brand underline"
+                        :href="'/evidencias/versiones/' + run.version_id">Descargar respaldo de la prueba #{{ run.id }}</a>
+                </details>
             </div>
             <TProgress :value="task.progress" :label="'Avance de ' + task.name" />
         </div>

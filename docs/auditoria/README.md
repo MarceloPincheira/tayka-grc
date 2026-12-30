@@ -4,6 +4,8 @@ Se revisaron las **28 funciones** del [alcance original](../../GRC-alcance-funci
 
 Después de la auditoría se retiró la función 11 del SGSI. El área responsable gestiona las guardias fuera de Tayka GRC. Los resultados de la revisión original se conservan y las pruebas enlazadas para las funciones 11 y 25 reflejan el alcance vigente.
 
+Consulta también la [revisión de cálculos, navegación y orden de tablas](orden-y-revision.md).
+
 ## Resumen para el responsable
 
 Los problemas de mayor impacto local afectaban a permisos de inventario, reasignaciones, elegibilidad de suplentes, acceso a documentos, recurrencias tras una baja y repetición de entregas confidenciales. Se corrigieron y se añadieron casos de regresión. Las [comprobaciones de seguridad](seguridad.md) identifican los riesgos residuales y responsables propuestos. La [revisión de experiencia](experiencia.md) incluye navegación, teclado, anchos de pantalla y pruebas automáticas. El [ensayo de carga](carga.md) permite repetir la lectura del panel y comprobar que los reintentos de un aviso no generan mensajes duplicados.

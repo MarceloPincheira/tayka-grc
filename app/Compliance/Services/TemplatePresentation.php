@@ -36,6 +36,8 @@ final readonly class TemplatePresentation
 
     public string $title;
 
+    public string $contentHashLabel;
+
     /** @var array{top: float, right: float, bottom: float, left: float} */
     public array $margins;
 
@@ -49,9 +51,10 @@ final readonly class TemplatePresentation
      * @param  EditorNode  $body
      * @param  array<string, string>  $fields
      */
-    private function __construct(array $layout, array $body, array $fields, public array $versionRows, bool $lock = false)
+    private function __construct(array $layout, array $body, array $fields, public array $versionRows, public string $contentHash, bool $lock = false)
     {
         $this->title = $fields['documento.titulo'];
+        $this->contentHashLabel = 'Hash del contenido · Markdown original v'.$fields['documento.version'].' · SHA-256';
         unset($fields['pagina.actual'],$fields['pagina.total']);
         $fields = array_combine(array_map(fn ($key) => '{{'.$key.'}}', array_keys($fields)), $fields);
         foreach (['header', 'footer', 'before', 'after'] as $zone) {
@@ -72,6 +75,7 @@ final readonly class TemplatePresentation
         $this->logo = self::logo($layout, $lock);
         $this->fingerprint = hash('sha256', json_encode([
             $this->title, $this->layout, $this->body, $this->logo, self::VERSION_HEADERS, $this->versionCells(),
+            $this->contentHashLabel, $this->contentHash,
         ], JSON_THROW_ON_ERROR));
         $this->margins = array_map(fn ($mm) => $mm * 72 / 25.4, $layout['margins']);
         [$w,$h] = $layout['paper'] === 'A4' ? [595.28, 841.89] : [612, 792];
@@ -94,7 +98,7 @@ final readonly class TemplatePresentation
         ], [[
             'number' => 1, 'author' => 'Por asignar', 'approver' => 'Pendiente',
             'approved_on' => 'Pendiente', 'classification' => 'Sin clasificar', 'published' => false,
-        ]]);
+        ]], 'Pendiente de confirmar');
 
         return (new TemplatePdf($sample))->render();
     }
@@ -108,8 +112,42 @@ final readonly class TemplatePresentation
 
         // Una franja vacía es una elección explícita, la ausencia de esa clave hereda el modelo.
         $layout = array_replace($design['template']['layout'], $design['page_sections'] ?? []);
+        $before = self::displayBefore($version->sgsi_group_name ?? null, $layout, $design['editor_json']);
+        if ($before !== null) {
+            $layout['before'] = $before;
+        }
 
-        return new self($layout, $design['editor_json'], self::fields($version), DocumentVersionRows::forVersion($version), $lock);
+        // La copia se comparte entre lectores que pueden tener permisos históricos distintos.
+        return new self($layout, $design['editor_json'], self::fields($version), DocumentVersionRows::forVersion($version), $version->sha256, $lock);
+    }
+
+    /**
+     * La línea adicional pertenece a la copia de lectura. El editor conserva las franjas originales.
+     *
+     * @param  Layout  $layout
+     * @param  EditorNode  $body
+     */
+    public static function displayBefore(?string $group, array $layout, array $body): ?string
+    {
+        if ($group === null) {
+            return null;
+        }
+        $literal = '/(?<![\pL\pN])'.preg_quote($group, '/').'(?![\pL\pN])/u';
+        $identifies = static fn (string $text): bool => str_contains($text, '{{grupo.nombre}}') || preg_match($literal, $text) === 1;
+        foreach (['header', 'footer', 'before', 'after'] as $zone) {
+            if ($identifies($layout[$zone] ?? '')) {
+                return null;
+            }
+        }
+        $inBody = false;
+        array_walk_recursive($body, static function ($text, $key) use ($identifies, &$inBody) {
+            if (! $inBody && $key === 'text' && $identifies($text)) {
+                $inBody = true;
+            }
+        });
+        $before = $layout['before'] ?? '';
+
+        return $inBody ? null : '{{grupo.nombre}}'.($before === '' ? '' : "\n".$before);
     }
 
     /** @return list<list<string>> */
@@ -139,7 +177,7 @@ final readonly class TemplatePresentation
     {
         $version->current ??= DocumentPolicy::current()->where('v.id', $version->id)->exists();
         $version->superseded ??= DocumentPolicy::superseded($version);
-        $approver = in_array($version->status, ['approved', 'published', 'obsolete'], true)
+        $approver = DocumentPolicy::wasApproved($version->status)
             ? DB::table('users')->where('id', $version->reviewer_id)->value('name') : null;
         $date = static fn (string $value) => (new DateTimeImmutable($value))->format('d/m/Y');
 
@@ -151,12 +189,12 @@ final readonly class TemplatePresentation
             ->push("Versión $version->number · ".DocumentExport::label($version))->implode(' / ');
 
         return [
-            'grupo.nombre' => CorporateGroup::current()['name'] ?: 'Nombre del grupo',
+            'grupo.nombre' => $version->sgsi_group_name ?? (CorporateGroup::current()['name'] ?: 'Nombre del grupo'),
             'pagina.actual' => '1', 'pagina.total' => '1',
             'documento.titulo' => $version->title, 'documento.codigo' => "DOC-$version->document_id",
             'documento.version' => (string) $version->number,
             'documento.aprobador' => $approver ?? 'Pendiente de aprobación',
-            'documento.vigencia' => $date($version->valid_from).' al '.$date($version->valid_until),
+            'documento.vigencia' => DocumentExport::validityPeriod($version->valid_from, $version->valid_until),
             'documento.historial' => $history,
         ];
     }
@@ -223,6 +261,12 @@ final readonly class TemplatePresentation
             if ($zone === 'before') {
                 $blocks[] = ['type' => 'heading', 'attrs' => ['level' => 1], 'content' => [['type' => 'text', 'text' => $this->title]]];
                 $blocks[] = $this->versionTable();
+                // Markdown no combina columnas. La referencia identifica la versión bajo la tabla.
+                $blocks[] = ['type' => 'paragraph', 'content' => [
+                    ['type' => 'text', 'text' => $this->contentHashLabel],
+                    ['type' => 'hardBreak'],
+                    ['type' => 'text', 'text' => $this->contentHash],
+                ]];
             }
             if ($zone === 'body') {
                 array_push($blocks, ...($this->body['content'] ?? []));

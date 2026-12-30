@@ -3,6 +3,19 @@ import { loginOfficer } from './auth'
 import { reviewPage } from './reviewPage'
 
 if (process.env.WORKSPACE_UX === '1') {
+    test('al cambiar el corte excluye un alcance fuera de vigencia sin perder acceso al panel', async ({ page }) => {
+        await loginOfficer(page)
+        await page.getByRole('button', { name: /Filtros del panel/ }).click()
+        const scope = page.getByRole('combobox', { name: 'Alcance', exact: true })
+        await scope.selectOption({ index: 1 })
+        await page.getByLabel('Hasta', { exact: true }).fill('2000-01-01')
+        await expect(scope).toHaveValue('')
+        await expect(page.getByText(/El alcance elegido no está disponible/)).toBeVisible()
+        await page.getByRole('button', { name: /Aplicar/ }).click()
+        await expect(page).toHaveURL(url => url.searchParams.get('until') === '2000-01-01' && !url.searchParams.get('scope'))
+        await expect(page.getByRole('button', { name: /Filtros del panel/ })).toContainText('01/01/2000')
+    })
+
     test('el resumen permite investigar una celda residual y abrir madurez con el filtro aplicado', async ({ page }, info) => {
         await page.setViewportSize({ width: 1512, height: 980 })
         test.setTimeout(65_000)
@@ -10,7 +23,8 @@ if (process.env.WORKSPACE_UX === '1') {
         const matrix = page.getByRole('region', { name: 'Matriz de riesgos' })
         const gap = page.getByRole('region', { name: 'Análisis GAP' })
         await expect(matrix).toBeVisible()
-        await expect(gap.getByRole('img', { name: /Radar de nivel actual/ })).toBeVisible()
+        await expect(gap).toContainText('El radar requiere al menos 5 controles evaluados.')
+        await expect(gap.getByRole('img', { name: /Radar de nivel actual/ })).toHaveCount(0)
         await expect(gap).toContainText('6 de 8')
         await expect(gap).toContainText('3,5')
         await expect(matrix).toContainText('3 evaluados')

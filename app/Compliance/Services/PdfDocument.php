@@ -63,6 +63,7 @@ final class PdfDocument
         }]]);
         $html = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><style>'.self::CSS.'</style></head><body>'
             .'<header>TAYKA GRC &nbsp; / &nbsp; '.htmlspecialchars($document->identity).'</header>'
+            .($document->groupName !== null ? '<div>'.htmlspecialchars($document->groupName).'</div>' : '')
             .'<div class="title">'.htmlspecialchars($document->title).'</div>'
             .'<div class="dates">'.$document->dates.'</div>'.$this->blocks($document->body).'</body></html>';
         $pdf->loadHtml($html, 'UTF-8');

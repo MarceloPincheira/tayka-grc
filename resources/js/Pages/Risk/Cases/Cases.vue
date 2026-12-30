@@ -72,7 +72,7 @@ async function findingSaved() {
         </section>
         <h2 class="ds-title">Hallazgos y no conformidades · {{ entry.findings.length }}</h2>
         <p v-if="!entry.findings.length" class="text-muted">Aún no se han registrado hallazgos ni no conformidades en esta auditoría.</p>
-        <article v-for="f in entry.findings" :key="f.id" tabindex="-1" :id="'hallazgo-' + f.id" class="ds-panel grid scroll-mt-4 gap-4 target:ring-2 target:ring-brand">
+        <article v-for="f in entry.findings" :key="f.id" tabindex="-1" :id="'hallazgo-' + f.id" class="ds-panel grid scroll-mt-24 gap-4 target:ring-2 target:ring-brand">
             <div class="flex flex-wrap items-center gap-3">
                 <h3 class="font-bold">{{ f.kind === 'no_conformidad' ? 'No conformidad' : 'Hallazgo' }} #{{ f.id }} · {{ f.name }}</h3>
                 <TStatus :tone="f.status === 'cerrado' ? 'success' : f.status === 'en_proceso' ? 'info' : 'warning'">{{ followUpState(f.status, f.kind) }}</TStatus>

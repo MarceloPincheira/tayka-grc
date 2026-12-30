@@ -98,14 +98,14 @@ final class VersionVault
         }
     }
 
-    public static function verifiedBytes(object $version): string
+    public static function verifiedBytes(object $version, bool $markDamaged = true): string
     {
         $disk = Storage::disk('private');
         try {
             $encrypted = $disk->get($version->object_key);
         } catch (UnableToReadFile $error) {
             // Una caída temporal del almacenamiento no debe invalidar todos los objetos.
-            if (! $disk->exists($version->object_key)) {
+            if ($markDamaged && ! $disk->exists($version->object_key)) {
                 self::markDamaged($version);
             }
             throw $error;
@@ -118,7 +118,9 @@ final class VersionVault
 
             return $bytes;
         } catch (Throwable $exception) {
-            self::markDamaged($version);
+            if ($markDamaged) {
+                self::markDamaged($version);
+            }
             throw $exception;
         }
     }
@@ -142,7 +144,7 @@ final class VersionVault
             }
             foreach (User::role('oficial')->where('active', true)->get() as $officer) {
                 if ($officer->enabled()) {
-                    Inbox::send($officer->id, "version.damaged.$version->id", "Se detectó un problema de integridad en la versión #$version->id.", '/evidencias');
+                    Inbox::send($officer->id, "version.damaged.$version->id", "Se detectó un problema de integridad en la versión #$version->id.", $request ? "/evidencias?request_id=$request" : null);
                 }
             }
         });

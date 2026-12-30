@@ -1,5 +1,6 @@
 <?php
 
+use App\Diligence\Services\QuestionnaireAssistant;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -75,6 +76,83 @@ function startMeasureTest(stdClass $context): string
 
     return "/controles/medidas/$id/pruebas";
 }
+
+it('vincula una medida probada desde otra empresa sin copiar pruebas ni cambiar el historial', function () {
+    $context = measureContext();
+    $context->measure['decision_ids'] = [$context->first];
+    $runUrl = startMeasureTest($context);
+    $this->post($runUrl, $context->execution)->assertValid()->assertRedirect();
+    $id = DB::table('control_measures')->soleValue('id');
+    $url = "/controles/medidas/$id/vincular";
+    $target = "/controles?tab=cobertura&company_id=$context->south";
+    $this->travelTo('2026-06-07 12:00');
+    $option = ['id' => $id, 'name' => $context->measure['name'], 'owner' => 'Responsable de continuidad',
+        'procedure' => $context->measure['procedure'], 'interval_days' => 30, 'first_due_on' => '2026-06-05'];
+    $this->get($target)->assertInertia(fn (Page $page) => $page
+        ->where('measures', [])->where('measureOptions', [$option]));
+    $this->from($target)->post($url, ['decision_id' => $context->second])->assertValid()->assertRedirect($target);
+    $this->get($target)->assertInertia(fn (Page $page) => $page
+        ->has('measures', 1)->has('measures.0.applications', 1)
+        ->where('measures.0.id', $id)->where('measures.0.editable', false)
+        ->where('measures.0.applications.0.decision_id', $context->second)
+        ->where('measures.0.applications.0.linked_on', '2026-06-07')
+        ->where('measures.0.applications.0.next_due_on', '2026-06-07')
+        ->where('measures.0.applications.0.runs', []));
+    $this->get($target.'&date=2026-06-06')->assertInertia(fn (Page $page) => $page
+        ->where('measures', [])->where('measureOptions', []));
+    $this->get('/controles?date=2026-06-06')->assertInertia(fn (Page $page) => $page
+        ->has('measures.0.applications', 1)->where('measures.0.applications.0.linked_on', null)
+        ->where('measures.0.applications.0.decision_id', $context->first)->has('measures.0.applications.0.runs', 1));
+    $this->postJson($runUrl, ['decision_id' => $context->second] + $context->execution)->assertInvalid('performed_on');
+    $this->postJson($url, ['decision_id' => $context->second])->assertInvalid('decision_id');
+    $this->assertDatabaseCount('control_measures', 1);
+    $this->assertDatabaseCount('control_measure_decisions', 2);
+    $this->assertDatabaseCount('control_measure_runs', 1);
+    $event = DB::table('audit_events')->where('event', 'measure.linked')->sole();
+    expect($event->user_id)->toBe($context->lead->id)
+        ->and($event->object_id)->toBe((string) $id)
+        ->and(json_decode($event->changes, true)['decision_id'])->toBe($context->second);
+});
+
+it('vincula una medida sin adelantar el vencimiento ni permitir reemplazos de aplicaciones', function () {
+    $context = measureContext();
+    $measure = ['decision_ids' => [$context->first]] + $context->measure;
+    $this->post('/controles/medidas', $measure)->assertValid();
+    $id = DB::table('control_measures')->soleValue('id');
+    $this->post("/controles/medidas/$id/vincular", ['decision_id' => $context->third])->assertValid()->assertRedirect();
+    $this->postJson("/controles/medidas/$id", $measure)->assertInvalid('decision_ids');
+    $this->get('/controles')->assertInertia(fn (Page $page) => $page
+        ->has('measures.0.applications', 2)
+        ->where('measures.0.applications.1.next_due_on', '2026-06-05')
+        ->where('measures.0.applications.1.linked_on', '2026-06-01'));
+});
+
+it('deniega el vínculo de una medida sin autorización o sin origen o destino vigente', function () {
+    $context = measureContext();
+    $this->post('/controles/medidas', ['decision_ids' => [$context->first]] + $context->measure)->assertValid();
+    $id = DB::table('control_measures')->soleValue('id');
+    $url = "/controles/medidas/$id/vincular";
+    $body = ['decision_id' => $context->second];
+    DB::table('privilege_requests')->insert(['action' => 'manage', 'resource' => 'control', 'company_id' => $context->south,
+        'user_id' => $context->reader->id, 'requested_by' => $context->lead->id, 'reason' => 'Gestión local',
+        'starts_at' => now(), 'status' => 'granted']);
+    $this->actingAs($context->reader)->get('/controles')->assertInertia(fn (Page $page) => $page
+        ->where('measureOptions', [])->where('measures', []));
+    $this->postJson($url, $body)->assertForbidden();
+    $this->actingAs($context->lead)->postJson('/controles/medidas/999999/vincular', $body)->assertNotFound();
+    foreach ([$context->first, $context->excluded, 999999, 'invalido', null] as $invalid) {
+        $this->postJson($url, ['decision_id' => $invalid])->assertInvalid('decision_id');
+    }
+    DB::table('control_scopes')->where('company_id', $context->south)->update(['period_until' => '2026-06-01']);
+    $this->travelTo('2026-06-02 13:00');
+    $this->postJson($url, $body)->assertInvalid('decision_id');
+    DB::table('control_scopes')->where('company_id', $context->south)->update(['period_until' => '2026-12-31']);
+    DB::table('control_scopes')->where('company_id', $context->north)->update(['period_until' => '2026-06-01']);
+    $this->get('/controles')->assertInertia(fn (Page $page) => $page->where('measureOptions', []));
+    $this->postJson($url, $body)->assertInvalid('decision_id');
+    $this->assertDatabaseCount('control_measure_decisions', 1);
+    $this->assertDatabaseMissing('audit_events', ['event' => 'measure.linked']);
+});
 
 it('comparte una medida y limita los alcances visibles según concesiones y filtros', function () {
     $context = measureContext();
@@ -241,4 +319,103 @@ it('permite editar la medida íntegra antes de su primera prueba y luego la cons
     $this->post($path, $context->measure)->assertInvalid('name');
     $this->get('/controles?tab=medidas')->assertInertia(fn (Page $page) => $page->where('measures.0.editable', false));
     expect(DB::table('audit_events')->where('event', 'measure.updated')->count())->toBe(1);
+});
+
+it('conecta una prueba fallida, sus causas, verificación independiente y reincidencia', function () {
+    $c = measureContext();
+    $url = startMeasureTest($c);
+    $this->post($url, $c->execution)->assertValid();
+    $run = DB::table('control_measure_runs')->soleValue('id');
+    $this->actingAs($c->reviewer)->post("/controles/pruebas/$run/revisar", ['approved' => true, 'comment' => 'Resultado contrastado'])->assertValid();
+    $data = ['name' => 'Corregir copia', 'position' => $c->position, 'due' => '2026-06-10'];
+    $this->actingAs($c->reader)->postJson("/operaciones/corregir/$run", $data)->assertNotFound();
+    $id = $this->actingAs($c->lead)->postJson("/operaciones/corregir/$run", $data)->assertOk()->json('id');
+    $this->getJson("/operaciones/contexto/prueba/$run")->assertOk()
+        ->assertJsonPath('failures.0.action_id', $id)->assertJsonPath('failures.0.steps.0', 'Cotejar registros');
+    $support = ['version' => $c->execution['version_id'], 'reason' => 'Cotejo documentado'];
+    $this->postJson("/operaciones/causa/$id", $support + ['method' => 'why', 'causes' => [['question' => '¿Por qué?', 'answer' => 'Retención insuficiente']]])->assertOk();
+    $this->postJson("/operaciones/ejecutar/$id", $support)->assertOk();
+    $check = $support + ['criterion' => 'Recuperación completa', 'effective' => true];
+    $this->postJson("/operaciones/verificar/$id", $check)->assertForbidden();
+    $this->postJson("/acciones/$id/avance", [
+        'previous_owner_position_id' => $c->position, 'owner_position_id' => $c->position, 'progress' => 100,
+        'due_on' => '2026-06-10', 'versions' => [$c->execution['version_id']],
+    ])->assertJsonValidationErrors('progress');
+    $this->actingAs($c->reviewer)->postJson("/operaciones/verificar/$id", $check)->assertOk();
+    expect(DB::table('actions')->where('id', $id)->value('progress'))->toEqual(100);
+    $this->postJson("/operaciones/verificar/$id", ['effective' => false] + $check)->assertOk();
+    expect(DB::table('actions')->where('id', $id)->value('progress'))->toBeLessThan(100);
+    $this->getJson("/operaciones/contexto/acciones/$id")->assertOk()
+        ->assertJsonPath('failures.0.state', 'reopened')->assertJsonCount(4, 'failures.0.events');
+    $this->postJson("/operaciones/leccion/$id", ['origin' => 'actions', 'cause' => 'Configuración', 'result' => 'Recurrencia', 'recommendation' => 'Validar frecuencia', 'action' => $id])->assertOk();
+    $this->actingAs($c->reader)->getJson("/operaciones/contexto/acciones/$id")->assertNotFound();
+    $this->actingAs($c->lead)->post($url, ['results' => ['pass', 'pass']] + $c->execution)->assertValid();
+    $good = DB::table('control_measure_runs')->max('id');
+    $this->actingAs($c->reviewer)->post("/controles/pruebas/$good/revisar", ['approved' => true, 'comment' => 'Prueba contrastada'])->assertValid();
+    $this->postJson("/operaciones/corregir/$good", $data)->assertNotFound();
+});
+
+it('preserva servicio, reevaluación por sociedad y excepción al revisar su compensación', function () {
+    $c = measureContext();
+    startMeasureTest($c);
+    $supplier = DB::table('suppliers')->insertGetId(['name' => 'Proveedor de ejemplo']);
+    $service = DB::table('supplier_services')->insertGetId(['company_id' => $c->north, 'service' => 'Copias', 'owner_position_id' => $c->position, 'supplier_id' => $supplier]);
+    $this->getJson("/operaciones/contexto/impacto/$service?source=supplier_services")->assertOk()
+        ->assertJsonPath("nodes.supplier_services:$service.name", 'Copias')
+        ->assertJsonPath("nodes.supplier_services:$service.company_id", $c->north);
+    $record = ['reason' => 'Disponibilidad', 'result' => 'Parcial', 'next' => '2026-06-30', 'version' => $c->execution['version_id']];
+    $this->postJson("/operaciones/proveedor/$service", $record)->assertOk();
+    DB::table('supplier_services')->where('id', $service)->update(['ends_on' => '2026-05-31']);
+    $this->postJson("/operaciones/proveedor/$service", $record)->assertConflict();
+    $risk = DB::table('risks')->insertGetId(['company_id' => $c->north, 'asset_id' => DB::table('assets')->insertGetId(['name' => 'Servidor', 'company_id' => $c->north]), 'name' => 'Continuidad', 'threat' => 'Corte', 'vulnerability' => 'Suministro', 'owner_position_id' => $c->position]);
+    $decision = DB::table('risk_decisions')->insertGetId(['risk_id' => $risk, 'user_id' => $c->lead->id, 'conditions' => 'Alternativa', 'limits' => 'Pruebas', 'compensation' => 'Cotejo', 'status' => 'vigente', 'kind' => 'excepcion', 'review_on' => '2026-06-04', 'expires_on' => '2026-06-08']);
+    $this->postJson("/operaciones/compensar/$decision", ['control' => $c->second])->assertNotFound();
+    $this->postJson("/operaciones/compensar/$decision", ['control' => $c->first])->assertOk();
+    $this->getJson("/operaciones/contexto/riesgos/$risk")->assertOk()->assertJsonPath('exceptions.0.review', true);
+    $this->getJson("/operaciones/contexto/servicio/$service")->assertOk()->assertJsonPath('services.0.active', false)->assertJsonCount(1, 'services.0.events');
+    DB::table('evidence_requests')->update(['period_from' => '2026-05-01']);
+    $this->post("/controles/decisiones/$c->first/evaluaciones", [
+        'implemented' => true, 'measure' => 'Supervisión', 'owner_position_id' => $c->position,
+        'justification' => 'Comprobado', 'version_id' => $c->execution['version_id'],
+        'current_level' => 3, 'target_level' => 4,
+    ])->assertRedirect()->assertSessionHasNoErrors();
+    $this->artisan('tayka:revisiones')->assertSuccessful();
+    $this->artisan('tayka:revisiones')->assertSuccessful();
+    expect(DB::table('notice_outbox')->where('key', 'like', 'operacion.excepcion.%')->where('user_id', $c->lead->id)->count())->toBe(1);
+    $this->assertDatabaseHas('notice_outbox', ['user_id' => $c->lead->id, 'url' => "/riesgos?id=$risk&excepcion=$decision"]);
+    DB::table('document_versions')->where('id', $c->execution['version_id'])->update(['damaged_at' => now()]);
+    $this->artisan('tayka:revisiones')->assertSuccessful();
+    $this->artisan('tayka:revisiones')->assertSuccessful();
+    expect(DB::table('notice_outbox')->where('key', 'like', 'operacion.excepcion.%')->where('user_id', $c->lead->id)->count())->toBe(2);
+});
+
+it('revalida la pregunta y sus fuentes sin responder al tercero', function () {
+    $c = measureContext();
+    startMeasureTest($c);
+    $form = DB::table('diligence_questionnaires')->insertGetId(['company_id' => $c->north, 'title' => 'Evaluación', 'direction' => 'received', 'recipient' => 'Equipo', 'scope' => 'Plataforma', 'period_from' => '2026-01-01', 'period_until' => '2026-12-31', 'author_id' => $c->lead->id]);
+    $id = DB::table('diligence_answers')->insertGetId(['questionnaire_id' => $form, 'code' => 'Q1', 'question' => '¿Hay prueba?', 'comparison' => 'new']);
+    $service = app(QuestionnaireAssistant::class);
+    $sources = [['type' => 'evidence', 'id' => $c->execution['version_id'], 'version' => 1, 'company_id' => $c->north, 'fragment' => 'Prueba', 'classification' => 'internal']];
+    $service->propose($c->lead, $id, $sources, 'Revisar la prueba');
+    expect(DB::table('diligence_answers')->where('id', $id)->value('answer'))->toBeNull();
+    $this->getJson("/operaciones/contexto/pregunta/$id")->assertOk()->assertJsonCount(1, 'suggestions');
+    $this->travel(16)->days();
+    $this->getJson("/operaciones/contexto/pregunta/$id")->assertOk()->assertJsonCount(0, 'suggestions');
+});
+
+it('distingue el alcance parcial y los respaldos que vencieron al explorar el impacto', function () {
+    $context = measureContext();
+    startMeasureTest($context);
+    $this->travelTo('2026-06-16 12:00');
+    $request = DB::table('evidence_requests')->soleValue('id');
+    $url = "/operaciones/contexto/impacto/$context->first?source=decision";
+    $this->getJson($url)->assertOk()->assertJsonPath("nodes.evidence:$request.expired", '2026-06-15');
+    DB::table('privilege_requests')->insert([
+        'user_id' => $context->reader->id, 'requested_by' => $context->lead->id,
+        'resource' => 'control', 'company_id' => $context->north, 'status' => 'granted',
+        'action' => 'view', 'reason' => 'Consulta', 'starts_at' => now(),
+    ]);
+    $this->actingAs($context->reader)->get('/controles')->assertInertia(fn (Page $p) => $p
+        ->where('partial', true)->has('companies', 1));
+    $this->getJson($url)->assertOk()->assertJsonMissingPath("nodes.evidence:$request");
 });

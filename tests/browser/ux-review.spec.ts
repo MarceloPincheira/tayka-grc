@@ -1,9 +1,29 @@
 import { test, expect } from '@playwright/test'
+import { views } from './ux-views.mjs'
 import { loginOfficer } from './auth'
 import { reviewPage } from './reviewPage'
 
 // bin/review-ux prepara su propia base y un oficial con contenido de ejemplo.
 if (process.env.WORKSPACE_UX === '1') {
+    test('mantiene la navegación de Biblioteca centrada en los documentos', async ({ page }, info) => {
+        test.skip(info.project.name !== 'escritorio')
+        await loginOfficer(page)
+        await page.goto('/evidencias?view=documentos')
+        const tabs = page.getByRole('navigation', { name: 'Vistas de biblioteca' })
+        const documents = tabs.getByRole('button', { name: 'Documentos', exact: true })
+        const heading = page.getByRole('heading', { name: 'Políticas, procedimientos y anexos' })
+        for (const width of [1440, 375]) {
+            await page.setViewportSize({ width, height: 900 })
+            await expect(heading).toBeVisible({ timeout: 3000 })
+            await expect(page.getByText(/Al evaluar un control.*publicada y vigente/)).toBeVisible()
+            await expect(documents).toHaveAttribute('aria-current', 'page')
+            await expect(page.getByRole('link', { name: 'Revisión documental', exact: true })).toHaveCount(0)
+            await reviewPage(page)
+            await page.screenshot({ path: info.outputPath('documentos-' + width + '.png') })
+            await expect(tabs.getByRole('button', { name: 'Revisión documental' })).toHaveCount(0)
+        }
+    })
+
     test('conserva el borrador y la tabla del editor visual al cambiar de tema', async ({ page }, info) => {
         test.skip(info.project.name !== 'escritorio')
         await page.setViewportSize({ width: 1440, height: 900 })
@@ -66,16 +86,18 @@ if (process.env.WORKSPACE_UX === '1') {
         const summary = dialog.getByRole('region', { name: 'Madurez del control' })
         const evidence = dialog.locator('select[name=version_id]')
         const document = dialog.locator('select[name=document_version_id]')
-        const openForm = () => dialog.getByRole('button', { name: 'Nueva evaluación' }).click()
+        const openForm = () => dialog.getByRole('button', { name: 'Reevaluar madurez' }).click()
         const decisions = page.getByRole('region', { name: 'Decisiones de aplicabilidad consolidadas' })
         const control = decisions.getByRole('row').filter({ hasText: 'NX-ACC' })
         await expect(control).toContainText('2 de 2 empresas')
         await control.getByRole('button', { name: /Ver detalle de NX-ACC/ }).click()
         const detail = dialog.getByText('Detalle por empresa y servicio', { exact: true })
-        await detail.click()
+        await expect(detail).toBeVisible()
         await dialog.getByRole('button', { name: /Nexo Norte.*Portal de operaciones/ }).click()
         await expect(dialog).toContainText('Nexo Norte')
-        await expect(dialog).toContainText('Consulta al ' + cutoff)
+        await expect(dialog).toContainText('Consulta al ' + cutoff.split('-').reverse().join('/'))
+        await dialog.getByRole('tab', { name: 'Implementación' }).click()
+        await expect(dialog.getByRole('button', { name: /Agregar medida|Vincular medida|Editar medida|Registrar prueba/ })).toHaveCount(0)
         await expect(summary).toBeInViewport({ ratio: 1 })
         await expect(summary).toContainText('Cada permiso elevado cuenta con una justificación vigente.')
         await expect(summary.locator('dd')).toHaveText(['4 de 5', '5 de 5', '1'])
@@ -104,7 +126,7 @@ if (process.env.WORKSPACE_UX === '1') {
             await page.screenshot({ path: info.outputPath('evaluacion.png'), animations: 'disabled' })
         }
         const north = await evidence.inputValue()
-        await dialog.getByLabel('Nivel actual').fill('1')
+        await dialog.getByLabel('Nivel actual').selectOption('1')
         page.once('dialog', question => question.accept())
         await page.keyboard.press('Escape')
         await expect(detail).toBeVisible()
@@ -126,15 +148,30 @@ if (process.env.WORKSPACE_UX === '1') {
         page.setDefaultTimeout(8_000)
         const errors: string[] = []
         page.on('pageerror', error => errors.push(page.url() + ' ' + error.message))
+        page.on('console', message => {
+            if (message.type() === 'error') errors.push(page.url() + ' ' + message.text())
+        })
+        page.on('response', response => {
+            if (response.status() >= 400) errors.push(response.status() + ' ' + response.url())
+        })
+        page.on('requestfailed', request => {
+            const reason = request.failure()?.errorText
+            if (reason !== 'net::ERR_ABORTED') errors.push(request.url() + ' ' + reason)
+        })
         await loginOfficer(page)
         const paths = await page.locator('aside nav a').evaluateAll(links => links.map(link => link.getAttribute('href')!))
-        expect(new Set(paths).size).toBe(26)
+        expect(paths).toContain('/mi-trabajo')
+        expect(new Set([...paths, '/perfil', '/buscar']).size).toBe(Object.keys(views).length)
+        expect(paths).not.toContain('/revision-documental')
         expect(paths).toContain('/evidencias?view=lecturas')
         const names: Record<string, string> = {
-            '/': 'panel', '/?view=indicadores': 'indicadores', '/buscar?q=Ejemplo': 'buscar',
+            '/': 'panel', '/mi-trabajo': 'mi-trabajo', '/?view=indicadores': 'indicadores', '/buscar?q=Ejemplo': 'buscar',
             '/evidencias?view=lecturas': 'biblioteca', '/organizacion?tab=personas': 'organizacion',
         }
-        for (const path of [...paths, '/perfil', '/buscar?q=Ejemplo']) {
+        const destinations = [...paths, '/perfil', '/buscar?q=Ejemplo']
+        const slugFor = (path: string) => names[path] ?? path.slice(1).replace('?tab=', '-')
+        expect(Object.keys(views).sort()).toEqual(destinations.map(slugFor).sort())
+        for (const path of destinations) {
             await test.step(path, async () => {
                 if (info.project.name === 'escritorio') await page.setViewportSize({ width: 1280, height: 720 })
                 const response = await page.goto(path)
@@ -148,17 +185,31 @@ if (process.env.WORKSPACE_UX === '1') {
                     await expect(page).toHaveURL(url => url.searchParams.get('company') === value)
                 }
                 if (path === '/inventario') await expect(page.locator('main')).toContainText('[Ejemplo]')
+                if (path === '/mi-trabajo' && info.project.name === 'móvil') {
+                    const task = page.getByRole('main').getByRole('link', { name: /Revisar evidencia/ }).first()
+                    await expect(task).toBeVisible()
+                    const inset = await task.evaluate(link => {
+                        const arrow = link.querySelector('svg')!
+                        return link.getBoundingClientRect().right - arrow.getBoundingClientRect().right
+                    })
+                    expect(inset, 'La flecha debe seguir a la derecha de su tarea').toBeLessThanOrEqual(16)
+                }
                 await reviewPage(page)
-                const slug = names[path] ?? path.slice(1).replace('?tab=', '-')
+                const slug = slugFor(path)
                 await page.screenshot({ path: info.outputPath(slug + '.png'), animations: 'disabled' })
                 if (info.project.name === 'escritorio') {
                     const nav = page.getByRole('navigation', { name: 'Secciones', exact: true })
-                    if (paths.includes(path)) await expect(nav.locator('[aria-current="page"]')).toBeInViewport({ ratio: 1 })
-                    await expect(nav.getByRole('link').first()).toBeInViewport({ ratio: 1 })
-                    await expect(nav.getByRole('link').last()).toBeInViewport({ ratio: 1 })
-                    await expect(page.getByRole('link', { name:'Tayka GRC' })).toBeInViewport({ratio:1})
+                    const checkMenu = async () => {
+                        if (paths.includes(path)) await expect(nav.locator('[aria-current="page"]')).toBeInViewport({ ratio: 1 })
+                        await expect(nav.getByRole('link').first()).toBeInViewport({ ratio: 1 })
+                        await expect(nav.getByRole('link').last()).toBeInViewport({ ratio: 1 })
+                        await expect(page.getByRole('link', { name: 'Tayka GRC' })).toBeInViewport({ ratio: 1 })
+                        await expect(page.locator('aside a[href="/perfil"]')).toBeInViewport({ ratio: 1 })
+                    }
+                    await checkMenu()
                     await page.setViewportSize({ width: 1440, height: 900 })
                     await reviewPage(page, false)
+                    await checkMenu()
                     await page.screenshot({ path: info.outputPath('1440', slug + '.png'), animations: 'disabled' })
                 }
             })

@@ -2,6 +2,8 @@
 
 namespace App\Workspace\Queries;
 
+use App\Extension\Queries\ExtensionNavigation;
+use App\Identity\Models\CorporateGroup;
 use App\Identity\Models\PrivilegeRequest;
 use App\Identity\Models\ProfilePhoto;
 use App\Identity\Policies\AccessPolicy;
@@ -36,6 +38,7 @@ final class NavigationQuery
 
         return [
             'nav' => $this->destinations($actor, $grants->pluck('resource')->all()),
+            'sgsiGroup' => CorporateGroup::sharedSgsi()['name'] ?? null,
             'inventoryTypes' => $canViewAll ? AccessPolicy::INVENTORY_TYPES : $categories->values()->all(),
             'id' => $actor->id,
             'name' => $actor->name,
@@ -52,7 +55,10 @@ final class NavigationQuery
      */
     private function destinations(User $actor, array $resources): array
     {
-        $links = ['/', '/bandeja', '/evidencias', '/accesos'];
+        $links = ['/', '/mi-trabajo', '/bandeja', '/evidencias', '/accesos'];
+        if ($actor->allows('manage', 'document')) {
+            $links[] = '/evidencias?view=plantillas';
+        }
         if (Scope::hasCompanies($actor, 'dashboard')) {
             $links[] = '/?view=indicadores';
         }
@@ -71,7 +77,18 @@ final class NavigationQuery
             }
         }
 
-        return $links;
+        $links[] = '/asistencia-local';
+        if ($actor->allows('manage', 'exchange') || Scope::hasCompanies($actor, 'exchange', 'manage')) {
+            $links[] = '/incorporacion';
+        }
+        if ($actor->hasRole('oficial') || AccessPolicy::grants($actor, 'approve', 'document')->exists()) {
+            $links[] = '/evidencias?view=documentos';
+        }
+        if (in_array('/auditorias', $links, true)) {
+            $links[] = '/revision-direccion';
+        }
+
+        return [...$links, ...app(ExtensionNavigation::class)->paths($actor)];
     }
 
     /** @return Collection<int, stdClass> */

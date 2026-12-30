@@ -7,12 +7,14 @@ import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 type DocumentPreview = {
     id: number
     title: string
+    sgsi_group_name?: string
     number: number
     mime: 'text/markdown' | 'text/plain'
     content: string
     logo_available?: boolean
     template?: Template
     page_sections?: PageSections
+    display_before?: string
     version_rows?: VersionRow[]
     classification?: Classification | null
     editor_json?: JSONContent
@@ -23,6 +25,15 @@ type DocumentPreview = {
 // El texto pertenece a la vista abierta. No debe guardarse en las props ni en el historial de Inertia.
 export function useDocumentText(versionId: () => number | undefined, markdownOnly = false) {
     const preview = shallowRef<DocumentPreview>()
+    const previewLayout = computed(() => {
+        const file = preview.value
+        if (!file?.template) return
+        return {
+            ...file.template.layout,
+            ...file.page_sections,
+            before: file.display_before ?? file.template.layout.before,
+        }
+    })
     const value = computed(() => preview.value?.content ?? '')
     const pending = ref(false)
     const failed = ref(false)
@@ -55,5 +66,5 @@ export function useDocumentText(versionId: () => number | undefined, markdownOnl
         }
     }, { immediate: true })
     onScopeDispose(() => { preview.value = undefined })
-    return { value, preview, pending, failed, unsupported, retry: () => attempt.value++ }
+    return { value, preview, previewLayout, pending, failed, unsupported, retry: () => attempt.value++ }
 }

@@ -14,11 +14,20 @@ El [recorrido de incorporación y evaluación](incorporacion-y-evaluacion-sgsi.m
 | Servicio de un proveedor | Qué sociedad lo utiliza, cuál lo contrata si se conoce y quién se responsabiliza de cada uso. |
 | Ficha personal | La sociedad contratante opcional. Las asignaciones, la cuenta y los permisos tienen su propia vigencia. |
 
-## Configurar el nombre del grupo
+## Elegir cómo trabajar con las empresas del SGSI
 
-En [Organización → Empresas](http://localhost:8080/organizacion?tab=empresas), pulsa **Definir nombre** o **Editar nombre**, escribe el nombre corporativo y selecciona **Guardar nombre**. Esta acción requiere permisos de administración de la organización. Si trabajas con una sola sociedad, puedes usar su nombre. Registra cada razón social con **Registrar empresa**. El grupo no necesita una sociedad adicional en el directorio.
+En [Organización → Empresas](http://localhost:8080/organizacion?tab=empresas), registra las razones sociales que correspondan. Si administras la organización, pulsa **Configurar SGSI** y escribe el nombre del grupo. Si hay una sola empresa, puedes usar su nombre.
 
-**Controles → Cobertura** muestra el nombre actual. Si está sin definir, utiliza el de la última declaración que puedas consultar. Sin una declaración visible, muestra el nombre de la única empresa si la cobertura es individual o **Grupo** si abarca varias sociedades. La bitácora registra el cambio de nombre y las declaraciones y certificaciones anteriores quedan intactas.
+- Elige **Sí, trabajar como grupo** cuando todas las empresas del grupo o consorcio compartan el SGSI. En **¿Qué empresa administrará los nuevos documentos del grupo?** elige la empresa cuyos permisos y reglas de revisión se aplicarán a los documentos nuevos. Si hay una sola, se propone automáticamente. La Biblioteca mostrará el nombre del grupo en las versiones nuevas.
+- Elige **No, trabajar por empresa** para seleccionar la empresa en cada alta documental y poder filtrar por ella. Es la opción inicial de las instalaciones anteriores.
+
+Pulsa **Guardar configuración**. En modo común, el panel, los indicadores, Controles, Evidencias, el inventario, la búsqueda y los listados de riesgos, incidentes, acciones y auditorías muestran el grupo con los datos a los que tienes acceso. Si entras por un enlace a una sola empresa, limpia el filtro para volver al conjunto. Las fichas de empleo, permisos, contratos y pruebas mantienen la sociedad correspondiente.
+
+En Empresas puedes consultar quién administra los documentos nuevos. Para definir qué sociedades integran el SGSI, abre **Gestionar la declaración de alcance del grupo**. Este enlace se muestra a quienes pueden gestionar controles de todo el grupo. Allí se distinguen las sociedades declaradas y las que cubre el certificado vigente.
+
+Cambiar de modo conserva la empresa de los documentos existentes y el alcance de certificación. Puedes modificar el nombre del grupo o elegir otra empresa para las altas futuras. La [guía de Biblioteca](gestion-documental.md) explica cómo se conserva la identidad de las versiones.
+
+**Controles → Estado de controles** muestra el nombre actual. Si está sin definir, utiliza el de la última declaración que puedas consultar. Sin una declaración visible, muestra el nombre de la única empresa si la cobertura es individual o **Grupo** si abarca varias sociedades. La bitácora registra el cambio de nombre y las declaraciones y certificaciones anteriores quedan intactas.
 
 ## Primera declaración
 
@@ -35,7 +44,7 @@ Durante la ampliación se muestran tres sociedades declaradas y dos cubiertas po
 
 ## Declaración de aplicabilidad y seguimiento
 
-En **Marcos y alcances → Crear alcance** selecciona el grupo y su versión para registrar un servicio común. También puedes elegir una sociedad concreta. En **Aplicabilidad → Registrar aplicabilidad** selecciona el servicio, la edición del control, el cargo, la justificación y la fecha de revisión. La opción corporativa registra la decisión una sola vez y genera las celdas de seguimiento por sociedad. Cada sociedad mantiene sus evaluaciones, obligaciones, permisos y evidencias.
+En **Marcos y alcances → Crear alcance**, el modo común propone el grupo cuando la última declaración incluye a todas las empresas. Si falta alguna, revisa **Alcance del grupo** antes de registrar el servicio para todas. En el modo por empresa también puedes elegir una sociedad concreta. En **Aplicabilidad → Registrar aplicabilidad** selecciona el servicio, la edición del control, el cargo, la justificación y la fecha de revisión. La opción corporativa registra la decisión una sola vez y genera las celdas de seguimiento por sociedad. Cada sociedad mantiene sus evaluaciones, obligaciones, permisos y evidencias.
 
 Una nueva versión del grupo conserva los alcances de servicio anteriores y sus decisiones. Para un servicio ya registrado, incorpora la nueva sociedad creando el alcance local de ese servicio y período y registrando la aplicabilidad correspondiente. Las evaluaciones y evidencias de las demás sociedades no se copian.
 

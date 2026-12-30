@@ -39,9 +39,9 @@ El método se conserva durante la vida del escenario. Los registros anteriores m
 | Específica | 1 | 0,80 | 0,60 | 0,40 | 0,20 |
 | Genérica | 1 | 0,95 | 0,90 | 0,85 | 0,80 |
 
-Sin controles el factor es 1. Tres respuestas afirmativas e impacto 5 dan un inherente de 20 sobre 25. Una protección específica de grado 4 da un residual de 8. La posición en la matriz sigue siendo probabilidad 4 e impacto 5, y el color refleja el puntaje ajustado.
+Sin controles el factor es 1. Tres respuestas afirmativas e impacto 5 dan un inherente de 20 sobre 25. Una protección específica de grado 4 da un residual de 8. La posición en la matriz sigue siendo probabilidad 4 e impacto 5, y el color en la ficha refleja el puntaje ajustado. En las distribuciones de Riesgos y del Panel ejecutivo, la banda de la celda se determina con el producto de los ejes.
 
-Las bandas son orientativas. En activos, los límites superiores son 4, 18, 48 y 80. En procesos, los cortes 3, 5, 10 y 15 pertenecen a la banda que empieza en ese valor. El grupo debe definir su apetito de riesgo y los criterios de aceptación. Cada decisión requiere el flujo de aprobación correspondiente.
+Las bandas son orientativas. La cuadrícula por activo usa los intervalos 1–4, 5–8, 9–12 y 13–16 para colorear la base. En la evaluación por activo, los límites superiores del puntaje sobre 80 son 4, 18, 48 y 80. En procesos, los cortes 3, 5, 10 y 15 pertenecen a la banda que empieza en ese valor. El grupo debe definir su apetito de riesgo y los criterios de aceptación. Cada decisión requiere el flujo de aprobación correspondiente.
 
 ### Corregir el título de un escenario
 
@@ -77,9 +77,9 @@ Consulta la [guía del panel ejecutivo](auditoria/panel.md#comparar-las-matrices
 
 ### Revisar el estado del SGSI
 
-En **Resumen**, aplica los filtros del panel. La matriz cuenta el último residual de cada riesgo al corte, separando métodos y escalas. Selecciona una celda ocupada para identificar los escenarios. Si comparten posición con puntajes ajustados distintos, se muestra el color del mayor. Los escenarios sin residual se cuentan aparte. El umbral porcentual opcional se compara con el máximo de cada método.
+En **Resumen**, aplica los filtros del panel. La matriz muestra la última evaluación al corte de la fase elegida, inherente o residual, y separa los métodos y escalas. El color corresponde al producto de los ejes de cada celda, incluso si está vacía o contiene puntajes ajustados distintos. Selecciona una celda ocupada para identificar los escenarios. Los escenarios sin residual se cuentan aparte. El umbral porcentual opcional se compara con el máximo de cada método.
 
-En **Análisis GAP**, cada punto es un control aplicable en un alcance. La brecha es el objetivo menos el nivel actual. El radar prioriza hasta doce brechas, y los promedios incluyen todas las evaluaciones del corte. La proyección solo promedia los valores registrados. Usa **Ver análisis** para consultar el detalle. **Requieren atención** reúne las tres fechas pendientes más próximas, incluidas las vencidas, y hasta tres controles por verificar. Las tarjetas y los encabezados abren las listas completas.
+En **Análisis GAP**, la brecha es el objetivo menos el nivel actual de cada evaluación. El radar agrupa los alcances de cada control y prioriza los seis controles con mayor brecha media antes de redondear. Los promedios generales incluyen todas las evaluaciones del corte. La proyección solo promedia los valores registrados. Usa **Ver análisis** para consultar el detalle. **Requieren atención** reúne las tres fechas pendientes más próximas, incluidas las vencidas, y hasta tres controles por verificar. Las tarjetas y los encabezados abren las listas completas.
 
 ### Una acción para varios orígenes
 

@@ -10,6 +10,7 @@ use App\Compliance\Services\DocumentDesign;
 use App\Compliance\Services\Participants;
 use App\Compliance\Services\RichMarkdown;
 use App\Compliance\Services\VersionVault;
+use App\Identity\Models\CorporateGroup;
 use App\Models\User;
 use App\Support\Services\Audit;
 use Closure;
@@ -21,9 +22,10 @@ final class ManageDocument
     public function create(User $user, DocumentVersionData $data): void
     {
         $this->validateReaders($data);
+        $group = CorporateGroup::sharedSgsi();
         $document = [
             'id' => $data->document_id,
-            'company_id' => $data->company_id,
+            'company_id' => $this->registrationCompany($data, $group['company_id'] ?? null),
             'title' => $data->title,
             'kind' => $data->kind,
         ];
@@ -34,10 +36,26 @@ final class ManageDocument
             $user,
             $source,
             $document,
-            $this->versionFields($data, $design),
+            $this->versionFields($data, $design) + ['sgsi_group_name' => $group['name'] ?? null],
             fn (object $version) => $this->confirmDraft($user, $data, $version, $design),
             $data->base_version_id,
         );
+    }
+
+    private function registrationCompany(DocumentVersionData $data, ?int $registration): int
+    {
+        if ($registration === null) {
+            return $data->company_id ?? throw ValidationException::withMessages(['company_id' => 'Selecciona una empresa de registro.']);
+        }
+        if ($data->document_id !== null) {
+            // Para una nueva versión, VersionVault comprueba la empresa con la ficha bloqueada.
+            return $data->company_id ?? Document::query()->whereNull('request_id')->findOrFail($data->document_id)->company_id;
+        }
+        if ($data->company_id !== null && $data->company_id !== $registration) {
+            throw ValidationException::withMessages(['company_id' => 'La empresa de registro la determina el SGSI del grupo. Actualiza la Biblioteca.']);
+        }
+
+        return $registration;
     }
 
     private function validateReaders(DocumentVersionData $data): void

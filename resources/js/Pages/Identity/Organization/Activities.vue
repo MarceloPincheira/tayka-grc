@@ -3,9 +3,10 @@ import { computed, nextTick, ref, shallowRef } from 'vue'
 import { ArrowLeftRight, Pencil, Plus, Search, Table2 } from 'lucide-vue-next'
 import TButton from '../../../Design/TButton.vue'
 import TField from '../../../Design/TField.vue'
+import TSortHeader from '../../../Design/TSortHeader.vue'
 import RaciEditor from './RaciEditor.vue'
 import { interval, nameOf, type Activity, type Directory, type Kind } from './organization'
-import { buildMatrix, kinds, roles, type RoleKey } from './raci'
+import { buildMatrix, kinds, roles, useRaciSort, type RoleKey } from './raci'
 
 const props = defineProps<{ data: Directory }>()
 const colors: Record<RoleKey, string> = {
@@ -28,12 +29,26 @@ const query = ref('')
 const history = ref(false)
 const kind = ref<Kind | ''>('')
 const matrix = computed(() => buildMatrix(props.data, query.value, history.value, kind.value))
+const order = useRaciSort(matrix)
 const rowLabel = computed(() => {
     const count = matrix.value.rows.length
     if (history.value) return count === 1 ? '1 versión' : count + ' versiones'
     return count === 1 ? '1 actividad vigente' : count + ' actividades vigentes'
 })
 const region = ref<HTMLElement>()
+function revealHeader(event: FocusEvent) {
+    const viewport = region.value
+    const button = event.target
+    if (!viewport || !(button instanceof HTMLButtonElement) || !button.matches(':focus-visible')) return
+    const fixed = button.closest('tr')?.cells[0]
+    if (!fixed || fixed.contains(button)) return
+    // El navegador puede considerar visible el botón aunque lo tape la columna fija.
+    const box = button.getBoundingClientRect()
+    const left = fixed.getBoundingClientRect().right + 4
+    const right = viewport.getBoundingClientRect().right - 4
+    if (box.left < left) viewport.scrollLeft += Math.floor(box.left - left)
+    else if (box.right > right) viewport.scrollLeft += Math.ceil(box.right - right)
+}
 function clearFilters() {
     query.value = ''
     kind.value = ''
@@ -87,29 +102,26 @@ async function saved() {
                 <TButton variant="ghost" @click="clearFilters">Limpiar filtros</TButton>
             </template>
             <p v-else-if="data.raci.length && !history">No hay actividades vigentes. Activa «Incluir historial» para consultar versiones anteriores.</p>
-            <p v-else>Usa «Nueva actividad» para asignar los roles de un activo, proveedor o cliente.</p>
+            <p v-else>Usa «Nueva actividad» para asignar los roles de un activo, proceso, proveedor o cliente.</p>
         </div>
         <div v-else class="min-w-0">
             <p v-if="matrix.columns.length > 1" class="mb-2 flex items-center gap-2 text-xs text-muted sm:hidden">
                 <ArrowLeftRight :size="16" aria-hidden="true" />Desliza la tabla para ver los cargos.
             </p>
             <div ref="region" role="region" aria-label="Responsabilidades por cargo" tabindex="0"
-                class="max-h-[65vh] overflow-auto rounded-xl border border-line">
+                class="max-h-[65vh] overflow-auto scroll-pl-[var(--activity-width)] rounded-xl border border-line [--activity-width:9rem] sm:[--activity-width:18rem] xl:[--activity-width:24rem]">
                 <table aria-label="Matriz RACI" :style="{ '--columns': matrix.columns.length }"
-                    class="w-full min-w-[calc(9rem+var(--columns)*5.5rem)] table-fixed border-separate border-spacing-0 text-center sm:min-w-[calc(18rem+var(--columns)*7rem)] xl:min-w-[calc(24rem+var(--columns)*7rem)]">
-                    <thead>
+                    class="w-full min-w-[calc(var(--activity-width)+var(--columns)*5.5rem)] table-fixed border-separate border-spacing-0 text-center sm:min-w-[calc(var(--activity-width)+var(--columns)*7rem)]">
+                    <thead @focusin="revealHeader">
                         <tr>
-                            <th scope="col" class="sticky top-0 left-0 z-30 w-36 border-b border-line bg-soft px-2.5 py-3 text-left text-[13px] font-semibold sm:w-72 sm:px-4 xl:w-96">
-                                Actividad y elemento
-                            </th>
-                            <th v-for="column in matrix.columns" :key="column.id" scope="col"
-                                class="sticky top-0 z-20 border-b border-l border-line bg-soft px-2 py-3 text-[13px] font-semibold wrap-anywhere">
-                                {{ column.name }}
-                            </th>
+                            <TSortHeader :order column="activity" label="Actividad y elemento"
+                                class="sticky top-0 left-0 z-30 w-[var(--activity-width)] border-b border-line bg-soft px-2.5 py-3 text-left text-[13px] font-semibold sm:px-4" />
+                            <TSortHeader v-for="column in matrix.columns" :key="column.id" :order :column="String(column.id)" :label="column.name"
+                                class="sticky top-0 z-20 border-b border-l border-line bg-soft px-2 py-3 text-[13px] font-semibold wrap-anywhere" />
                         </tr>
                     </thead>
                     <tbody>
-                        <tr v-for="{ item, resource, company, cells, pending } in matrix.rows" :key="item.id"
+                        <tr v-for="{ item, resource, company, cells, pending } in order.rows.value" :key="item.id"
                             class="group bg-white hover:bg-soft focus-within:bg-soft">
                             <th scope="row" class="sticky left-0 z-10 border-line bg-inherit px-2.5 py-3 text-left align-middle font-normal wrap-anywhere group-not-last:border-b sm:px-4">
                                 <p class="mb-1 text-xs font-medium text-muted">#{{ item.id }} · {{ kinds[item.type] }}</p>

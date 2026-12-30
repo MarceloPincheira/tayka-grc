@@ -29,6 +29,7 @@ final class ExportDocumentController
             'Content-Disposition' => $disposition.'; filename="'.$file['filename'].'"',
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',
+            ...($file['issue_id'] === null ? [] : ['X-Document-Issue-Id' => (string) $file['issue_id']]),
         ]);
     }
 }

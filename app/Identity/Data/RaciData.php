@@ -8,7 +8,7 @@ use Spatie\LaravelData\Data;
 
 final class RaciData extends Data
 {
-    public const TYPES = ['assets', 'suppliers', 'clients'];
+    public const TYPES = ['assets', 'processes', 'suppliers', 'clients'];
 
     public function __construct(
         public string $type,

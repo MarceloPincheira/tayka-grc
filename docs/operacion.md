@@ -49,7 +49,13 @@ En **Apariencia**, elige **Claro**, **Oscuro** o **Sistema**. También puedes ha
 - **Cambiar autenticador.** En **Seguridad**, pulsa **Cambiar autenticador** y confirma tu contraseña con el código de la aplicación actual. Si perdiste el dispositivo, elige **Usar un código de recuperación**. Ese código se consume al mostrar el QR, incluso si cancelas después.
 - Escanea el QR con la nueva aplicación o introduce la clave manualmente. Confirma con los seis dígitos de esa aplicación antes de diez minutos. Hasta entonces el autenticador anterior sigue funcionando. Si caduca la solicitud, inicia otra.
 - Al confirmar, Tayka GRC cierra las demás sesiones e invalida el autenticador y los códigos antiguos. Guarda los ocho códigos nuevos antes de pulsar **Ya guardé los códigos**. Solo se muestran una vez. Si también perdiste los códigos y no tienes acceso al autenticador, solicita el restablecimiento de la cuenta al responsable de accesos.
-- **Campana.** Muestra los tres avisos visibles más recientes. La cifra cuenta todos los pendientes. Pulsa un aviso para marcarlo leído y abrir su destino. **Ver más** lleva a la [bandeja](http://localhost:8080/bandeja). También puedes marcar un aviso como leído desde ahí sin abrir su destino.
+- **Campana.** Muestra los tres avisos visibles más recientes. La cifra cuenta todos los pendientes. **Ver más** lleva a la [bandeja](http://localhost:8080/bandeja).
+
+### Abrir un aviso
+
+En la campana, la bandeja y el resumen, la flecha indica que puedes abrir el registro. El texto junto a la flecha indica adónde irás. Abrirlo marca el aviso como leído. Si prefieres quedarte en la página, usa **Marcar leído**. Los avisos informativos explican su estado y se muestran sin flecha.
+
+Por ejemplo, al abrir una aprobación pendiente de publicación, quien gestiona el documento verá la versión exacta con **Publicar versión** antes de la vista previa. Para publicarla debe pulsar ese botón. Al abrir un aviso de lectura, el lector verá la versión que puede consultar. La confirmación de lectura del documento se hace por separado. Una convocatoria de capacitación abre el curso asignado.
 
 ## Trabajos, alertas y acceso
 

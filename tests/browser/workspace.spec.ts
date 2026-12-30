@@ -40,8 +40,8 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
     await expect(form.getByText(/Sin titular vigente en esta empresa/)).toBeVisible()
     await form.getByLabel('Custodio (cargo)').selectOption({ label: 'CTO' })
     await form.getByLabel('Tipo').selectOption({ label: 'Sistema' })
-    await form.getByLabel('Sensibilidad').fill('Restringida')
-    await form.getByLabel('Criticidad').fill('Alta')
+    await form.getByLabel('Sensibilidad').selectOption('Restringida')
+    await form.getByLabel('Criticidad').selectOption('Alta')
     await form.getByRole('button', { name: 'Guardar registro' }).click()
     const record = page.locator('details').filter({ has: page.getByText(asset, { exact: true }) })
     const find = page.getByRole('searchbox', { name: 'Buscar en Activos' })
@@ -49,9 +49,9 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
     await expect(record).toHaveCount(0)
     await find.fill('osi')
     await page.getByLabel('Filtrar por empresa').selectOption({ label: company })
-    await expect(record.locator('summary')).toContainText('OSI')
+    await expect(record.locator(':scope > summary')).toContainText('OSI')
     await page.getByRole('button', { name: 'Limpiar filtros' }).click()
-    await record.locator('summary').click()
+    await record.locator(':scope > summary').click()
     const ownerDetail = record.locator('dl > div').filter({ hasText: 'Propietario (cargo)' })
     await expect(ownerDetail).toContainText('OSI')
     await expect(record.locator('dl > div').filter({ hasText: 'Custodio (cargo)' })).toContainText('CTO')
@@ -101,6 +101,21 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
         await expect.poll(() => region.evaluate(node => node.scrollLeft)).toBeGreaterThan(0)
         await region.evaluate(node => { node.scrollLeft = node.scrollWidth })
         expect((await first.boundingBox())!.x).toBe(left)
+        const headers = matrix.locator('thead button')
+        await headers.last().focus()
+        const last = (await headers.count()) - 1
+        const backward = Array.from({ length: last - 1 }, (_, i) => ({ key: 'Shift+Tab', index: last - 1 - i }))
+        const forward = Array.from({ length: last - 1 }, (_, i) => ({ key: 'Tab', index: i + 2 }))
+        for (const { key, index } of [...backward, ...forward]) {
+            await page.keyboard.press(key)
+            await expect(headers.nth(index)).toBeFocused()
+            await expect.poll(() => headers.nth(index).evaluate(button => {
+                const fixed = button.closest('tr')!.cells[0]
+                const viewport = button.closest('[role="region"]')!.getBoundingClientRect()
+                const box = button.getBoundingClientRect()
+                return Math.min(box.left - fixed.getBoundingClientRect().right, viewport.right - box.right)
+            })).toBeGreaterThanOrEqual(0)
+        }
     }
     if (process.env.WORKSPACE_A11Y) await reviewPage(page)
     const change = page.getByRole('button', { name: /Cambiar responsables/ })
@@ -169,9 +184,19 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
     await page.getByRole('button', { name: 'Aplicar', exact: true }).click()
     await expect(page).toHaveURL(/company=\d+/)
     await expect(page.getByRole('button', { name: /Filtros del panel/ })).toContainText(company)
+    await expect(page.getByRole('heading', { name: 'Indicadores y objetivos' })).toBeVisible()
+    await page.getByRole('button', { name: 'Volver al resumen' }).click()
     await expect(page.getByRole('heading', { name: 'Panel ejecutivo' })).toBeVisible()
     const paths = await page.locator('aside nav a').evaluateAll(links => links.map(link => link.getAttribute('href')!))
-    expect(paths).toHaveLength(26)
+    expect(paths).toContain('/mi-trabajo')
+    expect(paths).toHaveLength(34)
+    expect(paths).not.toContain('/revision-documental')
+    expect(paths).not.toContain('/operaciones')
+    const destinations = paths.map(path => path.split('?')[0])
+    expect(destinations).toEqual(expect.arrayContaining([
+        '/asistencia-local', '/incorporacion', '/revision-direccion',
+        '/continuidad', '/capacitacion', '/cambios', '/privacidad',
+    ]))
     expect(new Set(paths).size).toBe(paths.length)
     expect(paths).toEqual(expect.arrayContaining(['/evidencias', '/evidencias?view=lecturas']))
     for (const path of paths) {
@@ -181,6 +206,7 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
         if (path === '/evidencias?view=lecturas') {
             await expect(page.locator('aside nav a[aria-current="page"]')).toHaveText('Biblioteca')
             await expect(page.getByRole('heading', { name: 'Documentos vigentes' })).toBeVisible()
+            await expect(page.getByRole('button', { name: 'Documentos', exact: true })).toBeVisible()
         }
         await reviewPage(page, Boolean(process.env.WORKSPACE_A11Y))
         if (process.env.WORKSPACE_SNAPSHOTS) {

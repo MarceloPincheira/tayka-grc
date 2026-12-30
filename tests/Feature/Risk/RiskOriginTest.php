@@ -121,6 +121,9 @@ it('mantiene en el panel la madurez autorizada al corte aunque el historial filt
     RiskEvidence::create($this->company, $this->officer);
     DB::table('control_assessments')->update(['current_level' => 0, 'target_level' => 4, 'projected_level' => 3]);
     $scope = DB::table('control_scopes')->sole()->id;
+    DB::table('control_scopes')->update(['period_from' => today()->subDays(2)]);
+    $from = today()->toDateString();
+    $until = today()->addMonth()->toDateString();
     $day = today()->addDay()->toDateString();
     $this->travel(2)->days();
     $new = (array) DB::table('control_assessments')->sole();
@@ -128,6 +131,7 @@ it('mantiene en el panel la madurez autorizada al corte aunque el historial filt
     DB::table('control_assessments')->insert(['created_at' => now(), 'current_level' => 2, 'projected_level' => null] + $new);
 
     $this->get("/?scope=$scope&from=$day&until=$day")->assertInertia(fn (Page $p) => $p
+        ->where("scopes.$scope.from", $from)->where("scopes.$scope.until", $until)
         ->where('controls.0.cells.0.current', 0)->where('controls.0.cells.0.projected', 3)->where('controls.0.cells.0.target', 4)
         ->has('controls.0.cells.0.history', 0)->missing('controls.0.cells.0.justification'));
     $this->get('/')->assertInertia(fn (Page $p) => $p->where('controls.0.cells.0.current', 2)

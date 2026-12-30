@@ -1,6 +1,12 @@
-import { axis, level } from '../../../Design/riskMatrix'
-import { riskBand, type GuidedMethod } from '../../../Design/guidedRisk'
+import { axis } from '../../../Design/riskMatrix'
+import type { GuidedMethod } from '../../../Design/guidedRisk'
 import { analyzeGaps } from '../../Compliance/Maturity/maturityGap'
+
+export type DashboardScope = { name: string; company: number; from: string; until: string }
+
+export function scopeAtDate(scope: Pick<DashboardScope, 'from' | 'until'>, date: string) {
+    return scope.from <= date && date <= scope.until
+}
 
 type Coordinate = {
     method: 'simple' | GuidedMethod
@@ -55,11 +61,6 @@ export function riskGroups<T extends Coordinate>(items: T[]) {
     }).sort((a,b) => b.count - a.count)
 }
 
-export function cellBand(method: Coordinate['method'], scale: number, likelihood: number, impact: number, risks: Coordinate[]) {
-    if (method === 'simple') return level({ scale, likelihood, impact })
-    if (risks.length) return riskBand(method, Math.max(...risks.map(r => r.score!)))
-}
-
 export type GapCell = {
     company: string; service: string; applicable: boolean
     current: number | null; projected: number | null; target: number | null
@@ -74,22 +75,12 @@ export function gapSummary(controls: GapControl[]) {
         if (cell.current === null || cell.target === null) return []
         return [{
             label: [control.code, cell.company, cell.service].join(' · '),
-            theme: control.code, controlKey: control.id ?? control.code + '|' + control.name, current: cell.current, projected: cell.projected, target: cell.target,
+            theme: control.code, code: control.code, name: control.name,
+            key: control.id ?? control.code + '|' + control.name,
+            current: cell.current, projected: cell.projected, target: cell.target,
             gap: cell.target - cell.current,
         }]
     }))
     points.sort((a, b) => b.gap - a.gap)
     return { points, applicable, total: analyzeGaps(points).total }
-}
-
-/** Agrupa la leyenda sin modificar el orden ni la numeración del radar. */
-export function groupGapPoints<T extends { theme: string, controlKey?: number | string }>(points: T[]): { code: string, items: { index: number, point: T }[] }[] {
-    const groups = new Map<string | number, { index: number, point: T }[]>()
-    points.forEach((point, index) => {
-        const key = point.controlKey ?? point.theme
-        const items = groups.get(key) ?? []
-        items.push({ index: index + 1, point })
-        groups.set(key, items)
-    })
-    return [...groups.values()].map(items => ({ code: items[0].point.theme, items }))
 }

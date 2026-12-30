@@ -24,11 +24,14 @@ test('el menú vincula cada grupo con su tarea y conserva la selección al recar
         await expect(nav.locator('[aria-current=page]')).toHaveText(link)
         await expect(item).toBeInViewport()
         await expect(nav.getByRole('link',{name:'Excel'})).toBeInViewport({ratio:1})
-        if (link === 'Biblioteca') await expect(main.getByRole('button',{name:'Solicitudes'})).toHaveCount(0)
+        if (link === 'Biblioteca') await expect(main.getByRole('button',{name:'Seguimiento',exact:true})).toHaveCount(0)
         if (link === 'Evidencias') await expect(main.getByRole('button',{name:'Mis lecturas'})).toHaveCount(0)
         if (link === 'Inventario') await expect(main.getByRole('button',{name:'Proveedores'})).toHaveCount(0)
         if (link === 'Contratos') await expect(main.getByRole('button',{name:'Activos'})).toHaveCount(0)
         if (process.env.WORKSPACE_SNAPSHOTS) await page.screenshot({ path: test.info().outputPath(link+'.png') })
+        // Comprueba el espacio disponible con un grupo abierto por vez.
+        await toggle.click()
+        await expect(toggle).toHaveAttribute('aria-expanded', 'false')
     }
     await page.setViewportSize({width:1440,height:900})
     await reviewPage(page)
@@ -37,7 +40,7 @@ test('el menú vincula cada grupo con su tarea y conserva la selección al recar
 test('separación de lecturas y solicitudes en enlaces directos', async ({ page }) => {
     await loginOfficer(page)
     await page.goto('/evidencias?view=documentos')
-    await expect(page.getByRole('main').getByRole('button', { name:'Solicitudes' })).toHaveCount(0)
+    await expect(page.getByRole('main').getByRole('button', { name:'Seguimiento',exact:true })).toHaveCount(0)
     await expect(page.locator('aside [aria-current=page]')).toHaveText('Biblioteca')
     await page.goto('/inventario?tab=contracts')
     await expect(page.locator('aside [aria-current=page]')).toHaveText('Contratos')

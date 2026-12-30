@@ -73,8 +73,14 @@ final class TemplateWord
                 ]);
                 $cell->addText($text, ['name' => 'Arial', 'size' => 9, 'bold' => $heading || $column === 0], [
                     'alignment' => in_array($column, [0, 3], true) ? 'center' : 'left',
-                    'keepNext' => $heading, 'spaceAfter' => 0, 'lineHeight' => 1.15,
+                    'keepNext' => $index <= 1, 'spaceAfter' => 0, 'lineHeight' => 1.15,
                 ]);
+            }
+            if ($index === 1) {
+                $table->addRow(null, ['cantSplit' => true]);
+                $cell = $table->addCell($width, ['gridSpan' => count($widths)]);
+                $cell->addText($this->sheet->contentHashLabel, ['name' => 'Arial', 'size' => 9, 'bold' => true], ['spaceAfter' => 0]);
+                $cell->addText($this->sheet->contentHash, ['name' => 'Courier New', 'size' => 9], ['spaceAfter' => 0]);
             }
         }
         $this->section->addText('', ['size' => 3], ['spaceAfter' => 150]);

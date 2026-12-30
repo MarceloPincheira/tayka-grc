@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import TSortHeader from './TSortHeader.vue'
+import { useTableSort } from './tableSort'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { CategoryScale, Chart, Filler, LineController, LineElement, LinearScale, PointElement, Tooltip, type ChartDataset } from 'chart.js'
 import { guideColors as colors } from './tokens'
@@ -17,6 +19,9 @@ const metrics = [
     { key: 'implemented', name: 'Implementación' },
     { key: 'verified', name: 'Verificación' },
 ] as const
+const order = useTableSort(() => months.map((month, index) => ({ month, index })), {
+    month: row => row.index, implemented: row => control.value.implemented[row.index], verified: row => control.value.verified[row.index],
+})
 const percent = (count: number) => count / branches * 100
 const canvas = ref<HTMLCanvasElement>()
 let chart: Chart<'line'> | undefined
@@ -142,16 +147,16 @@ onBeforeUnmount(() => chart?.destroy())
                 <caption class="sr-only">Cobertura mensual de {{ control.name }}</caption>
                 <thead class="bg-soft text-muted">
                     <tr>
-                        <th scope="col" class="w-1/4 rounded-l-lg py-3 pl-2 text-left font-semibold @md:pl-4">Mes</th>
-                        <th v-for="metric in metrics" :key="metric.key" scope="col" :aria-label="metric.name"
+                        <TSortHeader :order column="month" label="Mes" class="w-1/4 rounded-l-lg py-3 pl-2 text-left font-semibold @md:pl-4" />
+                        <TSortHeader v-for="metric in metrics" :key="metric.key" :order :label="metric.name" :column="metric.key"
                             class="py-3 pr-1 font-semibold last:rounded-r-lg @md:pr-4">
                             <span class="hidden @sm:inline">{{ metric.name }}</span>
                             <span class="@sm:hidden">{{ metric.key === 'implemented' ? 'Implementan' : 'Verificadas' }}</span>
-                        </th>
+                        </TSortHeader>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-line">
-                    <tr v-for="(month, index) in months" :key="month" class="last:bg-soft last:font-semibold">
+                    <tr v-for="{ month, index } in order.rows.value" :key="month" :class="{ 'bg-soft font-semibold': index === months.length - 1 }">
                         <th scope="row" :aria-label="month" class="py-3 pl-2 text-left font-medium @md:pl-4">
                             <span class="hidden @sm:inline">{{ month }}</span>
                             <abbr class="no-underline @sm:hidden" :title="month">{{ month.slice(0, 3) }}</abbr>

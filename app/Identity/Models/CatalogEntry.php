@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $id
  * @property string $name
  * @property string|null $description
+ * @property string|null $duties
  * @property int $revision
  */
 final class CatalogEntry extends Model

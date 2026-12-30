@@ -1,5 +1,7 @@
 # Incorporar y evaluar un SGSI en Tayka GRC
 
+Para importar carpetas, ZIP y tablas XLSX, consulta [Incorporar sin asistente](asistencia-local.md#incorporar-sin-asistente).
+
 Esta guía reúne los cinco flujos de la [propuesta de incorporación y consulta](../openspec/changes/incorporacion-y-consulta-del-sgsi/proposal.md). Para una primera revisión, toma un control compartido por dos sociedades y recorre su alcance, prueba, documentación y riesgo asociado. Usa datos sintéticos en entornos de prueba.
 
 ## Recorrido de revisión
@@ -10,7 +12,7 @@ Esta guía reúne los cinco flujos de la [propuesta de incorporación y consulta
 | 2. Asociar un servicio | [Terceros → Proveedores](alcance-grupo.md#proveedores-y-servicios-compartidos) | Busca la marca y la razón social antes del alta. Un aviso de coincidencia permite revisar posibles duplicados. Define por separado la contratante y las usuarias. Finalizar un uso conserva el resto. |
 | 3. Revisar una obligación | [Controles → Matriz legal](auditoria/cumplimiento.md#consulta-de-la-matriz-legal) | El día de consulta determina los alcances visibles. Filtra la vigencia de la obligación por separado. Abre la norma para leer el texto íntegro y volver sin perder la selección. «Sin evidencia visible» puede deberse a los permisos. |
 | 4. Conservar los originales | [Biblioteca → Documentos](gestion-documental.md#transcribir-un-word-o-pdf) | Transcribe un DOCX o PDF con texto, corrige una cifra y vuelve a abrir la ficha. Comprueba el historial y descarga el original. Para una fuente Markdown, [reúne la fuente y el Word o PDF emitido](gestion-documental.md#descargar-una-copia) en un ZIP. |
-| 5. Probar la medida | [Controles → Medidas](auditoria/cumplimiento.md#medidas-y-pruebas-por-aplicación) | Define procedimiento, cargo, pasos y periodicidad. Registra la prueba de una sociedad con su evidencia autorizada. Otra persona revisa el registro. La otra sociedad mantiene su propio vencimiento y resultado. |
+| 5. Probar la medida | [Ficha del control → Implementación](auditoria/cumplimiento.md#medidas-y-pruebas-por-aplicación) | Define procedimiento, cargo, pasos y periodicidad. Registra la prueba de una sociedad con su evidencia autorizada. Otra persona revisa el registro. La otra sociedad mantiene su propio vencimiento y resultado. |
 | 6. Evaluar el riesgo | [Riesgos → Ciclos de evaluación](riesgos-y-diligencia.md#organizar-un-ciclo-de-evaluación) | Selecciona empresa, método y escenarios. Compara el inherente y el residual, completa las evaluaciones pendientes, justifica el tratamiento y comprueba el informe de cierre. |
 | 7. Comprobar el resumen | [Resumen → Matriz de riesgos](auditoria/panel.md#comparar-las-matrices-de-riesgo) | Alterna las fases, elige una escala compatible y abre un contador. Comprueba qué falta evaluar y la fecha del último respaldo. |
 

@@ -24,6 +24,7 @@ Route::prefix('controles')->group(function () {
     Route::post('decisiones', [ControlController::class, 'decide']);
     Route::post('medidas', [ControlMeasureController::class, 'store']);
     Route::post('medidas/{id}', [ControlMeasureController::class, 'update'])->whereNumber('id');
+    Route::post('medidas/{id}/vincular', [ControlMeasureController::class, 'link'])->where('id', '[1-9][0-9]{0,17}');
     Route::post('medidas/{id}/pruebas', [ControlMeasureController::class, 'run'])->whereNumber('id');
     Route::post('pruebas/{id}/revisar', [ControlMeasureController::class, 'review'])->whereNumber('id');
     Route::post('decisiones/{id}/cargo', [ControlController::class, 'assignOwner'])->whereNumber('id');
@@ -62,6 +63,7 @@ Route::prefix('evidencias')->group(function () {
         Route::post('/', [TranscriptionController::class, 'generate'])->middleware('throttle:10,1');
         Route::post('/correcciones', [TranscriptionController::class, 'correct'])->middleware('throttle:20,1');
     });
+    Route::get('versiones/{id}/huellas', [DocumentController::class, 'hashes'])->where('id', '[1-9][0-9]{0,17}');
     Route::get('versiones/{id}/vista', [DocumentController::class, 'preview'])->whereNumber('id');
     Route::get('versiones/{id}', [DocumentController::class, 'download'])->whereNumber('id');
 });

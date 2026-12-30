@@ -16,11 +16,11 @@ export function currentOtp(base32: string) {
 }
 
 /** Un archivo por código de recuperación. El cambio de nombre lo reserva entre procesos. */
-function takeCredential(profile: 'officer' | 'reader' | 'member' | 'reviewer'): { email: string, password: string, recovery: string } {
+function takeCredential(profile: 'officer' | 'reader' | 'member' | 'reviewer' | 'holder'): { email: string, password: string, recovery: string } {
     const root = join(process.cwd(), 'storage/framework/testing/browser-identities')
     const slots: (string | number)[] = profile === 'officer'
         ? JSON.parse(readFileSync(join(root, 'officers.json'), 'utf8'))
-        : [profile === 'reviewer' ? 14 : profile]
+        : [profile === 'reviewer' ? 14 : profile === 'holder' ? 15 : profile]
     const worker = test.info().parallelIndex
     for (let attempt = 0; attempt < slots.length * 8; attempt++) {
         const slot = slots[(worker + Math.floor(attempt / 8)) % slots.length]
@@ -40,6 +40,7 @@ function takeCredential(profile: 'officer' | 'reader' | 'member' | 'reviewer'): 
 }
 
 export const loginOfficer = (page: Page) => loginWithRecovery(page, takeCredential('officer'))
+export const loginHolder = (page: Page) => loginWithRecovery(page, takeCredential('holder'))
 export const loginReviewer = (page: Page) => loginWithRecovery(page, takeCredential('reviewer'))
 export const loginReader = (page: Page) => loginWithRecovery(page, takeCredential('reader'))
 export const loginMember = (page: Page) => loginWithRecovery(page, takeCredential('member'))

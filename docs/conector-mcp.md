@@ -1,5 +1,7 @@
 # Consultar Tayka GRC desde ChatGPT y Claude
 
+Esta guía describe la conexión remota de solo lectura. Consulta también la [instalación privada para ChatGPT Desktop, Codex CLI y Claude](asistencia-local.md).
+
 La función 29 permite hacer preguntas sobre el SGSI con la cuenta personal de Tayka GRC. La integración es opcional y viene desactivada. Cada consulta vuelve a comprobar los permisos vigentes. El conector no puede modificar registros de negocio, aprobar decisiones, confirmar lecturas ni descargar archivos.
 
 ## Para quien consulta
@@ -8,7 +10,7 @@ La función 29 permite hacer preguntas sobre el SGSI con la cuenta personal de T
 2. Comprueba que estás en el dominio de tu instalación. Inicia sesión en Tayka GRC con segundo factor si todavía no tienes una sesión activa. Nunca escribas la contraseña, el segundo factor ni los códigos de recuperación en el chat.
 3. Revisa tu cuenta, el proveedor, el destino y los campos que podrá recibir. **Cancelar** descarta la solicitud. **Autorizar conexión** permite consultar las categorías indicadas con tus permisos. Las consultas posteriores no requieren confirmar cada respuesta.
 4. Prueba con «¿Qué controles tienen mayor brecha de madurez? Distingue los que todavía no se evaluaron» o «Resume las solicitudes de evidencia que vencen esta semana». Para un resumen completo, pide recorrer todas las páginas.
-5. En **Mi perfil → Conexiones** puedes ver la fecha de autorización, las categorías y la última consulta. Elige **Revocar acceso** y confirma. Esto invalida los códigos pendientes, los tokens y la renovación de esa conexión. Las conexiones de otros usuarios y otros clientes quedan intactas. El proveedor puede conservar información que ya recibió.
+5. En **Mi perfil → Conexiones → Conexiones remotas** puedes ver la fecha de autorización, las categorías y la última consulta. Elige **Revocar acceso** y confirma. Esto invalida los códigos pendientes, los tokens y la renovación de esa conexión. Las conexiones de otros usuarios y otros clientes quedan intactas. El proveedor puede conservar información que ya recibió.
 
 La consulta solo incluye lo que coincida con las categorías autorizadas, la configuración de la instalación y los permisos de la cuenta. La baja, el vencimiento de la cuenta, la pérdida del segundo factor o la invalidación de la versión de sesión bloquean el acceso. Si necesitas conectar otra vez, inicia la autorización desde el asistente. Una nueva autorización sustituye la anterior para esa misma cuenta y ese mismo cliente.
 
@@ -60,6 +62,8 @@ curl -fsS https://grc.example.org/.well-known/oauth-authorization-server
 Configura un cliente confidencial preinscrito distinto por proveedor. Usa como servidor remoto `https://grc.example.org/mcp`, transporte HTTP de [Laravel MCP](https://laravel.com/php/docs/13.x/mcp) y autorización OAuth. El alcance único es `mcp:use`. No hay registro dinámico. Cada comando muestra el identificador y el secreto una sola vez. Guárdalos en el gestor de credenciales y configúralos exclusivamente en el formulario de administración del proveedor.
 
 ### ChatGPT
+
+En **Plugins** agrega un servidor MCP personalizado mediante la URL HTTPS de la organización y OAuth. El administrador debe registrar el retorno antes de completar el alta. Cuando la configuración esté lista, los usuarios habilitados podrán copiar la URL desde **Asistencia local → Instalar el conector → ChatGPT web**. La aplicación de escritorio admite también [STDIO en la red privada](asistencia-local.md#chatgpt-desktop-y-codex-cli).
 
 En la configuración del servidor elige las credenciales OAuth predefinidas. Copia la URL de retorno exacta que muestra ChatGPT. El servidor identifica al emisor en las respuestas de aprobación y cancelación. Si el panel muestra el retorno estable, usa el comando siguiente. Si muestra `https://chatgpt.com/connector/oauth/{callback_id}`, sustituye la URL completa por la del panel, sin comodines. Consulta la [guía de autenticación de OpenAI](https://developers.openai.com/plugins/build/auth).
 

@@ -59,7 +59,8 @@ if (process.env.WORKSPACE_UX === '1') {
             await button('Guardar borrador privado').click()
             await expect(main.getByText(/Historial de evaluaciones · 3/)).toBeVisible()
             await page.reload()
-            await expect(main.getByLabel('Fase de la matriz')).toBeVisible()
+            await expect(main.getByRole('group', { name: 'Matriz de riesgo inherente', exact: true })).toBeVisible()
+            await expect(main.getByRole('group', { name: 'Matriz de riesgo residual actual', exact: true })).toBeVisible()
             await expect(main).toContainText(asset ? '7,33 / 80' : '8 / 25')
             await reviewPage(page)
             if (process.env.WORKSPACE_SNAPSHOTS) {

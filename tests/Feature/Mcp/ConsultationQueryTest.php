@@ -123,13 +123,13 @@ it('conserva la puntuación residual sin divulgar simulaciones, controles ni ver
     expect($query->read($this->reader, 'risks')['items'])->toEqual([$expected + ['pending' => true]]);
 });
 
-it('solo muestra metadatos de versiones vigentes y revalida el permiso individual de lectura', function () {
+it('solo muestra metadatos de versiones vigentes y revalida el permiso individual de lectura', function (?string $end) {
     $document = DB::table('documents')->insertGetId(['company_id' => $this->company, 'title' => 'Política', 'kind' => 'policy']);
     foreach (['published', 'draft', 'published'] as $i => $status) {
         $ids[$i] = DB::table('document_versions')->insertGetId([
             'company_id' => $this->company, 'document_id' => $document, 'title' => "Política $i", 'number' => $i + 1,
             'status' => $status, 'author_id' => $this->officer->id, 'created_at' => now(), 'confirmed_at' => now(),
-            'published_at' => now(), 'valid_from' => $i === 2 ? today()->addDay() : today(), 'valid_until' => today()->addMonth(),
+            'published_at' => now(), 'valid_from' => $i === 2 ? today()->addDay() : today(), 'valid_until' => $end,
             'object_key' => "privado/$i", 'mime' => 'text/plain', 'bytes' => 1, 'sha256' => hash('sha256', 'x'),
             'comment' => 'Comentario privado', 'source_note' => 'Referencia interna',
         ]);
@@ -139,11 +139,11 @@ it('solo muestra metadatos de versiones vigentes y revalida el permiso individua
     DB::table('document_readers')->insert(['document_id' => $document, 'user_id' => $this->reader->id, 'granted_at' => now()]);
     expect($query->read($this->reader, 'documents'))->toEqual(['items' => [[
         'id' => $ids[0], 'company_id' => $this->company, 'document_id' => $document, 'title' => 'Política 0',
-        'kind' => 'policy', 'number' => 1, 'valid_from' => '2026-08-10', 'valid_until' => '2026-09-10',
+        'kind' => 'policy', 'number' => 1, 'valid_from' => '2026-08-10', 'valid_until' => $end,
     ]], 'next_after' => null]);
     DB::table('document_readers')->update(['revoked_at' => now()]);
     expect($query->read($this->reader, 'documents')['items'])->toBeEmpty();
-});
+})->with(['con vencimiento' => ['2026-09-10'], 'sin vencimiento' => [null]]);
 
 it('limita las evidencias al estado de las solicitudes visibles por cargo vigente en la empresa', function () {
     RiskEvidence::create($this->company, $this->officer);

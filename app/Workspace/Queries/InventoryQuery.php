@@ -55,7 +55,7 @@ final class InventoryQuery
      * @param  Collection<int, int>|null  $ids
      * @return InventoryRows
      */
-    public static function rows(User $user, ?Collection $ids = null): array
+    public static function rows(User $user, ?Collection $ids = null, bool $clientProfiles = false): array
     {
         $rows = [];
         foreach (AccessPolicy::INVENTORY_TYPES as $table) {
@@ -63,15 +63,20 @@ final class InventoryQuery
                 'assets' => ['name', 'owner_position_id', 'custodian_position_id', 'kind', 'sensitivity', 'criticality'],
                 'contracts' => ['supplier_id', 'owner_position_id', 'service', 'service_id', 'criticality', 'starts_on', 'ends_on', 'evaluation', 'document_version_id'],
                 'integrations' => ['client_id', 'service_id', 'api', 'environment', 'permissions', 'operations', 'data'],
-                'services','processes' => ['name', 'owner_position_id'],
+                'services' => ['name', 'owner_position_id'],
+                'processes' => ['name', 'owner_position_id', 'custodian_position_id'],
             };
             $rows[$table] = self::visible($user, $table)->when($ids !== null, fn ($q) => $q->whereIn('company_id', $ids))
                 ->orderByDesc('id')->get(['id', 'company_id', ...$fields]);
         }
         $rows['suppliers'] = self::suppliers($user, $ids)->orderByRaw('coalesce(trade_name, legal_name, name), id')
             ->get(['id', 'name', 'legal_name', 'trade_name', 'revision']);
+        $clientFields = ['id', 'name'];
+        if ($clientProfiles && $user->allows('manage', 'inventory')) {
+            $clientFields = [...$clientFields, ...InventoryPolicy::CLIENT_PROFILE_FIELDS];
+        }
         $rows['clients'] = DB::table('clients')->when(! $user->allows('view', 'inventory'), fn ($q) => $q->whereIn('id', $rows['integrations']->pluck('client_id')))
-            ->orderBy('name')->get(['id', 'name']);
+            ->orderBy('name')->orderBy('id')->get($clientFields);
         $services = $rows['services']->keyBy('id');
         foreach (['integrations', 'contracts'] as $type) {
             foreach ($rows[$type] as $item) {

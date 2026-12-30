@@ -2,6 +2,8 @@
 import { computed, nextTick, ref } from 'vue'
 import { Link, useForm } from '@inertiajs/vue3'
 import { CheckCheck, Download, Undo2 } from 'lucide-vue-next'
+import TSortHeader from '../../../Design/TSortHeader.vue'
+import { useTableSort } from '../../../Design/tableSort'
 import TButton from '../../../Design/TButton.vue'
 import TField from '../../../Design/TField.vue'
 import TStatus from '../../../Design/TStatus.vue'
@@ -20,6 +22,23 @@ const filter = ref<'all' | 'pending' | 'valid' | 'rejected' | 'done'>('all')
 const visible = computed(() => ({
     all: props.plan.rows, pending: pending.value, valid: valid.value, rejected: rejected.value, done: done.value,
 })[filter.value])
+function outcome(row: Row) {
+    if (props.plan.reverted_at) {
+        if (!row.done) return 'Sin aplicar'
+        return (props.plan.protected.includes(row.done) ? 'Protegida' : 'Revertida') + ' · #' + row.done
+    }
+    if (row.done) return 'Procesada · #' + row.done
+    if (row.error) return 'Revisar'
+    return (row.before ? 'Actualizar #' : 'Crear · grupo ') + row.key.split(':')[1]
+}
+const order = useTableSort(() => visible.value, {
+    number: row => row.number,
+    result: row => outcome(row),
+    name: row => row.fields.name,
+    owner_position: row => row.fields.owner_position,
+    due_on: row => row.fields.due_on,
+    progress: row => row.fields.progress && Number.isFinite(Number(row.fields.progress)) ? Number(row.fields.progress) : null,
+})
 const selected = ref<number[]>([])
 const selectedIds = computed(() => new Set(selected.value))
 const hiddenCount = computed(() => selected.value.length - visible.value.filter(row => selectedIds.value.has(row.number)).length)
@@ -130,15 +149,16 @@ function changed(row: Row, field: string) {
             <div role="region" aria-label="Filas de la carga" tabindex="0" class="max-h-[58dvh] overflow-auto rounded-xl border border-line">
                 <table role="table" class="block w-full text-left text-sm @4xl:table @4xl:table-fixed">
                     <caption class="sr-only">Vista previa de la matriz de acciones</caption>
-                    <thead role="rowgroup" class="bg-soft text-xs text-muted @max-4xl:sr-only @4xl:sticky @4xl:top-0">
-                        <tr role="row">
-                            <th scope="col" class="w-20 p-3">Fila</th>
-                            <th scope="col" class="w-44 p-3">Resultado</th>
-                            <th v-for="col in changes" :key="col.field" scope="col" class="p-3" :class="col.field === 'name' && 'w-[30%]'">{{ col.header }}</th>
+                    <thead role="rowgroup" class="bg-soft text-xs text-muted @max-4xl:block @4xl:sticky @4xl:top-0">
+                        <tr role="row" class="@max-4xl:flex @max-4xl:flex-wrap @max-4xl:gap-x-3 @max-4xl:p-2">
+                            <TSortHeader :order column="number" label="Fila" class="@4xl:w-20 @4xl:p-3" />
+                            <TSortHeader :order column="result" label="Resultado" class="@4xl:w-44 @4xl:p-3" />
+                            <TSortHeader v-for="col in changes" :key="col.field" :order :column="col.field" :label="col.header"
+                                class="@4xl:p-3" :class="col.field === 'name' && '@4xl:w-[30%]'" />
                         </tr>
                     </thead>
                     <tbody role="rowgroup" class="block divide-y divide-line @4xl:table-row-group">
-                        <tr v-for="row in visible" :key="row.number" role="row"
+                        <tr v-for="row in order.rows.value" :key="row.number" role="row"
                             class="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 p-3 align-top hover:bg-teal-50/40 @4xl:table-row"
                             :class="selectedIds.has(row.number) && 'bg-teal-50'">
                             <th role="rowheader" scope="row" class="font-medium @4xl:p-3">
@@ -150,13 +170,13 @@ function changed(row: Row, field: string) {
                             </th>
                             <td role="cell" class="min-w-0 @4xl:p-3">
                                 <TStatus v-if="plan.reverted_at" tone="neutral">
-                                    {{ !row.done ? 'Sin aplicar' : plan.protected.includes(row.done) ? 'Protegida · #' + row.done : 'Revertida · #' + row.done }}
+                                    {{ outcome(row) }}
                                 </TStatus>
                                 <Link v-else-if="row.done" :href="'/acciones?id=' + row.done" class="inline-flex rounded-full hover:underline">
-                                    <TStatus tone="success">Procesada · #{{ row.done }}</TStatus>
+                                    <TStatus tone="success">{{ outcome(row) }}</TStatus>
                                 </Link>
                                 <TStatus v-else :tone="row.error ? 'warning' : 'info'">
-                                    {{ row.error ? 'Revisar' : row.before ? 'Actualizar #' + row.key.split(':')[1] : 'Crear · grupo ' + row.key.split(':')[1] }}
+                                    {{ outcome(row) }}
                                 </TStatus>
                                 <p v-if="row.error" class="mt-2 text-xs leading-5 text-warning">{{ row.error }}</p>
                                 <p v-if="!row.done && groups.has(row.key) && !selectedIds.has(row.number)" class="mt-1 text-xs text-brand">Incluida al aplicar</p>

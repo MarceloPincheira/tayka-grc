@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { committeeSection, minuteTask } from '../../resources/js/Pages/Risk/Committee/committee'
-import { canRenameRecord, nextDeadline, normalizeSearch, recordState, recordTask, scoped, sourceLink } from '../../resources/js/Pages/Risk/models'
+import { canRenameRecord, nextDeadline, normalizeSearch, recordState, recordTask, scoped, sourceLink, verificationLinks } from '../../resources/js/Pages/Risk/models'
 
 describe('Seguimiento de riesgos y compromisos', () => {
     it('encuentra etiquetas con acentos y espacios en la búsqueda', () => {
@@ -49,6 +49,18 @@ describe('Estados de las listas y enlaces del comité', () => {
         expect(recordState('risks', entry, today)).toBe('Sin evaluar')
         expect(recordState('risks', { ...entry, residual, pending: true }, today)).toBe('Verificación pendiente')
         expect(recordState('risks', { ...entry, residual }, today)).toBe('Evaluado')
+    })
+
+    it('lleva al alcance sin respaldo o al corte evaluado si el alcance dejó de aplicar', () => {
+        const current = { id: 4, code: 'C-4', name: 'Revisión', scope_id: 23, as_of: null }
+        const past = { id: 6, code: 'C-6', name: 'Respaldo', scope_id: null, as_of: today }
+        const risk = { company_id: 8, pending: true, pending_controls: [current, past] }
+        expect(verificationLinks(risk).map(link => link.href)).toEqual([
+            '/controles?tab=aplicabilidad&company_id=8&control_id=4&scope_id=23',
+            '/controles?tab=aplicabilidad&company_id=8&control_id=6&date=2026-12-10',
+        ])
+        expect(verificationLinks({ ...risk, pending_controls: [] })).toEqual([])
+        expect(verificationLinks({ ...risk, pending: false })).toEqual([])
     })
 
     it('abre cada enlace en la sección correspondiente al estado actual del asunto', () => {

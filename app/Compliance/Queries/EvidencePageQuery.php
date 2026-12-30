@@ -22,25 +22,15 @@ final class EvidencePageQuery
     {
         $officer = $actor->hasRole('oficial');
         $manageDocuments = $actor->allows('manage', 'document');
-        $decisions = $this->requestableDecisions($actor);
-        $items = $this->requests->visibleTo($actor);
         $documents = $this->library->forUser($actor);
         $canSelectReaders = $manageDocuments || $documents['versions']->contains('can_manage', true);
-
-        $companyIds = $decisions->pluck('company_id')
-            ->merge($items->where('can_assign', true)->pluck('company_id'))
-            ->unique()
-            ->values();
 
         return [
             'today' => today()->toDateString(),
             'manage' => $manageDocuments,
             'officer' => $officer,
-            'items' => $items,
-            'decisions' => $decisions,
+            ...$this->work($actor, null, $manageDocuments || $officer),
             'companies' => $manageDocuments || $officer ? DB::table('companies')->get(['id', 'name']) : [],
-            'positions' => $manageDocuments || $officer || $companyIds->isNotEmpty() ? Position::options() : [],
-            'staffed' => Position::staffed($companyIds->all()),
             'users' => $canSelectReaders ? $this->eligibleReaders() : [],
             ...$this->configuration($officer),
             ...$documents,
@@ -48,13 +38,18 @@ final class EvidencePageQuery
         ];
     }
 
-    /** @return Collection<int, covariant array<string, int|string>> */
-    private function requestableDecisions(User $actor): Collection
+    /**
+     * Compartir el flujo de solicitudes sin exponer la biblioteca ni la configuración en Controles.
+     *
+     * @param  list<int>|null  $decisionIds
+     * @return array<string, mixed>
+     */
+    public function work(User $actor, ?array $decisionIds, bool $includePositions = false): array
     {
-        return Coverage::decisions()
-            ->where('applicable', true)
+        $items = $this->requests->visibleTo($actor, $decisionIds);
+        $decisions = EvidencePolicy::requestable($actor)
+            ->when($decisionIds !== null, fn ($query) => $query->whereIntegerInRaw('d.id', $decisionIds))
             ->get()
-            ->filter(fn ($cell) => EvidencePolicy::request($actor, $cell))
             ->map(fn ($cell) => [
                 'id' => $cell->id,
                 'company_id' => $cell->company_id,
@@ -62,9 +57,20 @@ final class EvidencePageQuery
                 'scope_id' => $cell->scope_id,
                 'period_from' => $cell->period_from,
                 'period_until' => $cell->period_until,
+                'control_label' => "$cell->code · $cell->name",
+                'scope_label' => "$cell->company · $cell->service",
                 'label' => "$cell->company · $cell->service · $cell->code · $cell->period_from / $cell->period_until",
-            ])
-            ->values();
+            ]);
+        $companyIds = $decisions->pluck('company_id')
+            ->merge($items->where('can_assign', true)->pluck('company_id'))
+            ->unique()->values();
+
+        return [
+            'items' => $items,
+            'decisions' => $decisions,
+            'positions' => $includePositions || $companyIds->isNotEmpty() ? Position::options() : [],
+            'staffed' => Position::staffed($companyIds->all()),
+        ];
     }
 
     /** @return Collection<int, array{id: int, name: string}> */

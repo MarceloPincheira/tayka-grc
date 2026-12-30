@@ -4,7 +4,9 @@ namespace App\Workspace\Http\Controllers;
 
 use App\Support\Services\Audit;
 use App\Workspace\Actions\InventoryRegistration;
+use App\Workspace\Actions\ManageAssetCoding;
 use App\Workspace\Actions\ManageSupplier;
+use App\Workspace\Data\AssetCodingData;
 use App\Workspace\Data\InventoryDependencyData;
 use App\Workspace\Data\InventoryEditData;
 use App\Workspace\Data\InventoryEvidenceData;
@@ -23,10 +25,21 @@ use Inertia\Response;
 
 final class InventoryController
 {
-    public function index(Request $request, InventoryPageQuery $query): Response
+    public function index(Request $request, InventoryPageQuery $query): Response|RedirectResponse
     {
+        if ($request->query('tab') === 'dependencias' && ! $request->filled('impact')) {
+            return redirect('/inventario');
+        }
+
+        if ($request->query('tab') === 'assets' && $request->query('tipo') === 'personas') {
+            return redirect($request->fullUrlWithoutQuery('tipo'));
+        }
+
         $page = $query->read($request->user(), $request->input('impact'));
-        Audit::record('inventory.view', 'inventory', $page['origin'] ?? 'list');
+        Audit::record(
+            'inventory.view', 'inventory', $page['origin'] ?? 'list',
+            isset($page['peopleAssets']) ? ['includes_people_assets' => true] : [],
+        );
 
         return Inertia::render('Workspace/Inventory', $page);
     }
@@ -55,10 +68,24 @@ final class InventoryController
             'type' => $type,
             'id' => $record->id,
             'company_id' => $record->company_id ?? null,
+            'current_asset' => $type === 'assets' ? $record : null,
         ] + $request->only('edit_version', 'fields'));
         $action->update($actor, $data);
 
         return back()->with('success', 'Registro actualizado.');
+    }
+
+    public function coding(Request $request, ManageAssetCoding $action, ?int $id = null): RedirectResponse
+    {
+        $actor = $request->user();
+        abort_unless($actor->allows('manage', 'inventory'), 403);
+        $input = $request->only('name', 'prefix', 'active');
+        if (is_string($input['prefix'] ?? null)) {
+            $input['prefix'] = strtoupper(trim($input['prefix']));
+        }
+        $action->save($actor, $id, AssetCodingData::validateAndCreate($input));
+
+        return back()->with('success', 'Codificación guardada.');
     }
 
     public function identify(Request $request, int $supplier, ManageSupplier $action): RedirectResponse

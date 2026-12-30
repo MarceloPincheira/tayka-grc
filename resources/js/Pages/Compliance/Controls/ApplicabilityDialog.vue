@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { Link, usePage } from '@inertiajs/vue3'
+import { matchesGroupDeclaration } from '../../../sharedSgsi'
 import PositionHint from '../../../Design/PositionHint.vue'
 import PositionField from '../../../Design/PositionField.vue'
 import PostForm from '../Evidence/PostForm.vue'
@@ -10,13 +11,14 @@ import { nameFor, type Controls } from '../types'
 
 const props = defineProps<{ data:Controls; mode:'scope'|'decide'; editionId?:number }>()
 const emit = defineEmits<{ close:[] }>()
-const page = usePage<{auth?: {nav:string[]; roles:string[]}}>()
+const page = usePage<{auth?: {nav:string[]; roles:string[]; sgsiGroup:string|null}}>()
 const auth = computed(() => page.props.auth)
 const creatingScope = ref(props.mode === 'scope' || !props.data.scopes.length)
 const title = computed(() => creatingScope.value ? 'Crear alcance del SGSI' :
     props.data.positions.length ? 'Registrar aplicabilidad' : 'Cargo responsable')
 const latest = computed(() => props.data.declarations[0])
-const companyId = ref<number|''>(latest.value ? '' : (props.data.companies[0]?.id ?? ''))
+const commonScope = computed(() => !!auth.value?.sgsiGroup && matchesGroupDeclaration(props.data.companies, latest.value?.companies))
+const companyId = ref<number|''>(latest.value || auth.value?.sgsiGroup ? '' : (props.data.companies[0]?.id ?? ''))
 const options = computed(() => {
     const group = new Map<string,number>()
     for (const s of props.data.scopes) {
@@ -56,16 +58,24 @@ function scopeCreated() {
         <PostForm v-else-if="creatingScope" action="/controles/alcances" submit="Guardar alcance" @saved="scopeCreated">
             <p v-if="mode==='decide'" class="col-span-full rounded-lg bg-soft p-3 text-muted">Para registrar la aplicabilidad, crea el primer alcance del SGSI. Al guardarlo, quedará seleccionado en la decisión.</p>
             <div class="col-span-full grid gap-2">
-                <label>Empresa o grupo<select v-model="companyId" name="company_id" :required="!latest">
+                <strong v-if="commonScope">{{ auth?.sgsiGroup }} · Todas las empresas</strong>
+                <p v-else-if="auth?.sgsiGroup" class="text-muted">
+                    <template v-if="latest">La declaración de alcance aún no incluye a todas las empresas de {{ auth.sgsiGroup }}.</template>
+                    <template v-else>Aún no hay una declaración de alcance para {{ auth.sgsiGroup }}. Créala para incluir al grupo o elige una empresa para este servicio.</template>
+                    <Link href="/controles?tab=grupo">Revisar alcance del grupo</Link>
+                </p>
+                <label v-if="!commonScope">Empresa o grupo<select v-model="companyId" name="company_id" :required="!latest">
                     <option v-if="latest" value="">{{latest.group_name}} · Todas las sociedades declaradas · Versión {{latest.version}}</option>
+                    <option v-else-if="auth?.sgsiGroup" value="" disabled>Selecciona una empresa</option>
                     <option v-for="c in data.companies" :key="c.id" :value="c.id">{{c.name}}</option>
                 </select></label>
                 <template v-if="latest && companyId===''">
                     <input type="hidden" name="declaration_id" :value="latest.id">
-                    <p class="text-muted">El servicio se aplicará a {{latest.companies.map(c=>c.name).join(', ')}}. El seguimiento del servicio es independiente de la certificación.</p>
+                    <p v-if="commonScope" class="text-muted">Declaración v{{ latest.version }} · Cada empresa conservará sus propias evaluaciones y evidencias.</p>
+                    <p v-else class="text-muted">El servicio se aplicará a {{latest.companies.map(c=>c.name).join(', ')}}. El seguimiento del servicio es independiente de la certificación.</p>
                 </template>
-                <p v-else class="text-muted">El servicio se seguirá en la sociedad seleccionada.
-                    <Link v-if="!latest" href="/controles?tab=grupo">Definir primero el alcance del grupo</Link>
+                <p v-else-if="companyId!==''" class="text-muted">El servicio se seguirá en la sociedad seleccionada.
+                    <Link v-if="!latest && !auth?.sgsiGroup" href="/controles?tab=grupo">Definir primero el alcance del grupo</Link>
                 </p>
             </div>
             <TextInput name="service" label="Servicio" class="col-span-full"/>

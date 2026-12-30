@@ -9,7 +9,7 @@ import TButton from '../../../Design/TButton.vue'
 import { fields, paperFonts } from '../Templates/template'
 import { continueWriting, spacing } from './richText'
 
-const props = defineProps<{ editor: Editor; nested: boolean; inCell: boolean }>()
+const props = defineProps<{ editor: Editor; nested: boolean; inCell: boolean; literal?: boolean }>()
 const marks = {
     bold: ['Negrita', Bold], italic: ['Cursiva', Italic], underline: ['Subrayado', Underline], strike: ['Tachado', Strikethrough],
 } as const
@@ -78,11 +78,11 @@ function insertField(input: HTMLSelectElement) {
         <option disabled value="">Interlineado</option>
         <option v-for="height in spacing" :key="height" :value="height">{{ height.toLocaleString('es-CL') }}</option>
     </select>
-    <TButton variant="ghost" size="sm" title="Lista con viñetas" aria-label="Lista con viñetas" :disabled="inCell"
+    <TButton variant="ghost" size="sm" title="Lista con viñetas" aria-label="Lista con viñetas"
         :aria-pressed="editor.isActive('bulletList')" @click="editor.chain().focus().toggleBulletList().run()">
         <template #icon><List /></template>
     </TButton>
-    <TButton variant="ghost" size="sm" title="Lista numerada" aria-label="Lista numerada" :disabled="inCell"
+    <TButton variant="ghost" size="sm" title="Lista numerada" aria-label="Lista numerada"
         :aria-pressed="editor.isActive('orderedList')" @click="editor.chain().focus().toggleOrderedList().run()">
         <template #icon><ListOrdered /></template>
     </TButton>
@@ -96,7 +96,7 @@ function insertField(input: HTMLSelectElement) {
         @click="editor.chain().focus().insertContent({ type: 'pageBreak' }).command(({ tr }) => continueWriting(tr)).run()">
         <template #icon><SeparatorHorizontal /></template>Salto
     </TButton>
-    <select aria-label="Insertar campo" @change="insertField($event.target as HTMLSelectElement)">
+    <select v-if="!literal" aria-label="Insertar campo" @change="insertField($event.target as HTMLSelectElement)">
         <option disabled value="" selected>Insertar campo</option>
         <option v-for="(label, name) in fields" :key="name" :value="name">{{ label }}</option>
     </select>

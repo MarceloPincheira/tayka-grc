@@ -121,7 +121,7 @@ final class GeneratePackage
             $record['sender_id'],
             "paquete.$package",
             "El paquete #$package está listo. Confirma el envío solo después de entregarlo.",
-            '/terceros?id='.$record['questionnaire_id'],
+            DeliveryPackage::destination($record['questionnaire_id'], $package),
         );
     }
 }

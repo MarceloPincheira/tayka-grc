@@ -86,9 +86,8 @@ test('crea el primer alcance desde Aplicabilidad y lo selecciona antes de confir
     const row = page.getByRole('row').filter({ hasText: 'A.5.1' })
     await row.getByRole('button', { name: /Ver detalle de A.5.1/ }).click()
     const overview = page.getByRole('dialog')
-    await overview.getByText('Detalle por empresa y servicio').click()
     await overview.getByRole('button', { name: new RegExp(service) }).click()
-    await page.getByRole('dialog').getByRole('tab', { name: 'Vínculos' }).click()
+    await overview.getByText('Justificación de aplicabilidad', { exact: true }).click()
     await expect(page.getByRole('dialog')).toContainText('Proteger las solicitudes del portal')
 })
 
@@ -122,7 +121,6 @@ test('crea el primer cargo desde Aplicabilidad y espera la confirmación para gu
     expect(posts).toEqual(['/organizacion/catalogos', '/controles/decisiones'])
     await page.getByRole('row').filter({ hasText: 'A.5.1' }).getByRole('button', { name: /Ver detalle de A.5.1/ }).click()
     const overview = page.getByRole('dialog')
-    await overview.getByText('Detalle por empresa y servicio').click()
     await overview.getByRole('button', { name: new RegExp(service) }).click()
     await expect(page.getByRole('dialog')).toContainText(position)
 })

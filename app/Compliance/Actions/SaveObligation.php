@@ -14,9 +14,9 @@ use Illuminate\Validation\ValidationException;
 
 final class SaveObligation
 {
-    public function execute(User $actor, LegalData $data, ?int $id): void
+    public function execute(User $actor, LegalData $data, ?int $id): int
     {
-        DB::transaction(function () use ($id, $data, $actor) {
+        return DB::transaction(function () use ($id, $data, $actor) {
             abort_unless($actor->allows('manage', 'control'), 403);
             Position::require($data->owner_position_id);
             $this->checkPeriod($data);
@@ -39,6 +39,8 @@ final class SaveObligation
                 'before' => $before,
                 'after' => $values,
             ]);
+
+            return $obligation->id;
         });
     }
 

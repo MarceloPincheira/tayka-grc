@@ -6,14 +6,20 @@
 
 En **Resumen → Filtros del panel**, elige país, empresa, alcance y período. Selecciona **Aplicar**. En la tarjeta **Controles**, despliega el desglose por servicio, implementación, verificación e historial de madurez. Una filial con varios servicios aplicables cuenta una vez, al completarlos todos. El porcentaje corporativo conserva todas las filiales aplicables aunque el filtro reduzca el detalle.
 
+Si cambias **Hasta** y el alcance elegido queda fuera de su vigencia o aún no tenía decisiones visibles, el panel te avisa y selecciona **Todos**. Al aplicar los filtros se consultan los alcances permitidos para la nueva fecha. Puedes elegir uno de ellos al volver a abrir los filtros.
+
 **Incidentes** incluye los hallazgos. **Acciones** separa el plazo interno de los compromisos externos pendientes. Un gestor puede registrar por empresa KPI, KRI y OKR y sus mediciones periódicas. Los umbrales son opcionales.
+
+Para plazos internos y externos se compara el vencimiento con **Hasta**, o con hoy si está vacío. Solo vencen los anteriores a esa fecha. Un corte explícito excluye las acciones y los compromisos registrados después de ese día. Si falta la fecha de alta, se utiliza la de vencimiento. El avance y el estado son los vigentes.
+
+**Ver origen** consulta la empresa y el período guardados en la medición automática. El recuento puede cambiar por altas o correcciones posteriores. El detalle muestra los registros disponibles al consultar, mantiene el valor original y advierte si varía el total. Un total idéntico no garantiza que coincidan todos los registros. Las [pruebas de origen](../../tests/Feature/Workspace/MeasurementSourceTest.php) cubren permisos, filtrado y paginación.
 
 ### Comparar las matrices de riesgo
 
 1. Comprueba el alcance. La matriz combina las empresas autorizadas para el panel con los escenarios que puedes consultar en **Riesgos**. Si eliges un servicio en **Alcance**, se incluyen los riesgos vinculados a controles visibles de ese alcance.
 2. Fija **Hasta** para consultar el corte. Si lo dejas vacío, se usa hoy. El panel toma la última evaluación de cada fase hasta ese día, aunque sea anterior a **Desde**. En caso de empate se usa la registrada en último lugar. Las simulaciones privadas quedan fuera.
 3. En **Matriz de riesgos**, alterna **Inherente** y **Residual actual**. El panel muestra inicialmente el residual salvo que solo existan inherentes. Si hay varios métodos o escalas, selecciona la combinación que quieres examinar. El total de evaluados reúne todas las combinaciones de la fase y el selector indica cuántos corresponden a cada una.
-4. Selecciona una celda con contador. Comprueba los nombres, puntajes y máximos sin cambiar los filtros ni el corte. En activos los ejes son amenaza y vulnerabilidad. En procesos el residual conserva los ejes del inherente. Si una celda reúne varios puntajes guiados, el color corresponde al mayor. Las bandas de color son orientativas.
+4. Selecciona una celda con contador. Comprueba los nombres, puntajes y máximos sin cambiar los filtros ni el corte. En activos los ejes son amenaza y vulnerabilidad. En procesos el residual conserva los ejes del inherente. El color corresponde al producto de los ejes de la celda. Las bandas de color son orientativas.
 5. Abre la tarjeta **Riesgos** para revisar **Última evaluación residual**, ordenada por porcentaje del máximo de cada escala. La ficha enlazada muestra los datos vigentes del escenario. Pulsa **Volver al resumen** para regresar desde la tarjeta a las matrices.
 
 ### Conciliar contadores y umbrales

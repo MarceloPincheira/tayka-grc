@@ -4,6 +4,7 @@ namespace App\Compliance\Http\Controllers;
 
 use App\Compliance\Actions\ManageControlMeasures;
 use App\Compliance\Data\ControlMeasureData;
+use App\Compliance\Data\MeasureLinkData;
 use App\Compliance\Data\MeasureReviewData;
 use App\Compliance\Data\MeasureRunData;
 use Illuminate\Http\RedirectResponse;
@@ -23,6 +24,13 @@ final class ControlMeasureController
         $action->update($request->user(), $id, ControlMeasureData::validateAndCreate($request->all()));
 
         return back()->with('success', 'Medida actualizada.');
+    }
+
+    public function link(Request $request, int $id, ManageControlMeasures $action): RedirectResponse
+    {
+        $action->link($request->user(), $id, MeasureLinkData::validateAndCreate($request->all()));
+
+        return back()->with('success', 'Medida vinculada.');
     }
 
     public function run(Request $request, int $id, ManageControlMeasures $action): RedirectResponse

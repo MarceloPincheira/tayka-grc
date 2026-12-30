@@ -30,10 +30,12 @@ watch(() => props.busy, busy => {
                 <template #icon><X /></template>
             </TButton>
         </header>
-        <form class="ds-dialog-body grid grid-cols-1 gap-4 wrap-anywhere" @submit.prevent="!busy && !disabled && $emit('save')">
-            <slot />
-            <p v-if="Object.keys(errors).length" tabindex="-1" role="alert" class="text-danger">{{ Object.values(errors).join(' ') }}</p>
-            <footer class="flex flex-wrap justify-end gap-3 border-t border-line pt-4">
+        <form class="flex min-h-0 flex-col wrap-anywhere" @submit.prevent="!busy && !disabled && $emit('save')">
+            <div class="ds-dialog-body grid grid-cols-1 gap-4 pb-4 sm:pb-4">
+                <slot />
+                <p v-if="Object.keys(errors).length" tabindex="-1" role="alert" class="text-danger">{{ Object.values(errors).join(' ') }}</p>
+            </div>
+            <footer class="flex shrink-0 flex-wrap justify-end gap-2 border-t border-line px-5 py-4 sm:px-7">
                 <TButton variant="secondary" :disabled="busy" @click="dialog?.close()">Cancelar</TButton>
                 <TButton type="submit" :variant="danger ? 'danger' : 'primary'" :loading="busy" :disabled>{{ submit }}</TButton>
             </footer>

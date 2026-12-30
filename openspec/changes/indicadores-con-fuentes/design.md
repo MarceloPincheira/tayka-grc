@@ -1,0 +1,5 @@
+## Decisiones
+
+Cada indicador tiene una fuente manual o una métrica del catálogo. Inicialmente se ofrecen dos recuentos verificables por empresa, incidentes registrados por fecha de ocurrencia y lecturas documentales por fecha de lectura. La fuente fija la unidad de un indicador calculado. Los indicadores existentes conservan la fuente manual.
+
+El gestor selecciona inicio y fin y solicita el cálculo. El servidor verifica permisos de gestión del panel y acceso a los registros de la empresa en el módulo de origen. Se exige lectura de incidentes y gestión documental para consultar las confirmaciones de lectura de la empresa. Luego ejecuta el recuento y guarda el valor con ambas fechas y el código de la fuente. La medición representa los datos registrados al momento del cálculo. Se admite una medición por indicador y fecha de corte, como en el flujo anterior. Cero indica que no aparecen registros en el período. Un indicador sin mediciones se presenta como pendiente. Las fuentes pueden modificarse antes de registrar la primera medición.

@@ -16,6 +16,25 @@ async function expectLabelBesideIcon(link: Locator, name: string) {
     await expect(label).toBeInViewport({ ratio: 1 })
 }
 
+test('conserva los grupos en memoria al navegar sin almacenamiento de sesión', async ({ page }) => {
+    await loginOfficer(page)
+    await page.addInitScript(() => {
+        Object.defineProperty(window, 'sessionStorage', { get() { throw new DOMException('Bloqueado', 'SecurityError') } })
+    })
+    await page.goto('/riesgos')
+    const nav = page.getByRole('navigation', { name: 'Secciones' })
+    const risks = nav.getByRole('button', { name: 'Activos y riesgos' })
+    const compliance = nav.getByRole('button', { name: 'Cumplimiento' })
+    await expect(risks).toHaveAttribute('aria-expanded', 'true')
+    await compliance.click()
+    await nav.getByRole('link', { name: 'Controles', exact: true }).click()
+    await expect(page).toHaveURL('/controles')
+    await expect(risks).toHaveAttribute('aria-expanded', 'true')
+    await compliance.click()
+    await expect(compliance).toHaveAttribute('aria-expanded', 'false')
+    await expect(risks).toHaveAttribute('aria-expanded', 'true')
+})
+
 test('la etiqueta de Personas y cuentas sigue al icono tras desplazar la barra compacta', async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 969 })
     await loginOfficer(page)
@@ -63,15 +82,15 @@ test('centra los iconos con desplazamiento nativo y devuelve el ancho al panel',
     const links = nav.getByRole('link')
     await links.nth(-2).focus()
     await page.keyboard.press('Tab')
-    const last = nav.getByRole('link', { name: 'Excel' })
+    const last = nav.getByRole('link', { name: 'Asistencia local' })
     await expect(last).toBeFocused()
     await expect(last).toBeInViewport({ ratio: 1 })
-    await expectLabelBesideIcon(last, 'Excel')
+    await expectLabelBesideIcon(last, 'Asistencia local')
     await expect(sidebar.getByRole('link', { name: 'Mi perfil' })).toBeInViewport({ ratio: 1 })
     await expect(sidebar.getByRole('button', { name: 'Cerrar sesión' })).toBeInViewport({ ratio: 1 })
     expect(await nav.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
     await nav.evaluate(el => { el.scrollTop = 0 })
-    await expect(last.getByText('Excel')).toHaveCSS('opacity', '0')
+    await expect(last.getByText('Asistencia local')).toHaveCSS('opacity', '0')
 })
 
 test('contrae la barra en escritorio, mantiene el acceso y recuerda la elección', async ({ page }) => {

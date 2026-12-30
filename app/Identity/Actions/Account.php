@@ -71,7 +71,7 @@ final class Account
         Committee::informOfficers(
             "person.terminated.$personId",
             "Se registró una baja. Revisa las tareas de {$user->name}.",
-            '/organizacion',
+            "/organizacion?tab=personas&persona=$personId",
         );
     }
 
@@ -107,7 +107,7 @@ final class Account
             Committee::informOfficers(
                 "person.review.$personId.".now()->timestamp,
                 "Revisa las asignaciones y permisos de {$user->name} por el cambio de organización.",
-                '/accesos',
+                "/accesos?cuenta=$user->id",
             );
         }
     }

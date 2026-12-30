@@ -20,7 +20,7 @@ const title = ref('')
         <span class="[overflow-wrap:anywhere]"><slot/></span>
     </component>
     <Teleport v-if="open && previewable" to="body">
-        <WorkDialog :key="id" :title="title || 'Vista del documento'" @close="open=false; title=''">
+        <WorkDialog reading :key="id" :title="title || 'Vista del documento'" @close="open=false; title=''">
             <DocumentReader :id @title="title=$event"/>
         </WorkDialog>
     </Teleport>

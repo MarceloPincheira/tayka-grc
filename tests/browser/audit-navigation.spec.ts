@@ -2,6 +2,49 @@ import { expect, test } from '@playwright/test'
 import { reviewPage } from './reviewPage'
 import { loginOfficer, loginReader } from './auth'
 
+test('mantiene varios grupos abiertos al navegar y recuerda la selección en la pestaña', async ({ page }, info) => {
+    await loginOfficer(page)
+    const nav = page.getByRole('navigation', { name: 'Secciones', exact: true })
+    const risks = nav.getByRole('button', { name: 'Activos y riesgos' })
+    const organization = nav.getByRole('button', { name: 'Organización' })
+    const showMenu = async () => {
+        if (info.project.name === 'móvil') await page.getByRole('button', { name: 'Abrir menú' }).click()
+        await expect(nav).toBeVisible()
+    }
+    await showMenu()
+    await risks.press('Enter')
+    await organization.click()
+    for (const name of ['Personas y cuentas', 'Riesgos', 'Resumen']) {
+        await expect(risks).toHaveAttribute('aria-expanded', 'true')
+        await expect(organization).toHaveAttribute('aria-expanded', 'true')
+        await nav.getByRole('link', { name, exact: true }).click()
+        await expect(page.getByRole('main')).toBeFocused()
+        await showMenu()
+        await expect(nav.locator('[aria-current="page"]')).toHaveText(name)
+    }
+    if (info.project.name === 'escritorio') {
+        await page.getByRole('button', { name: 'Contraer barra lateral' }).click()
+        await page.getByRole('button', { name: 'Expandir barra lateral' }).click()
+    }
+    await expect(risks).toHaveAttribute('aria-expanded', 'true')
+    await expect(organization).toHaveAttribute('aria-expanded', 'true')
+    await page.reload()
+    await showMenu()
+    await expect(nav.getByRole('link', { name: 'Riesgos', exact: true })).toBeVisible()
+    await expect(nav.getByRole('link', { name: 'Personas y cuentas' })).toBeVisible()
+    await nav.getByRole('link', { name: 'Asistencia local' }).focus()
+    await expect(nav.getByRole('link', { name: 'Asistencia local' })).toBeInViewport({ ratio: 1 })
+    await risks.press('Space')
+    await expect(risks).toHaveAttribute('aria-expanded', 'false')
+    await expect(organization).toHaveAttribute('aria-expanded', 'true')
+    await page.goto('/controles')
+    await showMenu()
+    await expect(nav.getByRole('button', { name: 'Cumplimiento' })).toHaveAttribute('aria-expanded', 'true')
+    await expect(risks).toHaveAttribute('aria-expanded', 'false')
+    await expect(organization).toHaveAttribute('aria-expanded', 'true')
+    await reviewPage(page)
+})
+
 test('el teclado permite saltar al contenido, cerrar el menú y entrar a la bandeja', async ({ page }, info) => {
     test.setTimeout(90_000)
     await loginOfficer(page)
@@ -44,11 +87,20 @@ test('el teclado permite saltar al contenido, cerrar el menú y entrar a la band
 })
 
 test('la persona con lectura individual solo ve el activo autorizado en búsqueda e inventario', async ({ page }) => {
+    const menu = page.getByRole('button', { name: 'Abrir menú' })
+    const nav = page.getByRole('navigation', { name: 'Secciones', exact: true })
+    await loginOfficer(page)
+    if (await menu.isVisible()) await menu.click()
+    await nav.getByRole('button', { name: 'Activos y riesgos' }).click()
+    await nav.getByRole('button', { name: 'Organización' }).click()
+    await page.getByRole('button', { name: 'Cerrar sesión' }).click()
+    await expect(page).toHaveURL('/login')
+
     await loginReader(page)
     await expect(page.getByRole('heading', { name: 'Resumen', exact: true })).toBeVisible()
-    const menu = page.getByRole('button', { name: 'Abrir menú' })
+    await expect(page.getByRole('heading', { name: 'Mis entregas' })).toBeVisible()
     if (await menu.isVisible()) await menu.click()
-    const nav = page.getByRole('navigation', { name: 'Secciones', exact: true })
+    await expect(nav.getByRole('button', { name: 'Activos y riesgos' })).toHaveAttribute('aria-expanded', 'false')
     await expect(nav.getByRole('button', { name: 'Organización' })).toHaveCount(0)
     await expect(nav.getByRole('button', { name: 'Terceros' })).toHaveCount(0)
     await expect(nav.getByRole('link', { name: 'Mis accesos' })).toBeVisible()

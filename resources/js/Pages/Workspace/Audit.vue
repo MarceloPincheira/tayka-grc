@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { useForm, Link, router } from '@inertiajs/vue3'
 import { ChevronRight, Filter } from 'lucide-vue-next'
+import TSortHeader from '../../Design/TSortHeader.vue'
+import type { TableOrder } from '../../Design/tableSort'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
 import TStatus from '../../Design/TStatus.vue'
@@ -9,8 +11,20 @@ import Pager from './Shared/Pager.vue'
 import { dateTime, type Pagination } from './types'
 
 type Entry = { id: number; actor: string; user_id: number; event: string; object_type: string; object_id: string; result: string; created_at: string; changes: string }
-const props = defineProps<{ rows: Pagination<Entry>; filters: Record<string,string> }>()
-const form = useForm({event: props.filters.event ?? '', actor: props.filters.actor ?? '', object: props.filters.object ?? '', type: props.filters.type ?? ''})
+const props = defineProps<{ rows: Pagination<Entry>; filters: { event?: string; actor?: number; object?: string; type?: string; sort?: string; direction?: string } }>()
+const form = useForm({event: props.filters.event ?? '', actor: String(props.filters.actor ?? ''), object: props.filters.object ?? '', type: props.filters.type ?? '',
+    sort: props.filters.sort ?? '', direction: props.filters.direction ?? '' })
+const headers = { created_at: 'Fecha y hora', actor: 'Autor', event: 'Evento', object: 'Objeto', result: 'Resultado' }
+const order: TableOrder = {
+    direction: column => props.filters.sort !== column ? 'none' : props.filters.direction === 'desc' ? 'descending' : 'ascending',
+    toggle(column) {
+        form.sort = column
+        form.direction = order.direction(column) === 'ascending' ? 'desc' : 'asc'
+        router.get('/bitacora', { ...props.filters, sort: column, direction: form.direction }, {
+            preserveScroll: true, preserveState: true,
+        })
+    },
+}
 const columns = 'md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_7rem]'
 
 function filterBy(field: 'event' | 'actor', value: string | number) {
@@ -47,8 +61,8 @@ function detail(changes: string) {
             </div>
         </form>
         <p v-if="!rows.data.length" class="py-6 text-center text-muted">Sin registros para los filtros elegidos.</p>
-        <div v-else aria-hidden="true" :class="columns" class="ds-label hidden gap-3 rounded-t-lg bg-soft px-3 py-3 md:grid">
-            <span>Fecha y hora</span><span>Autor</span><span>Evento</span><span>Objeto</span><span>Resultado</span>
+        <div v-else :class="columns" class="ds-label flex flex-wrap gap-3 rounded-t-lg bg-soft px-3 py-3 md:grid">
+            <TSortHeader v-for="(label,key) in headers" :key="key" as="div" :label :column="key" :order />
         </div>
         <details v-for="row in rows.data" :key="row.id" class="group border-t border-line">
             <summary :class="columns" class="grid items-center gap-3 px-3 py-3 wrap-anywhere hover:bg-soft group-open:bg-soft sm:grid-cols-2">

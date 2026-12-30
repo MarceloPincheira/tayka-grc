@@ -25,6 +25,8 @@ final readonly class DocumentExport
 {
     public string $title;
 
+    public ?string $groupName;
+
     public string $identity;
 
     public string $dates;
@@ -47,6 +49,15 @@ final readonly class DocumentExport
         };
     }
 
+    public static function validityPeriod(string $from, ?string $until): string
+    {
+        $start = (new DateTimeImmutable($from))->format('d/m/Y');
+
+        return $until === null
+            ? $start.' · Sin vencimiento'
+            : $start.' al '.(new DateTimeImmutable($until))->format('d/m/Y');
+    }
+
     private function __construct(object $version, string $markdown)
     {
         $kind = match ($version->kind) {
@@ -57,9 +68,10 @@ final readonly class DocumentExport
         };
         $status = self::label($version);
         $this->title = $version->title;
+        $this->groupName = $version->sgsi_group_name ?? null;
         $this->identity = "$kind $version->document_id     /     Versión $version->number     /     $status";
-        $date = static fn (string $value) => (new DateTimeImmutable($value))->format('d/m/Y');
-        $this->dates = 'Período de vigencia del '.$date($version->valid_from).' al '.$date($version->valid_until);
+        $prefix = $version->valid_until === null ? 'Vigente desde el ' : 'Período de vigencia del ';
+        $this->dates = $prefix.self::validityPeriod($version->valid_from, $version->valid_until);
 
         // Acota el trabajo antes del análisis y antes de maquetar en el proceso web.
         if (strlen($markdown) > 256 * 1024 || substr_count($markdown, "\n") > 5000) {

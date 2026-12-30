@@ -17,9 +17,9 @@ final class RiskRegistration
 {
     public function __construct(private RiskPolicy $policy) {}
 
-    public function register(User $actor, RiskData $data): void
+    public function register(User $actor, RiskData $data): int
     {
-        DB::transaction(function () use ($actor, $data) {
+        return DB::transaction(function () use ($actor, $data) {
             abort_unless($actor->allows('manage', 'risks', null, $data->company_id), 403);
             if ($data->method === 'process') {
                 $this->policy->inventory($actor, 'processes', (int) $data->process_id, $data->company_id);
@@ -35,6 +35,8 @@ final class RiskRegistration
             Audit::record('riesgo.registrado', 'risks', $risk->id, [
                 'method' => $data->method, 'controls' => $data->controls, 'owner_position_id' => $data->owner_position_id,
             ]);
+
+            return $risk->id;
         });
     }
 

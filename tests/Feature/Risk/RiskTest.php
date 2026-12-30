@@ -123,12 +123,82 @@ it('mantiene la evaluación y las versiones históricas al vencer el respaldo y 
     $this->post("/riesgos/$id/evaluaciones", ['kind' => 'residual', 'likelihood' => 2, 'assessed_on' => today()->toDateString()] + $assessment)->assertInvalid('controls');
 });
 
+it('explica la verificación pendiente solo con las brechas del último residual y conserva el corte', function () {
+    [$expired] = RiskEvidence::create($this->company, $this->officer);
+    $scope = DB::table('control_scopes')->sole()->id;
+    [$valid, $version] = RiskEvidence::create($this->company, $this->officer, 'VIGENTE', 'Archivo');
+    [$prior] = RiskEvidence::create($this->company, $this->officer, 'ANTERIOR', 'Consulta');
+    DB::table('document_versions')->where('id', $version)->update(['valid_until' => today()->addWeek()]);
+    $this->post('/riesgos', $this->risk)->assertValid();
+    $id = DB::table('risks')->sole()->id;
+    $day = today()->toDateString();
+    $score = ['likelihood' => 3, 'impact' => 5, 'scale' => 5, 'assessed_on' => $day, 'justification' => 'Revisión'];
+    foreach ([[$prior], [$expired, $valid]] as $controls) {
+        $this->post("/riesgos/$id/evaluaciones", ['kind' => 'residual', 'controls' => $controls] + $score)->assertValid();
+    }
+    $this->post("/riesgos/$id/evaluaciones", ['kind' => 'simulacion', 'controls' => [$prior]] + $score)->assertValid();
+    $this->get("/riesgos?id=$id")->assertInertia(fn (AssertableInertia $p) => $p
+        ->where('records.0.pending', false)->where('records.0.pending_controls', []));
+
+    $this->travel(3)->days();
+    $this->get("/riesgos?id=$id")->assertInertia(fn (AssertableInertia $p) => $p
+        ->where('records.0.pending', true)->where('records.0.verification_partial', false)
+        ->where('records.0.residual.score', 15)->where('records.0.residual.assessed_on', $day)
+        ->where('records.0.pending_controls', [
+            ['id' => $expired, 'code' => 'TEST', 'name' => 'Verificar accesos', 'scope_id' => $scope, 'as_of' => null],
+        ]));
+    expect(RiskQuery::snapshot($id))->not->toHaveKey('pending_controls');
+
+    $this->travel(2)->months();
+    $this->get("/riesgos?id=$id")->assertInertia(fn (AssertableInertia $p) => $p
+        ->where('records.0.pending', true)->has('records.0.pending_controls', 2)
+        ->where('records.0.pending_controls.0.scope_id', null)->where('records.0.pending_controls.0.as_of', $day));
+});
+
+it('explica la verificación pendiente sin identificar controles ni respaldos restringidos', function () {
+    [$local] = RiskEvidence::create($this->company, $this->officer);
+    [$restricted] = RiskEvidence::create($this->company, $this->officer, 'INTERNO', 'Archivo');
+    DB::table('controls')->where('id', $restricted)->update(['name' => 'Control reservado']);
+    $this->post('/riesgos', $this->risk)->assertValid();
+    $risk = DB::table('risks')->sole()->id;
+    $this->post("/riesgos/$risk/evaluaciones", ['kind' => 'residual', 'scale' => 5, 'impact' => 3, 'likelihood' => 4,
+        'assessed_on' => today()->toDateString(), 'justification' => 'Revisión', 'controls' => [$local, $restricted]])->assertValid();
+    $this->travel(3)->days();
+    $reader = User::factory()->create();
+    $grant = ['user_id' => $reader->id, 'requested_by' => $this->officer->id, 'action' => 'view',
+        'status' => 'granted', 'reason' => 'Consulta', 'starts_at' => now()];
+    $other = DB::table('companies')->insertGetId(['name' => 'Sociedad B', 'country' => 'CL']);
+    DB::table('privilege_requests')->insert($grant + ['resource' => 'risks', 'resource_id' => $risk, 'company_id' => $this->company]);
+    DB::table('privilege_requests')->insert($grant + ['resource' => 'control', 'resource_id' => $restricted, 'company_id' => $other]);
+    DB::table('privilege_requests')->insert($grant + ['resource' => 'control', 'resource_id' => $local,
+        'company_id' => $this->company, 'ends_at' => now()->addHour()]);
+
+    $this->actingAs($reader)->get("/riesgos?id=$risk")->assertDontSee('Control reservado')->assertDontSee('INTERNO')
+        ->assertInertia(fn (AssertableInertia $p) => $p
+            ->where('records.0.pending', true)->where('records.0.verification_partial', true)
+            ->has('records.0.pending_controls', 1)->where('records.0.pending_controls.0.id', $local)
+            ->missing("records.0.residual.support.$restricted")->missing('records.0.pending_controls.0.versions')
+            ->has("records.0.residual.support.$local", 0)->has('files', 0));
+    $this->travel(1)->hour();
+    $this->get("/riesgos?id=$risk")->assertInertia(fn (AssertableInertia $p) => $p
+        ->where('records.0.pending', true)->where('records.0.verification_partial', true)
+        ->where('records.0.pending_controls', [])->where('records.0.residual.score', 12)
+        ->has('records.0.controls', 0)->has('records.0.residual.support', 0));
+});
+
 it('conserva una acción desde una no conformidad con efectos separados y fecha externa', function () {
     [$control,$version] = RiskEvidence::create($this->company, $this->officer);
     $this->post('/auditorias', $this->audit)->assertRedirect()->assertValid();
     $audit = DB::table('audits')->sole()->id;
     $this->post("/auditorias/$audit/hallazgos", ['name' => 'Acceso excesivo', 'kind' => 'no_conformidad', 'versions' => [$version]])->assertRedirect()->assertValid();
     $finding = DB::table('findings')->sole()->id;
+    $url = "/auditorias?id=$audit#hallazgo-$finding";
+    $this->get('/buscar?q=Acceso%20excesivo')->assertOk()->assertInertia(
+        fn (AssertableInertia $page) => $page->where('results.0.url', $url)
+    );
+    $this->get('/')->assertOk()->assertInertia(
+        fn (AssertableInertia $page) => $page->where('records.findings.0.url', $url)
+    );
     $this->post('/acciones', $this->action + ['origin_type' => 'finding', 'origin_id' => $finding])->assertRedirect()->assertValid();
     $action = DB::table('actions')->sole()->id;
     foreach (['Menor exposición', 'Contención parcial'] as $effect) {
@@ -440,6 +510,58 @@ it('excluye de certificación al titular vigente de evidencias solo en su empres
     $this->post('/auditorias', $this->audit + ['reader_id' => $titular->id])->assertInvalid('reader_id');
     DB::table('assignments')->where('person_id', $titular->person_id)->update(['ends_at' => now()]);
     $this->post('/auditorias', $this->audit + ['reader_id' => $titular->id])->assertValid()->assertRedirect();
+});
+
+it('muestra la prueba de origen en dos riesgos con efectos separados y permisos independientes', function () {
+    [$control, $version] = RiskEvidence::create($this->company, $this->officer, 'AC-1', 'Portal');
+    $decision = DB::table('control_decisions')->soleValue('id');
+    $measure = DB::table('control_measures')->insertGetId([
+        'name' => 'Cotejo de accesos', 'procedure' => 'Contrastar perfiles y cuentas',
+        'steps' => json_encode(['Listar cuentas', 'Comprobar bajas']), 'owner_position_id' => $this->position,
+        'interval_days' => 30, 'first_due_on' => today(), 'created_at' => now(),
+    ]);
+    DB::table('control_measure_decisions')->insert(['measure_id' => $measure, 'decision_id' => $decision]);
+    $run = DB::table('control_measure_runs')->insertGetId([
+        'measure_id' => $measure, 'decision_id' => $decision, 'version_id' => $version, 'performed_on' => today(),
+        'author_id' => $this->officer->id, 'results' => json_encode(['pass', 'fail']), 'notes' => 'Cuenta activa',
+        'created_at' => now(), 'approved' => true, 'reviewed_at' => now(), 'reviewer_id' => User::factory()->create()->id,
+    ]);
+    $due = $this->action['due_on'];
+    $action = $this->postJson("/operaciones/corregir/$run", [
+        'name' => 'Corregir altas y bajas', 'position' => $this->position, 'due' => $due,
+    ])->assertOk()->json('id');
+    foreach (['Disminuye la exposición', 'Acorta el tiempo de detección'] as $effect) {
+        $this->post('/riesgos', ['name' => $effect, 'controls' => [$control]] + $this->risk)->assertRedirect()->assertValid();
+        $risk = DB::table('risks')->max('id');
+        $this->post("/acciones/$action/vinculos", ['origin_type' => 'risk', 'origin_id' => $risk, 'effect' => $effect])->assertRedirect()->assertValid();
+        $this->get("/riesgos?id=$risk")->assertInertia(fn (AssertableInertia $p) => $p
+            ->has('records.0.actions', 1)->where('records.0.actions.0.id', $action)
+            ->where('records.0.actions.0.owner', 'OSI')->where('records.0.actions.0.due_on', $due)
+            ->where('records.0.actions.0.effect', $effect)
+            ->has('records.0.actions.0.runs', 1)->where('records.0.actions.0.runs.0.id', $run)
+            ->where('records.0.actions.0.runs.0.control', 'AC-1')->where('records.0.actions.0.runs.0.service', 'Portal')
+            ->where('records.0.actions.0.runs.0.period_from', today()->toDateString())
+            ->where('records.0.actions.0.runs.0.period_until', today()->addMonth()->toDateString())
+            ->where('records.0.actions.0.runs.0.steps', ['Comprobar bajas'])
+            ->where('records.0.actions.0.runs.0.version_id', $version));
+    }
+
+    $this->travel(2)->months();
+    $this->get('/riesgos')->assertInertia(fn (AssertableInertia $p) => $p
+        ->where('records.0.actions.0.effect', 'Acorta el tiempo de detección')
+        ->where('records.1.actions.0.effect', 'Disminuye la exposición')
+        ->where('records.0.actions.0.runs.0.id', $run)->where('records.1.actions.0.runs.0.id', $run));
+    $reader = User::factory()->create();
+    foreach (['risks', 'actions', 'control'] as $resource) {
+        DB::table('privilege_requests')->insert(['user_id' => $reader->id, 'requested_by' => $this->officer->id,
+            'resource' => $resource, 'action' => 'view', 'company_id' => $this->company,
+            'status' => 'granted', 'reason' => 'Consulta', 'starts_at' => now()]);
+    }
+    $this->actingAs($reader)->get('/riesgos')->assertInertia(fn (AssertableInertia $p) => $p
+        ->where('records.0.actions.0.runs.0.version_id', null)->where('records.1.actions.0.runs.0.id', $run));
+    DB::table('privilege_requests')->where('resource', 'control')->update(['status' => 'revoked']);
+    $this->get('/riesgos')->assertInertia(fn (AssertableInertia $p) => $p
+        ->has('records.0.actions.0.runs', 0)->has('records.1.actions.0.runs', 0))->assertDontSee('Comprobar bajas');
 });
 
 it('sigue el acuerdo y las tareas desde el control sin ampliar su alcance por empresa', function () {

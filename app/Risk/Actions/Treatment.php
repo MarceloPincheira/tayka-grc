@@ -46,6 +46,9 @@ final class Treatment
                     'previous_owner_position_id' => 'El cargo responsable cambió. Revisa la acción antes de guardar.',
                 ]);
             }
+            if ($this->requiresVerification($id, $data->progress)) {
+                throw ValidationException::withMessages(['progress' => 'Una corrección requiere verificación independiente en el seguimiento de la acción.']);
+            }
             Position::require($data->owner_position_id);
             $changes = $data->only('progress', 'owner_position_id', 'due_on')->toArray();
             $changes['versions'] = $this->policy->attach(
@@ -61,6 +64,11 @@ final class Treatment
             ]);
             self::checkCommitments($id);
         });
+    }
+
+    public function requiresVerification(int $id, int $progress): bool
+    {
+        return $progress === 100 && DB::table('corrective_runs')->where('action_id', $id)->exists();
     }
 
     /** @param array<string, mixed> $input */

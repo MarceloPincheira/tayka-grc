@@ -17,7 +17,8 @@ final class AssessControl
     public function execute(User $actor, int $id, AssessmentData $data): void
     {
         DB::transaction(function () use ($actor, $id, $data) {
-            $decision = ControlDecision::query()->with('scope')->where('applicable', true)->findOrFail($id);
+            // Las altas, ediciones y vinculaciones de medidas bloquean esta decisión en modo compartido.
+            $decision = ControlDecision::query()->with('scope')->where('applicable', true)->lockForUpdate()->findOrFail($id);
             $scope = $decision->scope;
             abort_unless($actor->allows('update', 'control', $decision->control_id, $scope->company_id), 403);
 
@@ -35,8 +36,12 @@ final class AssessControl
                 $this->requirePublication($actor, $data->document_version_id);
             }
 
+            // Las evaluaciones conservan los nombres que tenían las medidas al guardar.
+            // Solo los clientes anteriores envían una descripción cuando aún no hay vínculos.
+            $names = $decision->measures()->orderBy('control_measures.id')->pluck('control_measures.name');
             $assessment = $decision->assessments()->create([
                 ...$data->toArray(),
+                'measure' => $names->isNotEmpty() ? $names->implode("\n") : ($data->measure ?? ''),
                 'author_id' => $actor->id,
                 'created_at' => now(),
             ]);

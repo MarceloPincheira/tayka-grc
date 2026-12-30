@@ -14,11 +14,13 @@ final class InventoryPolicy
 {
     public const OWNED = ['assets', 'services', 'processes', 'contracts'];
 
+    public const CLIENT_PROFILE_FIELDS = ['legal_name', 'tax_id', 'country', 'contact_name', 'contact_email', 'contact_phone'];
+
     public const CORRECTIONS = [
         'assets' => ['name', 'kind', 'sensitivity', 'criticality'],
         'services' => ['name'],
         'processes' => ['name'],
-        'clients' => ['name'],
+        'clients' => ['name', ...self::CLIENT_PROFILE_FIELDS],
         'contracts' => ['service', 'criticality', 'evaluation'],
         'integrations' => ['api', 'environment', 'data', 'operations', 'permissions'],
         'dependencias' => ['reason'],
@@ -64,7 +66,7 @@ final class InventoryPolicy
     /**
      * Campos del cargo y su referencia personal anterior, que se retira al reasignar.
      *
-     * @return array<string, string>
+     * @return array<string, string|null>
      */
     public static function positionFields(string $type): array
     {
@@ -72,7 +74,11 @@ final class InventoryPolicy
             return [];
         }
 
-        return ['owner_position_id' => 'owner_id'] + ($type === 'assets' ? ['custodian_position_id' => 'custodian_id'] : []);
+        return ['owner_position_id' => 'owner_id'] + match ($type) {
+            'assets' => ['custodian_position_id' => 'custodian_id'],
+            'processes' => ['custodian_position_id' => null],
+            default => [],
+        };
     }
 
     public static function editable(User $actor, string $type, int $id): object
@@ -98,7 +104,9 @@ final class InventoryPolicy
 
         return DocumentPolicy::versions()->whereColumn('v.company_id', 'doc.company_id')
             ->whereNotNull('v.confirmed_at')->whereNull('v.damaged_at')
-            ->where('v.valid_from', '<=', $day)->where('v.valid_until', '>=', $day)
+            ->where('v.valid_from', '<=', $day)
+            ->where(fn ($q) => $q->where('v.valid_until', '>=', $day)
+                ->orWhere(fn ($document) => $document->whereNull('doc.request_id')->whereNull('v.valid_until')))
             ->where(fn ($q) => $q->whereNull('v.obsolete_at')->orWhereDate('v.obsolete_at', '>', $day))
             ->where(fn ($q) => $q
                 ->where(fn ($doc) => $doc->whereNull('doc.request_id')->where('v.status', 'published')->where('v.published_at', '<=', now()))

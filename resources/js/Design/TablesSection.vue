@@ -26,6 +26,7 @@ const controls: Control[] = [
     { id: 'CT-006', name: 'Continuidad operativa', owner: 'CTO', coverage: 40, verification: 'Pendiente', evidence: 'Dos filiales completaron el ejercicio de continuidad.' },
 ]
 
+const detailKey = (control: Control) => control.name
 const query = ref('')
 const verification = ref<Control['verification'] | ''>('')
 const search = ref<HTMLInputElement>()
@@ -60,9 +61,11 @@ async function openDetail(control: Control, event: MouseEvent) {
 const tableStyles = {
     tableContainer: { class: 'overflow-x-auto rounded-xl border border-slate-200' },
     table: { class: 'w-full text-left text-sm', 'aria-label': 'Controles de ejemplo' },
+    thead: { class: '@max-4xl:table-caption @max-4xl:bg-soft' },
+    headerRow: { class: '@max-4xl:flex @max-4xl:flex-wrap @max-4xl:p-1' },
     bodyRow: { class: 'hover:bg-teal-50/40 focus-within:bg-teal-50/40' },
     column: {
-        headerCell: { class: 'bg-slate-50 px-3 py-3 text-xs font-semibold text-slate-600 data-[p-sortable-column=true]:cursor-pointer aria-[sort=ascending]:text-teal-800 aria-[sort=descending]:text-teal-800 focus-visible:-outline-offset-2' },
+        headerCell: { class: '@max-4xl:block @max-4xl:px-2 @max-4xl:py-2 bg-slate-50 px-3 py-3 text-xs font-semibold text-slate-600 data-[p-sortable-column=true]:cursor-pointer aria-[sort=ascending]:text-teal-800 aria-[sort=descending]:text-teal-800 focus-visible:-outline-offset-2' },
         columnHeaderContent: { class: 'flex items-center gap-2' },
         sort: { class: '[&_svg]:size-3' },
         bodyCell: { class: 'border-t border-slate-100 px-3 py-3' },
@@ -109,19 +112,18 @@ const example = `<DataTable unstyled :value="controles" dataKey="id">
                     </div>
                 </template>
             </Column>
-            <Column field="owner" header="Cargo responsable" sortable class="hidden @3xl:table-cell" />
-            <Column field="coverage" header="Avance" sortable class="hidden @xl:table-cell">
+            <Column field="owner" header="Cargo responsable" sortable body-class="hidden @3xl:table-cell" />
+            <Column field="coverage" header="Avance" sortable body-class="hidden @xl:table-cell">
                 <template #body="{ data }">
                     <TProgress class="min-w-24" :value="data.coverage" :label="'Avance de ' + data.name" />
                 </template>
             </Column>
-            <Column field="verification" header="Verificación" sortable class="hidden @xl:table-cell">
+            <Column field="verification" header="Verificación" sortable body-class="hidden @xl:table-cell">
                 <template #body="{ data }">
                     <TStatus :tone="data.verification === 'Verificado' ? 'success' : 'warning'">{{ data.verification }}</TStatus>
                 </template>
             </Column>
-            <Column class="w-12">
-                <template #header><span class="sr-only">Acciones</span></template>
+            <Column field="id" :sort-field="detailKey" header="Acciones" class="w-24" sortable>
                 <template #body="{ data }">
                     <button type="button" class="grid size-9 place-items-center rounded-lg text-brand hover:bg-teal-50"
                         :aria-label="'Ver detalle de ' + data.name" aria-haspopup="dialog" @click="openDetail(data, $event)">

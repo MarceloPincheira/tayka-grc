@@ -12,6 +12,8 @@ use App\Workspace\Queries\InventoryQuery;
 
 final class ControlPageQuery
 {
+    public function __construct(private EvidencePageQuery $evidence) {}
+
     /** @return array<string, mixed> */
     public function read(User $actor, ControlFiltersData $filters): array
     {
@@ -32,13 +34,16 @@ final class ControlPageQuery
             'filters' => $filters->toArray(),
             'today' => $today,
             'manage' => $manage,
+            'partial' => ! $actor->allows('view', 'control'),
             'can_committee' => $actor->hasAnyRole(['oficial', 'comite']),
             'can_risk' => $actor->allows('view', 'risks'),
             'companies' => $companies,
             'scopes' => $scopes,
             'matrix' => $matrix,
+            'evidenceWork' => $this->evidence->work($actor, $cells->pluck('id')->all()),
             ...Coverage::metrics($matrix),
             'measures' => ControlMeasureQuery::forControls($actor, $cells, $filters->cutoff($today)),
+            'measureOptions' => ControlMeasureQuery::options($actor, $filters->cutoff($today)),
             'obligations' => ControlDocumentQuery::obligations($actor, $cells->pluck('id')->all()),
             'positions' => $editable ? Position::options() : [],
             'staffed' => $editable ? Position::staffed($editableCompanies->values()->all()) : [],

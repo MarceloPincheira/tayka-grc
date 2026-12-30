@@ -11,6 +11,7 @@ use App\Compliance\Data\DocumentVersionData;
 use App\Compliance\Data\ExternalReadingData;
 use App\Compliance\Data\ReaderAccessData;
 use App\Compliance\Policies\DocumentPolicy;
+use App\Compliance\Queries\DocumentHashesQuery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -68,6 +69,11 @@ final class DocumentController
         return back();
     }
 
+    public function hashes(Request $request, int $id, DocumentHashesQuery $hashes): JsonResponse
+    {
+        return response()->json($hashes->forVersion($request->user(), $id), 200, self::PRIVATE_HEADERS);
+    }
+
     public function preview(Request $request, int $id, ReadDocumentVersion $reader): JsonResponse
     {
         return response()->json($reader->preview($request->user(), $id), 200, self::PRIVATE_HEADERS);
@@ -88,6 +94,7 @@ final class DocumentController
 
         return response($file['bytes'], 200, self::PRIVATE_HEADERS + [
             'Content-Type' => 'application/octet-stream',
+            ...($template || $logo ? ['X-Document-SHA256' => hash('sha256', $file['bytes'])] : []),
             'Content-Disposition' => "attachment; filename={$file['filename']}",
         ]);
     }

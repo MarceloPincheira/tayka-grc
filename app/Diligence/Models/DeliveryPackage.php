@@ -11,4 +11,9 @@ final class DeliveryPackage extends Model
     protected $hidden = ['object_key', 'sha256', 'versions', 'answer_ids'];
 
     public $timestamps = false;
+
+    public static function destination(int $questionnaire, int $package): string
+    {
+        return "/terceros?id=$questionnaire&tab=entregas#entrega-$package";
+    }
 }

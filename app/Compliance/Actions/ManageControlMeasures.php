@@ -3,10 +3,12 @@
 namespace App\Compliance\Actions;
 
 use App\Compliance\Data\ControlMeasureData;
+use App\Compliance\Data\MeasureLinkData;
 use App\Compliance\Data\MeasureReviewData;
 use App\Compliance\Data\MeasureRunData;
 use App\Compliance\Models\ControlMeasure;
 use App\Compliance\Models\ControlMeasureRun;
+use App\Compliance\Queries\ControlMeasureQuery;
 use App\Compliance\Queries\Coverage;
 use App\Identity\Models\Position;
 use App\Models\User;
@@ -69,6 +71,37 @@ final class ManageControlMeasures
         });
     }
 
+    public function link(User $user, int $id, MeasureLinkData $data): void
+    {
+        abort_unless($user->allows('manage', 'control'), 403);
+        DB::transaction(function () use ($user, $id, $data) {
+            // Compartir el bloqueo con la edición y las pruebas evita reemplazar una aplicación concurrente.
+            $today = today()->toDateString();
+            ControlMeasure::query()->whereDate('created_at', '<=', $today)->lockForUpdate()->findOrFail($id);
+            abort_unless($user->refresh()->allows('manage', 'control'), 403);
+            $sources = ControlMeasureQuery::activeApplications($today)
+                ->where('link.measure_id', $id)->lock('for share of d, s')->get();
+            $target = Coverage::onDate($today)->where('d.applicable', true)
+                ->where('d.id', $data->decision_id)->lock('for share of d, s')->first();
+            if ($sources->isEmpty() || ! $target) {
+                throw ValidationException::withMessages(['decision_id' => 'La medida y el control deben tener un alcance aplicable y vigente.']);
+            }
+            foreach ($sources->push($target) as $decision) {
+                abort_unless($user->allows('manage', 'control', $decision->control_id, $decision->company_id), 403);
+            }
+            $linkedAt = now();
+            $created = DB::table('control_measure_decisions')->insertOrIgnore([
+                'measure_id' => $id, 'decision_id' => $target->id, 'linked_at' => $linkedAt,
+            ]);
+            if (! $created) {
+                throw ValidationException::withMessages(['decision_id' => 'Esta medida ya está vinculada al alcance.']);
+            }
+            Audit::record('measure.linked', 'control_measure', $id, [
+                'decision_id' => $target->id, 'linked_at' => $linkedAt->toIso8601String(),
+            ]);
+        });
+    }
+
     public function run(User $user, int $id, MeasureRunData $data): void
     {
         DB::transaction(function () use ($user, $id, $data) {
@@ -79,6 +112,9 @@ final class ManageControlMeasures
             }
             if ($data->performed_on < $decision->period_from || $data->performed_on > $decision->period_until) {
                 throw ValidationException::withMessages(['performed_on' => 'La prueba debe pertenecer al período del control.']);
+            }
+            if ($decision->linked_on && $data->performed_on < $decision->linked_on) {
+                throw ValidationException::withMessages(['performed_on' => 'La prueba debe realizarse a partir de la vinculación de la medida.']);
             }
             $this->requireEvidence($user, $decision, $data->version_id, $data->performed_on);
             $run = $measure->runs()->create($data->toArray() + ['author_id' => $user->id, 'created_at' => now()]);
@@ -116,9 +152,12 @@ final class ManageControlMeasures
             throw ValidationException::withMessages(['decision_id' => 'Selecciona una decisión aplicable y vigente.']);
         }
         abort_unless($user->allows($action, 'control', $cell->control_id, $cell->company_id), 403);
-        if (! DB::table('control_measure_decisions')->where('measure_id', $measure)->where('decision_id', $decision)->exists()) {
+        $link = DB::table('control_measure_decisions')->where('measure_id', $measure)->where('decision_id', $decision)
+            ->first([DB::raw('date(linked_at) as linked_on')]);
+        if (! $link) {
             throw ValidationException::withMessages(['decision_id' => 'Esta decisión no está vinculada a la medida.']);
         }
+        $cell->linked_on = $link->linked_on;
 
         return $cell;
     }

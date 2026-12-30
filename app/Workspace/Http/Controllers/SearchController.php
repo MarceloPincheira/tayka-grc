@@ -3,6 +3,7 @@
 namespace App\Workspace\Http\Controllers;
 
 use App\Support\Services\Audit;
+use App\Workspace\Data\SearchData;
 use App\Workspace\Queries\SearchQuery;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -12,14 +13,15 @@ final class SearchController
 {
     public function __invoke(Request $request, SearchQuery $query): Response
     {
-        $term = $request->validate(['q' => 'required|string|min:2|max:100'])['q'];
-        $results = $query->results($request->user(), $term);
+        $filters = SearchData::validateAndCreate($request->only('q', 'type', 'company', 'page'));
+        $results = $query->results($request->user(), $filters);
 
         Audit::record('search.read', 'search', 'query', [
-            'length' => mb_strlen($term),
-            'matches' => $results->count(),
+            'length' => mb_strlen($filters->q),
+            'matches' => $results['pagination']['total'],
+            'page' => $filters->page,
         ]);
 
-        return Inertia::render('Workspace/Search', ['q' => $term, 'results' => $results]);
+        return Inertia::render('Workspace/Search', ['q' => $filters->q, ...$results]);
     }
 }

@@ -18,7 +18,7 @@ beforeEach(function () {
 it('recorre causas y dependencias sin perder el origen ante ciclos', function () {
     $base = ['company_id' => $this->company, 'owner_position_id' => $this->position];
     foreach (['services' => 'Identidad', 'processes' => 'Ingreso', 'assets' => 'Identidades'] as $type => $name) {
-        $this->post('/inventario/'.$type, $base + ['name' => $name, 'kind' => 'Información', 'custodian_position_id' => $this->position, 'sensitivity' => 'Alta', 'criticality' => 'Alta'])->assertSessionHasNoErrors();
+        $this->post('/inventario/'.$type, $base + ['name' => $name, 'kind' => 'Información', 'custodian_position_id' => $this->position, 'sensitivity' => 'Confidencial', 'criticality' => 'Alta'])->assertSessionHasNoErrors();
     }
     $nodes = collect(['assets', 'services', 'processes'])->map(fn ($t) => $t.':'.DB::table($t)->value('id'));
     foreach ([0, 1, 2] as $i) {
@@ -283,4 +283,112 @@ it('edita indicadores sin trasladar sus mediciones ni reinterpretar su unidad', 
     $this->assertDatabaseHas('indicators', ['id' => $id, 'name' => 'Restauración', 'unit' => 'horas', 'threshold' => 6]);
     $this->actingAs(User::factory()->create())->post($path, $data)->assertForbidden();
     expect(DB::table('audit_events')->where('event', 'indicator.updated')->count())->toBe(1);
+});
+
+it('ordena toda la bitácora antes de paginar y valida los criterios', function () {
+    foreach (range(1, 42) as $i) {
+        Audit::record(sprintf('sample.%02d', $i), 'examples', $i);
+    }
+    $url = '/bitacora?type=examples&sort=event&direction=asc';
+    $this->get($url)->assertInertia(fn (Page $page) => $page
+        ->has('rows.data', 40)->where('rows.data.0.event', 'sample.01')
+        ->where('rows.next_page_url', fn ($next) => str_contains($next, 'sort=event') && str_contains($next, 'direction=asc')));
+    $this->get($url.'&page=2')->assertInertia(fn (Page $page) => $page
+        ->has('rows.data', 2)->where('rows.data.1.event', 'sample.42'));
+    $this->get('/bitacora?type=examples&sort=event&direction=desc')->assertInertia(fn (Page $page) => $page
+        ->where('rows.data.0.event', 'sample.42'));
+    $this->get('/bitacora?sort=changes&direction=otro')->assertInvalid(['sort', 'direction']);
+    $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
+});
+
+it('mantiene las páginas de bitácora estables ante lecturas y altas posteriores', function () {
+    foreach (range(1, 42) as $i) {
+        Audit::record(sprintf('sample.%02d', $i), 'examples', $i);
+    }
+    $url = '/bitacora?sort=created_at&direction=desc';
+    $first = $this->get($url)->assertOk()->inertiaProps('rows');
+    Audit::record('example.new', 'examples', 43);
+    $second = $this->get($first['next_page_url'])->assertOk()->inertiaProps('rows');
+    expect(array_column($second['data'], 'event'))->toBe(['sample.02', 'sample.01']);
+
+    $back = $this->get($second['prev_page_url'])->assertOk()->inertiaProps('rows');
+    expect(array_column($back['data'], 'id'))->toBe(array_column($first['data'], 'id'))
+        ->and(DB::table('audit_events')->where('event', 'audit.read')->count())->toBe(3);
+    $this->get($url)->assertInertia(fn (Page $page) => $page->where('rows.data.0.event', 'audit.read'));
+    $this->actingAs(User::factory()->create())->get($first['next_page_url'])->assertForbidden();
+});
+
+it('delimita la paginación de bitácora a los registros filtrados y valida su corte', function () {
+    foreach (range(1, 41) as $i) {
+        Audit::record(sprintf('sample.%02d', $i), 'examples', $i);
+    }
+    $last = DB::table('audit_events')->where('object_type', 'examples')->max('id');
+    Audit::record('other.new', 'other', 1);
+    $url = '/bitacora?type=examples&sort=event&direction=asc';
+    $next = $this->get($url)->assertOk()->inertiaProps('rows.next_page_url');
+    parse_str(parse_url($next, PHP_URL_QUERY), $query);
+    expect($query['snapshot'] ?? null)->toBe((string) $last);
+    Audit::record('sample.00', 'examples', 42);
+    $this->get($next)->assertInertia(fn (Page $page) => $page
+        ->has('rows.data', 1)->where('rows.data.0.event', 'sample.41'));
+    $this->get($url.'&snapshot=-1')->assertInvalid('snapshot');
+});
+
+it('permite volver de una página vacía de bitácora sin enviar un corte inválido', function () {
+    $previous = $this->get('/bitacora?type=empty.example&page=2')->assertOk()->inertiaProps('rows.prev_page_url');
+    $this->get($previous)->assertOk()->assertInertia(fn (Page $page) => $page
+        ->where('filters.type', 'empty.example')->has('rows.data', 0));
+});
+
+it('ordena los números de objeto de bitácora por valor dentro de cada tipo', function () {
+    foreach ([10, 2, 'list', 1] as $id) {
+        Audit::record('sample.created', 'examples', $id);
+    }
+    Audit::record('sample.created', 'others', 3);
+    $url = '/bitacora?event=sample.created&sort=object&direction=';
+    $ids = fn (string $direction) => array_column($this->get($url.$direction)->assertOk()->inertiaProps('rows.data'), 'object_id');
+    expect($ids('asc'))->toBe(['1', '2', '10', 'list', '3'])
+        ->and($ids('desc'))->toBe(['3', 'list', '10', '2', '1']);
+});
+
+it('calcula vencimientos al corte y excluye altas posteriores aunque el plazo sea anterior', function () {
+    $cutoff = today()->subDays(4);
+    $base = ['company_id' => $this->company, 'owner_position_id' => $this->position, 'due_on' => $cutoff];
+    $current = DB::table('actions')->insertGetId($base + ['name' => 'Disponible', 'created_at' => $cutoff->copy()->addHours(18)]);
+    $later = DB::table('actions')->insertGetId($base + ['name' => 'Incorporación posterior', 'created_at' => today()]);
+    foreach ([$current, $later] as $action) {
+        DB::table('action_commitments')->insert(['action_id' => $action, 'recipient' => 'Revisión', 'due_on' => $cutoff, 'created_at' => $cutoff]);
+    }
+    DB::table('action_commitments')->insert(['action_id' => $current, 'recipient' => 'Registro posterior', 'due_on' => $cutoff, 'created_at' => today()]);
+
+    $this->get('/?until='.$cutoff->copy()->subDay()->toDateString())->assertInertia(fn (Page $page) => $page
+        ->has('records.actions', 0)->has('commitments', 0));
+    $this->get('/?until='.$cutoff->toDateString())->assertInertia(fn (Page $page) => $page
+        ->where('commitments.0.overdue', false)->has('commitments', 1)
+        ->has('records.actions', 1)->where('records.actions.0.id', $current));
+    $this->get('/?until='.$cutoff->copy()->addDay()->toDateString())->assertInertia(fn (Page $page) => $page
+        ->where('commitments.0.overdue', true)->has('commitments', 1));
+    $this->get('/')->assertInertia(fn (Page $page) => $page->has('commitments', 3)->has('records.actions', 2));
+});
+
+it('resuelve el acceso a las fuentes de indicadores en conjunto al consultar varias empresas', function () {
+    $reader = User::factory()->create();
+    $this->actingAs($reader);
+    grantWorkspace($reader, $this->company, 'dashboard');
+    grantWorkspace($reader, $this->company, 'incidents');
+    $consultas = function (): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->get('/?view=indicadores')->assertOk();
+        DB::disableQueryLog();
+
+        return collect(DB::getQueryLog())->filter(fn ($entry) => str_contains($entry['query'], 'privilege_requests')
+            && array_intersect(['incidents', 'document'], $entry['bindings']))->count();
+    };
+    $initial = $consultas();
+    foreach (range(1, 4) as $index) {
+        $company = DB::table('companies')->insertGetId(['name' => "Empresa de ensayo $index", 'country' => 'CL']);
+        grantWorkspace($reader, $company, 'dashboard');
+    }
+    expect($consultas())->toBeLessThanOrEqual($initial);
 });

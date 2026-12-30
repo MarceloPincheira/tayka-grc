@@ -12,11 +12,11 @@ final class DocumentVersionData extends Data
 {
     /** @param array<array-key, int|numeric-string> $reader_ids */
     public function __construct(
-        public int $company_id,
+        public ?int $company_id,
         public string $title,
         public string $kind,
         public string $valid_from,
-        public string $valid_until,
+        public ?string $valid_until = null,
         public ?int $document_id = null,
         public ?int $base_version_id = null,
         public ?UploadedFile $file = null,
@@ -42,7 +42,8 @@ final class DocumentVersionData extends Data
         $designed = isset($context->payload['template_revision_id']) || isset($context->payload['editor_json']);
 
         $rules = [
-            'company_id' => 'required|integer|exists:companies,id', 'document_id' => 'nullable|integer|exists:documents,id',
+            'company_id' => 'nullable|integer|exists:companies,id', 'document_id' => 'nullable|integer|exists:documents,id',
+            'sgsi_group_name' => 'missing',
             'title' => ['required', 'string', 'max:255', 'regex:/^[^\x00]+$/u'], 'kind' => 'required|in:policy,procedure,annex',
             'file' => $markdown || $designed ? 'nullable|prohibited|file' : VersionVault::FILE,
             'markdown' => $designed ? 'nullable|prohibited' : 'required_without:file|nullable|string',
@@ -52,7 +53,8 @@ final class DocumentVersionData extends Data
             'classification' => $designed ? 'nullable|string|in:public,internal,confidential,restricted' : 'missing',
             'base_version_id' => isset($context->payload['document_id']) ? 'required|integer|min:1' : 'nullable|prohibited|integer',
             'source_note' => ['nullable', 'string', 'max:500', 'regex:/^[^\x00]+$/u'],
-            'valid_from' => 'required|date_format:Y-m-d', 'valid_until' => 'required|date_format:Y-m-d|after_or_equal:valid_from|after_or_equal:today',
+            'valid_from' => 'required|date_format:Y-m-d',
+            'valid_until' => 'nullable|date_format:Y-m-d|after_or_equal:valid_from|after_or_equal:today',
             'reader_ids' => 'sometimes|array|max:1000', 'reader_ids.*' => 'integer|distinct|exists:users,id,active,true',
             'confirmation' => 'sometimes|boolean', 'reading_days' => 'required_if:kind,policy,annex|nullable|integer|min:1|max:3650',
             'organization_wide' => 'sometimes|boolean|prohibited_unless:kind,policy,annex',

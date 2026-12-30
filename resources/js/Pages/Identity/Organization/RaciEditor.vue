@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, useId } from 'vue'
+import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
 import { Link, useForm } from '@inertiajs/vue3'
 import { X } from 'lucide-vue-next'
 import TButton from '../../../Design/TButton.vue'
@@ -28,6 +28,13 @@ const records = computed(() => props.data.resources[form.type].map(item => ({
 })))
 const duplicate = computed(() => !props.item && props.data.raci.some(row =>
     !row.ends_at && form.type === row.type && form.resource_id === row.resource_id && form.activity.trim() === row.activity))
+
+watch(() => [form.type, form.resource_id] as const, ([type, resourceId], [previousType]) => {
+    if (props.item || (type !== 'processes' && previousType !== 'processes')) return
+    const process = type === 'processes' ? props.data.resources.processes.find(process => process.id === resourceId) : undefined
+    form.responsible_position_id = process?.custodian_position_id ?? null
+    form.accountable_position_id = process?.owner_position_id ?? null
+})
 
 onMounted(() => {
     dialog.value?.showModal()
@@ -75,6 +82,9 @@ function save() {
             <fieldset v-if="positions.length" class="border-t border-line">
                 <legend class="sr-only">Responsabilidades por cargo</legend>
                 <p class="my-4 text-sm text-muted">Un cargo puede tener más de un rol.{{ item ? ' El reparto anterior quedará en el historial.' : '' }}</p>
+                <p v-if="!item && form.type === 'processes' && form.resource_id" class="mb-4 text-sm text-muted">
+                    La ficha del proceso sugiere al custodio para R y al propietario para A. Puedes ajustar ambos para esta actividad.
+                </p>
                 <div class="grid gap-4 sm:grid-cols-2">
                     <SelectEntry v-for="(label, key) in roles" :key="key" v-model="form[key]" :label="label" :options="positions" />
                 </div>

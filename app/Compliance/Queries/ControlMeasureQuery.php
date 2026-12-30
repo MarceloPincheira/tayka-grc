@@ -7,7 +7,9 @@ use App\Compliance\Models\ControlMeasureRun;
 use App\Compliance\Policies\DocumentPolicy;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @phpstan-import-type VisibleCell from Coverage
@@ -17,7 +19,7 @@ use Illuminate\Support\Collection;
  *     approved: ?bool, comment: ?string, reviewed_on: ?string, reviewer: ?string, can_review: bool
  * }
  * @phpstan-type History array{runs?: list<Run>, lastApproved?: string}
- * @phpstan-type Application array{decision_id: int, runs: list<Run>, next_due_on: string}
+ * @phpstan-type Application array{decision_id: int, runs: list<Run>, next_due_on: string, linked_on: ?string}
  * @phpstan-type Measure array{
  *     id: int, name: string, owner: string, procedure: string, steps: list<string>,
  *     interval_days: int, first_due_on: string, applications: list<Application>,
@@ -26,6 +28,37 @@ use Illuminate\Support\Collection;
  */
 final class ControlMeasureQuery
 {
+    /** Tanto el selector como la vinculación requieren al menos una aplicación vigente. */
+    public static function activeApplications(string $date): Builder
+    {
+        return Coverage::onDate($date)
+            ->join('control_measure_decisions as link', 'link.decision_id', 'd.id')
+            ->where('d.applicable', true)
+            ->where(fn ($q) => $q->whereNull('link.linked_at')->orWhereDate('link.linked_at', '<=', $date));
+    }
+
+    /**
+     * Solo la gestión global permite compartir procedimientos fuera del filtro de la matriz.
+     * El selector no incluye datos de las pruebas ni aplicaciones de otros controles.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function options(User $user, string $date): array
+    {
+        if ($date !== today()->toDateString() || ! $user->allows('manage', 'control')) {
+            return [];
+        }
+
+        return ControlMeasure::query()
+            ->whereDate('control_measures.created_at', '<=', $date)
+            ->whereIn('control_measures.id', self::activeApplications($date)->select('link.measure_id')->reorder())
+            ->join('positions', 'positions.id', 'control_measures.owner_position_id')
+            ->orderBy('control_measures.name')->orderBy('control_measures.id')
+            ->get(['control_measures.id', 'control_measures.name', 'positions.name as owner',
+                'procedure', 'interval_days', 'first_due_on'])
+            ->toArray();
+    }
+
     /**
      * Las celdas ya incorporan las autorizaciones y filtros de la matriz.
      *
@@ -47,8 +80,10 @@ final class ControlMeasureQuery
             ->withExists('runs')
             ->withCount('decisions')
             ->withWhereHas('decisions', fn ($query) => $query
-                ->select('control_decisions.id')
+                ->select('control_decisions.id', DB::raw('date(control_measure_decisions.linked_at) as linked_on'))
                 ->whereIn('control_decisions.id', $decisionIds)
+                ->where(fn ($q) => $q->whereNull('control_measure_decisions.linked_at')
+                    ->orWhereDate('control_measure_decisions.linked_at', '<=', $date))
                 ->orderBy('control_decisions.id'))
             ->latest('control_measures.id')
             ->get();
@@ -141,12 +176,14 @@ final class ControlMeasureQuery
             $cell = $visible->get($decision->id);
             $editable = $editable && $user->allows('manage', 'control', $cell['control_id'], $cell['company_id']);
             $entry = $history[$decision->id] ?? [];
+            $linkedOn = $decision->getAttribute('linked_on');
             $applications[] = [
                 'decision_id' => $decision->id,
+                'linked_on' => $linkedOn,
                 'runs' => $entry['runs'] ?? [],
                 'next_due_on' => isset($entry['lastApproved'])
                     ? CarbonImmutable::parse($entry['lastApproved'])->addDays($measure->interval_days)->toDateString()
-                    : $measure->first_due_on,
+                    : max($measure->first_due_on, $linkedOn ?? $measure->first_due_on),
             ];
         }
 

@@ -34,4 +34,4 @@ it('carga cada clase del módulo desde su carpeta de responsabilidad', function 
         }
     }
     expect($misplaced)->toBeEmpty();
-})->with(['Compliance', 'Diligence', 'Exchange', 'Identity', 'Mcp', 'Risk', 'Workspace']);
+})->with(['Assistance', 'Compliance', 'Diligence', 'Exchange', 'Extension', 'Identity', 'Mcp', 'Review', 'Risk', 'Workspace']);

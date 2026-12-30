@@ -10,6 +10,7 @@ import DocumentLink from '../../Compliance/Documents/DocumentLink.vue'
 import TaskForm from '../../Risk/Actions/TaskForm.vue'
 import TaskDialog from '../../Risk/Shared/TaskDialog.vue'
 import Choices from '../../Risk/Shared/Choices.vue'
+import ContextPanel from '../../Workspace/Operations/ContextPanel.vue'
 import { date } from '../../Risk/models'
 import type { Answer, PageData, Questionnaire, Suggestion } from '../types'
 
@@ -31,7 +32,7 @@ const useSuggestion = (s: Suggestion) => {
 }
 </script>
 <template>
-    <article :id="'pregunta-' + item.id" class="ds-panel grid scroll-mt-24 grid-cols-1 gap-3 target:ring-2 target:ring-brand">
+    <article :id="'pregunta-' + item.id" tabindex="-1" class="ds-panel grid scroll-mt-24 grid-cols-1 gap-3 target:ring-2 target:ring-brand">
         <div class="flex flex-wrap items-center gap-3">
             <span class="font-semibold text-brand">{{ item.code }}</span>
             <TStatus :tone="item.comparison === 'modificada' ? 'warning' : 'info'" class="capitalize">{{ item.comparison }}</TStatus>
@@ -83,6 +84,8 @@ const useSuggestion = (s: Suggestion) => {
                 <p class="whitespace-pre-wrap">{{ s.answer }}</p>
                 <TButton class="justify-self-start" size="sm" variant="secondary" @click="useSuggestion(s)">Usar como borrador</TButton>
             </div>
+            <ContextPanel v-if="opened || initial" kind="pregunta" :id="item.id" label="Sugerencias del asistente"
+                class="mt-3" @draft="suggested=undefined; text=$event" />
             <TaskForm v-if="opened || initial" class="mt-4" :action="url + '/responder'" submit="Confirmar respuesta">
                 <label class="grid gap-1.5 font-medium sm:col-span-2">Respuesta
                     <textarea class="ds-input h-auto py-2" rows="4" required maxlength="20000" name="answer" v-model="text" />

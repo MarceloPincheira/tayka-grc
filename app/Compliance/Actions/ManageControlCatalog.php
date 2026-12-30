@@ -14,9 +14,9 @@ use Illuminate\Validation\ValidationException;
 
 final class ManageControlCatalog
 {
-    public function addEdition(User $actor, ControlEditionData $data): void
+    public function addEdition(User $actor, ControlEditionData $data): int
     {
-        DB::transaction(function () use ($actor, $data) {
+        return DB::transaction(function () use ($actor, $data) {
             abort_unless($actor->allows('manage', 'control'), 403);
 
             $control = Control::query()->firstOrCreate(['code' => $data->code], ['name' => $data->name]);
@@ -28,6 +28,8 @@ final class ManageControlCatalog
             ]);
 
             Audit::record('control.edition', 'control', $control->id, ['edition_id' => $edition->id]);
+
+            return $control->id;
         });
     }
 

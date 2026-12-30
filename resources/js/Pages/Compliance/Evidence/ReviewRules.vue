@@ -57,7 +57,7 @@ const visible = computed(() => props.companies.filter(c=>matches(c.name,search.v
                         <option v-for="s in c.scopes" :key="s.id" :value="s.id">{{s.service}} · {{s.period_from}} al {{s.period_until}}</option>
                     </select>
                 </label>
-                <PostForm v-if="!scope" action="/evidencias/reglas" @input="dirty=true" @saved="done(c.id)" submit="Guardar reglas de empresa">
+                <PostForm v-if="!scope" key="company" action="/evidencias/reglas" @input="dirty=true" @saved="done(c.id)" submit="Guardar reglas de empresa">
                     <input type="hidden" name="company_id" :value="c.id">
                     <label>Segregación<select name="segregation">
                         <option value="1">Exigir otro aprobador</option>

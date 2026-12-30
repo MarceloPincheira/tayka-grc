@@ -5,7 +5,10 @@ import RecordSummary from '../../Design/RecordSummary.vue'
 import TButton from '../../Design/TButton.vue'
 import TStatus from '../../Design/TStatus.vue'
 import TField from '../../Design/TField.vue'
+import TSortHeader from '../../Design/TSortHeader.vue'
+import { useTableSort } from '../../Design/tableSort'
 import { ArrowLeft, ClipboardCheck, ListFilter, Plus } from 'lucide-vue-next'
+import ContextPanel from '../Workspace/Operations/ContextPanel.vue'
 import IdentityDialog from './Shared/IdentityDialog.vue'
 import SelectEntry from './Shared/SelectEntry.vue'
 import { dateTime, grantStatus, interval, nameOf, roles as roleNames, type Account, type Entry, type Period } from './Organization/organization'
@@ -20,10 +23,15 @@ const props = defineProps<{
     users: Account[], companies: Entry[], requests: Grant[], resources: string[], roles: string[], actions: Record<string, string[]>,
     companyOnly: string[], inventoryTypes: string[],
 }>()
+const operationalPage = usePage<{ auth: { roles: string[] } }>()
+const operationalQuery = computed(() => new URLSearchParams(operationalPage.url.split('?')[1] ?? ''))
+const campaign = computed(() => Number(operationalQuery.value.get('campana')) || 0)
 const names: Record<string, string> = {
     ...roleNames, inventory: 'Inventario', dashboard: 'Indicadores', diligence: 'Debida diligencia', exchange: 'Intercambio Excel',
     communication: 'Comunicaciones', audit_events: 'Bitácora', control: 'Controles', document: 'Documentos', evidence: 'Evidencias',
     risks: 'Riesgos', actions: 'Acciones', incidents: 'Incidentes', audits: 'Auditorías',
+    continuity: 'Continuidad', training: 'Capacitación', changes: 'Cambios', privacy: 'Privacidad',
+    privacy_cases: 'Expedientes de privacidad por tratamiento',
     grant: 'Asignar rol', remove: 'Retirar rol', manage: 'Administrar', view: 'Consultar', upload: 'Cargar',
     approve: 'Aprobar', create: 'Crear', update: 'Actualizar', extend: 'Prorrogar',
     granted: 'Concedida', pending: 'Pendiente de aprobación', committee: 'En comité', verification: 'Pendiente de verificación',
@@ -64,6 +72,11 @@ const states = computed(() => [...new Set(props.requests.map(status))])
 const state = ref('')
 const visible = computed(() => props.requests.filter(item => (!filter.value || item.user_id === filter.value)
     && (!state.value || status(item) === state.value)))
+const order = useTableSort(() => visible.value, {
+    account: item => [nameOf(props.users, item.user_id), item.id],
+    permission: item => [description(item), item.starts_at, item.ends_at],
+    state: item => [names[status(item)], ...available(item).map(action => names[action])],
+})
 watch([reviewing, filter], () => {
     const query = new URLSearchParams()
     if (reviewing.value) query.set('tab', 'revisiones')
@@ -136,6 +149,9 @@ function available(item: Grant) {
         </TButton>
         <Link v-else-if="admin" href="/organizacion" class="font-semibold text-brand">Crear una cuenta en Organización</Link>
     </header>
+    <ContextPanel v-if="operationalPage.props.auth.roles.some(role => role === 'oficial' || role === 'comite')" :key="campaign"
+        kind="campanas" :id="campaign" label="Campañas de revisión de accesos" class="mb-5"
+        :auto="campaign > 0 || operationalQuery.get('panel') === 'campanas'" />
     <nav v-if="reviews.length" aria-label="Accesos" class="mb-5 flex flex-wrap gap-x-5 border-b border-line">
         <button class="flex items-center gap-1.5 border-b-2 py-3 font-semibold" :class="!reviewing ? 'border-brand text-brand' : 'border-transparent text-muted'"
             :aria-current="!reviewing ? 'page' : undefined" @click="reviewing = false">
@@ -185,10 +201,12 @@ function available(item: Grant) {
         <p v-if="!visible.length" role="status" class="rounded-xl bg-soft p-4 text-muted">
             {{ filter || state ? 'No hay solicitudes para estos filtros.' : 'Aún no hay solicitudes registradas.' }}
         </p>
-        <div v-if="visible.length" aria-hidden="true" class="hidden grid-cols-[1fr_1.5fr_12rem] gap-4 rounded-lg bg-soft px-3 py-3 text-xs font-semibold text-muted lg:grid">
-            <span>Cuenta y solicitud</span><span>Permiso y vigencia</span><span class="text-right">Estado y acciones</span>
+        <div v-if="visible.length" class="flex flex-wrap gap-x-4 gap-y-1 rounded-lg bg-soft px-3 py-2 text-xs font-semibold text-muted lg:grid lg:grid-cols-[1fr_1.5fr_12rem]">
+            <TSortHeader as="div" :order column="account" label="Cuenta y solicitud" />
+            <TSortHeader as="div" :order column="permission" label="Permiso y vigencia" />
+            <TSortHeader as="div" :order column="state" label="Estado y acciones" class="lg:justify-self-end" />
         </div>
-        <article v-for="item in visible" :key="item.id" class="grid grid-cols-1 gap-3 border-t border-line py-4 lg:grid-cols-[1fr_1.5fr_12rem] lg:gap-4 lg:px-3">
+        <article v-for="item in order.rows.value" :key="item.id" class="grid grid-cols-1 gap-3 border-t border-line py-4 wrap-anywhere lg:grid-cols-[1fr_1.5fr_12rem] lg:gap-4 lg:px-3">
             <div class="grid content-start gap-1">
                 <h3 class="font-bold">{{ nameOf(users, item.user_id) }}</h3>
                 <p class="text-xs text-muted">Solicitud #{{ item.id }}</p>

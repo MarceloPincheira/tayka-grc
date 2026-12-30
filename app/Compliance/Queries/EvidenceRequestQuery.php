@@ -11,11 +11,18 @@ use stdClass;
 
 final class EvidenceRequestQuery
 {
-    /** @return Collection<int, stdClass> */
-    public function visibleTo(User $actor): Collection
+    /**
+     * @param  list<int>|null  $decisions
+     * @return Collection<int, stdClass>
+     */
+    public function visibleTo(User $actor, ?array $decisions = null): Collection
     {
-        $requests = $this->requests()->filter(fn ($task) => EvidencePolicy::view($actor, $task))->values();
-        $fileAccess = $requests->filter(fn ($task) => EvidencePolicy::file($actor, $task))->pluck('id');
+        if ($decisions === []) {
+            return collect();
+        }
+        $requests = $this->requests($actor, $decisions);
+        $fileAccess = $requests->filter(fn ($task) => $task->is_mine || $task->grant_upload
+            || $task->grant_view || $task->grant_approve)->pluck('id');
         $events = $this->eventsByRequest($requests->pluck('id'), $fileAccess);
         $versions = DocumentPolicy::versions()
             ->whereIn('doc.request_id', $fileAccess)
@@ -31,30 +38,106 @@ final class EvidenceRequestQuery
             $task->versions = $versions->get($task->id, collect());
             $task->late = $task->due_on < $today && in_array($task->status, ['open', 'observed'], true);
             $this->addPermissions($actor, $task);
-            unset($task->extension_role, $task->owner_id, $task->control_id);
+            $task->control_url = $task->control_visible && $task->scope_from <= $today
+                && $task->scope_until >= $today && $task->decided_on <= $today
+                ? '/controles?tab=cobertura&decision_id='.$task->decision_id : null;
+            unset($task->extension_role, $task->segregation, $task->control_visible, $task->decided_on,
+                $task->scope_from, $task->scope_until, $task->grant_view, $task->grant_upload,
+                $task->grant_approve, $task->grant_manage, $task->grant_extend);
         }
 
         return $requests;
     }
 
-    /** @return Collection<int, stdClass> */
-    private function requests(): Collection
+    /**
+     * Una solicitud visible iniciada cuenta una vez. Los vínculos reutilizados no crean solicitudes.
+     *
+     * @param  list<int>  $decisions
+     * @return array<int, array{approved: int, required: int}>
+     */
+    public static function summaryByDecision(User $actor, array $decisions, string $date): array
     {
-        return DB::table('evidence_requests as r')
-            ->join('control_decisions as d', 'd.id', 'r.decision_id')
-            ->join('control_scopes as s', 's.id', 'd.scope_id')
+        if ($decisions === []) {
+            return [];
+        }
+        $approved = Coverage::valid($date)
+            ->join('control_support as cs', 'cs.version_id', 'v.id')
+            ->whereColumn('cs.decision_id', 'r.decision_id')
+            ->whereColumn('v.company_id', 'r.company_id')
+            ->whereDate('cs.created_at', '<=', $date)
+            ->where('r.status', 'approved')
+            ->whereIntegerInRaw('r.decision_id', $decisions)
+            ->select('r.id')->distinct();
+        $groups = EvidencePolicy::visibleTo($actor)
+            ->leftJoinSub($approved, 'valid', 'valid.id', 'r.id')
+            ->whereIntegerInRaw('r.decision_id', $decisions)
+            ->where('r.period_from', '<=', $date)
+            ->groupBy('r.decision_id')
+            ->selectRaw('r.decision_id, count(valid.id) as approved, count(*) as required')
+            ->get();
+        $result = [];
+        foreach ($groups as $group) {
+            $result[$group->decision_id] = ['approved' => $group->approved, 'required' => $group->required];
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param  list<int>  $decisions
+     * @return array<int, list<array{id: int, title: string, status: string, due_on: string}>>
+     */
+    public static function openByDecision(User $actor, array $decisions): array
+    {
+        if ($decisions === []) {
+            return [];
+        }
+
+        $requests = EvidencePolicy::visibleTo($actor)
+            ->whereIntegerInRaw('r.decision_id', $decisions)
+            ->whereIn('r.status', ['open', 'observed', 'review'])
+            ->orderBy('r.due_on')->orderBy('r.id')
+            ->get(['r.decision_id', 'r.id', 'r.title', 'r.status', 'r.due_on']);
+        $grouped = [];
+        foreach ($requests as $request) {
+            $grouped[$request->decision_id][] = [
+                'id' => $request->id,
+                'title' => $request->title,
+                'status' => $request->status,
+                'due_on' => $request->due_on,
+            ];
+        }
+
+        return $grouped;
+    }
+
+    /**
+     * @param  list<int>|null  $decisions
+     * @return Collection<int, stdClass>
+     */
+    private function requests(User $actor, ?array $decisions): Collection
+    {
+        $visible = Coverage::visibleDecisions($actor)->select(['d.id', 'k.name'])->reorder();
+        $query = EvidencePolicy::visibleTo($actor)
+            ->when($decisions !== null, fn ($q) => $q->whereIntegerInRaw('r.decision_id', $decisions))
+            ->leftJoinSub($visible, 'permitted', 'permitted.id', 'r.decision_id')
             ->join('controls as c', 'c.id', 'd.control_id')
             ->join('companies as k', 'k.id', 'r.company_id')
             ->leftJoin('positions as p', 'p.id', 'r.owner_position_id')
-            ->leftJoin('evidence_rules as rule', 'rule.company_id', 'r.company_id')
             ->orderByDesc('r.id')
-            ->get([
-                'r.id', 'r.schedule_id', 'r.decision_id', 'd.control_id', 'r.company_id',
-                'r.owner_id', 'r.owner_position_id', 'r.title', 'r.period_from', 'r.period_until',
+            ->select([
+                'r.id', 'r.schedule_id', 'r.decision_id', 'r.company_id',
+                'r.owner_position_id', 'r.title', 'r.period_from', 'r.period_until',
                 'r.original_due_on', 'r.due_on', 'r.status', 'c.code', 'k.name as company', 's.service',
+                'permitted.name as control_name', 's.period_from as scope_from', 's.period_until as scope_until',
+                DB::raw('permitted.id IS NOT NULL as control_visible'),
+                DB::raw('date(d.created_at) as decided_on'),
+                DB::raw('coalesce(rule.segregation, true) as segregation'),
                 DB::raw("coalesce(p.name, 'Cargo pendiente') as owner"),
                 DB::raw("coalesce(s.extension_role, rule.extension_role, 'oficial') as extension_role"),
             ]);
+
+        return EvidencePolicy::projectGrants($actor, $query)->get();
     }
 
     /**
@@ -81,21 +164,21 @@ final class EvidenceRequestQuery
 
     private function addPermissions(User $actor, object $task): void
     {
-        $task->can_submit = EvidencePolicy::submit($actor, $task);
-        $task->can_extend = EvidencePolicy::extend($actor, $task);
+        $task->can_submit = $task->is_mine || $task->grant_upload;
+        $task->can_extend = $task->extension_role === 'oficial' ? (bool) $task->grant_extend : $actor->hasRole($task->extension_role);
         $task->can_assign = $task->owner_position_id === null
             && $task->status !== 'approved'
-            && EvidencePolicy::assign($actor, $task);
-        $task->can_review = $actor->allows('approve', 'evidence', $task->id, $task->company_id)
+            && $task->grant_manage && $task->control_visible;
+        $task->can_review = $task->grant_approve
             && $task->versions->isNotEmpty()
-            && EvidencePolicy::segregated($actor, $task->company_id, $task->versions->first()['author_id']);
-        $task->can_follow = $actor->allows('manage', 'evidence', $task->id, $task->company_id);
+            && (! $task->segregation || $actor->id !== $task->versions->first()['author_id']);
+        $task->can_follow = (bool) $task->grant_manage;
 
         foreach ($task->events as $event) {
             $event->can_decide = $task->can_extend
                 && $event->kind === 'extension'
                 && $event->approved === null
-                && EvidencePolicy::segregated($actor, $task->company_id, $event->author_id);
+                && (! $task->segregation || $actor->id !== $event->author_id);
         }
     }
 }

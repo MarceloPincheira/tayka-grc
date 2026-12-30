@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { currentOtp, loginOfficer } from './auth'
-import { reviewPage } from './reviewPage'
+import { reviewPage, switchDialogToDark } from './reviewPage'
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' })
 
@@ -16,9 +16,50 @@ test('abre las conexiones personales sin conservar contraseñas al cambiar de pe
     await expect(page).toHaveURL('/perfil?tab=conexiones')
     await expect(tab).toHaveAttribute('aria-current', 'page')
     await expect(page.getByRole('heading', { name: 'Conexiones de IA' })).toBeVisible()
+    await expect(page.getByText('No tienes conexiones locales activas.')).toBeVisible()
     await expect(current).toHaveCount(0)
     await page.getByRole('button', { name: 'Seguridad', exact: true }).click()
     await expect(current).toHaveValue('')
+})
+
+test('muestra las conexiones locales en Mi perfil aunque no haya remotas', async ({ page }, info) => {
+    await loginOfficer(page)
+    await page.goto('/asistencia-local')
+    const installation = {
+        id: 17, client: 'chatgpt', destination: 'https://grc.example.org',
+        expires_at: '2032-01-01T12:00:00Z', connected: true,
+    }
+    let pending = true
+    await page.route('**/perfil?tab=conexiones', async route => {
+        const response = await route.fetch()
+        const json = await response.json()
+        json.props.localConnections = pending
+            ? [installation, { ...installation, client: 'desktop', id: 18, connected: false }]
+            : [installation]
+        await route.fulfill({ response, json })
+    })
+    await page.getByRole('link', { name: 'Volver a Mi perfil' }).click()
+    const local = page.getByRole('region', { name: 'Conexiones locales' })
+    const remote = page.getByRole('region', { name: 'Conexiones remotas' })
+    await expect(local).toBeVisible({ timeout: 3000 })
+    await expect(local).toContainText('ChatGPT Desktop #17')
+    await expect(local).toContainText(installation.destination)
+    await expect(local.getByText('Activa', { exact: true })).toHaveCount(1)
+    await expect(local.locator('time').first()).toHaveAttribute('datetime', installation.expires_at)
+    await expect(local).toContainText('Claude Desktop #18')
+    await expect(local).toContainText('Esperando al conector')
+    await expect(remote).toContainText('No tienes conexiones remotas activas.')
+    await expect(page.getByText('No tienes conexiones activas.')).toHaveCount(0)
+    await reviewPage(page)
+    pending = false
+    await page.getByRole('button', { name: 'Actualizar conexiones' }).click()
+    await expect(local).not.toContainText('Claude Desktop')
+    await expect(local).toContainText('ChatGPT Desktop #17')
+    await switchDialogToDark(page, page.getByRole('main'))
+    await reviewPage(page)
+    if (process.env.WORKSPACE_SNAPSHOTS) await page.screenshot({ path: info.outputPath('perfil-conexiones.png'), fullPage: true })
+    await local.getByRole('link', { name: 'Gestionar o revocar conexiones locales' }).click()
+    await expect(page).toHaveURL('/asistencia-local')
 })
 
 test('retoma el consentimiento tras TOTP, permite rechazarlo y revoca una conexión autorizada', async ({ page, request }, info) => {
@@ -30,7 +71,7 @@ test('retoma el consentimiento tras TOTP, permite rechazarlo y revoca una conexi
     const target = new URL(redirect_uri)
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     const authorize = button('Autorizar conexión')
-    const empty = page.getByText('No tienes conexiones activas.')
+    const empty = page.getByText('No tienes conexiones remotas activas.')
 
     // Detener la redirección en el servidor local. El código solo se canjea desde el cliente de prueba.
     await page.route('https://**/*', route => route.abort())

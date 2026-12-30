@@ -36,6 +36,7 @@ final class ReadDocumentVersion
             'number' => $version->number,
             'mime' => $version->mime,
             'content' => $bytes,
+            ...($version->sgsi_group_name !== null ? ['sgsi_group_name' => $version->sgsi_group_name] : []),
             ...$presentation,
         ];
     }
@@ -52,6 +53,11 @@ final class ReadDocumentVersion
             return GroupLogo::configured() ? ['logo_available' => true] : [];
         }
 
+        $layout = array_replace($design['template']['layout'], $design['page_sections'] ?? []);
+        $before = TemplatePresentation::displayBefore($version->sgsi_group_name, $layout, $design['editor_json']);
+        if ($before !== null) {
+            $design['display_before'] = $before;
+        }
         $design['fields'] = TemplatePresentation::fields($version);
         $design['classification'] = $version->classification;
         $design['version_rows'] = DocumentVersionRows::forVersion($version);

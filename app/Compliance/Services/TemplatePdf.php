@@ -77,12 +77,16 @@ final readonly class TemplatePdf
             $html .= '<th style="width:'.$widths[$index].'%">'.e($title).'</th>';
         }
         $html .= '</tr></thead><tbody>';
-        foreach ($this->sheet->versionCells() as $row) {
+        foreach ($this->sheet->versionCells() as $index => $row) {
             $html .= '<tr>';
             foreach ($row as $value) {
                 $html .= '<td>'.e($value).'</td>';
             }
             $html .= '</tr>';
+            if ($index === 0) {
+                $html .= '<tr><td class="source" colspan="'.count($widths).'">'
+                    .e($this->sheet->contentHashLabel).'<br><span>'.e($this->sheet->contentHash).'</span></td></tr>';
+            }
         }
 
         return $html.'</tbody></table>';
@@ -120,6 +124,9 @@ final readonly class TemplatePdf
             .versions th { font-weight:bold; font-size:8.5pt; }
             .versions tr > :first-child, .versions tr > :nth-child(4) { text-align:center; }
             .versions td:first-child { font-weight:bold; }
+            .versions tbody tr:first-child { page-break-after:avoid; }
+            .versions tr > td.source:first-child { text-align:left; }
+            .versions .source span { font:9pt/1.3 "DejaVu Sans Mono"; }
             CSS;
     }
 

@@ -52,3 +52,20 @@ test('el vencimiento afecta la verificación y conserva el avance y el riesgo ev
     await page.getByRole('alert').getByRole('button', { name: 'Reintentar' }).click()
     await expect(page.getByText('Se cargaron 5 evidencias')).toBeVisible()
 })
+
+for (const section of ['tipografia', 'graficos', 'tablas']) {
+    test('permite ordenar cada cabecera de ' + section, async ({ page }) => {
+        await page.goto('/diseno#' + section)
+        const headers = page.getByRole('table').first().getByRole('columnheader')
+        await expect(headers.first()).toBeVisible()
+        if (section === 'tablas') await expect(headers).toHaveCount(5, { timeout: 1500 })
+        for (const header of await headers.all()) {
+            const button = header.getByRole('button')
+            const target = await button.count() ? button : header
+            await target.click()
+            await expect(header).toHaveAttribute('aria-sort', 'ascending', { timeout: 1500 })
+            await target.press('Enter')
+            await expect(header).toHaveAttribute('aria-sort', 'descending')
+        }
+    })
+}
