@@ -493,13 +493,13 @@ test('transcribe el Word exportado, revisa y recupera la primera revisión en Bi
     await expect(transcription.getByLabel('Historial de transcripción')).toHaveValue('2')
 })
 
-test('configura el logo del grupo, descarga copias identificadas y conserva la fuente', async ({ page }) => {
+test('configura el logo de la organización, descarga copias identificadas y conserva la fuente', async ({ page }) => {
     const title = 'Procedimiento ' + randomUUID().slice(0, 8)
     const { button, dialog, create, visual, save } = documents(page, title)
     const openSettings = async () => {
         await page.goto('/organizacion?tab=empresas')
         await button('Configurar logo').click()
-        await expect(dialog).toHaveAccessibleName('Logo del grupo')
+        await expect(dialog).toHaveAccessibleName('Logo de la organización')
     }
     await openSettings()
     const logoFile = async (width: number, height: number) => page.evaluate(([width, height]) => {
@@ -619,17 +619,17 @@ test('configura el logo del grupo, descarga copias identificadas y conserva la f
     await expect(reopened.locator('code')).toHaveCount(2)
 })
 
-// Se ejecuta junto a la configuración del grupo para que dos pruebas no sustituyan el mismo logo en paralelo.
+// Se ejecuta junto a la configuración de la organización para que dos pruebas no sustituyan el mismo logo en paralelo.
 test('mueve el logo en la hoja y guarda una ubicación independiente por documento', async ({ page }) => {
     await page.setViewportSize({width:1536, height:960})
     const suffix = process.env.WORKSPACE_SNAPSHOTS ? '' : ' ' + randomUUID().slice(0, 6)
     const title = 'Entrega de equipos' + suffix
     const name = 'Control de equipos' + suffix
     const {dialog, button, field, version} = documents(page, title)
-    const image = dialog.getByRole('img', { name:'Logo del grupo', exact:true })
+    const image = dialog.getByRole('img', { name:'Logo de la organización', exact:true })
     const zone = dialog.getByLabel('Zona del logo', {exact:true})
     const placement = dialog.getByLabel('Logo y texto', {exact:true})
-    const logo = button('Ajustar logo del grupo')
+    const logo = button('Ajustar logo de la organización')
     const openSettings = async () => {
         await page.goto('/organizacion?tab=empresas')
         await button('Configurar logo').click()
@@ -671,7 +671,7 @@ test('mueve el logo en la hoja y guarda una ubicación independiente por documen
         expect(Math.abs((a.y+a.height/2)-(b.y+b.height/2))).toBeLessThan(3)
         await reviewPage(page)
         await snapshot(page, 'logo-en-linea')
-        await button('Logo del grupo').click()
+        await button('Logo de la organización').click()
         await expect(dialog.getByRole('combobox',{name:'Alineación',exact:true})).toHaveValue('right')
         await image.hover()
         await page.mouse.down()

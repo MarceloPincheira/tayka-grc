@@ -81,7 +81,7 @@ export function sheetText(source: string, fields: Record<string,string>) {
 }
 export function sampleFields(name: string, group?: string | null): Record<string,string> {
     return {
-        'grupo.nombre': group || 'Nombre del grupo', 'documento.titulo': name,
+        'grupo.nombre': group || fields['grupo.nombre'], 'documento.titulo': name,
         'documento.codigo': 'DOC-001', 'documento.version': '1', 'documento.aprobador': 'Pendiente',
         'documento.vigencia': 'Por definir', 'documento.historial': 'Versión 1 · Borrador',
         'pagina.actual': '…', 'pagina.total': '…',
@@ -121,7 +121,7 @@ export async function templateRequest<T>(path = '', payload?: Draft, signal?: Ab
 }
 
 export const fields = {
-    'grupo.nombre':'Grupo', 'documento.codigo':'Código', 'documento.titulo':'Título',
+    'grupo.nombre':'Organización', 'documento.codigo':'Código', 'documento.titulo':'Título',
     'documento.version':'Versión', 'documento.vigencia':'Vigencia', 'documento.aprobador':'Aprobador',
     'documento.historial':'Historial',
 }

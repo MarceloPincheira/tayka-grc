@@ -200,6 +200,15 @@ Las pruebas usan datos sintéticos y la base PostgreSQL aislada. La revisión si
 
 El acceso delegado a la bitácora incluye metadatos del evento. La vista de cambios completos está reservada al OSI. Las cuentas P06 solo consultan el expediente liberado dentro del período permitido. Una revisión externa y el control independiente de las cuentas de infraestructura quedan a cargo de la instalación.
 
+## Grupo opcional y aislamiento entre empresas
+
+Pruebas locales sobre empresas sintéticas. La identidad corporativa organiza las consultas y deja intactos los permisos de cada registro.
+
+| Referencia | Evidencia | Pendiente en cada instalación |
+| --- | --- | --- |
+| OWASP Top 10 A01 y A06, MITRE ATT&CK T1078, CIS Controls 6 | [Contexto y servicios](../../tests/Feature/Workspace/CorporateServicesTest.php) limita las empresas de un usuario con permiso parcial. [Auditoría](../../tests/Feature/Risk/AuditReaderTest.php) comprueba la omisión del grupo y de la custodia en una sesión restringida. | Conciliar las concesiones vigentes y las empresas gestionables de cada usuario. |
+| OWASP A04, CIS Controls 3 y 16 | [Plantillas](../../tests/Feature/Compliance/TemplateExportTest.php) comprueba la presentación documental sin inventar empresas. [Recorrido por módulos](../../tests/browser/alcance-modulos.spec.ts) comprueba los destinos del menú y la selección de empresas con grupo y sin él. | Revisar las versiones históricas y los textos libres de las plantillas propias antes de difundirlos. |
+
 ## Eventos del sistema e integridad
 
 La [guía de verificación](integridad-eventos.md) describe qué se registra, cómo investigar, qué se excluye y cómo preservar comprobantes. La revisión local se limita a los escenarios ejercitados.

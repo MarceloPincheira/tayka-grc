@@ -1,4 +1,4 @@
-import { normalize, type Period } from '../Organization/organization'
+import { nameOf, normalize, type Entry, type Period } from '../Organization/organization'
 
 export type Operations = Record<string, {
     label: string, area: string, resource: string, type: string, scopes: string, requires: string[], condition: string,
@@ -27,6 +27,10 @@ export type RequestContext = { profile?: Profile, previous?: Grant }
 export type Preview = { new: string[], repeated: string[], conditional: string[], blocked: string[] }
 
 export const scopeNames: Record<string,string> = { G: 'Todas las empresas', E: 'Empresa', R: 'Registro' }
+export function companyScope(companies: Entry[], companyId: number | null) {
+    return companyId === null ? scopeNames.G : nameOf(companies, companyId)
+}
+
 export function scopesText(scopes: string) {
     return [...scopes].map(s => scopeNames[s]).filter(Boolean).join(' · ') || 'Sin alcance'
 }

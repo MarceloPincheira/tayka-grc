@@ -63,7 +63,8 @@ it('revoca todos los accesos de una baja y conserva la identidad y la autoría',
     $this->actingAs($officer)->post('/accesos', ['user_id' => $user->id, 'resource' => 'permission', 'action' => 'grant', 'starts_at' => now()->toDateTimeString(), 'permission_code' => 'document.view', 'scope_kind' => 'G', 'group_confirmed' => true, 'ends_at' => now()->addDay()->toDateTimeString(), 'reason' => 'Revisión limitada']);
     $this->post('/accesos/'.DB::table('privilege_requests')->value('id').'/aprobar')->assertRedirect();
     expect($user->allows('view', 'document'))->toBeTrue();
-    $this->post("/organizacion/personas/$person/baja", ['reason' => 'Término de contrato'])->assertRedirect();
+    $this->post("/organizacion/personas/$person/baja", ['reason' => 'Término de contrato'])->assertRedirect()
+        ->assertSessionHas('success', 'Baja registrada en todas las empresas. Se revocaron las sesiones y los permisos.');
     expect($user->refresh()->active)->toBeFalse()
         ->and($user->roles)->toHaveCount(0)
         ->and($user->allows('view', 'document'))->toBeFalse();

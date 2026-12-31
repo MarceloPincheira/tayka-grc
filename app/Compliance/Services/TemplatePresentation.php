@@ -91,7 +91,7 @@ final readonly class TemplatePresentation
     public static function sample(array $layout, array $body, string $name, string $kind): string
     {
         $sample = new self($layout, $body, [
-            'grupo.nombre' => CorporateGroup::current()['name'] ?: 'Nombre del grupo',
+            'grupo.nombre' => self::organizationName(),
             'documento.titulo' => $name, 'documento.codigo' => 'DOC-001', 'documento.version' => '1',
             'documento.aprobador' => 'Pendiente', 'documento.vigencia' => 'Por definir',
             'documento.historial' => 'Versión 1 · Borrador',
@@ -168,8 +168,13 @@ final readonly class TemplatePresentation
 
         return $logo ? [
             'src' => 'data:image/png;base64,'.base64_encode($logo->png),
-            'width' => $layout['logoWidth'], 'align' => $layout['logoAlign'], 'alt' => 'Logo del grupo',
+            'width' => $layout['logoWidth'], 'align' => $layout['logoAlign'], 'alt' => DocumentLogo::ALT,
         ] : null;
+    }
+
+    private static function organizationName(?string $stamp = null): string
+    {
+        return $stamp ?? CorporateGroup::current()['name'] ?? 'Organización';
     }
 
     /** @return array<string, string> */
@@ -189,7 +194,7 @@ final readonly class TemplatePresentation
             ->push("Versión $version->number · ".DocumentExport::label($version))->implode(' / ');
 
         return [
-            'grupo.nombre' => $version->sgsi_group_name ?? (CorporateGroup::current()['name'] ?: 'Nombre del grupo'),
+            'grupo.nombre' => self::organizationName($version->sgsi_group_name ?? null),
             'pagina.actual' => '1', 'pagina.total' => '1',
             'documento.titulo' => $version->title, 'documento.codigo' => "DOC-$version->document_id",
             'documento.version' => (string) $version->number,

@@ -1,5 +1,12 @@
 import { expect, it } from 'vitest'
-import { blankTemplate, copyTemplate, draftPayload, insertToken, pageOverrides, sheetText, withLayout } from '../../resources/js/Pages/Compliance/Templates/template'
+import { blankTemplate, copyTemplate, draftPayload, fields, insertToken, pageOverrides, sampleFields, sheetText, withLayout } from '../../resources/js/Pages/Compliance/Templates/template'
+
+it('muestra la organización sin inventar un grupo y conserva el marcador de las plantillas existentes', () => {
+    const header = blankTemplate().layout.header
+    expect(fields['grupo.nombre']).toBe('Organización')
+    expect(sheetText(header, sampleFields('Manual', null))).toBe('Organización · DOC-001')
+    expect(sheetText(header, sampleFields('Manual', 'Grupo de prueba'))).toBe('Grupo de prueba · DOC-001')
+})
 
 it('pagina la plantilla nueva sin atribuirle una clasificación fija', () => {
     expect(blankTemplate().layout.footer).toBe('Página {{pagina.actual}} de {{pagina.total}}')

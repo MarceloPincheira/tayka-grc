@@ -48,7 +48,7 @@ final class GroupLogo extends Model
 
     public function png(): string
     {
-        return $this->image ?? throw new UnexpectedValueException('El grupo no tiene un logo configurado.');
+        return $this->image ?? throw new UnexpectedValueException('La organización no tiene un logo configurado.');
     }
 
     public function displayWidth(): int

@@ -24,7 +24,7 @@ final class ManageGroupLogo
         DB::transaction(function () use ($actor, $sessionVersion, $data, $image) {
             $logo = $this->lock($actor, $sessionVersion, $data->revision);
             if ($logo->pixel_width === null && ! $image) {
-                throw ValidationException::withMessages(['logo' => 'Selecciona el logo del grupo en PNG o JPEG.']);
+                throw ValidationException::withMessages(['logo' => 'Selecciona el logo de la organización en PNG o JPEG.']);
             }
             $event = match (true) {
                 $logo->pixel_width === null => 'group.logo.created',
@@ -54,7 +54,7 @@ final class ManageGroupLogo
         abort_unless($this->policy->manageGroupLogo(ProfilePolicy::lock($actor, $sessionVersion)), 403);
         $logo = GroupLogo::query()->lockForUpdate()->sole();
         if ($logo->revision !== $revision) {
-            throw ValidationException::withMessages(['revision' => 'El logo del grupo cambió. Actualiza la página antes de editar.']);
+            throw ValidationException::withMessages(['revision' => 'El logo de la organización cambió. Actualiza la página antes de editar.']);
         }
 
         return $logo;
@@ -82,7 +82,7 @@ final class ManageGroupLogo
         $height = max(1, (int) round(imagesy($source) * $scale));
         $image = imagecreatetruecolor($width, $height);
         if (! $image) {
-            throw new RuntimeException('No se pudo generar el logo del grupo.');
+            throw new RuntimeException('No se pudo generar el logo de la organización.');
         }
         imagealphablending($image, false);
         imagesavealpha($image, true);
@@ -95,7 +95,7 @@ final class ManageGroupLogo
         ob_start();
         try {
             if (! imagepng($image) || ! ($png = ob_get_contents())) {
-                throw new RuntimeException('No se pudo generar el logo del grupo.');
+                throw new RuntimeException('No se pudo generar el logo de la organización.');
             }
 
             return ['image' => $png, 'pixel_width' => imagesx($image), 'pixel_height' => imagesy($image)];

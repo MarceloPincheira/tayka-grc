@@ -60,7 +60,7 @@ function remove() {
 </script>
 
 <template>
-    <IdentityDialog title="Logo del grupo" submit="Guardar logo" :busy :errors="form.errors"
+    <IdentityDialog title="Logo de la organización" submit="Guardar logo" :busy :errors="form.errors"
         :disabled="!size || !!form.errors.logo || !!form.errors.revision" @close="emit('close')" @save="save">
         <p class="text-sm text-muted">El logo aparecerá al inicio de las copias de Word y Markdown de todas las empresas. Los originales se conservan.</p>
         <div class="grid min-w-0 gap-1.5">
@@ -110,7 +110,7 @@ function remove() {
             <template #icon><Trash2 /></template>Quitar logo
         </TButton>
     </IdentityDialog>
-    <IdentityDialog v-if="confirming" title="Quitar logo del grupo" submit="Confirmar eliminación" danger
+    <IdentityDialog v-if="confirming" title="Quitar logo de la organización" submit="Confirmar eliminación" danger
         :busy="removal.processing" :errors="removal.errors" @close="confirming = false" @save="remove">
         <p>Las nuevas copias de Word y Markdown de todas las empresas se generarán sin logo. Las copias ya descargadas se conservarán.</p>
     </IdentityDialog>

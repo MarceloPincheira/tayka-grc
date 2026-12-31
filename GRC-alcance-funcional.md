@@ -54,8 +54,8 @@ La función 29 adelanta las consultas delegadas desde asistentes de IA. La numer
 
 | Tema | Decisión |
 | --- | --- |
-| [Accesos](#01-usuarios-y-cuentas) | La desvinculación laboral revoca el acceso en todo el grupo. El [auditor externo de certificación](#26-auditorías) puede recibir acceso temporal de solo lectura. |
-| [Alcance corporativo](#13-alcance-del-sgsi) | El grupo identifica una sola vez cada control, riesgo y acción. La implementación corporativa requiere cubrir todas las filiales a las que aplica el control. Un hallazgo puede originar una acción sin riesgo asociado. |
+| [Accesos](#01-usuarios-y-cuentas) | La desvinculación laboral revoca el acceso en toda la organización. El [auditor externo de certificación](#26-auditorías) puede recibir acceso temporal de solo lectura. |
+| [Alcance corporativo](#13-alcance-del-sgsi) | La organización identifica una sola vez cada control, riesgo y acción. La implementación corporativa requiere cubrir todas las filiales a las que aplica el control. Un hallazgo puede originar una acción sin riesgo asociado. |
 | [Evidencias](#23-solicitudes-y-revisión-de-evidencias) | Si vence el último respaldo suficiente, la verificación queda pendiente. Se conservan la implementación y la última evaluación del riesgo con su fecha. |
 | [Suplencias de emergencia](#suplencia-del-oficial) | Se exige unanimidad. Queda aplazado el cómputo del voto de quien integra el comité y es candidato a suplente. |
 | [Lectura de políticas](#24-distribución-y-toma-de-conocimiento) | El aviso se envía al aprobar la versión. El plazo empieza cuando la versión está publicada, vigente y disponible para la persona. |
@@ -71,9 +71,9 @@ Una persona, un proveedor o un documento pueden servir a varias entidades. El GR
 
 ### 01. Usuarios y cuentas
 
-La ficha personal y la cuenta son independientes. La desvinculación laboral desactiva la cuenta en todo el grupo, cualquiera sea la filial contratante. El GRC cierra las sesiones y revoca todos los accesos, incluidas las suplencias y los permisos temporales. Se conservan el historial y la autoría de las acciones. Las tareas pendientes quedan identificadas para su reasignación.
+La ficha personal y la cuenta son independientes. La desvinculación laboral desactiva la cuenta en toda la organización, cualquiera sea la filial contratante. El GRC cierra las sesiones y revoca todos los accesos, incluidas las suplencias y los permisos temporales. Se conservan el historial y la autoría de las acciones. Las tareas pendientes quedan identificadas para su reasignación.
 
-La baja laboral es global y no admite configuración por filial. Si la persona cambia de cargo o filial y sigue trabajando en el grupo, conserva su cuenta y se ajustan sus asignaciones y permisos.
+La baja laboral es global y no admite configuración por empresa. Si la persona cambia de cargo o empresa y sigue trabajando en la organización, conserva su cuenta y se ajustan sus asignaciones y permisos.
 
 ### 02. Activos
 
@@ -127,7 +127,7 @@ Mantener áreas, cargos, funciones y asignaciones con fechas. Al cambiar el titu
 
 Cada instalación admite un único grupo empresarial opcional. Cuando existe, abarca todas las empresas del directorio y se configura una sola vez. Solo las sociedades pueden recibir obligaciones, custodiar documentos y figurar como destinos de empresa. Sin grupo se trabaja directamente con las empresas. La organización determina la aplicabilidad de los controles y registra los procesos, las partes interesadas, las necesidades y las exclusiones justificadas por empresa, servicio y período.
 
-Cada control, riesgo y acción tiene un identificador único dentro del grupo. La matriz permite consultar la implementación, las evidencias y las brechas por filial sin duplicar los registros corporativos.
+Las consultas consolidadas reconocen el grupo con independencia de cómo se elija la empresa custodia de los documentos. Cada control, riesgo y acción tiene un identificador único dentro de la organización. La matriz permite consultar la implementación, las evidencias y las brechas por empresa sin duplicar los registros corporativos.
 
 ### 14. Dependencias
 

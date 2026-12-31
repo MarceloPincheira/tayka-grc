@@ -113,7 +113,7 @@ final class OrganizationController
         $actor = $this->administrator($request);
         Account::terminate($person, $actor, $this->reason($request));
 
-        return back()->with('success', 'Baja registrada en todo el grupo. Se revocaron las sesiones y los permisos.');
+        return back()->with('success', 'Baja registrada en todas las empresas. Se revocaron las sesiones y los permisos.');
     }
 
     public function reset(Request $request, int $user, AdministerAccounts $action): RedirectResponse

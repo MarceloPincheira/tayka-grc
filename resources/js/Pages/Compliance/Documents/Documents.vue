@@ -189,7 +189,7 @@ function state(v:DocumentVersion){
         </p>
         <div v-if="records.length" class="grid grid-cols-2 items-end gap-3 md:flex md:flex-wrap">
             <div class="col-span-full min-w-0 grow basis-56">
-                <TField v-model="search" type="search" label="Buscar documento" placeholder="Título, ID, grupo, empresa o control"><template #icon><Search/></template></TField>
+                <TField v-model="search" type="search" label="Buscar documento" placeholder="Título, ID, organización, empresa o control"><template #icon><Search/></template></TField>
             </div>
             <label class="min-w-0">Tipo
                 <select v-model="kind">

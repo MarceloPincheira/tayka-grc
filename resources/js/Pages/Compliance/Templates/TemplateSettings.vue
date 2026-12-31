@@ -12,7 +12,7 @@ defineProps<{ logo: string | null }>()
 const groups = [
     { key:'page', name:'Página y tipografía', icon:File },
     { key:'head', name:'Encabezado y pie', icon:PanelTopBottomDashed },
-    { key:'logo', name:'Logo del grupo', icon:Image },
+    { key:'logo', name:'Logo de la organización', icon:Image },
     { key:'fixed', name:'Secciones protegidas', icon:LockKeyhole },
 ] as const
 const active = ref<string>('')

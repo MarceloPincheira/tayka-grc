@@ -75,6 +75,11 @@ browser-test:
     docker compose up -d --wait --force-recreate test-web
     docker compose run --rm -T browser node --run e2e -- --workers=3
 
+# Verificar el grupo opcional en serie porque cada escenario cambia el directorio de prueba.
+browser-groups:
+    docker compose up -d --wait --force-recreate test-web
+    docker compose run --rm -T -e SGSI_GROUP_TEST=1 browser node --run e2e -- --workers=1 tests/browser/alcance-modulos.spec.ts tests/browser/identidad-empresas.spec.ts tests/browser/sgsi-comun.spec.ts tests/browser/biblioteca-grupo.spec.ts tests/browser/group-declarations.spec.ts tests/browser/servicios-proveedores.spec.ts tests/browser/alcance-legal.spec.ts
+
 # Ejecutar todas las comprobaciones locales.
 verify:
     sh bin/verify

@@ -34,6 +34,7 @@ final class NavigationQuery
     public function forUser(User $actor): array
     {
         $reader = AuditReaderPolicy::active($actor->id);
+        $group = $reader ? null : CorporateGroup::current();
         $grants = $reader ? collect() : $this->visibleGrants($actor);
         $codes = $reader ? [] : Permissions::operationsFor($actor);
         foreach ($codes as $code) {
@@ -56,7 +57,9 @@ final class NavigationQuery
 
         return [
             'nav' => $reader ? ['/auditorias', '/revision-direccion', '/accesos'] : $this->destinations($actor, $grants->pluck('resource')->all()),
-            'sgsiGroup' => $reader ? null : (CorporateGroup::sharedSgsi()['name'] ?? null),
+            'corporateName' => $group['name'] ?? null,
+            // Sólo el alta documental depende de una empresa de custodia común.
+            'sgsiGroup' => isset($group['registration_company_id']) ? $group['name'] : null,
             'inventoryTypes' => $canViewAll ? AccessPolicy::INVENTORY_TYPES : $categories->unique()->values()->all(),
             'id' => $actor->id,
             'name' => $actor->name,

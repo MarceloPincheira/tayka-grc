@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useForm, usePage } from '@inertiajs/vue3'
 import ContextPanel from '../Operations/ContextPanel.vue'
 import { Plus } from 'lucide-vue-next'
+import CompanySelection from '../../../Design/CompanySelection.vue'
 import TButton from '../../../Design/TButton.vue'
 import TStatus from '../../../Design/TStatus.vue'
 import TField from '../../../Design/TField.vue'
@@ -23,7 +24,7 @@ const props = defineProps<{
     today: string
 }>()
 defineEmits<{ edit: [] }>()
-const page = usePage()
+const page = usePage<{ auth: { corporateName: string | null } }>()
 const serviceReview = computed(() => Number(new URL(page.url, window.location.origin).searchParams.get('reevaluar')))
 const url = '/inventario/proveedores/' + props.supplier.id
 const allowed = computed(() => props.companies.filter(company => props.manageable.includes(company.id)))
@@ -35,7 +36,8 @@ const form = useForm({
 })
 function editService(item: SupplierService | null) {
     form.clearErrors()
-    form.company_ids = item ? [item.company_id] : allowed.value.length === 1 ? [allowed.value[0].id] : []
+    const selectAll = !!page.props.auth.corporateName || allowed.value.length === 1
+    form.company_ids = item ? [item.company_id] : selectAll ? allowed.value.map(company => company.id) : []
     form.contracting_company_id = item?.contracting_company_id ?? null
     form.owner_position_id = item?.owner_position_id ?? null
     form.service = item?.service ?? ''
@@ -106,22 +108,10 @@ const status = (service: SupplierService) => serviceStatus(service, props.today)
         <p class="font-semibold">{{ supplierLabel(supplier) }}</p>
         <TField v-model="form.service" label="Servicio provisto" required maxlength="255" />
         <p v-if="editing">Empresa usuaria · {{ lookup(companies, editing.company_id) }}</p>
-        <fieldset v-else class="min-w-0 rounded-lg bg-soft p-3">
-            <legend class="font-semibold">Empresas usuarias</legend>
-            <div v-if="allowed.length > 1" class="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span>{{ form.company_ids.length }} de {{ allowed.length }} seleccionadas</span>
-                <button type="button" class="font-semibold text-brand hover:underline"
-                    @click="form.company_ids = form.company_ids.length === allowed.length ? [] : allowed.map(c => c.id)">
-                    {{ form.company_ids.length === allowed.length ? 'Quitar selección' : 'Seleccionar todas' }}
-                </button>
-            </div>
-            <div class="grid max-h-40 gap-1 overflow-auto sm:grid-cols-2">
-                <label v-for="company in allowed" :key="company.id" class="flex items-center gap-2 py-1">
-                    <input v-model="form.company_ids" type="checkbox" :value="company.id" class="shrink-0 accent-brand" />{{ company.name }}
-                </label>
-            </div>
-            <p class="mt-2 text-xs text-muted">Cada empresa tendrá su propio responsable, vigencia y evaluación. Puedes ajustarlos por separado.</p>
-        </fieldset>
+        <template v-else>
+            <CompanySelection v-model="form.company_ids" :companies="allowed" label="Empresas usuarias" />
+            <p class="text-xs text-muted">Cada empresa tendrá su propio responsable, vigencia y evaluación. Puedes ajustarlos por separado.</p>
+        </template>
         <div class="grid min-w-0 gap-4 sm:grid-cols-2">
             <label class="grid min-w-0 gap-1.5 font-medium">Empresa contratante
                 <select v-model="form.contracting_company_id" class="ds-input w-full" :disabled="editing?.contracting_restricted || (!!editing?.contracting_company_id && !manageable.includes(editing.contracting_company_id))">

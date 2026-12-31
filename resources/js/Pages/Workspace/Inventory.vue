@@ -55,7 +55,7 @@ const fields:Record<string,string[]>={
 }
 const page = usePage<{auth: NavigationAccess}>()
 const operationsQuery = computed(() => new URL(page.url, window.location.origin).searchParams)
-const sgsiGroup = computed(() => page.props.auth.sgsiGroup)
+const corporateName = computed(() => page.props.auth.corporateName)
 const initial = props.origin?.split(':')[0] ?? new URL(page.url, window.location.origin).searchParams.get('tab') ?? ''
 const allowedTypes = computed(() => page.props.auth.inventoryTypes)
 const inventory = computed(() => inventorySections('assets', allowedTypes.value))
@@ -459,7 +459,7 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
 </script>
 <template>
 <PageTitle :title="thirdParty ? 'Terceros' : 'Inventario'"
-    :description="[sgsiGroup, thirdParty ? 'Relaciones comerciales, servicios contratados e integraciones.' : 'Activos, procesos y sus dependencias.'].filter(Boolean).join(' · ')">
+    :description="[corporateName, thirdParty ? 'Relaciones comerciales, servicios contratados e integraciones.' : 'Activos, procesos y sus dependencias.'].filter(Boolean).join(' · ')">
     <div class="flex flex-wrap items-center gap-2">
         <TButton v-if="tab==='assets' && corporate('inventory.coding')" variant="secondary" aria-haspopup="dialog" @click="codingCatalogOpen=true">Codificaciones</TButton>
         <TButton v-if="canCreate" aria-haspopup="dialog" @click="createRecord">
@@ -656,7 +656,7 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
                     <input type="search" class="ds-input w-full pl-9" v-model="search"
                         :placeholder="tab==='suppliers'?'Nombre, servicio o cargo':tab==='clients' && global?'Nombre, razón social o ID fiscal':tab==='contracts'?'Servicio, proveedor o cargo':tab==='integrations'?'API, cliente o entorno':tab==='assets'?'Nombre, código, tipo o cargo':fields[tab].includes('owner_position_id')?'Nombre, número o cargo':'Nombre o número'"/>
                 </label>
-                <label v-if="(hasCompany || tab==='suppliers') && companies.length > 1 && (!sgsiGroup || company)" class="w-full sm:w-56">
+                <label v-if="(hasCompany || tab==='suppliers') && companies.length > 1 && (!corporateName || company)" class="w-full sm:w-56">
                     <span class="sr-only">{{tab==='suppliers'?'Filtrar por empresa usuaria':'Filtrar por empresa'}}</span>
                     <select v-model="company" class="ds-input w-full">
                         <option value="">{{tab==='suppliers'?'Todas las usuarias':'Todas las empresas'}}</option>

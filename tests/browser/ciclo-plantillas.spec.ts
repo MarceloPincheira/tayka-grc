@@ -7,6 +7,7 @@ test('la galería conserva Acta de comité y retira los cinco modelos descartado
     await loginOfficer(page)
     await page.goto('/evidencias?view=plantillas')
     const model = (name: string) => page.getByRole('heading', { name, exact: true })
+    await expect(model('Plantillas de la organización')).toBeVisible()
     for (const name of ['Política', 'Procedimiento', 'Instrucción técnica', 'Manual', 'Acta de comité']) {
         await expect(model(name)).toBeVisible()
     }
@@ -167,7 +168,7 @@ test('diseña desde cero y recupera campos, formato y zonas protegidas al elegir
     await combo('Papel').selectOption('Letter')
     await combo('Orientación').selectOption('landscape')
     await combo('Fuente base').selectOption('Times New Roman')
-    await button('Logo del grupo').click()
+    await button('Logo de la organización').click()
     await combo('Ubicación').selectOption('footer')
     await combo('Alineación').selectOption('right')
     await field('Ancho del logo (px)').fill('145')

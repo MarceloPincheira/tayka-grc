@@ -33,6 +33,21 @@ function corporateInventoryGrant(User $reader, int $company, string $action): vo
     ]);
 }
 
+it('muestra el grupo con custodia por documento sin ampliar las empresas permitidas', function () {
+    $this->get('/')->assertInertia(fn (Page $p) => $p->where('auth.corporateName', null));
+    $this->put('/organizacion/grupo', [
+        'name' => 'Consorcio de ensayo', 'revision' => 0, 'shared_sgsi' => false,
+    ])->assertValid();
+    corporateInventoryGrant($this->reader, $this->base['north'], 'view');
+    $this->actingAs($this->reader)->get('/inventario')->assertInertia(fn (Page $p) => $p
+        ->where('auth.corporateName', 'Consorcio de ensayo')->where('auth.sgsiGroup', null)
+        ->missing('auth.registration_company_id')
+        ->has('companies', 1)->where('companies.0.id', $this->base['north']));
+    $this->actingAs($this->officer)->put('/organizacion/grupo', ['enabled' => false, 'revision' => 1])->assertValid();
+    $this->get('/evidencias')->assertInertia(fn (Page $p) => $p
+        ->where('auth.corporateName', null)->where('auth.sgsiGroup', null));
+});
+
 it('activa el SGSI común, conserva su custodia al editar el nombre y vuelve al modo por empresa', function () {
     $url = '/organizacion/grupo';
     $group = ['name' => 'Consorcio del Faro', 'revision' => 0, 'shared_sgsi' => true,
@@ -46,6 +61,7 @@ it('activa el SGSI común, conserva su custodia al editar el nombre y vuelve al 
     expect(CorporateGroup::sharedSgsi())
         ->toBe(['name' => 'Grupo del Faro', 'company_id' => $this->base['south']]);
     $this->actingAs($this->reader)->get('/evidencias')->assertInertia(fn (Page $p) => $p
+        ->where('auth.corporateName', 'Grupo del Faro')
         ->where('auth.sgsiGroup', 'Grupo del Faro')->missing('auth.registration_company_id'));
     $this->actingAs($this->officer)->put($url, ['revision' => 2, 'shared_sgsi' => false] + $group)->assertValid();
     expect(CorporateGroup::sharedSgsi())->toBeNull();

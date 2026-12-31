@@ -16,7 +16,7 @@ Necesitas administrar la organización. Prepara las razones sociales y acuerda q
 1. En **Organización → Empresas**, usa **Buscar empresa**. Si falta una sociedad, pulsa **Registrar empresa**, completa **Razón social** y **País** y pulsa **Guardar empresa**.
 2. Si existe un grupo, abre **Configurar SGSI**, marca **Usar un grupo empresarial** y escribe el **Nombre del grupo**. Este nombre se reserva para el conjunto. Si trabajas sin grupo, deja la casilla desmarcada y pasa al último paso.
 3. Elige **Una empresa custodia los documentos del grupo** y selecciona la empresa que administrará los documentos nuevos. Sus permisos y reglas de revisión se aplicarán a esas altas. Si necesitas elegir la sociedad en cada alta documental, selecciona **Elegir la empresa en cada documento**.
-4. Pulsa **Guardar configuración**. Comprueba el nombre y la empresa administradora. Los documentos anteriores conservan su sociedad y cada persona sigue viendo solo los registros autorizados.
+4. Pulsa **Guardar configuración**. Si activaste el grupo, comprueba su nombre en el panel y en Controles. El grupo abarca las empresas autorizadas en ambas modalidades de custodia. Los documentos anteriores conservan su sociedad y cada persona sigue viendo solo los registros autorizados.
 
 ## Declarar el alcance y registrar un servicio compartido
 
@@ -100,7 +100,7 @@ Como OSI, abre **Organización → Accesos → Perfiles**. Usa **Buscar perfil**
 
 | Perfil inicial | Uso previsto |
 | --- | --- |
-| P01 · OSI | Mantener el SGSI y administrar los accesos del grupo. Corresponde al rol protegido de oficial. |
+| P01 · OSI | Mantener el SGSI y administrar los accesos de la organización. Corresponde al rol protegido de oficial. |
 | P02 · Dirección | Consultar el resumen, las perspectivas y los indicadores autorizados. |
 | P03 · Responsable de controles | Evaluar y probar controles, reutilizar resultados y consultar o crear solicitudes de evidencia. |
 | P04 · Gestor de riesgos | Registrar y actualizar riesgos, evaluarlos, simular, tratar y tramitar excepciones. |

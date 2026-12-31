@@ -17,7 +17,7 @@ import Catalog from './Access/Catalog.vue'
 import Permissions from './Access/Permissions.vue'
 import Request from './Access/Request.vue'
 import Sources from './Access/Sources.vue'
-import type { Audit, Grant, Operations, Profile, RequestContext, Source } from './Access/access'
+import { companyScope, type Audit, type Grant, type Operations, type Profile, type RequestContext, type Source } from './Access/access'
 
 const props = defineProps<{
     admin: boolean, approver: boolean, bootstrap: boolean, actorId: number,
@@ -111,7 +111,7 @@ function commit() {
 function description(item: Grant) {
     return [item.label || [names[item.action], names[item.resource]].join(' · '),
         item.inventory_type && names[item.inventory_type], item.scope_type && (props.operations[item.scope_type + '.view']?.resource ?? item.scope_type),
-        item.resource_id && '#' + item.resource_id, item.company_id ? nameOf(props.companies, item.company_id) : 'Todo el grupo'].filter(Boolean).join(' · ')
+        item.resource_id && '#' + item.resource_id, companyScope(props.companies, item.company_id)].filter(Boolean).join(' · ')
 }
 function available(item: Grant) {
     const target = props.users.find(user => user.id === item.user_id)

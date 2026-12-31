@@ -24,7 +24,7 @@ final class GroupLogoController
         try {
             $png = $logo->png();
         } catch (DecryptException|UnexpectedValueException) {
-            abort(409, 'No se pudo leer el logo del grupo.');
+            abort(409, 'No se pudo leer el logo de la organización.');
         }
 
         return response($png, 200, [
@@ -40,7 +40,7 @@ final class GroupLogoController
         $data = GroupLogoData::validateAndCreate($request->all());
         $action->save($actor, $request->session()->get('identity.version', 0), $data);
 
-        return back()->with('success', 'Logo del grupo guardado.');
+        return back()->with('success', 'Logo de la organización guardado.');
     }
 
     public function destroy(Request $request, ManageGroupLogo $action): RedirectResponse
@@ -49,7 +49,7 @@ final class GroupLogoController
         $data = $request->validate(GroupLogoData::revisionRules());
         $action->remove($actor, $request->session()->get('identity.version', 0), (int) $data['revision']);
 
-        return back()->with('success', 'Logo del grupo retirado.');
+        return back()->with('success', 'Logo de la organización retirado.');
     }
 
     private function officer(Request $request): User

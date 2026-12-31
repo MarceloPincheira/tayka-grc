@@ -27,17 +27,17 @@ Si recibiste un aviso de aprobación y falta el documento, comprueba publicació
 
 ## Configurar la identidad de las copias
 
-1. Como oficial de seguridad, abre **Organización → Empresas → Configurar logo**. Elige una imagen PNG o JPEG de hasta 2 MiB y 4096 píxeles por lado. El logo es común a las empresas del grupo.
+1. Como oficial de seguridad, abre **Organización → Empresas → Configurar logo**. Elige una imagen PNG o JPEG de hasta 2 MiB y 4096 píxeles por lado. El logo es común a todas las empresas.
 2. Elige la alineación y ajusta el ancho de referencia entre 40 y 320 píxeles. Revisa la vista previa y pulsa **Guardar logo**.
-3. Vuelve a abrir una versión sin plantilla y comprueba el resultado con **Exportar Word** o **Descargar Markdown con logo**. Si necesitas volver a importar el texto, descarga el Markdown original. El [detalle de formatos](../gestion-documental.md#configurar-el-logo-del-grupo) explica qué copias conservan la imagen.
+3. Vuelve a abrir una versión sin plantilla y comprueba el resultado con **Exportar Word** o **Descargar Markdown con logo**. Si necesitas volver a importar el texto, descarga el Markdown original. El [detalle de formatos](../gestion-documental.md#configurar-el-logo-de-la-organización) explica qué copias conservan la imagen.
 
 ## Preparar una plantilla
 
-El oficial de seguridad configura los modelos del grupo. Si tienes acceso al catálogo de procedimientos, puedes usar los modelos disponibles.
+El oficial de seguridad configura los modelos de la organización. Si tienes acceso al catálogo de procedimientos, puedes usar los modelos disponibles.
 
 1. En **Biblioteca → Plantillas**, filtra por tipo y abre una miniatura. Elige **Duplicar** para crear una variante, **Editar** para revisar el diseño o **Nueva plantilla** para empezar en blanco.
 2. Define nombre y tipo. En **Página y tipografía**, ajusta formato, orientación y márgenes. Usa **Editar encabezado**, **Editar pie de página** e **Insertar campo** para colocar título, versión o paginación.
-3. Ajusta el **Logo del grupo** y, si corresponde, añade avisos obligatorios en **Secciones protegidas**.
+3. Ajusta el **Logo de la organización** y, si corresponde, añade avisos obligatorios en **Secciones protegidas**.
 4. Abre **Vista previa PDF** y revisa márgenes y saltos. Pulsa **Volver al diseño** y después **Guardar plantilla** o **Guardar revisión**.
 
 En **Historial** verifica autor y fecha. Cada documento conserva su revisión del diseño. Ante ediciones simultáneas, usa **Guardar como copia**. Si vas a personalizar márgenes, campos automáticos o posiciones, consulta el [editor de plantillas](../gestion-documental.md#diseñar-una-plantilla).

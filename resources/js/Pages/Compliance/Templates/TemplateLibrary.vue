@@ -56,10 +56,10 @@ void load()
 </script>
 
 <template>
-    <section class="grid gap-5" aria-label="Plantillas del grupo">
+    <section class="grid gap-5" aria-label="Plantillas de la organización">
         <div class="flex flex-wrap items-end gap-3">
             <div class="mr-auto">
-                <h2>Plantillas del grupo</h2>
+                <h2>Plantillas de la organización</h2>
                 <p class="ds-description">{{ filtered.length }} disponibles · Elige un diseño para crear un documento.</p>
             </div>
             <TField v-model="search" label="Buscar plantilla" type="search" placeholder="Nombre" class="w-full sm:w-56">

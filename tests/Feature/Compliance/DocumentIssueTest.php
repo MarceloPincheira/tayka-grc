@@ -70,11 +70,11 @@ it('incrusta la misma imagen local en Word y Markdown sin cambiar la fuente ni e
         ->assertHeader('X-Content-Type-Options', 'nosniff')->getContent();
     expect($copy)->toEndWith("\n\n".$source);
     $html = new DOMDocument;
-    $html->loadHTML((new GithubFlavoredMarkdownConverter)->convert($copy)->getContent(), LIBXML_NONET);
+    $html->loadHTML('<meta charset="UTF-8">'.(new GithubFlavoredMarkdownConverter)->convert($copy)->getContent(), LIBXML_NONET);
     $paragraph = $html->getElementsByTagName('p')->item(0);
     $image = $paragraph->getElementsByTagName('img')->item(0);
     expect($paragraph->getAttribute('align'))->toBe($alignment)
-        ->and($image->getAttribute('alt'))->toBe('Logo del grupo')
+        ->and($image->getAttribute('alt'))->toBe('Logo de la organización')
         ->and($image->getAttribute('width'))->toBe('160')
         ->and($image->getAttribute('height'))->toBe('80')
         ->and($image->getAttribute('src'))->toStartWith('data:image/png;base64,')

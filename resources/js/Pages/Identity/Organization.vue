@@ -152,7 +152,7 @@ function createPerson() {
                 <TButton variant="secondary" aria-haspopup="dialog" @click="editGroup">Configurar SGSI</TButton>
             </div>
             <div v-if="functional && groupLogo" class="flex flex-wrap items-center gap-3 border-t border-line pt-4 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-4">
-                <img v-if="groupLogo.url" :src="groupLogo.url" alt="Logo del grupo" class="h-12 w-20 rounded-md border border-line bg-[#fff] object-contain p-1" />
+                <img v-if="groupLogo.url" :src="groupLogo.url" alt="Logo de la organización" class="h-12 w-20 rounded-md border border-line bg-[#fff] object-contain p-1" />
                 <div class="flex-auto">
                     <p class="ds-label">Logo en documentos</p>
                     <p class="mt-1 text-sm text-muted">{{ groupLogo.url ? logoAlignments[groupLogo.alignment] + ' · ' + groupLogo.width + ' px' : 'Sin logo en Word y Markdown' }}</p>

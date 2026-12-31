@@ -21,7 +21,7 @@ En [Organización → Empresas](http://localhost:8080/organizacion?tab=empresas)
 - Elige **Una empresa custodia los documentos del grupo** para centralizar el registro. En **¿Qué empresa administrará los nuevos documentos del grupo?** elige la empresa cuyos permisos y reglas de revisión se aplicarán a los documentos nuevos. Si hay una sola, se propone automáticamente. La Biblioteca mostrará el nombre del grupo en las versiones nuevas.
 - Elige **Elegir la empresa en cada documento** para asignar la custodia en cada alta. Esta opción conserva el grupo empresarial y sus sociedades.
 
-Pulsa **Guardar configuración**. En modo común, el panel, los indicadores, Controles, Evidencias, el inventario, la búsqueda y los listados de riesgos, incidentes, acciones y auditorías muestran el grupo con los datos a los que tienes acceso. Si entras por un enlace a una sola empresa, limpia el filtro para volver al conjunto. Las fichas de empleo, permisos, contratos y pruebas mantienen la sociedad correspondiente.
+Pulsa **Guardar configuración**. Con grupo, el panel, los indicadores, Controles, Evidencias, el inventario, la búsqueda y los listados de riesgos, incidentes, acciones y auditorías muestran el grupo con los datos a los que tienes acceso. Esto también se aplica al elegir una empresa por documento. Sin grupo, las consultas generales ofrecen filtros de empresa cuando corresponda. Si entras por un enlace a una sola empresa, limpia el filtro para volver al conjunto. Las fichas de empleo, permisos, contratos y pruebas mantienen la sociedad correspondiente.
 
 En Empresas puedes consultar quién administra los documentos nuevos. Para definir qué sociedades integran el SGSI, abre **Gestionar la declaración de alcance del grupo**. Este enlace se muestra a quienes pueden gestionar controles de todo el grupo. Allí se distinguen las sociedades declaradas y las que cubre el certificado vigente.
 
@@ -64,18 +64,18 @@ La matriz RACI muestra los nombres actuales disponibles. El Excel de contratos c
 
 ### Registrar y cerrar servicios
 
-1. Abre la ficha y pulsa **Registrar servicio**. Escribe el servicio provisto y selecciona una o varias **Empresas usuarias**. Puedes usar **Seleccionar todas** para incluir las sociedades que administras.
+1. Abre la ficha y pulsa **Registrar servicio**. Escribe el servicio provisto y selecciona una o varias **Empresas usuarias**. Con grupo se marcan todas las empresas que puedes gestionar. Desmarca las excepciones. Sin grupo, si hay varias, elige las usuarias o marca **Todas las empresas**. Si solo puedes gestionar una, se propone automáticamente.
 2. Selecciona el **Responsable (cargo)**. Indica la **Empresa contratante** si se conoce. Puede ser una sociedad distinta de las usuarias. Completa las fechas disponibles, la criticidad y la evaluación por separado. Puedes dejar pendiente la evaluación.
 3. Pulsa **Guardar servicio**. Se guarda una relación por usuaria, con los datos iniciales compartidos. En **Editar o cerrar** puedes cambiar los de una sociedad sin alterar las otras.
 4. Para cerrar una relación, indica en **Término** el último día de uso. A partir del día siguiente queda en el historial como **Finalizado** y ya no admite edición. Si la prestación se reanuda, registra otro período.
 
-Por ejemplo, si una matriz contrata soporte para dos filiales, selecciona solo las dos filiales como usuarias y la matriz como contratante. El resumen indicará un servicio y dos empresas. Si falta la evaluación de una filial, habrá una relación sin evaluar.
+Si una empresa contrata soporte para otras dos, marca a las dos que lo usan e indica la empresa que contrata. El resumen mostrará un servicio y dos empresas usuarias. Si falta la evaluación de una, aparecerá una relación sin evaluar.
 
 Las fechas incluyen ambos extremos. Una fecha de inicio desconocida deja la vigencia **Por confirmar**. Un período sin inicio o término limita la posibilidad de registrar otro uso porque el extremo desconocido queda abierto. El sistema rechaza el alta completa si se repite una usuaria, se invierten las fechas o se superponen períodos del mismo servicio, proveedor y usuaria.
 
 ### Consultar el alcance y los permisos
 
-- **Filtrar por empresa usuaria** acota la búsqueda de servicios, el detalle, los contadores y el historial a esa sociedad. El resumen cuenta nombres de servicio y usuarias distintos, incluidos los usos programados y por confirmar. Los finalizados quedan fuera del recuento.
+- Sin grupo o al abrir un enlace acotado, **Filtrar por empresa usuaria** limita la búsqueda de servicios, el detalle, los contadores y el historial a esa sociedad. El resumen cuenta nombres de servicio y usuarias distintos, incluidos los usos programados y por confirmar. Los finalizados quedan fuera del recuento.
 - La consulta depende del permiso de inventario de la usuaria. Administrar únicamente a la contratante no da acceso a las demás sociedades. Si la contratante aparece como **Acceso restringido**, su identidad se conserva al editar otros datos. **Sin informar** indica que falta registrarla.
 - Para guardar debes tener acceso a la ficha y permiso de gestión sobre todas las usuarias seleccionadas y la contratante que quieras asignar. Una selección fuera de alcance se rechaza en su totalidad. Si otra persona actualizó la ficha, recarga y revisa los cambios antes de guardar.
 - Puedes registrar el uso antes de contar con un contrato. **Ver contratos** abre los contratos del proveedor que puedes consultar. El registro de uso por sí solo no crea un contrato, adjunta evidencias ni genera dependencias automáticas. Gestiona los respaldos en [Terceros → Contratos](http://localhost:8080/inventario?tab=contracts) y comprueba los vínculos con servicios y procesos en el inventario.

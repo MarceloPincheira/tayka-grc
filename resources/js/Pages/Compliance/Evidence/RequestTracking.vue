@@ -16,7 +16,7 @@ import {
 } from './requestBatches'
 
 const props = defineProps<{
-    items: EvidenceItem[]; today: string; batches: Batch[]; count: number; needsControl: boolean; sgsiGroup: string | null
+    items: EvidenceItem[]; today: string; batches: Batch[]; count: number; needsControl: boolean; corporateName: string | null
     order: TableOrder
 }>()
 defineEmits<{ detail: [id: number, event: MouseEvent] }>()
@@ -86,8 +86,8 @@ function clear() {
             <p role="status" class="text-muted sm:ml-auto sm:pb-2">{{ count === 1 ? '1 solicitud' : count + ' solicitudes' }}</p>
         </div>
         <div v-show="expanded" :id="filtersId" class="ds-panel grid gap-4">
-            <div class="grid gap-3" :class="sgsiGroup ? 'sm:grid-cols-2' : 'sm:grid-cols-3'">
-                <label v-if="!sgsiGroup">Empresa
+            <div class="grid gap-3" :class="corporateName && !filters.company ? 'sm:grid-cols-2' : 'sm:grid-cols-3'">
+                <label v-if="!corporateName || filters.company">Empresa
                     <select v-model="filters.company">
                         <option :value="undefined">Todas</option>
                         <option v-for="[id, name] in companies" :key="id" :value="id">{{ name }}</option>

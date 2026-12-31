@@ -30,7 +30,7 @@ function portable(event: MouseEvent) {
         </div>
         <slot v-if="allowExport"/>
         <p v-if="allowDownload && (logo || designed)" class="w-full text-sm text-muted">
-            <template v-if="allowExport && !transcription && !designed">Word incluye el logo del grupo. </template>
+            <template v-if="allowExport && !transcription && !designed">Word incluye el logo de la organización. </template>
             <template v-if="allowExport && designed">Para conservar la paginación, descarga Word o PDF. </template>
             Algunos lectores de Markdown ocultan las imágenes integradas.
         </p>

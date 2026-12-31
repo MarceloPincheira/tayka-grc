@@ -32,8 +32,7 @@ const tabs = [
 const marcosTab=tabs.findIndex(view=>view.id==='marcos')
 const isoTab=tabs.length
 const groupTab=isoTab+1
-const page=usePage<{ auth: { sgsiGroup: string | null } }>()
-const sgsiGroup=computed(()=>page.props.auth.sgsiGroup)
+const page=usePage()
 const showDeclarations=computed(()=>props.frameworkAccess.view && !!(props.corporateName || props.declarations.length))
 const requested=new URL(page.url,'https://tayka.local').searchParams
 const defaultView = initialCatalogView({
@@ -239,12 +238,12 @@ function apply(clear=false) {
                 <TButton size="sm" variant="ghost" :disabled="loading" @click="apply(true)">Limpiar filtros</TButton>
             </div>
             <form id="control-filters" v-show="expanded" class="grid gap-3 rounded-xl border border-line bg-white p-4 sm:grid-cols-2 xl:items-end"
-                :class="tab!==2 && sgsiGroup && !filters.company_id ? 'xl:grid-cols-[1fr_1.5fr_1fr_auto]' : 'xl:grid-cols-[1fr_1.3fr_1.5fr_1fr_auto]'" @submit.prevent="apply()">
+                :class="tab!==2 && corporateName && !filters.company_id ? 'xl:grid-cols-[1fr_1.5fr_1fr_auto]' : 'xl:grid-cols-[1fr_1.3fr_1.5fr_1fr_auto]'" @submit.prevent="apply()">
                 <label>País<select v-model="filters.country" @change="filters.company_id=undefined;filters.scope_id=undefined">
                     <option :value="undefined">Todos</option>
                     <option v-for="country in new Set(filterCompanies.map(c=>c.country))" :key="country">{{country}}</option>
                 </select></label>
-                <label v-if="tab===2 || !sgsiGroup || filters.company_id">Empresa<select v-model="filters.company_id" @change="filters.scope_id=undefined">
+                <label v-if="tab===2 || !corporateName || filters.company_id">Empresa<select v-model="filters.company_id" @change="filters.scope_id=undefined">
                     <option :value="undefined">Todas</option>
                     <option v-for="company in companiesInCountry" :key="company.id" :value="company.id">{{company.name}}</option>
                 </select></label>

@@ -461,7 +461,7 @@
 <li>En <strong>Organización → Empresas</strong>, usa <strong>Buscar empresa</strong>. Si falta una sociedad, pulsa <strong>Registrar empresa</strong>, completa <strong>Razón social</strong> y <strong>País</strong> y pulsa <strong>Guardar empresa</strong>.</li>
 <li>Si existe un grupo, abre <strong>Configurar SGSI</strong>, marca <strong>Usar un grupo empresarial</strong> y escribe el <strong>Nombre del grupo</strong>. Este nombre se reserva para el conjunto. Si trabajas sin grupo, deja la casilla desmarcada y pasa al último paso.</li>
 <li>Elige <strong>Una empresa custodia los documentos del grupo</strong> y selecciona la empresa que administrará los documentos nuevos. Sus permisos y reglas de revisión se aplicarán a esas altas. Si necesitas elegir la sociedad en cada alta documental, selecciona <strong>Elegir la empresa en cada documento</strong>.</li>
-<li>Pulsa <strong>Guardar configuración</strong>. Comprueba el nombre y la empresa administradora. Los documentos anteriores conservan su sociedad y cada persona sigue viendo solo los registros autorizados.</li>
+<li>Pulsa <strong>Guardar configuración</strong>. Si activaste el grupo, comprueba su nombre en el panel y en Controles. El grupo abarca las empresas autorizadas en ambas modalidades de custodia. Los documentos anteriores conservan su sociedad y cada persona sigue viendo solo los registros autorizados.</li>
 </ol>
 </section>
 <section>
@@ -567,7 +567,7 @@
 <tbody>
 <tr>
 <td>P01 · OSI</td>
-<td>Mantener el SGSI y administrar los accesos del grupo. Corresponde al rol protegido de oficial.</td>
+<td>Mantener el SGSI y administrar los accesos de la organización. Corresponde al rol protegido de oficial.</td>
 </tr>
 <tr>
 <td>P02 · Dirección</td>
@@ -712,7 +712,7 @@
 <ol>
 <li>En <strong>Terceros → Proveedores</strong>, busca por razón social o marca. Si ya existe, abre la ficha y usa <strong>Editar identidad → Guardar identidad</strong>. La corrección se aplica a todas las empresas que la comparten.</li>
 <li>Para una ficha nueva, pulsa <strong>Nuevo registro</strong>, completa <strong>Razón social</strong>, <strong>Nombre de fantasía</strong> o ambos. En <strong>Cargos del proveedor</strong> puedes elegir <strong>Propietario (cargo)</strong> y <strong>Custodio (cargo)</strong>. Son opcionales y se pueden modificar o retirar en <strong>Editar identidad</strong>. Estos cargos se reflejan en la matriz RACI y cada servicio o contrato conserva su responsable. Pulsa <strong>Guardar registro</strong>. Revisa las coincidencias por número de ficha. Si se repite el nombre de origen, comprueba el registro inicial.</li>
-<li>Abre la ficha y pulsa <strong>Registrar servicio</strong>. Describe el <strong>Servicio provisto</strong>, marca las <strong>Empresas usuarias</strong> y elige <strong>Responsable (cargo)</strong>. Indica la contratante si la conoces, aunque sea otra sociedad. Completa fechas, criticidad y evaluación disponibles y pulsa <strong>Guardar servicio</strong>.</li>
+<li>Abre la ficha y pulsa <strong>Registrar servicio</strong>. Describe el <strong>Servicio provisto</strong>, revisa las <strong>Empresas usuarias</strong> y elige <strong>Responsable (cargo)</strong>. Con grupo se marcan todas las empresas que puedes gestionar. Desmarca las que no usen el servicio. Sin grupo, elige las usuarias si hay varias disponibles. Indica la contratante si la conoces, aunque sea otra sociedad. Completa fechas, criticidad y evaluación disponibles y pulsa <strong>Guardar servicio</strong>.</li>
 <li>Comprueba una relación por usuaria. En <strong>Editar o cerrar</strong> puedes ajustar una sola relación. Para cerrarla, indica en <strong>Término</strong> el último día de uso y guarda. Evita superponer períodos del mismo servicio, proveedor y usuaria.</li>
 <li>Para reevaluar, abre <strong>Reevaluación del servicio</strong> en la relación correspondiente. Registra criterios, resultado, próxima revisión y respaldo vigente. Pulsa <strong>Guardar reevaluación</strong> y comprueba el calendario de esa empresa.</li>
 </ol>
@@ -937,18 +937,18 @@
 <section>
 <h2 id="cap-05-configurar-la-identidad-de-las-copias" tabindex="-1">Configurar la identidad de las copias</h2>
 <ol>
-<li>Como oficial de seguridad, abre <strong>Organización → Empresas → Configurar logo</strong>. Elige una imagen PNG o JPEG de hasta 2 MiB y 4096 píxeles por lado. El logo es común a las empresas del grupo.</li>
+<li>Como oficial de seguridad, abre <strong>Organización → Empresas → Configurar logo</strong>. Elige una imagen PNG o JPEG de hasta 2 MiB y 4096 píxeles por lado. El logo es común a todas las empresas.</li>
 <li>Elige la alineación y ajusta el ancho de referencia entre 40 y 320 píxeles. Revisa la vista previa y pulsa <strong>Guardar logo</strong>.</li>
-<li>Vuelve a abrir una versión sin plantilla y comprueba el resultado con <strong>Exportar Word</strong> o <strong>Descargar Markdown con logo</strong>. Si necesitas volver a importar el texto, descarga el Markdown original. El <a href="../gestion-documental.md#configurar-el-logo-del-grupo">detalle de formatos</a> explica qué copias conservan la imagen.</li>
+<li>Vuelve a abrir una versión sin plantilla y comprueba el resultado con <strong>Exportar Word</strong> o <strong>Descargar Markdown con logo</strong>. Si necesitas volver a importar el texto, descarga el Markdown original. El <a href="../gestion-documental.md#configurar-el-logo-de-la-organizaci%C3%B3n">detalle de formatos</a> explica qué copias conservan la imagen.</li>
 </ol>
 </section>
 <section>
 <h2 id="cap-05-preparar-una-plantilla" tabindex="-1">Preparar una plantilla</h2>
-<p>El oficial de seguridad configura los modelos del grupo. Si tienes acceso al catálogo de procedimientos, puedes usar los modelos disponibles.</p>
+<p>El oficial de seguridad configura los modelos de la organización. Si tienes acceso al catálogo de procedimientos, puedes usar los modelos disponibles.</p>
 <ol>
 <li>En <strong>Biblioteca → Plantillas</strong>, filtra por tipo y abre una miniatura. Elige <strong>Duplicar</strong> para crear una variante, <strong>Editar</strong> para revisar el diseño o <strong>Nueva plantilla</strong> para empezar en blanco.</li>
 <li>Define nombre y tipo. En <strong>Página y tipografía</strong>, ajusta formato, orientación y márgenes. Usa <strong>Editar encabezado</strong>, <strong>Editar pie de página</strong> e <strong>Insertar campo</strong> para colocar título, versión o paginación.</li>
-<li>Ajusta el <strong>Logo del grupo</strong> y, si corresponde, añade avisos obligatorios en <strong>Secciones protegidas</strong>.</li>
+<li>Ajusta el <strong>Logo de la organización</strong> y, si corresponde, añade avisos obligatorios en <strong>Secciones protegidas</strong>.</li>
 <li>Abre <strong>Vista previa PDF</strong> y revisa márgenes y saltos. Pulsa <strong>Volver al diseño</strong> y después <strong>Guardar plantilla</strong> o <strong>Guardar revisión</strong>.</li>
 </ol>
 <p>En <strong>Historial</strong> verifica autor y fecha. Cada documento conserva su revisión del diseño. Ante ediciones simultáneas, usa <strong>Guardar como copia</strong>. Si vas a personalizar márgenes, campos automáticos o posiciones, consulta el <a href="../gestion-documental.md#dise%C3%B1ar-una-plantilla">editor de plantillas</a>.</p>

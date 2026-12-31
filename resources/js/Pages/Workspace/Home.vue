@@ -28,8 +28,9 @@ const props=defineProps<{
     companies:Company[];inbox:Notice[];filter:Record<string,string>;controls?:Control[];risks?:Risk[];
     today?:string;records?:Record<string,Item[]>;commitments?:Due[];indicators?:Indicator[];indicatorMetrics?:IndicatorMetric[];editable?:number[];scopes?:Record<string,DashboardScope>
 }>()
-const auth=usePage().props.auth as {name:string;nav:string[];roles:string[];sgsiGroup:string|null}
-const canOpen = (url: string) => auth.nav.includes(url.split(/[?#]/)[0])
+const page = usePage<{ auth: { name:string; nav:string[]; corporateName:string|null } }>()
+const auth = computed(() => page.props.auth)
+const canOpen = (url: string) => auth.value.nav.includes(url.split(/[?#]/)[0])
 const form=useForm({perspective:props.perspective,critical:props.filter.critical??'',company:props.filter.company??'',country:props.filter.country??'',scope:props.filter.scope??'',from:props.filter.from??'',until:props.filter.until??''})
 const allowedCompanies=computed(()=>props.companies.filter(c=>!form.country || form.country===c.country))
 const scopeOptions=computed(()=>Object.entries(props.scopes??{}).filter(([,s])=>
@@ -51,7 +52,6 @@ const filterSummary = computed(() => [
     props.filter.until && 'Hasta ' + calendarDate(props.filter.until),
     props.filter.critical && 'Umbral ' + props.filter.critical + ' %'
 ].filter(Boolean).join(' · '))
-const page = usePage()
 const active = ref(props.indicators && new URL(page.url, window.location.origin).searchParams.get('view') === 'indicadores' ? 'indicators' : 'overview')
 function applyFilters() {
     form.scope = activeScope.value
@@ -99,7 +99,7 @@ const labels:Record<string,string>={incidents:'Incidentes',findings:'Hallazgos',
                 aria-controls="filtros-panel" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">
                 <Filter :size="17" class="shrink-0"/>
                 <span>{{ filtersOpen ? 'Ocultar filtros' : 'Filtros del panel' }}
-                    <span class="block text-xs font-normal text-muted wrap-anywhere sm:ml-3 sm:inline sm:text-sm">{{ filterSummary || auth.sgsiGroup || 'Todas las empresas y alcances' }}</span>
+                    <span class="block text-xs font-normal text-muted wrap-anywhere sm:ml-3 sm:inline sm:text-sm">{{ filterSummary || auth.corporateName || 'Todas las empresas y alcances' }}</span>
                 </span>
                 <ChevronDown :size="17" class="ml-auto shrink-0" :class="{'rotate-180':filtersOpen}" aria-hidden="true"/>
             </button>
@@ -125,7 +125,7 @@ const labels:Record<string,string>={incidents:'Incidentes',findings:'Hallazgos',
         <Link v-else-if="perspective==='auditor' && canOpen('/auditorias')" class="text-brand" href="/auditorias">Revisar auditorías · {{quantity(records?.findings.length ?? 0, 'hallazgo visible', 'hallazgos visibles')}}</Link>
         <button v-else-if="records && perspective==='direccion'" class="text-brand" @click="selectCard('indicators')">Tendencias de {{quantity(indicators?.length ?? 0, 'indicador', 'indicadores')}}</button>
         <button v-else-if="records" class="text-brand" @click="selectCard('controls')">Revisar brechas · {{quantity(pending.length, 'control', 'controles')}} por verificar</button>
-        <p v-if="filter.scope || filter.company" class="text-muted">Los datos muestran la selección. La verificación de grupo conserva todos los alcances aplicables.</p>
+        <p v-if="filter.scope || filter.company" class="text-muted">El detalle muestra tu selección. La verificación considera todos los alcances aplicables.</p>
     </section>
     <section v-if="!records" class="grid gap-5">
         <div v-if="auth.nav.includes('/organizacion')" class="ds-panel">
@@ -144,7 +144,7 @@ const labels:Record<string,string>={incidents:'Incidentes',findings:'Hallazgos',
         <form id="filtros-panel" @submit.prevent="applyFilters"
             class="ds-panel grid-cols-1 items-end gap-3 md:grid-cols-3 2xl:grid-cols-4" :class="filtersOpen ? 'grid' : 'hidden'">
             <label class="ds-label grid min-w-0 gap-2">País<select class="ds-input" v-model="form.country" @change="form.company='';form.scope=''"><option value="">Todos</option><option v-for="c in new Set(companies.map(c=>c.country))" :key="c">{{ c }}</option></select></label>
-            <label v-if="!auth.sgsiGroup || form.company" class="ds-label grid min-w-0 grow gap-2">Empresa<select class="ds-input min-w-0" v-model="form.company" @change="form.scope=''"><option value="">Todas las empresas</option><option v-for="c in allowedCompanies" :key="c.id" :value="c.id">{{ c.name }}</option></select></label>
+            <label v-if="!auth.corporateName || form.company" class="ds-label grid min-w-0 grow gap-2">Empresa<select class="ds-input min-w-0" v-model="form.company" @change="form.scope=''"><option value="">Todas las empresas</option><option v-for="c in allowedCompanies" :key="c.id" :value="c.id">{{ c.name }}</option></select></label>
             <label class="ds-label grid min-w-0 grow gap-2">Alcance<select class="ds-input min-w-0" v-model="activeScope"><option value="">Todos</option><option v-for="[id,scope] in scopeOptions" :key="id" :value="id">{{ scope.name }}</option></select></label>
             <label class="ds-label grid min-w-0 gap-2">Desde<input type="date" v-model="form.from" class="ds-input"/></label>
             <label class="ds-label grid min-w-0 gap-2">Hasta<input type="date" :min="form.from" v-model="form.until" class="ds-input"/></label>
@@ -198,8 +198,8 @@ const labels:Record<string,string>={incidents:'Incidentes',findings:'Hallazgos',
             </section>
         </div>
         <section v-else-if="active==='controls'" class="ds-panel">
-            <h2 class="ds-title">Cobertura del grupo</h2>
-            <p class="ds-description mb-4">Los filtros delimitan el detalle. El porcentaje considera todas las filiales aplicables.</p>
+            <h2 class="ds-title">{{ auth.corporateName ? 'Cobertura del grupo' : 'Cobertura de controles' }}</h2>
+            <p class="ds-description mb-4">Los filtros delimitan el detalle. El porcentaje considera todas las empresas aplicables.</p>
             <p v-if="!controls?.length" class="text-muted">No hay controles en el alcance seleccionado.</p>
             <details v-for="control in controls" :key="control.id" class="group border-t border-line">
                 <summary class="grid items-center gap-3 py-4 hover:bg-soft md:grid-cols-[2fr_1fr_140px]">

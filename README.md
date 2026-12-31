@@ -196,7 +196,7 @@ Empieza por el [índice de capítulos](docs/manual/README.md#encuentra-tu-tarea)
 | Custodia del SGSI | [Cotejar originales, firmar el manifiesto y verificar la migración](docs/custodia-documental.md) |
 | Incorporación del SGSI | [Recorrido de incorporación y evaluación](docs/incorporacion-y-evaluacion-sgsi.md) · [Edición por módulo](docs/edicion-contextual.md) |
 | Organización | [Grupo, sociedades y servicios compartidos](docs/alcance-grupo.md) · [Titulares y reasignaciones](docs/continuidad-cargos.md) |
-| Cumplimiento | [Biblioteca, transcripción enriquecida e historial de versiones](docs/gestion-documental.md) · [Plantillas y editor visual](docs/gestion-documental.md#diseñar-una-plantilla) · [Logo del grupo en Word y Markdown](docs/gestion-documental.md#configurar-el-logo-del-grupo) · [Controles y evidencias](docs/auditoria/cumplimiento.md) |
+| Cumplimiento | [Biblioteca, transcripción enriquecida e historial de versiones](docs/gestion-documental.md) · [Plantillas y editor visual](docs/gestion-documental.md#diseñar-una-plantilla) · [Logo de la organización en Word y Markdown](docs/gestion-documental.md#configurar-el-logo-de-la-organización) · [Controles y evidencias](docs/auditoria/cumplimiento.md) |
 | Gestión del riesgo | [Riesgos, comité y debida diligencia](docs/riesgos-y-diligencia.md) · [Panel ejecutivo](docs/auditoria/panel.md) |
 | Integraciones | [Intercambio Excel](docs/intercambio.md) · [Consultas MCP con ChatGPT y Claude](docs/conector-mcp.md) |
 
@@ -264,6 +264,7 @@ Con los servicios activos, ejecuta `just verify` para verificar el conjunto comp
 | `just test` | Pruebas de servidor con Pest en la base separada `tayka_test`. |
 | `just frontend-test` | Tipos de TypeScript, pruebas de interfaz con Vitest y transporte del conector local con Node. |
 | `just browser-test` | Recorridos de Playwright en escritorio y móvil sobre la última compilación. |
+| `just browser-groups` | Grupo opcional y custodia documental en escritorio y móvil. Ejecuta estos recorridos por separado porque modifican la configuración de la base de pruebas. |
 | `just verify` | Larastan, integridad del código, Pint, Pest, TypeScript, Vitest, compilación, Playwright y restauración aislada. |
 
 El [hook de pre-commit](.githooks/pre-commit) y la CI ejecutan Larastan sobre el índice de Git con la [misma configuración de nivel 6](phpstan.neon.dist). Prepara los cambios que quieras analizar antes de ejecutar la verificación completa. Playwright utiliza una red aislada con `test-web` y PostgreSQL de pruebas en memoria.

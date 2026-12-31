@@ -94,7 +94,7 @@ function select(event: MouseEvent) {
         <div v-if="!readOnly && active" class="logo-tools @container grid min-w-0 gap-2 rounded-lg border border-line bg-soft p-2 font-sans text-sm text-ink"
             role="group" aria-label="Posición del logo">
             <div class="flex flex-wrap items-center gap-1">
-                <span class="mr-auto inline-flex items-center gap-1.5 font-semibold"><MoveHorizontal :size="16" aria-hidden="true"/>Logo del grupo</span>
+                <span class="mr-auto inline-flex items-center gap-1.5 font-semibold"><MoveHorizontal :size="16" aria-hidden="true"/>Logo de la organización</span>
                 <TButton v-if="original" size="sm" variant="ghost" aria-label="Restaurar logo" title="Restaurar ubicación de la plantilla" @click="update(restoreLogo(original))">
                     <template #icon><RotateCcw/></template><span class="@max-xs:sr-only">Restaurar</span>
                 </TButton>
@@ -135,15 +135,15 @@ function select(event: MouseEvent) {
             'items-start': !beside && align==='left', 'items-end': !beside && align==='right',
         }">
             <component :is="readOnly ? 'div' : 'button'" ref="target" :type="readOnly ? undefined : 'button'"
-                :aria-label="readOnly ? undefined : 'Ajustar logo del grupo'" :aria-expanded="readOnly ? undefined : active"
-                :title="readOnly ? undefined : 'Ajustar logo del grupo'" :style="{width:width+'px'}"
+                :aria-label="readOnly ? undefined : 'Ajustar logo de la organización'" :aria-expanded="readOnly ? undefined : active"
+                :title="readOnly ? undefined : 'Ajustar logo de la organización'" :style="{width:width+'px'}"
                 class="shrink-0 rounded-sm" :class="[beside ? 'max-w-[42%]' : 'max-w-full', {
                     'order-last':last,
                     'touch-pan-y cursor-grab select-none hover:outline-2 hover:outline-offset-2 hover:outline-[#08796b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#08796b] active:cursor-grabbing':!readOnly,
                     'outline-1 outline-offset-2 outline-dashed outline-[#08796b]':!readOnly && active,
                 }]"
                 @click="select" @pointerdown="start" @pointermove="move" @pointerup="stop" @pointercancel="stop" @lostpointercapture="stop">
-                <img :src="logo ?? undefined" alt="Logo del grupo" :width="layout.logoWidth" draggable="false"
+                <img :src="logo ?? undefined" alt="Logo de la organización" :width="layout.logoWidth" draggable="false"
                     class="block h-auto w-full object-contain" :style="{maxHeight:maxHeight+'px'}" @load="measure($event.target as HTMLImageElement)">
             </component>
             <div class="min-w-0 empty:hidden" :class="beside ? 'flex-1' : 'w-full'"><slot/></div>

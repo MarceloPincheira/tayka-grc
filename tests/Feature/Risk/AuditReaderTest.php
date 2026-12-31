@@ -24,6 +24,16 @@ beforeEach(function () {
     ];
 });
 
+it('omite la identidad y la custodia del grupo en una sesión de auditoría restringida', function () {
+    $this->put('/organizacion/grupo', [
+        'name' => 'Consorcio de ensayo', 'revision' => 0, 'shared_sgsi' => true,
+        'registration_company_id' => $this->company,
+    ])->assertValid();
+    DB::table('privilege_requests')->insert($this->auditGrant + ['scope_kind' => 'R', 'scope_type' => 'audits']);
+    $this->actingAs($this->reader)->get('/auditorias')->assertInertia(fn (AssertableInertia $p) => $p
+        ->where('auth.corporateName', null)->where('auth.sgsiGroup', null)->missing('auth.registration_company_id'));
+});
+
 it('aísla también la sesión de certificación externa de los módulos internos y de los asistentes', function () {
     DB::table('audit_readers')->insert(['audit_id' => $this->reviewAudit, 'user_id' => $this->reader->id]);
     $this->post("/auditorias/$this->reviewAudit/hallazgos", ['name' => 'Borrador sin publicar', 'kind' => 'hallazgo'])->assertValid();

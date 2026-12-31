@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import {
-    assignmentOptions, assignmentPayload, compatibleScopes, configurable, dependencies,
+    assignmentOptions, assignmentPayload, companyScope, compatibleScopes, configurable, dependencies,
     emptyRequest, permissionDiff, previewGroups, recordType, scopesText, type Operations, type Profile,
 } from '../../resources/js/Pages/Identity/Access/access'
 
@@ -15,6 +15,13 @@ const catalog: Operations = {
     'control.create': { ...common, label: 'Crear control', requires: ['control.view'], scopes: 'GE' },
     'frameworks.view': { ...common, label: 'Consultar marcos', requires: [], scopes: 'G' },
 }
+
+it('distingue la autorización global de una empresa concreta incluso si falta su nombre', () => {
+    const companies = [{ id: 8, name: 'Empresa de prueba' }]
+    expect(companyScope(companies, null)).toBe('Todas las empresas')
+    expect(companyScope(companies, 8)).toBe('Empresa de prueba')
+    expect(companyScope(companies, 9)).toBe('#9')
+})
 
 it('admite solo operaciones configurables y busca por término normalizado o código', () => {
     expect(configurable(catalog, '  eVidENCIA  observar ')).toEqual(['evidence.approve'])

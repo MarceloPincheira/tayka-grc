@@ -24,7 +24,7 @@ it('configura un único logo privado antes de nombrar el grupo y conserva su tra
     $file = UploadedFile::fake()->createWithContent('sello-interno.png', ob_get_clean().'metadatos-privados');
 
     $this->from($page)->post($url, ['logo' => $file, 'alignment' => 'center', 'width' => '240', 'revision' => '0'])
-        ->assertValid()->assertRedirect($page);
+        ->assertValid()->assertRedirect($page)->assertSessionHas('success', 'Logo de la organización guardado.');
     $props = $this->get($page)->inertiaProps('groupLogo');
     expect($props)->toBe(['url' => $url.'?v=1', 'alignment' => 'center', 'width' => 240, 'revision' => 1]);
     $response = $this->get($props['url'])->assertOk()->assertHeader('Content-Type', 'image/png')
@@ -50,7 +50,8 @@ it('configura un único logo privado antes de nombrar el grupo y conserva su tra
     expect($tall->displayWidth())->toBe(160)
         ->and($tall->displayHeight())->toBe(320)
         ->and(getimagesizefromstring($tall->png()))->toMatchArray([400, 800, IMAGETYPE_PNG]);
-    $this->delete($url, ['revision' => 3])->assertValid()->assertRedirect();
+    $this->delete($url, ['revision' => 3])->assertValid()->assertRedirect()
+        ->assertSessionHas('success', 'Logo de la organización retirado.');
     $this->get($url)->assertNotFound();
     expect(GroupLogo::current())->toBeNull()
         ->and(DB::table('group_logos')->sole()->image)->toBeNull()

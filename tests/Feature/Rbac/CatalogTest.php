@@ -6,6 +6,16 @@ use App\Identity\Rbac\Permissions;
 use App\Models\User;
 use Spatie\Permission\Models\Role;
 
+it('distingue la configuración opcional del grupo de las operaciones para todas las empresas', function () {
+    $operations = Catalog::operations();
+    expect($operations['directory.group']['label'])->toContain('grupo');
+    foreach ($operations as $code => $operation) {
+        if ($code !== 'directory.group') {
+            expect($operation['label'].' '.$operation['condition'])->not->toMatch('/\b(grupo|filial|filiales)\b/iu');
+        }
+    }
+});
+
 it('caracteriza las operaciones históricas y conserva solo acciones conocidas', function () {
     $pairs = [];
     foreach (AccessPolicy::RESOURCES as $resource) {

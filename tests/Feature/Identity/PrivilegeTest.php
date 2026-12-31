@@ -2,6 +2,14 @@
 
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia as Page;
+
+it('describe los permisos globales sin presuponer un grupo empresarial', function () {
+    $officer = User::factory()->create()->assignRole('oficial');
+    $this->actingAs($officer)->get('/accesos')->assertOk()->assertInertia(fn (Page $page) => $page
+        ->where('profiles.0.code', 'P01')->where('profiles.0.scopes', 'G')
+        ->where('profiles.0.description', fn (string $text) => str_contains($text, 'organización') && ! str_contains($text, 'grupo')));
+});
 
 it('no deriva permisos de una empresa, filtra acciones y alcance y revoca al vencer sin scheduler', function () {
     $officer = User::factory()->create()->assignRole('oficial');

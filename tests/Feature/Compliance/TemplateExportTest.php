@@ -71,8 +71,9 @@ it('compone el PDF de diseño con datos de ejemplo y dos páginas sin grabar una
     $bytes = TemplatePresentation::sample($this->layout, $this->template['body'], $this->template['name'], 'procedure');
     expect($bytes)->toStartWith('%PDF-')->toContain('/Subtype /Image');
     expect($bytes)->not->toContain('/JavaScript', '/URI');
-    expect(templatePdfText($bytes))->toContain('Manual de ejemplo', 'Propósito', 'El equipo revisa DOC-001.', 'Cierre', 'Página 1 de 2', 'Página 2 de 2');
-    expect(templatePdfText($bytes))->not->toContain('{{');
+    $text = templatePdfText($bytes);
+    expect($text)->toContain('Manual de ejemplo', 'Propósito', 'El equipo revisa DOC-001.', 'Cierre', 'Página 1 de 2', 'Página 2 de 2', 'Organización');
+    expect($text)->not->toContain('{{', 'Nombre del grupo');
     $this->assertDatabaseCount('document_issues', 0);
 });
 
@@ -225,15 +226,20 @@ it('conserva el título de la ficha, la leyenda del pie y los valores públicos 
     $this->post('/evidencias/documentos', $this->base + ['template_revision_id' => $template['revision_id'], 'editor_json' => json_encode($template['body'], JSON_THROW_ON_ERROR)])->assertValid();
     $version = DB::table('document_versions')->sole();
     expect(TemplatePresentation::fields($version))->toMatchArray([
+        'grupo.nombre' => 'Organización',
         'documento.titulo' => 'Vigencia y alcance', 'documento.version' => '1', 'documento.aprobador' => 'Pendiente de aprobación',
         'documento.codigo' => "DOC-$version->document_id", 'documento.vigencia' => '21/12/2026 al 20/12/2027',
     ]);
     $url = "/evidencias/versiones/$version->id/exportar";
     $parts = DocumentArchive::entries($this->get("$url/docx")->assertOk()->getContent());
     expect($parts['word/document.xml'])->toContain('Vigencia y alcance');
+    expect($parts['word/header1.xml'])->toContain('Organización');
+    expect($parts['word/header1.xml'])->not->toContain('Nombre del grupo');
     expect($parts['word/footer1.xml'])->toContain('imagedata', 'NUMPAGES');
     $pdf = $this->get("$url/pdf")->assertOk()->getContent();
-    expect(templatePdfText($pdf))->toContain('Vigencia y alcance');
+    $text = templatePdfText($pdf);
+    expect($text)->toContain('Vigencia y alcance', 'Organización');
+    expect($text)->not->toContain('Nombre del grupo');
     $this->put('/organizacion/grupo', ['name' => 'Segundo grupo ficticio', 'revision' => 0])->assertValid();
     expect(templatePdfText($this->get("$url/pdf")->assertOk()->getContent()))->toContain('Segundo grupo ficticio');
     $this->assertDatabaseCount('document_issues', 3);
@@ -333,7 +339,7 @@ it('exporta los cambios de franja de la versión sin cambiar el modelo, el logo 
     expect(templatePdfText($pdf))->toContain('Uso restringido · Vigencia y alcance', 'Referencia · Página 2 de 2');
     expect(sectionPdfLayout($pdf))->toContain('#009933')->toMatch('/<fontspec[^>]+size="14"[^>]+color="#cc0000"/');
     $markdown = $this->get("$url?plantilla=1")->assertOk()->getContent();
-    expect($markdown)->toContain('Uso restringido · Vigencia y alcance', 'Referencia', 'Ámbito obligatorio', 'Logo del grupo');
+    expect($markdown)->toContain('Uso restringido · Vigencia y alcance', 'Referencia', 'Ámbito obligatorio', 'Logo de la organización');
     expect($markdown)->not->toContain('Cabecera del modelo', 'Pie del modelo', '{{pagina.', 'Página 1 de');
     $this->assertDatabaseCount('document_issues', 1);
 });
@@ -466,9 +472,9 @@ it('conserva posición y orden del logo por versión en Word y Markdown', functi
     $first = $placement === 'above' || ($placement === 'beside' && $align === 'left');
     expect(strpos($section, 'imagedata') < strpos($section, 'Paginado'))->toBe($first);
     $md = $this->get("$url?plantilla=1")->assertOk()->getContent();
-    expect($md)->toContain('Paginado', 'align="'.$align.'"', 'alt="Logo del grupo" width="145"');
-    expect(substr_count($md, 'Logo del grupo'))->toBe(1);
-    expect(strpos($md, 'Logo del grupo') < strpos($md, 'Paginado'))->toBe($first);
-    expect(strpos($md, 'Logo del grupo') < strpos($md, 'Propósito'))->toBe($zone === 'header');
-    expect($this->get($url)->assertOk()->getContent())->not->toContain('Logo del grupo', 'Paginado');
+    expect($md)->toContain('Paginado', 'align="'.$align.'"', 'alt="Logo de la organización" width="145"');
+    expect(substr_count($md, 'Logo de la organización'))->toBe(1);
+    expect(strpos($md, 'Logo de la organización') < strpos($md, 'Paginado'))->toBe($first);
+    expect(strpos($md, 'Logo de la organización') < strpos($md, 'Propósito'))->toBe($zone === 'header');
+    expect($this->get($url)->assertOk()->getContent())->not->toContain('Logo de la organización', 'Paginado');
 })->with([['header', 'above', 'center'], ['footer', 'below', 'right'], ['header', 'beside', 'left'], ['footer', 'beside', 'right']]);

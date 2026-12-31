@@ -39,7 +39,7 @@ const body = ref('')
 const loadBase = computed(() => props.prior?.can_file && props.prior.mime === 'text/markdown' && !props.prior.damaged_at ? props.prior.id : undefined)
 const { value: original, preview, failed, pending, retry } = useDocumentText(() => loadBase.value, true)
 const { data: hashes } = useDocumentHashes(() => preview.value?.template ? preview.value.id : undefined)
-const page = usePage<{ auth: { name: string; sgsiGroup: string | null } }>()
+const page = usePage<{ auth: { name: string; sgsiGroup: string | null; corporateName: string | null } }>()
 const group = computed(() => page.props.auth.sgsiGroup)
 const classification = ref<Classification>('')
 const nextNumber = computed(() => (props.prior?.number ?? 0) + 1)
@@ -56,7 +56,7 @@ const loadingDesign = computed(() => !!props.fromTranscription && !catalogue.val
 const options = computed(() => withLayout(catalogue.value?.templates ?? [], preview.value?.template ?? props.initialTemplate)
     .filter(item => item.kind === kind.value))
 const fields = computed(() => ({
-    ...sampleFields(title.value || 'Título del documento', group.value ?? catalogue.value?.group_name),
+    ...sampleFields(title.value || 'Título del documento', catalogue.value ? catalogue.value.group_name : page.props.auth.corporateName),
     'documento.codigo': props.prior ? 'DOC-' + props.prior.document_id : 'Código por asignar',
     'documento.version': String(nextNumber.value),
     'documento.vigencia': documentPeriod(from.value, until.value),

@@ -3,15 +3,15 @@ import { computed, ref } from 'vue'
 import TField from '../../../Design/TField.vue'
 import TSortHeader from '../../../Design/TSortHeader.vue'
 import { useTableSort } from '../../../Design/tableSort'
-import { dateTime, nameOf, normalize, type Entry } from '../Organization/organization'
-import { scopeNames, type Operations, type Source } from './access'
+import { dateTime, normalize, type Entry } from '../Organization/organization'
+import { companyScope, type Operations, type Source } from './access'
 import Permissions from './Permissions.vue'
 
 const props = defineProps<{ sources: Source[], operations: Operations, companies: Entry[] }>()
 const search = ref('')
 function scope(source: Source) {
     return [
-        source.company_id ? nameOf(props.companies, source.company_id) : scopeNames.G,
+        companyScope(props.companies, source.company_id),
         source.scope_type && (props.operations[source.scope_type + '.view']?.resource ?? source.scope_type),
         source.resource_id && '#' + source.resource_id,
     ].filter(Boolean).join(' · ')

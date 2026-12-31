@@ -107,7 +107,7 @@ final class PrivilegeQuery
     {
         $templates = Catalog::profiles();
         $system = ['id' => null, 'versions' => [], 'retired' => false];
-        $profiles = [['code' => 'P01', 'description' => 'Oficial de seguridad del grupo. Se gestiona mediante el rol protegido.', 'scopes' => 'G'] + $system + $templates['P01']];
+        $profiles = [['code' => 'P01', 'description' => 'Oficial de seguridad de la organización. Se gestiona mediante el rol protegido.', 'scopes' => 'G'] + $system + $templates['P01']];
         $custom = [];
         $versions = DB::table('permission_profile_versions')->orderByDesc('number')
             ->get(['id', 'profile_id', 'number', 'name', 'description', 'revision', 'status'])->groupBy('profile_id');

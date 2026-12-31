@@ -15,7 +15,7 @@ Para trabajar con documentos de un SGSI existente, consulta el [recorrido de inc
 
 ## Diseñar una plantilla
 
-En **Cumplimiento → Biblioteca → Plantillas** puedes buscar un modelo por nombre y filtrar por tipo. Abre su miniatura para verlo. El oficial de seguridad (OSI) puede personalizarlo para todo el grupo. Las personas con permiso de gestión de procedimientos pueden consultar y utilizar los modelos de ese tipo.
+En **Cumplimiento → Biblioteca → Plantillas** puedes buscar un modelo por nombre y filtrar por tipo. Abre su miniatura para verlo. El oficial de seguridad (OSI) puede personalizarlo para toda la organización. Las personas con permiso de gestión de procedimientos pueden consultar y utilizar los modelos de ese tipo.
 
 | Tipo documental | Modelos incluidos |
 | --- | --- |
@@ -32,19 +32,19 @@ Para actualizar una instalación anterior, espera a que terminen las cargas de d
 1. Pulsa **Duplicar** en un modelo para crear una variante, **Nueva plantilla** para empezar en blanco o **Editar** para publicar una revisión del diseño. Define un nombre reconocible y el tipo de documento.
 2. En **Página y tipografía**, selecciona A4 o Carta, orientación, márgenes de 15 a 35 mm, fuente base, tamaño y color de títulos.
 3. En la parte superior o inferior de la hoja, pulsa **Editar encabezado** o **Editar pie de página**. Puedes cambiar el texto y el formato de cada bloque por separado. El panel lateral **Encabezado y pie** también permite editar el texto.
-4. En **Logo del grupo** elige si se incluye la [imagen del grupo](#configurar-el-logo-del-grupo). También puedes [mover el logo desde la hoja](#mover-el-logo-en-la-hoja). Los ajustes laterales reflejan los cambios.
+4. En **Logo de la organización** elige si se incluye la [imagen de la organización](#configurar-el-logo-de-la-organización). También puedes [mover el logo desde la hoja](#mover-el-logo-en-la-hoja). Los ajustes laterales reflejan los cambios.
 5. Usa **Secciones protegidas** para incluir un aviso obligatorio antes o después del cuerpo. Solo el OSI puede cambiar esos avisos en el modelo. El autor de un documento puede adaptar el encabezado, el cuerpo y el pie de su copia.
 6. Abre **Vista previa PDF** para comprobar los saltos y los márgenes con datos de ejemplo. Si el navegador no muestra el PDF integrado, pulsa **Abrir PDF**. Regresa con **Volver al diseño** y pulsa **Guardar plantilla** o **Guardar revisión**.
 
-**Historial** muestra fecha y autor. Puedes consultar o duplicar una revisión anterior. Si otra sesión ya guardó una revisión, pulsa **Guardar como copia** para conservar tu trabajo en una plantilla independiente. El navegador advierte si intentas recargar el diseñador con cambios pendientes. Los documentos existentes conservan su revisión del diseño. El nombre y la imagen del grupo se resuelven al generar cada copia. Las emisiones anteriores se conservan.
+**Historial** muestra fecha y autor. Puedes consultar o duplicar una revisión anterior. Si otra sesión ya guardó una revisión, pulsa **Guardar como copia** para conservar tu trabajo en una plantilla independiente. El navegador advierte si intentas recargar el diseñador con cambios pendientes. Los documentos existentes conservan su revisión del diseño. El campo **Organización** usa el nombre que se guardó en la versión. Si no se guardó un nombre, toma el del grupo actual y, a falta de este, muestra «Organización». La imagen se resuelve al generar cada copia. Las emisiones anteriores se conservan.
 
 ## Editar el encabezado o el pie de página
 
 En cada bloque puedes escribir hasta 180 caracteres. Elige fuente, tamaño de 8 a 14 puntos, color, alineación, negrita y cursiva. El formato se aplica a todo el bloque. Pulsa **Terminar** para volver a ver el resultado en la hoja. Para conservar los cambios, guarda la plantilla o el borrador.
 
-- **Insertar campo** coloca el dato en el cursor o sustituye la selección. Puedes insertar el grupo, título, código, versión, vigencia, aprobador o historial. Este último resume la versión actual y hasta cinco publicaciones previas.
+- **Insertar campo** coloca el dato en el cursor o sustituye la selección. Puedes insertar la organización, título, código, versión, vigencia, aprobador o historial. Este último resume la versión actual y hasta cinco publicaciones previas.
 - **Página actual** y **Total de páginas** se calculan en Word y PDF. La hoja continua muestra puntos suspensivos en su lugar. Markdown con plantilla conserva el texto sin numeración automática.
-- En un **documento con plantilla**, puedes modificar o vaciar cada bloque para esa versión. **Restaurar** recupera el texto y formato de ese bloque en la revisión original, sin alterar el cuerpo, el otro bloque ni el modelo compartido. Si el bloque contiene el logo del grupo, borrar el texto conserva la imagen.
+- En un **documento con plantilla**, puedes modificar o vaciar cada bloque para esa versión. **Restaurar** recupera el texto y formato de ese bloque en la revisión original, sin alterar el cuerpo, el otro bloque ni el modelo compartido. Si el bloque contiene el logo de la organización, borrar el texto conserva la imagen.
 
 Si el texto es largo o comparte espacio con el logo, comprueba el PDF. Puede reducir el tamaño de la letra para ajustarlo al margen. Si queda poco espacio, acorta el texto o aumenta el margen superior o inferior de la plantilla.
 
@@ -135,7 +135,7 @@ En **Biblioteca → Documentos**, filtra por **Disponibilidad**. Cada etiqueta c
 
 1. Comprueba el número de versión. **Ver versión** abre su ficha de gestión. Para otras versiones, abre el historial.
 2. Al leer se aplica la plantilla activa del tipo documental, con sus franjas, logo y control de versiones. La plantilla aporta el diseño y el archivo aporta el cuerpo. Si falta una plantilla compatible, se usa una hoja neutra.
-3. En **Cotejar con el original** revisa las advertencias y el texto recuperado de las franjas de Word. Usa **Descargar original** para comprobar imágenes, notas, cifras y paginación. La [descarga Markdown](#configurar-el-logo-del-grupo) corresponde a la revisión seleccionada y puede simplificar las tablas.
+3. En **Cotejar con el original** revisa las advertencias y el texto recuperado de las franjas de Word. Usa **Descargar original** para comprobar imágenes, notas, cifras y paginación. La [descarga Markdown](#configurar-el-logo-de-la-organización) corresponde a la revisión seleccionada y puede simplificar las tablas.
 4. En la revisión más reciente, usa **Corregir texto** para editar visualmente y **Guardar corrección** para añadir una revisión con autor y fecha. Si alguien guardó antes, conserva tus cambios y vuelve a abrir la ficha. Al abrir una extracción automática anterior se recupera la estructura del DOCX verificado sin otra subida. Se respetan las correcciones ya guardadas.
 5. Para trabajar sobre la última versión con una plantilla compatible, elige **Usar en nueva versión**. Puedes cambiar entre plantillas del mismo tipo sin perder el cuerpo transcrito. Guarda el borrador cuando hayas terminado. El original conserva su huella y sus aprobaciones.
 
@@ -167,7 +167,7 @@ Solo se puede tramitar la última edición de trabajo. Crear un borrador conserv
 
 ## Elegir quién lee y quién debe confirmar
 
-Para compartir una política o un anexo con el grupo, selecciona **Acceso al publicar → Toda la organización**. Se incluye a las cuentas internas habilitadas con contratación o asignación vigente en cualquiera de las sociedades. Los auditores externos y las cuentas de arranque quedan excluidos de esta vía.
+Para compartir una política o un anexo con toda la organización, selecciona **Acceso al publicar → Toda la organización**. Se incluye a las cuentas internas habilitadas con contratación o asignación vigente en cualquiera de las sociedades. Los auditores externos y las cuentas de arranque quedan excluidos de esta vía.
 
 El acceso restringido es la opción inicial. Comprueba el valor al preparar una versión nueva porque el formulario parte de la distribución anterior. Los permisos individuales se gestionan por documento y se revisan en **Accesos individuales al documento**. Los procedimientos conservan el acceso por permisos.
 
@@ -200,11 +200,11 @@ Pulsa **Historial** en la fila o despliega **Historial de cambios** al principio
 
 Cada entrada reúne la fecha de creación, el elaborador, el formato y la nota registrada. Si se aprobó, se indica el aprobador y la fecha disponible. Las diferencias de formato, vigencia y acceso se calculan entre versiones consecutivas visibles. Puedes abrir cada versión del historial para consultar su contenido. En **Ver controles** se agrupan las evaluaciones vinculadas a cada versión. El historial de correcciones de una transcripción se consulta dentro de la transcripción.
 
-## Configurar el logo del grupo
+## Configurar el logo de la organización
 
 El oficial de seguridad (OSI) configura un único logo para todas las empresas. Puede hacerlo incluso antes de registrar la primera sociedad.
 
-1. Abre **Organización → Empresas → Configurar logo**, junto al nombre del grupo.
+1. Abre **Organización → Empresas → Configurar logo**.
 2. Elige un PNG o JPEG de hasta 2 MiB y 4096 píxeles por lado. Para conservar un fondo transparente, usa PNG.
 3. Selecciona **Izquierda**, **Centro** o **Derecha** y ajusta el **Ancho de referencia** entre 40 y 320 px. El valor inicial es 160 px a la izquierda. La vista previa conserva las proporciones y reduce la imagen si la altura supera 320 px.
 4. Pulsa **Guardar logo**. Para cambiar la posición o el tamaño, vuelve a abrir la configuración y deja el campo de archivo vacío. Para sustituirlo, selecciona otra imagen. **Quitar logo** pide confirmación antes de retirarlo de las futuras descargas.
@@ -220,7 +220,7 @@ Algunos lectores de Markdown bloquean las imágenes integradas o ignoran la alin
 
 ## Descargar una copia
 
-Para una versión redactada en Markdown sin plantilla, elige Word, PDF o Markdown. Si el grupo no tiene logo, **Descargar Markdown** entrega la fuente exacta. En **Mis lecturas**, pulsa primero **Leer documento**. Para obtener las dos representaciones juntas, marca **Incluir el Markdown original en un ZIP** antes de elegir Word o PDF. Recibirás la fuente exacta y el ejemplar emitido en ese formato. La tabla en Word es editable.
+Para una versión redactada en Markdown sin plantilla, elige Word, PDF o Markdown. Si la organización no tiene logo, **Descargar Markdown** entrega la fuente exacta. En **Mis lecturas**, pulsa primero **Leer documento**. Para obtener las dos representaciones juntas, marca **Incluir el Markdown original en un ZIP** antes de elegir Word o PDF. Recibirás la fuente exacta y el ejemplar emitido en ese formato. La tabla en Word es editable.
 
 La primera emisión conserva el ejemplar cifrado, su huella, la huella de la fuente, el formato, el autor de la emisión, la fecha, el estado, la etiqueta y la vigencia. La copia Word también distingue la imagen, su posición y sus dimensiones. Mientras coincidan estas condiciones, la descarga individual y la del ZIP entregan el mismo ejemplar. Un cambio de presentación conserva las emisiones anteriores y las aprobaciones. El límite por ejemplar es de 10 MiB. Cada entrega comprueba los permisos y la integridad de ambos archivos.
 
@@ -230,4 +230,4 @@ Una copia descargada refleja el estado al momento de la descarga. Para consultar
 
 ## Verificación local
 
-Consulta los [criterios de plantillas](../openspec/changes/plantillas-documentales/specs/plantillas-documentales/spec.md), el [recorrido de diseño y descarga](../tests/browser/ciclo-plantillas.spec.ts), la [especificación del editor](../openspec/changes/gestion-documental-markdown/specs/documentos-evidencias/spec.md), los [criterios de transcripción y emisión](../openspec/changes/incorporacion-y-consulta-del-sgsi/specs/representaciones-documentales/spec.md), los [criterios del logo del grupo](../openspec/changes/logo-grupo-documentos/specs/logo-grupo-documentos/spec.md), los [recorridos en escritorio](auditoria/flujos-escritorio.md) y las [comprobaciones de acceso e integridad](auditoria/seguridad.md#biblioteca-documental).
+Consulta los [criterios de plantillas](../openspec/changes/plantillas-documentales/specs/plantillas-documentales/spec.md), el [recorrido de diseño y descarga](../tests/browser/ciclo-plantillas.spec.ts), la [especificación del editor](../openspec/changes/gestion-documental-markdown/specs/documentos-evidencias/spec.md), los [criterios de transcripción y emisión](../openspec/changes/incorporacion-y-consulta-del-sgsi/specs/representaciones-documentales/spec.md), los [criterios del logo de la organización](../openspec/changes/logo-grupo-documentos/specs/logo-grupo-documentos/spec.md), los [recorridos en escritorio](auditoria/flujos-escritorio.md) y las [comprobaciones de acceso e integridad](auditoria/seguridad.md#biblioteca-documental).
