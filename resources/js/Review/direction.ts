@@ -1,6 +1,6 @@
 import type { Named, Suggestion } from './review'
 
-export type Audit=Named & {company_id:number;company_name:string;country:string;internal:boolean;manage:boolean;starts_on:string;ends_on:string;dossiers:{id:number;created_at:string}[]}
+export type Audit=Named & {company_id:number;company_name:string;country:string;internal:boolean;manage:boolean;can:Record<string,boolean>;starts_on:string;ends_on:string;dossiers:{id:number;created_at:string}[]}
 export type Question={question:string;criterion:string;expected:string}
 export type Checklist={id:number;name:string;revision:number;questions:Question[];answers:{point:number;text:string;result:string;version_id:number|null;finding_id:number|null}[]}
 export type Catalog={
@@ -10,11 +10,11 @@ export type Catalog={
     templates:(Named&{revision:number;framework:string;scope_id:number})[]
     lists:{id:number;template:number}[]
     reports:{id:number;template:string;cut_id:number;format:string;created_at:string}[]
-    readers:Named[];findings:Named[];actions:Named[]
+    readers:(Named & { internal: boolean })[];findings:Named[];actions:Named[]
     committee:{id:number;official_at:string}[]
     scopes:{id:number;service:string;period_from:string;period_until:string}[]
 }
-export type Dossier={id:number;created_at:string;index:{id:number;title:string;number:number;framework:string;edition:string;code:string;control:string;decision:number;service:string;sha256:string}[]}
+export type Dossier={id:number;created_at:string;downloadable:boolean;index:{id:number;title:string;number:number;framework:string;edition:string;code:string;control:string;decision:number;service:string;sha256:string}[]}
 export type Metric={key:string;label:string;value:number|null;unit:string;formula:string;goal:number|null;threshold:number|null;met:boolean|null;alert:boolean}
 export type Scope={scope:number|null;framework:string|null;company:number;rule:string}
 export type Snapshot=Scope&{

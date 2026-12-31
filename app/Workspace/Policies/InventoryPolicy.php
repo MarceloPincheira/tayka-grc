@@ -35,11 +35,11 @@ final class InventoryPolicy
 
     public static function requireEndpoints(User $actor, string $source, string $target): void
     {
-        $manageable = Scope::companies($actor, 'inventory', 'manage')->pluck('id');
+        $manageable = Scope::companies($actor, 'inventory', 'manage', 'inventory.link')->pluck('id');
         $nodes = InventoryQuery::nodes(InventoryQuery::rows($actor, $manageable));
         foreach ([$source, $target] as $key) {
             $node = $nodes[$key] ?? null;
-            abort_unless($node && $actor->allows('manage', 'inventory', null, $node['company_id']), 403);
+            abort_unless($node && $actor->allows('manage', 'inventory', null, $node['company_id'], 'inventory.link'), 403);
         }
     }
 
@@ -56,7 +56,7 @@ final class InventoryPolicy
         if ($type === 'dependencias') {
             self::requireEndpoints($actor, $row->source, $row->target);
         } else {
-            abort_unless($actor->allows('manage', 'inventory', null, $row->company_id ?? null), 403);
+            abort_unless($actor->allows('manage', 'inventory', null, $row->company_id ?? null, $type.'.update'), 403);
             self::requireOpen($type, $row);
         }
 
@@ -81,11 +81,11 @@ final class InventoryPolicy
         };
     }
 
-    public static function editable(User $actor, string $type, int $id): object
+    public static function editable(User $actor, string $type, int $id, string $operation = 'reassign'): object
     {
         abort_unless(in_array($type, self::OWNED, true), 404);
         $row = InventoryQuery::visible($actor, $type)->where('id', $id)->lockForUpdate()->firstOrFail();
-        abort_unless($actor->allows('manage', 'inventory', null, $row->company_id), 403);
+        abort_unless($actor->allows('manage', 'inventory', null, $row->company_id, $type.'.'.$operation), 403);
         self::requireOpen($type, $row);
 
         return $row;

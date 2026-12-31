@@ -3,8 +3,8 @@ set -eu
 cd "$(git rev-parse --show-toplevel)"
 case "${1:-}" in
     '') examples=1 ;;
-    --flujos) examples=0 ;;
-    *) echo 'Uso: sh bin/review-ux [--flujos]' >&2; exit 2 ;;
+    --flujos|--grupos) examples=0 ;;
+    *) echo 'Uso: sh bin/review-ux [--flujos|--grupos]' >&2; exit 2 ;;
 esac
 mkdir -p storage/framework/testing
 scratch=$(mktemp -d "$PWD/storage/framework/testing/ux.XXXXXXXX")
@@ -39,6 +39,13 @@ trap cleanup EXIT
 trap 'exit 1' INT TERM
 ux_compose run --rm -T node node --run build
 ux_compose up -d --wait test-web || { ux_compose logs test-web; exit 1; }
+if [ "${1:-}" = --grupos ]; then
+    # Las pruebas cambian el modo de toda la instalación. Usar una base nueva y un solo trabajador.
+    ux_compose run --rm -T -e SGSI_GROUP_TEST=1 browser node --run e2e -- \
+        sgsi-comun.spec biblioteca-grupo.spec --workers=1 --reporter=list \
+        --output=storage/framework/testing/sgsi-grupos
+    exit 0
+fi
 if [ "$examples" = 0 ]; then
     ux_compose run --rm -T -e WORKSPACE_SNAPSHOTS=1 browser node --run e2e -- \
         ciclo- audit-delivery.spec exchange.spec personal.spec --project=escritorio \

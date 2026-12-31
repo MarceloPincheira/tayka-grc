@@ -42,7 +42,7 @@ onBeforeUnmount(() => close())
             class="grid size-11 place-items-center rounded-lg text-ink hover:bg-soft aria-expanded:bg-selected aria-expanded:text-brand">
             <component :is="icons[preference]" :size="20" aria-hidden="true" />
         </button>
-        <div v-if="open" :id class="fixed inset-x-3 top-16 z-40 max-h-[calc(100dvh-5rem)] overflow-auto rounded-panel border border-line bg-white p-3 shadow-xl sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-64">
+        <div v-if="open" :id class="fixed inset-x-3 top-16 z-40 max-h-[calc(100dvh-5rem)] overflow-auto rounded-panel border border-line bg-white p-3 shadow-xl sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-80">
             <p class="px-3 pt-1 pb-3 font-display font-bold">Apariencia</p>
             <AppearanceOptions compact @selected="close(true)" />
         </div>

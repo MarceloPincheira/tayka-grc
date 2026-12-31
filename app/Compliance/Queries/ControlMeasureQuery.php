@@ -45,7 +45,7 @@ final class ControlMeasureQuery
      */
     public static function options(User $user, string $date): array
     {
-        if ($date !== today()->toDateString() || ! $user->allows('manage', 'control')) {
+        if ($date !== today()->toDateString() || ! $user->allows('manage', 'control', null, null, 'frameworks.measure')) {
             return [];
         }
 
@@ -93,7 +93,7 @@ final class ControlMeasureQuery
         }
 
         $history = self::history($user, $date, $visible, $measures->modelKeys());
-        $canManage = $date === today()->toDateString() && $user->allows('manage', 'control');
+        $canManage = $date === today()->toDateString() && $user->allows('manage', 'control', null, null, 'frameworks.measure');
 
         return $measures->map(fn (ControlMeasure $measure) => self::present(
             $user,
@@ -147,7 +147,7 @@ final class ControlMeasureQuery
                 'can_review' => ! $reviewed
                     && $isToday
                     && $run->author_id !== $user->id
-                    && $user->allows('manage', 'control', $cell['control_id'], $cell['company_id']),
+                    && $user->allows('manage', 'control', $cell['control_id'], $cell['company_id'], 'control.review'),
             ];
         }
 

@@ -67,6 +67,30 @@ Las consultas en línea y las descargas denegadas por permisos cuentan para el m
 - La planificación se expresa en UTC. Todos los trabajos programados usan exclusión entre servidores y bloqueo de solapamiento. El control periódico de privilegios aplica en cada solicitud incluso si se detiene el programador. Confirmar `schedule:list` y revisar la ejecución efectiva en los logs después de reinicios.
 - La política local de [alertas](../config/security.php) usa ventanas UTC de 15 minutos, cinco eventos de denegación o un cambio de privilegio. Las variables son `SECURITY_ALERTS_ENABLED`, `SECURITY_ALERTS_WINDOW_MINUTES`, `SECURITY_DENIAL_THRESHOLD` y `SECURITY_PRIVILEGE_THRESHOLD`. Se revisan la ventana actual y la anterior cada minuto. Para interrupciones mayores hay que revisar también los intervalos omitidos en la bitácora. El destino es la bandeja de oficiales activos. Estos valores iniciales siguen sujetos a aprobación operativa.
 
+### Activación controlada de los permisos
+
+Ensaya primero en una copia aislada con el esquema actualizado. Mantén la instalación sin tráfico, con las escrituras y los procesos de cola detenidos, hasta conciliar los resultados y comprobar la restauración. Ejecuta el control después de las migraciones y antes de habilitar los módulos y sus plantillas. El destino del informe debe ser privado y quedar fuera de la aplicación y del repositorio.
+
+```sh
+docker compose exec -T web php artisan tayka:verificar-rbac --lote=100 > "${INFORME_RBAC:?Define un archivo privado para el informe}" || exit 1
+```
+
+El verificador lee las concesiones por identificador en páginas de 1 a 500 filas. Compara las 43 combinaciones históricas de recurso y acción con la consulta de permisos vigentes. Comprueba las referencias de concesiones futuras y las designaciones P06. Los perfiles P02 a P05 se contrastan con las operaciones del catálogo. El informe contiene identificadores técnicos, operación, ámbito de grupo, empresa o registro, canal, totales, consultas y duración. El control no escribe concesiones. Un resultado distinto de cero detiene el despliegue completo, incluidas las plantillas dependientes.
+
+- **Pérdida, ampliación o referencia ambigua**. Comprueba el objeto y la empresa. Si falta el tipo de inventario, el OSI debe revisar y volver a solicitar la lectura con el tipo correcto. Conciliar también los permisos directos de Spatie sin procedencia.
+- **Trámite anterior**. El OSI revisa las solicitudes pendientes del circuito previo, incluidas las iniciadas por técnicos, cierra las anteriores y presenta las que correspondan con la operación y el alcance correctos. Conservar el historial.
+- **Auditoría**. Resolver los permisos incompatibles y los encargos de escritura antes de designar al auditor. No deducir la designación del nombre de un cargo.
+- **Diferencias previstas**. Documentar la aceptación de la gestión exclusiva del OSI, la restricción del arranque al primer OSI, el retiro de acceso general del comité a campañas y la lectura exclusiva del auditor. El técnico mantiene las tareas de soporte autorizadas.
+
+Repetir la comprobación tras resolver las incidencias. Con resultado cero, validar también las pruebas por canal, los alcances de suplencias y cargos y los recorridos de OSI y auditor antes de restaurar el tráfico. Si se emitieron nuevas concesiones, conservar las revocaciones y el historial al revertir.
+
+### Relevo y baja del oficial de seguridad
+
+1. En **Accesos**, el OSI solicita P01 para la cuenta interna que lo reemplazará y confirma el alcance de grupo. El comité debe resolver la solicitud sin el voto de quien recibe el rol.
+2. Verificar que el nuevo OSI pueda iniciar sesión, completar su segundo factor y entrar en **Accesos**. El sistema impide retirar P01 al último OSI habilitado.
+3. Si hay una baja laboral, otro OSI debe registrarla en **Organización** con su motivo. La baja cierra sesiones y retira los accesos de la cuenta saliente. Verificar la bitácora y reasignar los cargos y tareas pendientes. El propio titular y el personal técnico carecen de autorización para tramitar esa baja de OSI.
+4. Si se pierde el segundo factor, usar un código de recuperación de la misma cuenta. Mientras exista un OSI habilitado, el arranque y la creación de un oficial por consola quedan bloqueados. Si no hay ninguno habilitado, registrar la incidencia y seguir la recuperación de arranque que figura a continuación. Si la instalación carece de cuenta de arranque original, el operador autorizado puede usar `docker compose exec web php artisan tayka:crear-oficial correo-nuevo@example.test` con un correo disponible. Registrar el segundo factor al entrar y comprobar el evento `officer.created`.
+
 ### Recuperación excepcional de arranque
 
 Solo el operador autorizado puede recuperar la cuenta original desactivada o vencida. Utilizar la misma dirección y registrar el motivo real. El comando solicita una contraseña oculta. El plazo permitido está entre uno y sesenta minutos. La recuperación invalida sesiones y factores anteriores. Configurar TOTP y finalizar el arranque en cuanto se resuelva la incidencia.

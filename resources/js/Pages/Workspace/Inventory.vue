@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { allowedCompanies } from './scopedPermissions'
 import ContextPanel from './Operations/ContextPanel.vue'
 import AssetDraft from './Inventory/AssetDraft.vue'
 import AssetCodingEditor from './Inventory/AssetCodingEditor.vue'
@@ -22,10 +23,10 @@ import DocumentLink from '../Compliance/Documents/DocumentLink.vue'
 import { inventorySections, partyField, type NavigationAccess } from '../../navigation'
 import PageTitle from './Shared/PageTitle.vue'
 import IdentityDialog from '../Identity/Shared/IdentityDialog.vue'
-import { clientFieldGroups, clientFields, editDraft, editTitle, inventoryHeading as heading, type AssetCoding, type InventoryEdge } from './Inventory/inventoryEditor'
+import { clientFieldGroups, clientFields, editDraft, editTitle, inventoryHeading as heading, positionConflict, type AssetCoding, type InventoryEdge } from './Inventory/inventoryEditor'
 import SupplierProfile from './Suppliers/SupplierProfile.vue'
 import SupplierLegalName from './Suppliers/SupplierLegalName.vue'
-import { supplierLabel, supplierOption, supplierMatches, serviceSummary, type SupplierService } from './Suppliers/supplierServices'
+import { supplierFields, supplierLabel, supplierOption, supplierMatches, supplierPositions, serviceSummary, type SupplierService } from './Suppliers/supplierServices'
 import { calendarDate, lookup, searchText, type Company } from './types'
 
 type Named={id:number;name:string}
@@ -35,7 +36,7 @@ type InventoryListEntry = { key: string; name: string } & (
 )
 type GraphNode={company_id:number|null;owner_position_id?:number|null;custodian_position_id?:number|null;name:string}
 const props=defineProps<{
-    companies:Company[];rows:Record<string, InventoryItem[]>; manageable:number[];global:boolean
+    companies:Company[];rows:Record<string, InventoryItem[]>; manageable:number[];global:boolean; inventoryPermissions?:Record<string,number[]>
     peopleAssets?:PersonAsset[]
     assetOptions: { sensitivity: string[]; criticality: string[] }
     assetCodings: AssetCoding[]
@@ -48,7 +49,7 @@ const types:Record<string,string>={assets:'Activos',services:'Servicios',process
 const names:Record<string,string>={name:'Nombre',company_id:'Empresa',owner_position_id:'Propietario (cargo)',custodian_position_id:'Custodio (cargo)',kind:'Tipo',sensitivity:'Sensibilidad',criticality:'Criticidad',supplier_id:'Proveedor',service:'Servicio contratado',evaluation:'Evaluación',starts_on:'Inicio',ends_on:'Término',document_version_id:'Evidencia',client_id:'Cliente',service_id:'Servicio',api:'API',environment:'Entorno',permissions:'Permisos',data:'Datos expuestos',operations:'Operaciones',...Object.fromEntries(clientFields.map(({key,label}) => [key,label]))}
 const base=['company_id','name','owner_position_id']
 const fields:Record<string,string[]>={
-    assets:[...base,'custodian_position_id','kind','sensitivity','criticality'],services:base,processes:[...base,'custodian_position_id'],suppliers:['legal_name','trade_name'],clients:clientFields.map(field => field.key),
+    assets:[...base,'custodian_position_id','kind','sensitivity','criticality'],services:base,processes:[...base,'custodian_position_id'],suppliers:supplierFields,clients:clientFields.map(field => field.key),
     contracts:['company_id','supplier_id','service','service_id','owner_position_id','criticality','starts_on','ends_on','evaluation','document_version_id'],
     integrations:['company_id','client_id','service_id','api','environment','data','operations','permissions']
 }
@@ -128,13 +129,16 @@ function saveEnd(row: InventoryItem, event: Event) {
 }
 const assigning=ref<number>()
 const attaching=ref<number>()
-const roleChange=useForm({field:'owner_position_id',previous_id:null as number|null,new_id:null as number|null})
+// El valor inicial vacío no implica la retirada explícita (null).
+const roleChange=useForm({field:'owner_position_id',previous_id:null as number|null,new_id:'' as number|null|''})
 const evidence=useForm({version_id:null as number|null})
 const isPosition=(field:string)=>field==='owner_position_id' || field==='custodian_position_id'
 const candidates=computed(()=>props.positions.filter(item=>item.id!==roleChange.previous_id))
-function editable(row:InventoryItem) {
+const permitted = (operation: string) => allowedCompanies(props.manageable, props.inventoryPermissions, operation)
+const corporate = (operation: string) => props.global || !!props.inventoryPermissions?.[operation]?.length
+function editable(row:InventoryItem, operation = 'reassign') {
     return ['assets','services','processes','contracts'].includes(tab.value)
-        && props.manageable.includes(Number(row.company_id))
+        && permitted(tab.value+'.'+operation).includes(Number(row.company_id))
         && (tab.value!=='contracts'||contractStatus(row)!=='Finalizado')
 }
 function assign(row:InventoryItem,field:string) {
@@ -143,7 +147,7 @@ function assign(row:InventoryItem,field:string) {
     roleChange.clearErrors()
     roleChange.field=field
     roleChange.previous_id=Number(row[field])||null
-    roleChange.new_id=null
+    roleChange.new_id=''
 }
 function attach(row:InventoryItem) {
     closing.value=assigning.value=undefined
@@ -156,7 +160,7 @@ function choices(row:InventoryItem) {
 }
 const linkable=computed(()=>Object.keys(props.nodes).filter(key=>{
     const company=props.nodes[key].company_id
-    return company ? props.manageable.includes(company) : props.global
+    return company ? permitted('inventory.link').includes(company) : props.global
 }))
 const dependencyChoices = computed(() => linkable.value.filter(id => id !== props.origin)
     .map(id => ({ id, name: nodeName(id) })))
@@ -175,11 +179,12 @@ const directEdges = computed(() => {
 
 function title(field:string){
     if (field==='service_id' && tab.value==='contracts') return 'Servicio del inventario (opcional)'
-    if (field==='owner_position_id' && !['assets','processes'].includes(tab.value)) return 'Responsable (cargo)'
+    if (field==='owner_position_id' && !['assets','processes','suppliers'].includes(tab.value)) return 'Responsable (cargo)'
     return names[field]
 }
 function optional(field:string){
     return field==='document_version_id' || (field==='service_id' && tab.value==='contracts')
+        || (field==='custodian_position_id' && tab.value==='processes')
 }
 function contractStatus(item:InventoryItem){
     if(String(item.starts_on)>props.today) return 'Programado'
@@ -216,8 +221,9 @@ function previousAssetLevel(field: 'sensitivity' | 'criticality') {
 }
 const supplierChoices = computed(() => props.rows.suppliers.map(supplier => ({ id: supplier.id, name: supplierOption(supplier) })))
 const end=useForm({ends_on:''})
-const canCreate=computed(()=>['suppliers','clients'].includes(tab.value)?props.global:props.manageable.length>0)
-const missingPositions=computed(()=>!editing.value && fields[tab.value].includes('owner_position_id') && !props.positions.length)
+const creatable = computed(() => permitted(tab.value+'.create'))
+const canCreate=computed(()=>['suppliers','clients'].includes(tab.value)?corporate(tab.value+'.create'):creatable.value.length>0)
+const missingPositions=computed(()=>!editing.value && tab.value!=='suppliers' && fields[tab.value].includes('owner_position_id') && !props.positions.length)
 const options=computed<Record<string,Named[]>>(()=>({
     owner_position_id:props.positions,custodian_position_id:props.positions,company_id:props.companies,
     client_id:props.rows.clients,supplier_id:supplierChoices.value,
@@ -225,7 +231,7 @@ const options=computed<Record<string,Named[]>>(()=>({
 }))
 function available(field:string){
     const entries=options.value[field]
-    if(field==='company_id')return entries.filter(item=>props.manageable.includes(item.id))
+    if(field==='company_id')return entries.filter(item=>creatable.value.includes(item.id))
     if(['service_id','document_version_id'].includes(field))return entries.filter(row=>Number((row as Named & {company_id:number}).company_id)===Number(form.fields.company_id))
     return entries
 }
@@ -256,7 +262,7 @@ function closeForm() {
 }
 function createRecord() {
     closing.value = assigning.value = attaching.value = undefined
-    if (company.value && props.manageable.includes(Number(company.value))) form.fields.company_id = company.value
+    if (company.value && creatable.value.includes(Number(company.value))) form.fields.company_id = company.value
     const relation = partyField(tab.value)
     if (relation && related.value) form.fields[relation] = String(linkedParty.value)
     active.value = true
@@ -264,9 +270,7 @@ function createRecord() {
 function editRecord(row: Record<string, unknown>, context: string) {
     closing.value = assigning.value = attaching.value = undefined
     const supplier = tab.value === 'suppliers'
-    const draft = supplier
-        ? { legal_name: String(row.legal_name ?? ''), trade_name: String(row.trade_name ?? '') }
-        : editDraft(tab.value, row)
+    const draft = editDraft(tab.value, row)
     editing.value = {
         id: Number(row.id), version: supplier ? Number(row.revision) : String(row.edit_version), context, draft,
     }
@@ -278,8 +282,13 @@ const formFields = computed(() => editing.value ? Object.keys(editing.value.draf
 const submitLabel = computed(() => !editing.value ? 'Guardar registro' : tab.value === 'suppliers' ? 'Guardar identidad' : 'Guardar cambios')
 const changes = computed(() => Object.fromEntries(formFields.value
     .filter(key => editing.value?.draft[key] !== form.fields[key]).map(key => [key, form.fields[key] || null])))
-const disabled = computed(() => missingPositions.value || !!prerequisite.value || (!!editing.value &&
-    (!Object.keys(changes.value).length || (tab.value === 'suppliers' && !form.fields.legal_name.trim() && !form.fields.trade_name.trim()))))
+const originalNameOnly = computed(() => editing.value && !editing.value.draft.legal_name && !editing.value.draft.trade_name)
+const missingSupplierName = computed(() => !originalNameOnly.value && !form.fields.legal_name.trim() && !form.fields.trade_name.trim())
+const roleWarning = 'El propietario y el custodio deben ocupar cargos distintos. Cambia uno de los cargos.'
+const conflictingRoles = computed(() => formFields.value.includes('custodian_position_id') &&
+    positionConflict(form.fields.owner_position_id, form.fields.custodian_position_id, editing.value?.draft))
+const disabled = computed(() => conflictingRoles.value || missingPositions.value || !!prerequisite.value || (!!editing.value &&
+    (!Object.keys(changes.value).length || (tab.value === 'suppliers' && missingSupplierName.value))))
 function switchTab(key:string){
     sort.value=''
     showCompany.value=true
@@ -302,9 +311,11 @@ function save() {
     if (!row) {
         form.transform(() => changes.value).post('/inventario/' + tab.value, options)
     } else if (tab.value === 'suppliers') {
-        form.transform(({ fields }) => ({
-            legal_name: fields.legal_name, trade_name: fields.trade_name, revision: row.version,
-        })).patch('/inventario/proveedores/' + row.id, options)
+        const identity = 'legal_name' in changes.value || 'trade_name' in changes.value
+            ? { legal_name: form.fields.legal_name.trim() || null, trade_name: form.fields.trade_name.trim() || null }
+            : {}
+        form.transform(() => ({ ...changes.value, ...identity, revision: row.version }))
+            .patch('/inventario/proveedores/' + row.id, options)
     } else {
         form.transform(() => ({ edit_version: row.version, fields: changes.value }))
             .patch('/inventario/' + tab.value + '/' + row.id, options)
@@ -348,8 +359,15 @@ const term = computed(() => searchText(search.value))
 const entries = computed(() => props.rows[tab.value] ?? [])
 const editingItem = computed(() => editing.value && entries.value.find(row => row.id === editing.value?.id))
 const assigningItem = computed(() => assigning.value !== undefined ? entries.value.find(row => row.id === assigning.value && editable(row)) : undefined)
+const canRemoveCustody = computed(() => tab.value === 'processes' && roleChange.field === 'custodian_position_id' && roleChange.previous_id !== null)
+const conflictingReassignment = computed(() => positionConflict(
+    roleChange.field === 'owner_position_id' ? roleChange.new_id : assigningItem.value?.owner_position_id,
+    roleChange.field === 'custodian_position_id' ? roleChange.new_id : assigningItem.value?.custodian_position_id,
+))
+const canReassign = computed(() => !conflictingReassignment.value &&
+    (roleChange.new_id === null ? canRemoveCustody.value : roleChange.new_id !== ''))
 function reassign() {
-    if (!assigning.value || !roleChange.new_id) return
+    if (!assigning.value || !canReassign.value) return
     roleChange.post('/inventario/'+tab.value+'/'+assigning.value+'/reasignar', {
         preserveScroll: true,
         onSuccess: () => { assigning.value = undefined },
@@ -367,7 +385,7 @@ const matchingRecords = computed(() => entries.value.filter(row => {
     if (tab.value === 'suppliers') {
         const services = servicesOf(row.id)
         if (company.value && !services.length) return false
-        return !term.value || supplierMatches(row, term.value) || services.some(item => searchText(item.service).includes(term.value))
+        return !term.value || supplierMatches(row, term.value, positionsById.value) || services.some(item => searchText(item.service).includes(term.value))
     }
     if (related.value && Number(row.supplier_id ?? row.client_id) !== linkedParty.value) return false
     if (hasCompany.value && company.value && Number(company.value) !== row.company_id) return false
@@ -411,7 +429,7 @@ const order = useTableSort(() => matchingRows.value, {
     },
     actions: ({ record, name }) => record && canEdit(record) ? 'Editar ' + name : null,
 })
-const canEdit = (row: InventoryItem) => !!row.edit_version || (tab.value === 'suppliers' && props.global)
+const canEdit = (row: InventoryItem) => !!row.edit_version || (tab.value === 'suppliers' && corporate('suppliers.update'))
 const total = computed(() => entries.value.length + people.value.length)
 const count = computed(() => matchingRows.value.length)
 const contactHeading = computed(() => {
@@ -443,7 +461,7 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
 <PageTitle :title="thirdParty ? 'Terceros' : 'Inventario'"
     :description="[sgsiGroup, thirdParty ? 'Relaciones comerciales, servicios contratados e integraciones.' : 'Activos, procesos y sus dependencias.'].filter(Boolean).join(' · ')">
     <div class="flex flex-wrap items-center gap-2">
-        <TButton v-if="tab==='assets' && global" variant="secondary" aria-haspopup="dialog" @click="codingCatalogOpen=true">Codificaciones</TButton>
+        <TButton v-if="tab==='assets' && corporate('inventory.coding')" variant="secondary" aria-haspopup="dialog" @click="codingCatalogOpen=true">Codificaciones</TButton>
         <TButton v-if="canCreate" aria-haspopup="dialog" @click="createRecord">
             <template #icon><CirclePlus/></template>{{ tab === 'clients' ? 'Nuevo cliente' : 'Nuevo registro' }}
         </TButton>
@@ -471,9 +489,22 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
         <p v-if="prerequisite" role="status" class="mb-4 rounded-lg bg-warning-soft p-3 text-warning">{{ prerequisite }}</p>
         <PositionHint v-if="missingPositions" :positions :staffed/>
         <div v-if="tab === 'suppliers'" class="grid gap-4 sm:grid-cols-2">
-            <p class="text-muted sm:col-span-full">Completa al menos uno de los dos nombres. Puedes confirmar el otro más adelante.</p>
-            <SupplierLegalName v-model="form.fields.legal_name" :suppliers="rows.suppliers" :current-id="editing?.id" :required="!form.fields.trade_name.trim() && !form.fields.legal_name.trim()" />
+            <p v-if="originalNameOnly" class="text-muted sm:col-span-full">Puedes conservar el nombre de origen y completar los cargos por separado.</p>
+            <p v-else class="text-muted sm:col-span-full">Completa al menos uno de los dos nombres. Puedes confirmar el otro más adelante.</p>
+            <SupplierLegalName v-model="form.fields.legal_name" :suppliers="rows.suppliers" :current-id="editing?.id" :required="missingSupplierName" />
             <TField v-model="form.fields.trade_name" label="Nombre de fantasía" maxlength="180" />
+            <fieldset class="grid min-w-0 gap-3 sm:col-span-full sm:grid-cols-2">
+                <legend class="mb-2 w-full border-b border-line pb-2 font-semibold">Cargos del proveedor</legend>
+                <p class="text-sm text-muted sm:col-span-full">Ambos son opcionales. Cada servicio y contrato conserva su propio responsable.</p>
+                <label v-for="field in supplierPositions" :key="field" class="grid min-w-0 gap-1.5 font-medium">
+                    {{ names[field] }}
+                    <select v-model="form.fields[field]" :name="field" class="ds-input min-w-0" :disabled="!positions.length">
+                        <option value="">Sin asignar</option>
+                        <option v-for="position in positions" :key="position.id" :value="String(position.id)">{{ position.name }}</option>
+                    </select>
+                </label>
+                <PositionHint v-if="!positions.length" class="sm:col-span-full" :positions :staffed />
+            </fieldset>
         </div>
         <div v-else-if="tab === 'clients'" class="grid gap-5">
             <fieldset v-for="group in clientFieldGroups" :key="group.legend" class="grid min-w-0 gap-3 sm:grid-cols-2">
@@ -490,6 +521,7 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
                     <label class="grid min-w-0 gap-1.5 font-medium">{{ title(k) }}
                         <select v-model="form.fields[k]" :name="k" class="ds-input min-w-0" :disabled="(k==='service_id' || k==='document_version_id') && !form.fields.company_id" :required="!optional(k)" @change="k==='company_id' && (form.fields.service_id=form.fields.document_version_id='')">
                             <option v-if="(k==='service_id' || k==='document_version_id') && !form.fields.company_id" value="">Selecciona la empresa primero</option>
+                            <option v-else-if="k==='custodian_position_id' && tab==='processes'" value="">Sin asignar (opcional)</option>
                             <option v-else value="">{{ optional(k)?(k==='document_version_id'?'Sin evidencia':'Sin vínculo'):'Seleccionar' }}</option>
                             <option v-for="o in available(k)" :key="o.id" :value="o.id">{{ o.name }}</option>
                         </select>
@@ -535,6 +567,7 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
                     :maxlength="k==='name' ? 180 : 255" :error="(form.errors as Record<string, string>)[editing ? 'fields.'+k : k]" />
             </template>
         </div>
+        <p v-if="conflictingRoles" role="alert" class="rounded-lg bg-danger-soft p-3 text-sm text-danger">{{ roleWarning }}</p>
         <div v-if="editingItem && editable(editingItem)" class="grid gap-2 border-t border-line pt-3">
             <p class="text-sm text-muted">Cada cambio de cargo se confirma por separado.</p>
             <div v-for="field in fields[tab].filter(isPosition)" :key="field" class="flex flex-wrap items-center justify-between gap-2">
@@ -563,19 +596,21 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
     <AssetCodingEditor v-if="codingEditor !== undefined" :coding="codingEditor"
         @saved="codingSaved" @close="codingEditor=undefined" />
     <IdentityDialog v-if="assigningItem" :title="'Cambiar '+title(roleChange.field).toLowerCase()" submit="Confirmar reasignación"
-        :busy="roleChange.processing" :disabled="!roleChange.new_id" :errors="roleChange.errors" @save="reassign" @close="assigning=undefined">
+        :busy="roleChange.processing" :disabled="!canReassign" :errors="roleChange.errors" @save="reassign" @close="assigning=undefined">
         <div class="rounded-lg bg-soft p-3">
             <p class="font-semibold">{{ heading(tab,assigningItem) }} · {{ lookup(companies,assigningItem.company_id) }}</p>
             <p class="text-muted">Cargo actual · {{ lookup(positions,roleChange.previous_id ?? '') }}</p>
         </div>
-        <label v-if="candidates.length" class="grid gap-1.5 font-medium">Nuevo cargo
-            <select v-model="roleChange.new_id" class="ds-input w-full min-w-0" required>
-                <option :value="null" disabled>Seleccionar</option>
+        <label v-if="candidates.length || canRemoveCustody" class="grid gap-1.5 font-medium">Nuevo cargo
+            <select v-model="roleChange.new_id" class="ds-input w-full min-w-0" :required="!canRemoveCustody">
+                <option value="" disabled>Seleccionar</option>
+                <option v-if="canRemoveCustody" :value="null">Sin asignar</option>
                 <option v-for="candidate in candidates" :key="candidate.id" :value="candidate.id">{{ candidate.name }}</option>
             </select>
         </label>
         <p v-else-if="positions.length" class="text-muted">Se necesita otro cargo en el catálogo para realizar el cambio.</p>
-        <PositionHint :positions :staffed :company-id="assigningItem.company_id" :position-id="roleChange.new_id"/>
+        <p v-if="conflictingReassignment" role="alert" class="rounded-lg bg-danger-soft p-3 text-sm text-danger">{{ roleWarning }}</p>
+        <PositionHint v-else :positions :staffed :company-id="assigningItem.company_id" :position-id="roleChange.new_id"/>
         <p class="text-sm text-muted" v-if="editing">Al confirmar, el cargo se actualiza aunque luego canceles la edición de los demás datos.</p>
     </IdentityDialog>
     <DependencyEditor v-if="origin && dependencyEditor !== undefined" :origin :origin-name="nodeName(origin)"
@@ -619,7 +654,7 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
                     <span class="sr-only">Buscar en {{ types[tab] }}</span>
                     <Search class="absolute top-3.5 left-3 text-muted" :size="16" aria-hidden="true"/>
                     <input type="search" class="ds-input w-full pl-9" v-model="search"
-                        :placeholder="tab==='suppliers'?'Razón social, marca o servicio':tab==='clients' && global?'Nombre, razón social o ID fiscal':tab==='contracts'?'Servicio, proveedor o cargo':tab==='integrations'?'API, cliente o entorno':tab==='assets'?'Nombre, código, tipo o cargo':fields[tab].includes('owner_position_id')?'Nombre, número o cargo':'Nombre o número'"/>
+                        :placeholder="tab==='suppliers'?'Nombre, servicio o cargo':tab==='clients' && global?'Nombre, razón social o ID fiscal':tab==='contracts'?'Servicio, proveedor o cargo':tab==='integrations'?'API, cliente o entorno':tab==='assets'?'Nombre, código, tipo o cargo':fields[tab].includes('owner_position_id')?'Nombre, número o cargo':'Nombre o número'"/>
                 </label>
                 <label v-if="(hasCompany || tab==='suppliers') && companies.length > 1 && (!sgsiGroup || company)" class="w-full sm:w-56">
                     <span class="sr-only">{{tab==='suppliers'?'Filtrar por empresa usuaria':'Filtrar por empresa'}}</span>
@@ -632,7 +667,7 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
             </template>
         </div>
         <SavedViews v-if="hasCompany" v-model:sort="sort" v-model:detail="showCompany" :module="tab" :columns="sortColumns" :company :search @apply="applyView" @block="company='-1'" />
-        <Batch v-if="tab==='assets' && selected.length" :positions :ids="selected"/>
+        <Batch v-if="tab==='assets' && selected.length" :positions :ids="selected" :assets="rows.assets"/>
         <p v-if="total && !count"  class="border-t border-line py-6 text-center text-muted">Sin coincidencias. Cambia la búsqueda o limpia los filtros.</p>
         <template v-else>
             <p v-if="!total" class="ds-description">
@@ -671,18 +706,22 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
                 <TButton v-if="canEdit(row)" size="sm" variant="secondary" aria-haspopup="dialog"
                     class="absolute top-2 right-2" :aria-label="'Editar '+heading(tab,row)+' · #'+row.id"
                     @click="editRecord(row,[heading(tab,row),companyById.get(Number(row.company_id)),party(row)].filter(Boolean).join(' · '))">Editar</TButton>
-                <label v-if="tab==='assets' && row.edit_version" class="absolute left-2 top-3 z-10 p-1">
+                <label v-if="tab==='assets' && editable(row)" class="absolute left-2 top-3 z-10 p-1">
                     <input v-model="selected" type="checkbox" :value="row.id" :aria-label="'Seleccionar '+row.name"/>
                 </label>
-                <details class="group" :open="tab==='suppliers' && Number(operationsQuery.get('proveedor')) === row.id ? true : undefined" :class="{'pl-7':tab==='assets' && row.edit_version}">
+                <details class="group" :open="tab==='suppliers' && Number(operationsQuery.get('proveedor')) === row.id ? true : undefined" :class="{'pl-7':tab==='assets' && editable(row)}">
                 <summary class="flex min-h-12 flex-wrap items-center gap-3 py-3 pl-3 hover:bg-soft group-open:bg-soft"
-                    :class="[columns,{'md:grid':hasCompany},(hasCompany ? manageable.length : global) ? 'pr-24':'pr-3']">
-                    <span class="flex items-center gap-2">
+                    :class="[columns,{'md:grid':hasCompany},(hasCompany ? manageable.length : canEdit(row)) ? 'pr-24':'pr-3']">
+                    <span class="flex min-w-0 items-center gap-2">
                         <ChevronRight class="shrink-0 text-brand group-open:rotate-90" :size="16" aria-hidden="true"/>
                         <span class="min-w-0 wrap-anywhere">
                             <strong class="text-brand">{{ heading(tab,row) }}</strong>
                             <span v-if="tab==='assets' && row.kind" class="block text-xs text-muted">{{ row.kind }}</span>
                             <span v-if="tab==='suppliers' && row.trade_name && row.legal_name" class="block text-xs text-muted">{{ row.legal_name }}</span>
+                            <span v-if="tab==='suppliers'" class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
+                                <span>Propietario · {{ positionsById.get(Number(row.owner_position_id)) ?? 'Sin asignar' }}</span>
+                                <span>Custodio · {{ positionsById.get(Number(row.custodian_position_id)) ?? 'Sin asignar' }}</span>
+                            </span>
                             <span v-if="tab==='clients' && (row.legal_name || row.country)" class="block text-xs text-muted">
                                 {{ [row.legal_name !== row.name ? row.legal_name : null, row.country].filter(Boolean).join(' · ') }}
                             </span>
@@ -724,7 +763,7 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
                     <Link v-if="tab==='suppliers' || tab==='clients'" :href="'/inventario?tab='+(tab==='suppliers'?'contracts':'integrations')+'&party='+row.id"
                         class="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline">{{tab==='suppliers'?'Ver contratos':'Ver integraciones'}} <ArrowRight :size="15" aria-hidden="true"/></Link>
                 </div>
-                <SupplierProfile v-if="tab==='suppliers'" :supplier="row" :services="servicesOf(row.id)" :companies :manageable :positions :staffed :global :today
+                <SupplierProfile v-if="tab==='suppliers'" :supplier="row" :services="servicesOf(row.id)" :companies :manageable="permitted('suppliers.service')" :positions :staffed :can-edit="canEdit(row)" :today
                     @edit="editRecord(row,supplierLabel(row))" />
                 <dl v-else-if="tab !== 'clients' || global" class="grid gap-3 rounded-xl bg-soft p-4 sm:grid-cols-2 xl:grid-cols-3">
                     <div v-for="f in tab === 'clients' ? fields.clients.filter(field => field !== 'name') : fields[tab]" :key="f">
@@ -734,7 +773,7 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
                                 <DocumentLink v-for="version in row.evidence_ids" :key="version" :id="version"
                                     :previewable="!!versions.find(v=>v.id===version)?.previewable">{{ lookup(versions,version) }}</DocumentLink>
                                 <span v-if="!row.evidence_ids?.length">Sin evidencias visibles</span>
-                                <TButton v-if="editable(row)" class="justify-self-start" size="sm" variant="secondary" @click="attach(row)">Vincular evidencia</TButton>
+                                <TButton v-if="editable(row,'proof')" class="justify-self-start" size="sm" variant="secondary" @click="attach(row)">Vincular evidencia</TButton>
                             </template>
                             <template v-else>
                                 <TStatus v-if="isPosition(f) && !row[f]" tone="warning" class="justify-self-start">Pendiente de asignar cargo</TStatus>
@@ -746,7 +785,7 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
                         </dd>
                     </div>
                 </dl>
-                <form v-if="attaching===row.id && editable(row)" class="mt-3 grid gap-3 rounded-lg border border-line p-4"
+                <form v-if="attaching===row.id && editable(row,'proof')" class="mt-3 grid gap-3 rounded-lg border border-line p-4"
                     @submit.prevent="evidence.post('/contratos/'+row.id+'/evidencias',{preserveScroll:true,onSuccess:()=>{attaching=undefined}})">
                     <label class="grid gap-1.5 font-medium">Evidencia de {{ heading(tab,row) }}
                         <select v-model="evidence.version_id" class="ds-input w-full min-w-0" required>
@@ -762,9 +801,9 @@ const columns = computed(() => !hasCompany.value ? '' : !showCompany.value
                     </div>
                 </form>
 
-                <TButton v-if="tab==='contracts' && closing!==row.id && editable(row) && row.ends_on!==row.starts_on" variant="secondary" data-term
+                <TButton v-if="tab==='contracts' && closing!==row.id && editable(row,'terminate') && row.ends_on!==row.starts_on" variant="secondary" data-term
                     @click="editEnd(row, $event)">{{ row.ends_on ? 'Anticipar término' : 'Registrar término' }}</TButton>
-                <form v-if="tab==='contracts' && closing===row.id && editable(row)" class="mb-4 grid gap-3 rounded-xl border border-line p-4"
+                <form v-if="tab==='contracts' && closing===row.id && editable(row,'terminate')" class="mb-4 grid gap-3 rounded-xl border border-line p-4"
                       @keydown.esc.prevent="!end.processing && finishEnd(($event.currentTarget as HTMLElement).closest('details'), false)"
                       @submit.prevent="saveEnd(row, $event)">
                     <h3 class="font-semibold">Término del contrato · {{ heading(tab,row) }}</h3>

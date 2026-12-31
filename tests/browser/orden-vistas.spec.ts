@@ -38,8 +38,11 @@ test('el panel restringe destinos y la matriz abre solo obligaciones visibles', 
             ] }]
             data.props.records.actions = [{ id: 12, name: 'Acción de ejercicio', url: '/acciones?id=12', progress: 0, date: '2026-01-01' }]
         } else {
-            data.props.matrix = [{ id: 2, code: 'A.5.1', name: 'Ejemplo', cells: [{ id: 3, company: 'Ejemplo', service: 'Alta', code: 'A.5.1' }] }]
-            data.props.obligations = [{ id: 7, decision_id: 3, regulation: 'Norma de prueba', article: 'Art. 1',
+            const cell = { id: 3, company_id: 1, company: 'Ejemplo', country: 'CL', service: 'Alta', code: 'A.5.1', name: 'Ejemplo' }
+            data.props.matrix = [{ id: 2, code: cell.code, name: cell.name, cells: [cell] }]
+            data.props.legalCells = [cell]
+            data.props.obligations = [{ id: 7, decision_id: cell.id, company_id: cell.company_id, company: cell.company,
+                country: cell.country, regulation: 'Norma de prueba', article: 'Art. 1',
                 status: 'pending', duty: 'Revisar', valid_from: '2026-01-01', valid_until: '2026-12-31' }]
         }
         await route.fulfill({ response, body: body.replace(pattern, () => script[1] + JSON.stringify(data).replace(/</g, '\\u003c') + script[3]) })

@@ -70,7 +70,7 @@ it('avisa por concesión y revocación de privilegios en una categoría independ
     $target = User::factory()->create();
     config(['security.alerts.privileges.threshold' => 2]);
     $this->actingAs($officer)->post('/accesos', [
-        'user_id' => $target->id, 'resource' => 'document', 'action' => 'view', 'reason' => 'Revisión del expediente reservado',
+        'user_id' => $target->id, 'resource' => 'permission', 'action' => 'grant', 'starts_at' => now()->toDateTimeString(), 'permission_code' => 'document.view', 'scope_kind' => 'G', 'group_confirmed' => true, 'indefinite' => true, 'reason' => 'Revisión del expediente reservado',
     ])->assertRedirect()->assertValid();
     $request = DB::table('privilege_requests')->sole();
     $this->post("/accesos/$request->id/aprobar")->assertRedirect()->assertValid();

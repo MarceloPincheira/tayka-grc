@@ -30,7 +30,7 @@ export const modules = {
 }
 export const origins: Record<string, string> = {
     control: 'Control', risk: 'Riesgo', action: 'Acción', incident: 'Incidente', finding: 'Hallazgo', topic: 'Acuerdo',
-    answer: 'Respuesta', exception: 'Excepción', privilege: 'Privilegios', substitution: 'Suplencia',
+    answer: 'Respuesta', exception: 'Excepción', privilege: 'Privilegios', access_review: 'Revisión de acceso', substitution: 'Suplencia',
 }
 export const descriptions: Record<string, string> = {
     alta: 'Alta', baja: 'Baja', media: 'Media', critica: 'Crítica',
@@ -84,16 +84,17 @@ export interface Source {
 }
 export interface Finding extends Option {
     kind: string; status: string; versions: number[]; actions?: LinkedAction[]; topics?: Resolution[]
+    source?: string | null; released?: boolean | null
 }
 export interface Entry extends Snapshot, Finding {
-    company_id: number; company: string; manage: boolean; actionable: boolean
+    company_id: number; company: string; manage: boolean; can: Record<string, boolean>; actionable: boolean
     verification_partial: boolean
     pending_controls: { id: number; code: string; name: string; scope_id: number | null; as_of: string | null }[]
     method?: 'simple' | GuidedMethod; process?: string | null; asset?: string | null; threat: string; vulnerability: string; projected?: Score; controls: Option[]; decisions: Decision[]
     history: (Score & { kind: string; justification: string; author: string })[]
     due_on: string; progress: number; origins: Source[]; commitments: {id: number; recipient: string; due_on: string}[]
     service?: string; severity: string; occurred_at: string; measures: string; risks: Option[]
-    findings: Finding[]; starts_on: string; ends_on: string; readers?: Option[]; certification?: boolean
+    findings: Finding[]; closed_at?: string | null; starts_on: string; ends_on: string; readers?: Option[]; certification?: boolean; internal_reader?: boolean
 }
 export const severityRank = (item: Entry) => String(['baja', 'media', 'alta', 'critica'].indexOf(item.severity))
 export const states = {
@@ -110,9 +111,9 @@ export function nextDeadline(action: DeadlineFields) {
         (first, item) => item.due_on < first.due_on ? item : first, { due_on: action.due_on })
 }
 
-type TitleFields = Pick<Entry, 'manage' | 'certification' | 'progress' | 'status' | 'ends_on'>
+type TitleFields = Partial<Pick<Entry, 'can'>> & Pick<Entry, 'manage' | 'certification' | 'progress' | 'status' | 'ends_on'>
 export function canRenameRecord(resource: Module, entry: TitleFields, today: string) {
-    if (!entry.manage || entry.certification) return false
+    if (!(entry.can?.update ?? entry.manage) || entry.certification) return false
     if (resource === 'actions') return entry.progress < 100
     if (resource === 'incidents') return entry.status !== 'cerrado'
     return resource !== 'audits' || entry.ends_on >= today
@@ -134,7 +135,7 @@ export function recordTask(resource: Module, entry: TaskFields) {
     }
 }
 
-type StateFields = DeadlineFields & Pick<Entry, 'inherent' | 'residual' | 'pending' | 'status' | 'starts_on' | 'ends_on'>
+type StateFields = DeadlineFields & Pick<Entry, 'inherent' | 'residual' | 'pending' | 'status' | 'closed_at' | 'starts_on' | 'ends_on'>
 export function recordState(resource: Module, entry: StateFields, today: string) {
     switch (resource) {
         case 'risks': return !entry.residual ? entry.inherent ? 'Sin residual' : 'Sin evaluar' : entry.pending ? 'Verificación pendiente' : 'Evaluado'
@@ -143,7 +144,7 @@ export function recordState(resource: Module, entry: StateFields, today: string)
             return !deadline ? 'Completada' : deadline.due_on < today ? 'Vencida' : 'En plazo'
         }
         case 'incidents': return descriptions[entry.status]
-        case 'audits': return entry.starts_on > today ? 'Programada' : entry.ends_on < today ? 'Finalizada' : 'En curso'
+        case 'audits': return entry.closed_at || entry.ends_on < today ? 'Finalizada' : entry.starts_on > today ? 'Programada' : 'En curso'
     }
 }
 export function verificationLinks(entry: Pick<Entry, 'pending' | 'pending_controls' | 'company_id'>) {

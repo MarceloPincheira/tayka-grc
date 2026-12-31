@@ -191,7 +191,7 @@ const phases = computed(() => {
                         </p>
                         <p v-if="step.reason">{{ step.reason }}</p>
                         <p>{{ step.result }}</p>
-                        <a :href="path + '/pasos/' + step.id + '/evidencia'" class="font-medium text-brand">
+                        <a v-if="abilities.file" :href="path + '/pasos/' + step.id + '/evidencia'" class="font-medium text-brand">
                             Descargar evidencia
                         </a>
                     </article>
@@ -211,7 +211,7 @@ const phases = computed(() => {
                     <Input label="Fundamento" type="textarea" name="reason" />
                 </Command>
             </section>
-            <template v-if="manage">
+            <template v-if="abilities.execute">
                 <details v-for="kind in phases" :key="kind" class="ds-panel min-w-0">
                     <summary class="cursor-pointer font-semibold text-brand">
                         Registrar {{ kind }} · Paso {{ phase(current.steps, kind) }}
@@ -224,27 +224,27 @@ const phases = computed(() => {
                         <Input label="Evidencia" name="evidence" type="file" />
                     </Command>
                 </details>
-                <section v-if="['ejecutado', 'revertido'].includes(detail.status)" class="ds-panel min-w-0">
-                    <h2 class="ds-title">Revisión posterior</h2>
-                    <Command :target="path + '/revision'" :version="detail.version" submit="Registrar revisión">
-                        <Input label="Resultado frente al objetivo" name="comparison" type="textarea" />
-                        <Input label="Desviaciones" name="deviations" type="textarea" />
-                        <Input label="Conclusión" name="conclusion" type="textarea" />
-                        <Input
-                            label="Acciones de seguimiento"
-                            name="actions"
-                            type="many"
-                            :values="sources[detail.company_id]?.actions"
-                        />
-                    </Command>
-                </section>
-                <Command
-                    v-if="detail.status === 'revisado'"
-                    :target="path + '/cierre'"
-                    :version="detail.version"
-                    submit="Cerrar cambio"
-                />
             </template>
+            <section v-if="abilities.review && ['ejecutado', 'revertido'].includes(detail.status)" class="ds-panel min-w-0">
+                <h2 class="ds-title">Revisión posterior</h2>
+                <Command :target="path + '/revision'" :version="detail.version" submit="Registrar revisión">
+                    <Input label="Resultado frente al objetivo" name="comparison" type="textarea" />
+                    <Input label="Desviaciones" name="deviations" type="textarea" />
+                    <Input label="Conclusión" name="conclusion" type="textarea" />
+                    <Input
+                        label="Acciones de seguimiento"
+                        name="actions"
+                        type="many"
+                        :values="sources[detail.company_id]?.actions"
+                    />
+                </Command>
+            </section>
+            <Command
+                v-if="abilities.close && detail.status === 'revisado'"
+                :target="path + '/cierre'"
+                :version="detail.version"
+                submit="Cerrar cambio"
+            />
         </template>
     </Register>
 </template>

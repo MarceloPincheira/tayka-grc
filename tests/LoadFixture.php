@@ -119,6 +119,7 @@ requireLoadCondition(Queue::size() === 1 && DB::table('notice_outbox')->count() 
 requireLoadCondition(Artisan::call('queue:work', ['connection' => 'redis', '--stop-when-empty' => true, '--tries' => 1]) === 0
     && Queue::size() === 0 && DB::table('failed_jobs')->count() === 0 && DB::table('inbox_messages')->count() === 1
     && DB::table('notice_outbox')->whereNotNull('delivered_at')->count() === 1, 'Entrega no idempotente.');
+requireLoadCondition(Artisan::call('tayka:verificar-eventos') === 0, 'Historial incoherente tras la carga concurrente.');
 sort($ms);
 $percentile = fn (int $p) => $ms[(int) ceil($p / 100 * count($ms)) - 1];
 printf("Procesos %s · %d lecturas · %d riesgos y %d acciones visibles · %d–%d consultas · p50 %.1f ms · p95 %.1f ms · máximo %.1f ms · un aviso\n",

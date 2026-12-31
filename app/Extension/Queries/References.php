@@ -17,6 +17,12 @@ final class References
 
     public function __construct(private User $actor, private int $company) {}
 
+    public function canSelectPeople(): bool
+    {
+        return $this->actor->allows('manage', 'changes', null, $this->company, 'changes.create')
+            || $this->actor->allows('manage', 'changes', null, $this->company, 'changes.update');
+    }
+
     /** @return Collection<int,\stdClass> */
     public function options(string $key): Collection
     {
@@ -40,7 +46,7 @@ final class References
         $actor = $this->actor;
         $company = $this->company;
         if ($key === 'people') {
-            abort_unless($actor->allows('manage', 'changes', null, $company), 403);
+            abort_unless($this->canSelectPeople(), 403);
 
             return Position::current()->where('a.company_id', $company)->distinct()->orderBy('p.name')->get(['p.id', 'p.name']);
         }

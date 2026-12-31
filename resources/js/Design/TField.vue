@@ -2,6 +2,7 @@
 import { computed, ref, useId } from 'vue'
 import InputText from 'primevue/inputtext'
 import { CircleAlert, Eye, EyeOff } from 'lucide-vue-next'
+import TClearSearch from './TClearSearch.vue'
 
 defineOptions({ inheritAttrs: false })
 
@@ -14,17 +15,19 @@ const props = withDefaults(defineProps<{
     type?: 'text' | 'search' | 'email' | 'password'
     required?: boolean
     disabled?: boolean
+    readonly?: boolean
 }>(), { type: 'text' })
 
 const value = defineModel<string>({ required: true })
 const generatedId = useId()
 const inputId = computed(() => props.id || generatedId)
+const clearable = computed(() => props.type === 'search' && !props.disabled && !props.readonly)
 const visible = ref(false)
 </script>
 
 <template>
     <div class="grid min-w-0 content-start gap-1.5">
-        <label :for="inputId" class="text-sm font-medium text-ink">
+        <label :id="inputId + '-label'" :for="inputId" class="text-sm font-medium text-ink">
             {{ label }}<span v-if="required" aria-hidden="true" class="ml-1 text-red-700">*</span>
         </label>
         <div class="relative flex items-center">
@@ -39,24 +42,28 @@ const visible = ref(false)
                 :model-value="value"
                 :required="required"
                 :disabled="disabled"
+                :readonly="readonly"
                 :placeholder="placeholder"
                 :invalid="!!error"
                 :aria-describedby="error || hint ? inputId + '-message' : undefined"
-                class="h-11 w-full min-w-0 rounded-lg border bg-white px-3 text-base text-ink outline-hidden placeholder:text-slate-500 focus:ring-2 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 sm:text-sm"
+                class="ds-touch-target h-11 w-full min-w-0 rounded-lg border bg-white px-3 text-base text-ink placeholder:text-slate-500 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 sm:text-sm"
                 :class="[
                     $slots.icon && 'pl-10',
-                    type === 'password' && 'pr-11',
-                    error ? 'border-red-600 focus:border-red-600 focus:ring-red-600/20' : 'border-slate-300 focus:border-brand focus:ring-brand/20',
+                    type === 'search' && '[&::-webkit-search-cancel-button]:hidden',
+                    (type === 'password' || (clearable && value)) && 'pr-12',
+                    error ? 'border-red-600 focus-visible:outline-red-600' : 'border-slate-300 focus:border-brand',
                 ]"
                 @update:model-value="value = $event ?? ''"
             />
+            <TClearSearch v-if="clearable" v-model="value" :input-id="inputId"
+                label="Borrar texto de búsqueda" :aria-describedby="inputId + '-label'" class="absolute right-0" />
             <button
                 v-if="type === 'password'"
                 type="button"
                 :aria-controls="inputId"
                 :aria-label="visible ? 'Ocultar contraseña' : 'Mostrar contraseña'"
                 :disabled="disabled"
-                class="absolute right-0 grid size-11 place-items-center rounded-lg text-slate-500 enabled:hover:text-brand focus-visible:outline-2 focus-visible:-outline-offset-4"
+                class="ds-touch-target absolute right-0 grid size-11 place-items-center rounded-lg text-slate-500 enabled:hover:text-brand focus-visible:outline-2 focus-visible:-outline-offset-4"
                 @click="visible = !visible"
             >
                 <component :is="visible ? EyeOff : Eye" :size="17" aria-hidden="true" />

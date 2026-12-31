@@ -23,10 +23,10 @@ final class ContinuityPolicy
         });
     }
 
-    public static function get(User $actor, int $id, string $action = 'view'): BusinessAnalysis
+    public static function get(User $actor, int $id, string $action = 'view', ?string $operation = null): BusinessAnalysis
     {
         $record = self::visible($actor)->when($action !== 'view', fn ($q) => $q->lockForUpdate())->find($id);
-        abort_unless($record && ($action === 'view' || $actor->allows($action, 'continuity', $id, $record->company_id)), 403);
+        abort_unless($record && (($action === 'view' && $operation === null) || $actor->allows($action, 'continuity', $id, $record->company_id, $operation)), 403);
 
         return $record;
     }

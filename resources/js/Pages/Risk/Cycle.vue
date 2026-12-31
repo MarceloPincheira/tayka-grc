@@ -23,9 +23,15 @@ const props = defineProps<{
         review_on: string; threshold: number; criteria: string; closed_at: string | null; closed_by: number | null }
     rows: Scenario[]
     manage: boolean
+    treat: boolean
+    accept: boolean
     print: boolean
 }>()
 const path = computed(() => '/riesgos/ciclos/' + props.cycle.id)
+const availableStrategies = computed(() => {
+    const { accept, ...alternatives } = strategies
+    return props.accept ? strategies : alternatives
+})
 const editing = computed(() => props.manage && !props.cycle.closed_at && !props.print)
 const reviewed = computed(() => props.rows.filter(row => row.reviewed).length)
 const alerts = computed(() => props.rows.filter(row => row.above).length)
@@ -144,7 +150,7 @@ onMounted(async () => {
                     <p class="font-semibold">{{ row.reviewed ? '' : 'Revisión anterior · ' }}{{ strategies[row.strategy] }} · {{ date(row.reviewed_at) }} · Cuenta #{{ row.reviewed_by }}</p>
                     <p class="mt-1 whitespace-pre-line">{{ row.justification }}</p>
                 </div>
-                <div v-if="editing" class="mt-3 flex flex-wrap items-baseline gap-x-5 gap-y-2 print:hidden">
+                <div v-if="treat && !cycle.closed_at && !print" class="mt-3 flex flex-wrap items-baseline gap-x-5 gap-y-2 print:hidden">
                     <Link :href="scenarioUrl(row.id) + (row.ready ? '' : '#evaluacion')" class="inline-flex items-center gap-1 font-semibold text-brand hover:underline">
                         {{ row.ready ? 'Abrir ficha' : 'Evaluar en la ficha' }}<ArrowUpRight :size="15" aria-hidden="true" />
                     </Link>
@@ -156,7 +162,7 @@ onMounted(async () => {
                             <label class="grid content-start gap-1.5 font-medium">Estrategia
                                 <select name="strategy" class="ds-input" :value="row.strategy ?? ''" required>
                                     <option value="" disabled>Selecciona una estrategia</option>
-                                    <option v-for="(label, key) in strategies" :key="key" :value="key">{{ label }}</option>
+                                    <option v-for="(label, key) in availableStrategies" :key="key" :value="key">{{ label }}</option>
                                 </select>
                             </label>
                             <label class="grid gap-1.5 font-medium">Justificación

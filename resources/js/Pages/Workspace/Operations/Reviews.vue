@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { Link, usePage } from '@inertiajs/vue3'
 import { states, type Reviews, type Option } from './types'
 import RecordForm from './RecordForm.vue'
 import Timeline from './Timeline.vue'
+const page = usePage<{ auth: { id: number } }>()
 const exception = Number(new URLSearchParams(window.location.search).get('excepcion'))
 defineProps<
     Reviews & {
@@ -130,7 +132,7 @@ defineProps<
             </RecordForm>
         </details>
     </section>
-    <section v-if="part === 'campaigns' && (officer || campaigns.length)">
+    <section v-if="part === 'campaigns' && officer">
         <h2 class="ds-title">Recertificación de accesos</h2>
         <p class="mb-3 text-muted">
             La decisión no modifica permisos. Ejecuta los cambios en Accesos y vuelve aquí para comprobar el resultado.
@@ -151,17 +153,28 @@ defineProps<
             </summary>
             <article v-for="grant in campaign.items" :key="grant.grant_id" class="mt-4 grid gap-2">
                 <h3 class="font-semibold">
-                    {{ grant.name }} · {{ grant.snapshot.resource }} {{ grant.snapshot.resource_id }} ·
-                    {{ grant.snapshot.action }}
+                    #{{ grant.grant_id }} · {{ grant.name }} · {{ grant.snapshot.label || grant.snapshot.resource + ' · ' + grant.snapshot.action }}
+                    <span v-if="grant.snapshot.resource_id"> · {{ grant.snapshot.scope_type }} #{{ grant.snapshot.resource_id }}</span>
                 </h3>
                 <p>
                     Empresa {{ grant.snapshot.company_id ?? 'Grupo' }} · {{ grant.snapshot.starts_at }} –
                     {{ grant.snapshot.ends_at ?? 'Sin término' }}
                 </p>
+                <details v-if="grant.snapshot.permissions?.length">
+                    <summary class="cursor-pointer font-semibold text-brand">Permisos al abrir la campaña</summary>
+                    <ul class="grid gap-1 pl-3 text-sm">
+                        <li v-for="key in grant.snapshot.permissions" :key>{{ key }}</li>
+                    </ul>
+                </details>
+                <Link v-if="grant.committee_id" :href="'/comite#asunto-' + grant.committee_id" class="font-semibold text-brand">
+                    {{ grant.proposal ? 'Pendiente de votación' : grant.decision ? 'Ver acuerdo' : 'Propuesta rechazada' }} · Asunto #{{ grant.committee_id }}
+                </Link>
+                <p v-if="grant.proposal" class="text-muted">{{ states[grant.proposal] }} · {{ grant.reason }}</p>
+                <p v-else-if="grant.user_id === page.props.auth.id && !grant.decision" class="text-muted">Otro OSI debe proponer la revisión de tus accesos.</p>
                 <RecordForm
-                    v-if="!grant.decision"
+                    v-else-if="!grant.decision"
                     :path="'campanas/' + campaign.id + '/' + grant.grant_id"
-                    label="Registrar decisión"
+                    :label="grant.officer ? 'Proponer al comité' : 'Registrar decisión'"
                 >
                     <label>
                         Decisión
@@ -182,8 +195,11 @@ defineProps<
                         {{ states[grant.decision] }} · {{ grant.reason }} · #{{ grant.decided_by }} · {{ grant.decided_at }}
                     </p>
                     <p v-if="grant.checked_at">Comprobado · {{ grant.checked_at }}</p>
+                    <p v-else-if="grant.remaining?.length" class="text-warning">
+                        El permiso sigue vigente por las concesiones #{{ grant.remaining.join(', #') }}. Revisa sus alcances en Accesos.
+                    </p>
                     <RecordForm
-                        v-else
+                        v-else-if="grant.user_id !== page.props.auth.id"
                         :path="'campanas/' + campaign.id + '/' + grant.grant_id + '/comprobar'"
                         label="Comprobar permiso efectivo"
                     >

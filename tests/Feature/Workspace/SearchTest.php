@@ -74,3 +74,58 @@ it('rechaza tipos ajenos al buscador y filtros mal formados', function () {
     $this->get('/buscar?q=satelite&type=users&company=-1&page=0')
         ->assertInvalid(['type', 'company', 'page']);
 });
+
+it('sugiere los primeros cinco resultados autorizados en el orden de la búsqueda sin exponer metadatos ni registrar el texto', function () {
+    DB::table('assets')->insert(array_map(fn ($i) => [
+        'company_id' => $this->company, 'name' => "Órbita de prueba $i",
+    ], range(1, 8)));
+    DB::table('services')->insert(['company_id' => $this->other, 'name' => 'Órbita']);
+    $full = $this->get('/buscar?q=orbita')->inertiaProps('results');
+    $expected = array_map(fn (array $row) => [
+        'label' => $row['label'], 'name' => $row['name'], 'company' => $row['company'], 'url' => $row['url'],
+    ], array_slice($full, 0, 5));
+    expect($expected)->toHaveCount(5);
+
+    $response = $this->postJson('/buscar/sugerencias', ['q' => 'orbita']);
+    $response->assertOk()->assertExactJson(['results' => $expected]);
+    expect($response->headers->get('Cache-Control'))->toContain('private', 'no-store');
+    expect(DB::table('audit_events')->where('object_type', 'search')->pluck('changes')->toJson())->not->toContain('orbita');
+});
+
+it('limita las sugerencias al ámbito vigente aunque se indique otra identidad o empresa', function () {
+    $reader = User::factory()->create();
+    DB::table('privilege_requests')->insert([
+        'user_id' => $reader->id, 'requested_by' => $reader->id, 'resource' => 'inventory',
+        'company_id' => $this->company, 'status' => 'granted', 'action' => 'view',
+        'reason' => 'Consulta temporal', 'starts_at' => now()->subHour(), 'ends_at' => now()->addHour(),
+    ]);
+    DB::table('assets')->insert(['company_id' => $this->other, 'name' => 'Nebulosa']);
+    $id = DB::table('assets')->insertGetId(['company_id' => $this->company, 'name' => 'Nebulosa visible']);
+    $payload = ['q' => 'nebulosa', 'user_id' => $this->officer->id, 'company' => $this->other];
+    $this->actingAs($reader)->postJson('/buscar/sugerencias', $payload)->assertOk()->assertExactJson(['results' => [[
+        'label' => 'Activo', 'name' => 'Nebulosa visible', 'company' => 'Unidad celeste', 'url' => "/inventario?impact=assets:$id",
+    ]]]);
+    $this->travel(2)->hours();
+    $this->postJson('/buscar/sugerencias', $payload)->assertOk()->assertExactJson(['results' => []]);
+});
+
+it('valida el texto de las sugerencias y solo admite peticiones POST', function () {
+    $this->getJson('/buscar/sugerencias?q=ab')->assertStatus(405);
+    foreach ([null, ' ', 'a', ['ab'], str_repeat('a', 101)] as $q) {
+        $this->postJson('/buscar/sugerencias', ['q' => $q])->assertUnprocessable()->assertInvalid('q');
+    }
+    foreach (['ab', str_repeat('á', 100)] as $q) {
+        $this->postJson('/buscar/sugerencias', ['q' => $q])->assertOk();
+    }
+});
+
+it('exige sesión vigente y segundo factor también para sugerencias', function () {
+    $url = '/buscar/sugerencias';
+    $input = ['q' => 'satélite'];
+    $this->actingAs(User::factory()->withoutMfa()->create())
+        ->withSession(['identity.deadline' => now()->addMinute()->timestamp])
+        ->postJson($url, $input)->assertRedirect('/mfa');
+    $this->actingAs($this->officer)->withSession(['identity.version' => 99])
+        ->postJson($url, $input)->assertRedirect('/login');
+    $this->postJson($url, $input)->assertUnauthorized();
+});

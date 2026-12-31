@@ -20,6 +20,7 @@ Route::prefix('controles')->group(function () {
     Route::post('declaraciones/{id}/certificar', [GroupDeclarationController::class, 'recordCertificate'])->whereNumber('id');
     Route::get('referencias/{edition}', IsoReferenceController::class)->where('edition', '[1-9][0-9]{0,17}');
     Route::post('/', [ControlController::class, 'catalog']);
+    Route::post('importacion', [ControlController::class, 'import']);
     Route::post('alcances', [ControlController::class, 'scope']);
     Route::post('decisiones', [ControlController::class, 'decide']);
     Route::post('medidas', [ControlMeasureController::class, 'store']);

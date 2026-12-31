@@ -12,6 +12,7 @@ use App\Compliance\Data\ExternalReadingData;
 use App\Compliance\Data\ReaderAccessData;
 use App\Compliance\Policies\DocumentPolicy;
 use App\Compliance\Queries\DocumentHashesQuery;
+use App\Identity\Rbac\Permissions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,7 +28,7 @@ final class DocumentController
     public function create(Request $request, ManageDocument $documents): RedirectResponse
     {
         $actor = $request->user();
-        abort_unless($actor->allows('manage', 'document'), 403);
+        abort_unless($actor->allows('manage', 'document') || array_intersect(['document.create', 'document.update'], Permissions::operationsFor($actor)), 403);
 
         $requiresOfficer = in_array($request->input('kind'), DocumentPolicy::READING_KINDS, true);
         abort_if($requiresOfficer && ! $actor->hasRole('oficial'), 403);

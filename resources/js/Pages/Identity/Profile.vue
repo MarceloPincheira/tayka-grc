@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { Head, router, useForm, usePage } from '@inertiajs/vue3'
-import { KeyRound, Mail, Plug, Save } from 'lucide-vue-next'
+import { KeyRound, Mail, Plug, Save, Shield } from 'lucide-vue-next'
+import { roles as roleNames } from './Organization/organization'
 import TButton from '../../Design/TButton.vue'
 import TField from '../../Design/TField.vue'
 import AppearanceOptions from '../../Design/AppearanceOptions.vue'
@@ -22,7 +23,9 @@ const tabs = [
     { key: 'conexiones', label: 'Conexiones', icon: Plug },
 ] as const
 type Tab = typeof tabs[number]['key']
-const requested = new URL(usePage().url, window.location.origin).searchParams.get('tab')
+const page = usePage<{ auth: { roles: string[] } }>()
+const roles = computed(() => page.props.auth.roles.map(role => roleNames[role] ?? role))
+const requested = new URL(page.url, window.location.origin).searchParams.get('tab')
 const tab = ref<Tab>(tabs.find(item => item.key === requested)?.key ?? 'datos')
 
 function selectTab(next: Tab) {
@@ -65,9 +68,21 @@ function changePassword() {
 <template>
     <Head title="Mi perfil" />
     <div class="@container mx-auto max-w-[1080px]">
-        <header class="mb-6">
-            <h1 class="text-[32px] leading-10 font-extrabold">Mi perfil</h1>
-            <p class="ds-description">Personaliza cómo apareces en Tayka GRC y administra el acceso a tu cuenta.</p>
+        <header class="mb-6 flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <h1 class="text-[32px] leading-10 font-extrabold">Mi perfil</h1>
+                <p class="ds-description">Personaliza cómo apareces en Tayka GRC y administra el acceso a tu cuenta.</p>
+            </div>
+            <div class="grid min-w-0 gap-1.5">
+                <p id="platform-roles" class="ds-label flex items-center gap-1.5">
+                    <Shield :size="15" aria-hidden="true" />
+                    {{ roles.length > 1 ? 'Roles en la plataforma' : 'Rol en la plataforma' }}
+                </p>
+                <ul v-if="roles.length" role="list" aria-labelledby="platform-roles" class="flex flex-wrap gap-2">
+                    <li v-for="role in roles" :key="role" class="rounded-md bg-selected px-2.5 py-1 font-semibold wrap-anywhere text-brand">{{ role }}</li>
+                </ul>
+                <p v-else class="text-muted">Sin rol asignado</p>
+            </div>
         </header>
         <nav class="mb-5 flex flex-wrap gap-x-4 border-b border-line sm:gap-x-5" aria-label="Mi perfil">
             <button v-for="item in tabs" :key="item.key" type="button" class="flex items-center gap-2 border-b-2 py-3 font-semibold"

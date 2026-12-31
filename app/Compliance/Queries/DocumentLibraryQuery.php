@@ -29,9 +29,10 @@ final class DocumentLibraryQuery
     public function forUser(User $actor): array
     {
         $active = DocumentPolicy::current()->selectRaw(self::TRANSCRIPTION)->orderByDesc('v.id')->get();
-        $readings = $this->readings($actor, $active);
-        $versions = $this->versions($actor, $active);
-        $managed = $versions->where('can_manage', true);
+        $rights = new DocumentCapabilities($actor);
+        $readings = $this->readings($actor, $active, $rights);
+        $versions = $this->versions($actor, $active, $rights, $readings);
+        $managed = $versions->where('can_readers', true);
         $managedIds = $managed->pluck('id');
         $history = $this->history($managedIds);
 
@@ -50,7 +51,7 @@ final class DocumentLibraryQuery
                 ->get(['user_id', 'document_id', 'granted_at'])
                 ->groupBy('document_id'),
             'areas' => $actor->allows('manage', 'document') ? DB::table('areas')->get(['id', 'name']) : [],
-            'people' => $managed->isNotEmpty() ? $this->externalReaders() : [],
+            'people' => $versions->contains('can_external', true) ? $this->externalReaders() : [],
         ];
     }
 
@@ -58,7 +59,7 @@ final class DocumentLibraryQuery
      * @param  Collection<int, stdClass>  $active
      * @return list<array<string, int|string|bool|null>>
      */
-    private function readings(User $actor, Collection $active): array
+    private function readings(User $actor, Collection $active, DocumentCapabilities $rights): array
     {
         if ($active->isEmpty()) {
             return [];
@@ -73,7 +74,11 @@ final class DocumentLibraryQuery
                 continue;
             }
 
+            $file = $rights->forVersion($version, $access->direct($actor, $version));
             $readings[] = [
+                'can_file' => $file['can_file'],
+                'can_download' => $file['can_download'],
+                'can_export' => $file['can_export'],
                 'id' => $version->id,
                 'document_id' => $version->document_id,
                 'number' => $version->number,
@@ -96,9 +101,10 @@ final class DocumentLibraryQuery
 
     /**
      * @param  Collection<int, stdClass>  $active
+     * @param  list<array<string, int|string|bool|null>>  $readings
      * @return Collection<int, covariant array<string, int|string|bool|null>>
      */
-    private function versions(User $actor, Collection $active): Collection
+    private function versions(User $actor, Collection $active, DocumentCapabilities $rights, array $readings): Collection
     {
         $versions = DocumentPolicy::versions()
             ->leftJoin('users as authors', 'authors.id', 'v.author_id')
@@ -111,25 +117,25 @@ final class DocumentLibraryQuery
             ->orderByDesc('v.id')
             ->get();
 
+        $readable = collect($readings)->keyBy('id');
+        $eligible = DocumentPolicy::approvalsFor($actor)->pluck('v.id')->flip();
         $visible = [];
         foreach ($versions as $version) {
-            $canManage = DocumentPolicy::manage($actor, $version);
-            if (! $canManage && $version->status !== 'review') {
+            $permissions = $rights->forVersion($version);
+            if (! DocumentCapabilities::visible($version, $permissions)) {
                 continue;
             }
-            $canApprove = DocumentPolicy::approve($actor, $version);
-            if (! $canManage && ! $canApprove) {
-                continue;
+            foreach (['can_file', 'can_download', 'can_export'] as $file) {
+                $permissions[$file] = $permissions[$file] || ($readable->get($version->id)[$file] ?? false);
             }
+            $permissions['can_approve'] = $permissions['can_approve'] && $eligible->has($version->id);
 
-            $visible[] = DocumentPolicy::summary($version) + [
+            $visible[] = DocumentPolicy::summary($version) + $permissions + [
                 'author_name' => DocumentVersionRows::participantName($version->author_name),
                 'approver_name' => DocumentPolicy::wasApproved($version->status)
                     ? DocumentVersionRows::participantName($version->reviewer_name)
                     : null,
                 'transcribed' => $version->transcribed,
-                'can_manage' => $canManage,
-                'can_approve' => $canApprove,
                 'superseded' => DocumentPolicy::superseded($version, $version->latest_number),
                 'previewable' => DocumentPolicy::previewable($version),
                 'source_note' => $version->source_note,

@@ -17,6 +17,7 @@ const selected = ref(0)
 const action = computed(() => actions[selected.value])
 const size = ref<keyof typeof sizes>('md')
 const state = ref<keyof typeof states>('default')
+const showIcon = ref(true)
 const busy = ref(false)
 const complete = ref(false)
 let timer: ReturnType<typeof setTimeout>
@@ -41,8 +42,8 @@ onUnmounted(resetPreview)
 const code = computed(() => {
     const { variant, name, text } = action.value
     const attribute = state.value === 'default' ? '' : ' ' + state.value
-    return `<TButton variant="${variant}" size="${size.value}"${attribute}>
-    <template #icon><${name} /></template>
+    const icon = showIcon.value ? `\n    <template #icon><${name} /></template>` : ''
+    return `<TButton variant="${variant}" size="${size.value}"${attribute}>${icon}
     ${text}
 </TButton>`
 })
@@ -96,6 +97,10 @@ const code = computed(() => {
                     </div>
                 </fieldset>
             </div>
+            <label class="mb-2 flex min-h-12 w-fit cursor-pointer items-center gap-2 text-sm font-medium">
+                <input v-model="showIcon" type="checkbox" class="size-4 accent-brand" @change="resetPreview">
+                Mostrar icono
+            </label>
             <div class="mb-4 grid min-h-36 place-items-center rounded-xl border border-line bg-soft" role="group" aria-label="Botón de prueba">
                 <div class="grid justify-items-center gap-2 pt-6">
                     <TButton
@@ -103,7 +108,7 @@ const code = computed(() => {
                         :loading="busy || state === 'loading'" :disabled="state === 'disabled'"
                         @click="simulate"
                     >
-                        <template #icon><component :is="action.icon" /></template>
+                        <template v-if="showIcon" #icon><component :is="action.icon" /></template>
                         {{ action.text }}
                     </TButton>
                     <p role="status" class="flex min-h-5 items-center gap-1.5 text-xs font-medium text-brand">

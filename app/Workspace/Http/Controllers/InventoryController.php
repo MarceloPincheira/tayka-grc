@@ -48,7 +48,7 @@ final class InventoryController
     {
         $user = $request->user();
         $company = in_array($type, ['clients', 'suppliers'], true) ? null : $request->integer('company_id');
-        abort_unless($user->allows('manage', 'inventory', null, $company), 403);
+        abort_unless($user->allows('manage', 'inventory', null, $company, $type.'.create'), 403);
         $fields = array_keys(InventoryRecordData::fields($type, (int) $company));
         $input = $request->only($fields);
         if ($type === 'suppliers') {
@@ -78,7 +78,7 @@ final class InventoryController
     public function coding(Request $request, ManageAssetCoding $action, ?int $id = null): RedirectResponse
     {
         $actor = $request->user();
-        abort_unless($actor->allows('manage', 'inventory'), 403);
+        abort_unless($actor->allows('manage', 'inventory', null, null, 'inventory.coding'), 403);
         $input = $request->only('name', 'prefix', 'active');
         if (is_string($input['prefix'] ?? null)) {
             $input['prefix'] = strtoupper(trim($input['prefix']));
@@ -91,7 +91,7 @@ final class InventoryController
     public function identify(Request $request, int $supplier, ManageSupplier $action): RedirectResponse
     {
         $actor = $request->user();
-        abort_unless($actor->allows('manage', 'inventory'), 403);
+        abort_unless($actor->allows('manage', 'inventory', null, null, 'suppliers.update'), 403);
         $action->identify($actor, $supplier, SupplierIdentityData::validateAndCreate($request->all()));
 
         return back()->with('success', 'Identidad del proveedor actualizada.');
@@ -104,7 +104,7 @@ final class InventoryController
         ?int $service = null,
     ): RedirectResponse {
         $actor = $request->user();
-        abort_unless(Scope::hasCompanies($actor, 'inventory', 'manage'), 403);
+        abort_unless(Scope::hasCompanies($actor, 'inventory', 'manage', 'suppliers.service'), 403);
         $input = $request->except($service === null ? 'revision' : 'company_ids');
         $action->saveService($actor, $supplier, $service, SupplierServiceData::validateAndCreate($input));
 

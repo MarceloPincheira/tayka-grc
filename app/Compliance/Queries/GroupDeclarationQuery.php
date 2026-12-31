@@ -12,7 +12,7 @@ final class GroupDeclarationQuery
      */
     public static function history(User $user): array
     {
-        if (! $user->allows('manage', 'control')) {
+        if (! $user->allows('manage', 'control', null, null, 'frameworks.view')) {
             return [];
         }
         $versions = GroupDeclaration::query()->with('companies')->orderByDesc('version')->get([

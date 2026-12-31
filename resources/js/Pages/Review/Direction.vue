@@ -75,6 +75,7 @@ async function loadCut(id: number) {
     metrics.value = snapshot.value.metrics?.map(({ key, goal, threshold }) => ({ key, goal, threshold })) ?? []
 }
 async function loadDossier(id: number) {
+    dossier.value = undefined
     dossier.value = await request(endpoint('expedientes/' + id))
 }
 async function loadList(id: number) {
@@ -102,9 +103,9 @@ function move(index: number) {
 <template>
     <PageTitle
         title="Auditoría y dirección"
-        description="Revisa las brechas del alcance, conserva cortes y formaliza decisiones."
+        :description="audits.some((a) => a.internal) ? 'Revisa las brechas del alcance, conserva cortes y formaliza decisiones.' : 'Abre una auditoría para consultar los expedientes autorizados.'"
     >
-        <a class="font-semibold text-brand underline" href="/auditorias">Registrar auditoría</a>
+        <a class="font-semibold text-brand underline" href="/auditorias">Ver auditorías</a>
     </PageTitle>
     <p v-if="error" role="alert" class="ds-panel mb-3 text-danger">{{ error }}</p>
     <p v-if="status" role="status" class="ds-panel mb-3">{{ status }}</p>
@@ -182,7 +183,7 @@ function move(index: number) {
             </div>
             <div class="flex flex-wrap gap-2">
                 <TButton :disabled="busy" @click="run(diagnose)">Actualizar diagnóstico</TButton>
-                <TButton v-if="active.manage" variant="secondary" :disabled="busy" @click="save('cortes', filter)">
+                <TButton v-if="active.can.snapshot" variant="secondary" :disabled="busy" @click="save('cortes', filter)">
                     Conservar corte
                 </TButton>
             </div>
@@ -220,7 +221,7 @@ function move(index: number) {
             <summary class="cursor-pointer text-brand">Ver desglose del corte anterior</summary>
             <SnapshotPanel :snapshot="previous" />
         </details>
-        <section v-if="catalog && snapshot?.id && active.manage" class="ds-panel min-w-0 space-y-4">
+        <section v-if="catalog && snapshot?.id && active.can.report" class="ds-panel min-w-0 space-y-4">
             <h2 class="ds-title">Indicadores e informes</h2>
             <p>Configura los indicadores de esta sociedad. El orden de la lista define su posición.</p>
             <div v-for="(m, i) in metrics" :key="i" class="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -299,6 +300,9 @@ function move(index: number) {
                 </label>
                 <TButton :loading="busy" type="submit">Emitir informe</TButton>
             </form>
+        </section>
+        <section v-if="catalog?.reports.length && active.can.download" class="ds-panel min-w-0 space-y-3">
+            <h2 class="ds-title">Informes disponibles</h2>
             <a
                 v-for="r in catalog.reports"
                 :key="r.id"
@@ -309,7 +313,7 @@ function move(index: number) {
             </a>
         </section>
         <Suggestions
-            v-if="snapshot?.suggestions && active.manage"
+            v-if="snapshot?.suggestions && active.can.report"
             :suggestions="snapshot.suggestions"
             @decide="save('dictamen', $event)"
         />
@@ -317,14 +321,15 @@ function move(index: number) {
             <h2 class="ds-title">Expedientes autorizados</h2>
             <p v-if="!active.dossiers.length">Aún no hay expedientes disponibles para tu cuenta.</p>
             <form
-                v-if="catalog?.readers.length && active.manage"
+                v-if="catalog?.readers.length && active.can.dossier"
                 class="grid min-w-0 grid-cols-1 gap-2"
                 @submit.prevent="save('expedientes', grant)"
             >
                 <label class="ds-label min-w-0 max-w-full">
                     Auditor designado
                     <select class="ds-input block w-full min-w-0 max-w-full" v-model="grant.reader_id">
-                        <option v-for="r in catalog.readers" :key="r.id" :value="r.id">{{ r.name }}</option>
+                        <option :value="0" disabled>Elige una cuenta autorizada</option>
+                        <option v-for="r in catalog.readers" :key="r.id" :value="r.id">{{ r.name }} · {{ r.internal ? 'Auditoría interna' : 'Certificación externa' }}</option>
                     </select>
                 </label>
                 <label v-for="v in catalog.versions" :key="v.id">
@@ -345,20 +350,22 @@ function move(index: number) {
                     <p>{{ entry.service }} · #{{ entry.id }} · {{ entry.title }} v{{ entry.number }}</p>
                     <code class="break-all text-xs">{{ entry.sha256 }}</code>
                 </article>
-                <a class="text-brand underline" :href="endpoint('expedientes/' + dossier.id + '/descarga')">
+                <a v-if="dossier.downloadable" class="text-brand underline" :href="endpoint('expedientes/' + dossier.id + '/descarga')">
                     Descargar expediente e índice
                 </a>
             </div>
         </section>
         <Checklists
-            v-if="catalog && active.manage"
+            v-if="catalog"
+            :can="active.can"
             :catalog="catalog"
             :list="list"
             @save="save"
             @open="run(() => loadList($event))"
         />
         <Minutes
-            v-if="catalog && follow && active.manage"
+            v-if="catalog && follow"
+            :can="active.can"
             :catalog="catalog"
             :follow="follow"
             :cut="!snapshot?.partial ? snapshot?.id : undefined"

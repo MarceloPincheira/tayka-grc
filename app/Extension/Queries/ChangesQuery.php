@@ -24,10 +24,11 @@ final class ChangesQuery
     {
         $refs = new References($actor, $record->company_id);
         $history = $record->versions()->with(['events' => fn ($q) => $q->orderBy('id')])->orderByDesc('version')->get();
-        $versions = $history->map(function ($version) use ($refs, $actor, $record) {
+        $canSelectPeople = $refs->canSelectPeople();
+        $versions = $history->map(function ($version) use ($refs, $actor, $canSelectPeople) {
             $details = Arr::only($version->details, ['name', 'owner_position_id', 'kind', 'reason', 'scope', 'objective', 'risks', 'impacts', 'measures', 'criteria', 'execution', 'rollback', 'required_approvals']);
             foreach (['assets', 'processes', 'people', 'services', 'controls'] as $key) {
-                $details[$key] = $key === 'people' && ! $actor->allows('manage', 'changes', null, $record->company_id) ? [] : $refs->select($key, $version->details[$key] ?? []);
+                $details[$key] = $key === 'people' && ! $canSelectPeople ? [] : $refs->select($key, $version->details[$key] ?? []);
             }
             $decisions = [];
             $steps = [];

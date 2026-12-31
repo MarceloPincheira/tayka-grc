@@ -6,6 +6,7 @@ use App\Compliance\Policies\DocumentPolicy;
 use App\Models\User;
 use App\Review\Models\ReviewCut;
 use App\Review\Policies\ReviewPolicy;
+use App\Risk\Policies\AuditReaderPolicy;
 use App\Risk\Policies\RiskPolicy;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -16,17 +17,25 @@ final class DirectionRecords
     public static function visible(User $actor, RiskPolicy $policy): array
     {
         $dossiers = DB::table('review_dossiers')->where(fn ($q) => $q->where('author_id', $actor->id)->orWhere('reader_id', $actor->id))
+            ->when(AuditReaderPolicy::active($actor->id), fn ($q) => $q->where('reader_id', $actor->id)
+                ->whereExists(AuditReaderPolicy::admissions()->where('readers.user_id', $actor->id)
+                    ->whereColumn('readers.audit_id', 'review_dossiers.audit_id')
+                    ->whereRaw('readers.grant_id = COALESCE(review_dossiers.privilege_request_id, 0)')))
             ->get(['id', 'audit_id', 'created_at'])->groupBy('audit_id');
 
         return DB::table('audits as a')->join('companies as c', 'c.id', 'a.company_id')->orderByDesc('a.id')
             ->get(['a.id', 'a.company_id', 'a.name', 'a.starts_on', 'a.ends_on', 'c.name as company_name', 'c.country'])
             ->filter(fn ($a) => $policy->view($actor, 'audits', $a))->map(function ($a) use ($actor, $dossiers) {
-                $a->internal = $actor->allows('view', 'audits', $a->id, $a->company_id);
-                $a->manage = $actor->allows('manage', 'audits', $a->id, $a->company_id);
+                $a->internal = $actor->allows('view', 'audits', $a->id, $a->company_id, 'direction.view');
+                $a->can = [];
+                foreach (['snapshot', 'dossier', 'report', 'template', 'checklist', 'minutes', 'agreement', 'close', 'download'] as $operation) {
+                    $a->can[$operation] = $a->internal && $actor->allows($operation === 'download' ? 'view' : 'manage', 'audits', $a->id, $a->company_id, "direction.$operation");
+                }
+                $a->manage = in_array(true, array_diff_key($a->can, ['download' => true]), true);
                 $a->dossiers = $dossiers->get($a->id, collect());
 
                 return $a;
-            })->values()->all();
+            })->filter(fn ($a) => $a->internal || AuditReaderPolicy::grant($actor->id, $a->id) !== null)->values()->all();
     }
 
     /** @return array<string,mixed> */
@@ -70,7 +79,7 @@ final class DirectionRecords
         }
         $rows = DB::table('review_agreements as g')->join('actions as a', 'a.id', 'g.action')->where('a.company_id', $audit->company_id)->get(['g.*', 'a.progress', 'a.name']);
         foreach ($rows as $row) {
-            if (! $actor->allows('view', 'audits', $row->audit_id, $audit->company_id) || ! $actor->allows('view', 'actions', $row->action, $audit->company_id) || ($row->committee && ! $actor->hasRole('oficial'))) {
+            if (! $actor->allows('view', 'audits', $row->audit_id, $audit->company_id, 'direction.view') || ! $actor->allows('view', 'actions', $row->action, $audit->company_id) || ($row->committee && ! $actor->hasRole('oficial'))) {
                 continue;
             }
             if ($row->minute) {
@@ -116,7 +125,11 @@ final class DirectionRecords
             'templates' => DB::table('review_templates')->where('company_id', $company)->get(['id', 'name', 'scope_id', 'framework', 'revision']),
             'lists' => DB::table('review_lists')->where('audit_id', $audit->id)->get(['id', 'template']),
             'reports' => DB::table('review_reports')->whereIn('cut_id', $cuts->pluck('id'))->get(['id', 'template', 'format', 'created_at', 'cut_id']),
-            'readers' => $actor->hasRole('oficial') ? DB::table('audit_readers as ar')->join('users as u', 'ar.user_id', 'u.id')->where('ar.audit_id', $audit->id)->whereNull('ar.revoked_at')->get(['u.id', 'u.name']) : [],
+            'readers' => $actor->allows('manage', 'audits', $audit->id, $company, 'direction.dossier') ? AuditReaderPolicy::admissions()
+                ->when(! $actor->hasRole('oficial'), fn ($q) => $q->where('readers.grant_id', 0))->join('users as u', 'readers.user_id', 'u.id')
+                ->where('readers.audit_id', $audit->id)->where('u.active', true)
+                ->where(fn ($q) => $q->whereNull('u.expires_at')->orWhere('u.expires_at', '>', now()))
+                ->select('u.id', 'u.name')->selectRaw('grant_id > 0 as internal')->get() : [],
             'findings' => DB::table('findings')->where('audit_id', $audit->id)->get(['id', 'name']),
             'actions' => DB::table('actions')->where('company_id', $company)->get(['id', 'name'])->filter(fn ($a) => $actor->allows('view', 'actions', $a->id, $company))->values(),
             'committee' => $actor->hasRole('oficial') ? DB::table('committee_minutes')->whereNotNull('official_at')->get(['id', 'version', 'official_at']) : [],

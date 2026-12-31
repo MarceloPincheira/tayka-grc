@@ -64,6 +64,9 @@ it('preserva el BIA, planes versionados y resultados independientes frente a una
     $drill = DB::table('recovery_exercises')->sole()->id;
     $result = ['elapsed' => 60, 'loss' => 11, 'participants' => 'Equipo de redes', 'result' => 'Parcial', 'evidence' => extensionProof(), 'actions' => [$this->extensionAction]];
     $this->post("/continuidad/$id/simulacros/$drill", $result)->assertValid()->assertRedirect();
+    $event = DB::table('system_events')->where(['event' => 'data.update', 'object_type' => 'recovery_exercises', 'object_id' => (string) $drill])->sole();
+    expect(json_decode($event->details, true)['changes']['result'])->toBe(['redacted' => true])
+        ->and($event->details)->not->toContain($result['result'], $result['participants']);
     $this->post("/continuidad/$id/simulacros/$drill", $result)->assertInvalid('exercise');
     $this->post("/continuidad/$id/versiones", ['version' => 1, 'rpo' => 15] + $this->bia)->assertValid()->assertRedirect();
     $this->get("/continuidad?id=$id")->assertInertia(fn (Page $p) => $p->has('detail.versions', 2)
@@ -229,15 +232,24 @@ it('enlaza varios tratamientos al incidente original sin duplicarlo ni exponer s
 
 it('tramita el permiso por el flujo de accesos y lo vuelve a comprobar al revocarlo', function (string $resource, string $path, string $action) {
     $this->actingAs($this->reader)->get($path)->assertForbidden();
-    $payload = ['resource' => $resource, 'user_id' => $this->reader->id, 'company_id' => $this->company, 'reason' => 'Revisión de prueba', 'action' => $action];
-    $this->actingAs($this->officer)->post('/accesos', $payload)->assertValid()->assertRedirect();
+    $payload = ['resource' => 'permission', 'user_id' => $this->reader->id, 'company_id' => $this->company, 'reason' => 'Revisión de prueba',
+        'action' => 'grant', 'scope_kind' => 'E', 'starts_at' => now()->subMinute()->toDateTimeString(), 'indefinite' => true];
+    $this->actingAs($this->officer)->post('/accesos', $payload + ['permission_code' => "$resource.view"])->assertValid()->assertRedirect();
     $grant = DB::table('privilege_requests')->sole()->id;
     $this->actingAs($this->reader)->get($path)->assertForbidden();
     $this->actingAs($this->officer)->post("/accesos/$grant/aprobar")->assertValid()->assertRedirect();
+    $key = $resource === 'training' ? 'training.material' : "$resource.$action";
+    if ($action !== 'view') {
+        $this->post('/accesos', $payload + ['permission_code' => $key])->assertValid()->assertRedirect();
+        $next = DB::table('privilege_requests')->where('permission_code', $key)->sole()->id;
+        $this->post("/accesos/$next/aprobar")->assertValid()->assertRedirect();
+    }
     $this->actingAs($this->reader)->get($path)->assertOk();
-    expect($this->reader->allows($action, $resource, null, $this->other))->toBeFalse();
+    expect($this->reader->allows($action, $resource, null, $this->company, $key))->toBeTrue()
+        ->and($this->reader->allows($action, $resource, null, $this->other, $key))->toBeFalse();
     $this->actingAs($this->officer)->post("/accesos/$grant/revocar", ['reason' => 'Trabajo terminado'])->assertValid()->assertRedirect();
     $this->actingAs($this->reader)->get($path)->assertForbidden();
+    expect($this->reader->allows($action, $resource, null, $this->company, $key))->toBeFalse();
 })->with([['continuity', '/continuidad', 'view'], ['changes', '/cambios', 'approve'], ['training', '/capacitacion', 'manage'], ['privacy', '/privacidad', 'view']]);
 
 it('separa el anexo del plan del proveedor compartido y evita una revisión incompleta desde inventario parcial', function () {
@@ -404,3 +416,93 @@ it('descarta el contexto de otra ficha, ruta, origen o página inválida', funct
     '/continuidad?id=999999&page=4', '/cambios?id={id}&page=4', 'https://otro.invalid/continuidad?id={id}&page=4',
     '/continuidad?id={id}&page=1000001', '/continuidad?id={id}&page[]=4',
 ]);
+
+it('RBAC separa planes, simulacros, análisis y descargas por registro y empresa', function () {
+    $this->post('/continuidad', $this->bia)->assertValid()->assertRedirect();
+    $id = DB::table('business_analyses')->sole()->id;
+    foreach (['continuity.view', 'continuity.plan'] as $key) {
+        rbacGrant($this->reader, $key, $this->company, $id);
+    }
+    $this->actingAs($this->reader)->get("/continuidad?id=$id")->assertInertia(fn (Page $p) => $p
+        ->where('abilities.plan', true)->where('abilities.schedule', false)->where('manage', false)->has('companies', 0));
+    $this->post("/continuidad/$id/planes", $this->plan + ['evidence' => extensionProof()])->assertValid()->assertRedirect();
+    $plan = DB::table('recovery_plans')->sole()->id;
+    $this->post("/continuidad/$id/simulacros", ['plan_id' => $plan, 'scenario' => 'Corte', 'scheduled_on' => today()->toDateString()])->assertForbidden();
+    $url = "/continuidad/$id/planes/$plan/anexo";
+    $this->get($url)->assertForbidden();
+    rbacGrant($this->reader, 'continuity.file', $this->company, $id);
+    $this->get($url)->assertDownload();
+    $this->travel(1)->day();
+    $this->get($url)->assertForbidden();
+});
+
+it('RBAC limita la ejecución del cambio al registro autorizado y separa votos, respaldo y revisión', function () {
+    $this->post('/cambios', $this->change)->assertValid();
+    $id = DB::table('change_requests')->sole()->id;
+    $url = "/cambios/$id";
+    $vote = ['version' => 1, 'decision' => 'aprobar', 'reason' => 'Aprobación del alcance'];
+    $this->post("$url/decisiones", $vote)->assertValid();
+    foreach (['changes.view', 'changes.execute'] as $key) {
+        rbacGrant($this->reader, $key, $this->company, $id);
+    }
+    $this->actingAs($this->reader)->get("/cambios?id=$id")->assertInertia(fn (Page $p) => $p
+        ->where('detail.approve', false)->where('abilities.execute', true)->where('abilities.review', false));
+    $this->post("$url/decisiones", $vote)->assertForbidden();
+    $this->post("$url/pasos", ['version' => 1, 'kind' => 'ejecución', 'step' => 1, 'result' => 'Según el plan', 'evidence' => extensionProof()])->assertValid()->assertRedirect();
+    $step = DB::table('change_events')->where('kind', 'ejecución')->sole()->id;
+    $this->get("$url/pasos/$step/evidencia")->assertForbidden();
+    $this->post("$url/cierre", ['version' => 1])->assertForbidden();
+});
+
+it('RBAC permite registrar conservación sin revelar expedientes y exige permisos sobre todos los tratamientos', function () {
+    $this->post('/privacidad', $this->activity)->assertValid();
+    $this->post('/privacidad', ['name' => 'Otro tratamiento'] + $this->activity)->assertValid();
+    [$id, $other] = DB::table('processing_activities')->orderBy('id')->pluck('id');
+    $url = "/privacidad/$id";
+    $this->post("$url/derechos", ['reference' => 'REF-100', 'right' => 'Acceso', 'received_on' => '2024-01-15',
+        'due_on' => '2024-02-15', 'owner_position_id' => $this->position, 'activities' => [$id, $other]])->assertValid();
+    $case = DB::table('subject_requests')->sole()->id;
+    rbacGrant($this->reader, 'privacy.view', $this->company);
+    rbacGrant($this->reader, 'privacy.retain', $this->company, $id);
+    $this->actingAs($this->reader)->get("/privacidad?id=$id")->assertInertia(fn (Page $p) => $p
+        ->missing('detail.requests')->where('abilities.retain', true)->where('abilities.dispose', false));
+    $this->post("$url/conservacion", ['version' => 1, 'category' => 'Correo', 'starts_on' => '2020-01-01',
+        'due_on' => '2021-01-01', 'disposition' => 'Eliminar'])->assertValid()->assertRedirect();
+    rbacGrant($this->reader, 'privacy_cases.view', $this->company, $id);
+    rbacGrant($this->reader, 'privacy_cases.respond', $this->company, $id);
+    $reply = ['resolution' => 'Entregar copia', 'reason' => 'Revisión completa', 'delivered_on' => '2024-02-17', 'evidence' => extensionProof()];
+    $this->get("/privacidad?id=$id")->assertInertia(fn (Page $p) => $p->has('detail.requests', 0))->assertDontSee('REF-100');
+    $this->post("$url/derechos/$case", $reply)->assertForbidden();
+    rbacGrant($this->reader, 'privacy_cases.view', $this->company, $other);
+    $this->get("/privacidad?id=$id")->assertInertia(fn (Page $p) => $p->where('detail.requests.0.respond', false));
+    rbacGrant($this->reader, 'privacy_cases.respond', $this->company, $other);
+    $this->post("$url/derechos/$case", $reply)->assertValid()->assertRedirect();
+    $this->get("$url/derechos/$case/evidencia")->assertForbidden();
+    rbacGrant($this->reader, 'privacy_cases.file', $this->company);
+    $this->get("$url/derechos/$case/evidencia")->assertForbidden();
+    rbacGrant($this->reader, 'privacy_cases.view', $this->company);
+    $this->get("$url/derechos/$case/evidencia")->assertDownload();
+});
+
+it('RBAC separa la asistencia de la calificación, la descarga y la validación de certificados', function () {
+    $person = DB::table('people')->insertGetId(['name' => 'Participante de prueba']);
+    DB::table('assignments')->insert(['person_id' => $person, 'company_id' => $this->company, 'position_id' => $this->position,
+        'starts_at' => now()->subDay(), 'area_id' => DB::table('areas')->insertGetId(['name' => 'Centro']),
+        'function_id' => DB::table('functions')->insertGetId(['name' => 'Planificar'])]);
+    $this->post('/capacitacion', $this->base + ['starts_on' => '2024-02-01', 'due_on' => '2024-03-01',
+        'objective' => 'Repasar', 'material' => 'Manual inicial', 'attendance_required' => true])->assertValid()->assertRedirect();
+    $id = DB::table('training_campaigns')->sole()->id;
+    $entry = DB::table('training_assignments')->sole()->id;
+    $url = "/capacitacion/$id/asignaciones/$entry";
+    foreach (['training.view', 'training.attendance'] as $key) {
+        rbacGrant($this->reader, $key, $this->company, $id);
+    }
+    $this->actingAs($this->reader)->get("/capacitacion?id=$id")->assertInertia(fn (Page $p) => $p
+        ->where('abilities.attendance', true)->where('abilities.assess', false)->where('abilities.material', false));
+    $this->post("$url/asistencia", ['version' => 1, 'evidence' => extensionProof()])->assertValid()->assertRedirect();
+    $this->post("$url/intentos", ['version' => 1, 'score' => 90, 'evidence' => extensionProof()])->assertForbidden();
+    $this->get("$url/asistencia")->assertForbidden();
+    $this->get("$url/certificado")->assertForbidden();
+    rbacGrant($this->reader, 'training.certificate', $this->company, $id);
+    $this->get("$url/certificado")->assertDownload();
+});

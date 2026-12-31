@@ -1,6 +1,8 @@
 <?php
 
 use App\Compliance\Services\IsoCatalog;
+use App\Identity\Actions\PermissionProfiles;
+use App\Identity\Data\PermissionProfileData;
 use App\Mcp\Services\Connector;
 use App\Models\User;
 use Database\Seeders\ReviewSeeder;
@@ -148,8 +150,18 @@ if (! $holder->person_id) {
     $holder->forceFill(['person_id' => DB::table('people')->insertGetId(['name' => 'Titular de pruebas'])])->save();
 }
 
-foreach (['OSI', 'CFO', 'CTO'] as $position) {
+foreach (['OSI', 'CFO', 'CTO', 'Legal', 'Finanzas', 'Operaciones', 'Soporte', 'Practicante'] as $position) {
     DB::table('positions')->insertOrIgnore(['name' => $position]);
+}
+
+// Fichas anteriores a la separación de cargos. Cada recorrido corrige la suya.
+$legacyPosition = DB::table('positions')->where('name', 'OSI')->sole()->id;
+foreach (['escritorio', 'móvil'] as $screen) {
+    DB::table('processes')->insertOrIgnore([
+        'company_id' => DB::table('companies')->where('name', 'Lectura Norte')->sole()->id,
+        'name' => 'Revisión heredada de proceso '.$screen,
+        'owner_position_id' => $legacyPosition, 'custodian_position_id' => $legacyPosition,
+    ]);
 }
 
 // Referencias sintéticas para probar la paginación sin distribuir las fuentes locales.
@@ -179,3 +191,54 @@ foreach (IsoExamples::codes() as $code) {
         'sha27001' => str_repeat('a', 64), 'sha27002' => str_repeat('b', 64),
     ]);
 }
+
+// Reserva por perfil para comprobar la navegación sin consumir sesiones del OSI.
+$officer = User::where('email', 'oficial-0@tayka.invalid')->firstOrFail();
+$companyId = DB::table('companies')->where('name', 'Lectura Norte')->sole()->id;
+$fixtureAudit = ['company_id' => $companyId, 'name' => 'Expediente de consulta de prueba'];
+DB::table('audits')->updateOrInsert($fixtureAudit, ['starts_on' => today()->subDay(), 'ends_on' => today()->addMonth(), 'versions' => '[]']);
+$auditId = DB::table('audits')->where($fixtureAudit)->sole()->id;
+$templates = DB::table('permission_profile_versions as v')->join('permission_profiles as p', 'v.profile_id', 'p.id')
+    ->whereNotNull('p.code')->where('v.status', 'published')->pluck('v.id', 'p.code');
+foreach (['custom' => ['Consulta limitada de controles', 'control.view'], 'metadata' => ['Consulta limitada de eventos', 'audit_events.view']] as $key => [$custom, $permission]) {
+    if (! DB::table('permission_profile_versions')->where('name', $custom)->exists()) {
+        PermissionProfiles::save($officer, new PermissionProfileData(
+            $custom, 'Perfil exclusivo para las pruebas de navegación.', [$permission],
+        ));
+        $draft = DB::table('permission_profile_versions')->where('name', $custom)->sole();
+        PermissionProfiles::publish($officer, $draft->id, $draft->revision);
+    }
+    $templates[$key] = DB::table('permission_profile_versions')->where('name', $custom)->sole()->id;
+}
+$actors = ['member' => $member->id];
+foreach (['P02', 'P03', 'P04', 'P05', 'P06', 'tecnico', 'custom', 'metadata'] as $key) {
+    $email = 'navegacion-'.strtolower($key).'@tayka.invalid';
+    $password = Str::random(32);
+    $account = User::factory()->make(['name' => "Navegación $key", 'email' => $email, 'password' => $password]);
+    $user = User::where('email', $email)->first() ?? new User;
+    $user->forceFill($account->getAttributes())->save();
+    $user->syncRoles($key === 'tecnico' ? ['tecnico'] : []);
+    $actors[$key] = $user->id;
+    if ($key !== 'tecnico') {
+        $source = $key === 'P06'
+            ? ['resource' => 'auditor', 'scope_kind' => 'R', 'company_id' => $companyId, 'scope_type' => 'audits', 'resource_id' => $auditId, 'ends_at' => now()->addWeek()]
+            : ['resource' => 'profile', 'scope_kind' => 'G', 'profile_version_id' => $templates[$key]];
+        DB::table('privilege_requests')->updateOrInsert(['user_id' => $user->id, 'reason' => 'Navegación por perfil de prueba'], [
+            ...$source, 'action' => 'grant', 'status' => 'granted', 'starts_at' => now()->subMinute(),
+            'requested_by' => $officer->id, 'decided_by' => $officer->id, 'granted_at' => now()->subMinute(),
+        ]);
+    }
+    foreach ($user->recoveryCodes() as $index => $recovery) {
+        File::put("$directory/$key-$index.json", json_encode(compact('email', 'password', 'recovery'), JSON_THROW_ON_ERROR));
+    }
+}
+
+$example = ['company_id' => $companyId, 'name' => 'Acción de trazabilidad de prueba'];
+DB::table('actions')->updateOrInsert($example, [
+    'owner_position_id' => DB::table('positions')->where('name', 'OSI')->sole()->id,
+    'due_on' => today()->addMonth(), 'progress' => 63,
+]);
+$action = DB::table('actions')->where($example)->sole()->id;
+// Simula mantenimiento fuera de una sesión antes del recorrido con P05.
+DB::table('actions')->where('id', $action)->update(['progress' => 17]);
+File::put("$directory/event-context.json", json_encode(compact('actors', 'action'), JSON_THROW_ON_ERROR));

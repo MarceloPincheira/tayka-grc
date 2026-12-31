@@ -62,9 +62,21 @@ export function filterCatalog(entries: CatalogEntry[], query: string) {
     const search = normalize(query.trim())
     return search ? entries.filter(item => normalize([item.name, item.description, item.duties].join(' ')).includes(search)) : entries
 }
-export type Resource = Entry & { company_id?: number; owner_position_id?: number | null; custodian_position_id?: number | null }
+export type Distribution = {
+    consulted_position_ids: number[]
+    informed_position_ids: number[]
+    excluded_position_ids: number[]
+    inform_all_others: boolean
+}
+export type Resource = Entry & Partial<Distribution> & {
+    company_id?: number
+    owner_position_id?: number | null
+    custodian_position_id?: number | null
+    consulted_position_id?: number | null
+    informed_position_id?: number | null
+}
 export type Kind = 'suppliers' | 'assets' | 'clients' | 'processes'
-export type Activity = Period & {
+export type Activity = Period & Partial<Distribution> & {
     type: Kind
     activity: string
     resource_id: number
@@ -76,6 +88,7 @@ export type Activity = Period & {
     consulted_id: number | null
     informed_position_id: number | null
     informed_id: number | null
+    informed_snapshot?: number[] | null
 }
 export type Pending = Entry & { owner_id: number | null, due_on: string | null, kind: string }
 export interface Directory {

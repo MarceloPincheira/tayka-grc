@@ -2,12 +2,16 @@
 
 namespace App\Compliance\Actions;
 
+use App\Compliance\Data\IsoBatchData;
 use App\Compliance\Models\Control;
 use App\Compliance\Services\IsoCatalog;
+use App\Models\User;
 use App\Support\Services\Audit;
 use DomainException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use JsonException;
 
 /**
  * @phpstan-import-type Entry from IsoCatalog
@@ -20,15 +24,27 @@ final class IsoImport
 {
     public function __construct(private readonly IsoCatalog $catalog) {}
 
+    public function install(User $actor, IsoBatchData $input): void
+    {
+        try {
+            $this->run($input->file->get(), true, $actor);
+        } catch (DomainException|JsonException) {
+            throw ValidationException::withMessages(['file' => 'El catálogo no coincide con la edición esperada o entra en conflicto con un registro existente.']);
+        }
+    }
+
     /** @return array{controls:int, editions:int, references:int} */
-    public function run(string $json, bool $apply): array
+    public function run(string $json, bool $apply, ?User $actor = null): array
     {
         $verified = $this->catalog->verify($json);
 
-        return DB::transaction(function () use ($verified, $apply) {
+        return DB::transaction(function () use ($verified, $apply, $actor) {
             if ($apply) {
                 // Serializa con altas manuales y otras cargas sin bloquear las lecturas.
                 DB::statement('LOCK TABLE controls, control_editions, iso_references IN SHARE ROW EXCLUSIVE MODE');
+            }
+            if ($actor !== null) {
+                abort_unless($actor->refresh()->allows('manage', 'control', null, null, 'frameworks.import'), 403);
             }
             [$controls, $editions, $references] = $this->plan($verified['entries']);
             $counts = ['controls' => count($controls), 'editions' => count($editions), 'references' => count($references)];

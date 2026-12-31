@@ -36,8 +36,10 @@ Route::controller(RiskController::class)->group(function () {
     Route::post('riesgos/{id}/decisiones', 'decide')->whereNumber('id');
     Route::post('acciones/{id}/vinculos', 'link')->whereNumber('id');
     Route::post('acciones/{id}/avance', 'progress')->whereNumber('id');
+    Route::post('auditorias/{id}/cerrar', 'closeAudit')->whereNumber('id');
     Route::post('auditorias/{id}/hallazgos', 'finding')->whereNumber('id');
     Route::post('auditorias/{id}/lectores', 'auditor')->whereNumber('id');
     Route::post('incidentes/{id}/seguimiento', 'followUp')->whereNumber('id');
     Route::post('hallazgos/{id}/seguimiento', 'followUpFinding')->whereNumber('id');
+    Route::post('hallazgos/{id}/publicacion', 'release')->whereNumber('id');
 });

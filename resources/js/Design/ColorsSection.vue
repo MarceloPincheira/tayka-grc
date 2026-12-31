@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive } from 'vue'
-import { ArrowLeftRight, Check, ChevronDown, Copy } from 'lucide-vue-next'
+import { ArrowLeftRight, Check, Copy } from 'lucide-vue-next'
 import TStatus from './TStatus.vue'
 import { textContrast } from './contrast'
 import { guideColors as colors } from './tokens'
@@ -67,11 +67,11 @@ function swapColors() {
         <section class="ds-panel @container">
             <h2 class="ds-title">{{ brand.title }}</h2>
             <p class="ds-description">Selecciona una muestra para copiar su valor hexadecimal.</p>
-            <ul class="mt-5 grid grid-cols-6 gap-x-2 gap-y-4 @xs:gap-x-3 @xl:grid-cols-5 @3xl:gap-4">
-                <li v-for="color in brand.items" :key="color.key" class="@xl:col-span-1"
-                    :class="color.accent ? 'col-span-2' : 'col-span-3'">
-                    <button type="button" :aria-label="'Copiar ' + colors[color.key] + ', ' + color.name"
-                            class="group block w-full rounded-xl text-left" @click="copy(colors[color.key])">
+            <ul class="mt-5 grid grid-cols-2 gap-x-2 gap-y-4 @xs:grid-cols-6 @xs:gap-x-3 @xl:grid-cols-5 @3xl:gap-4">
+                <li v-for="color in brand.items" :key="color.key" class="min-w-0 wrap-anywhere @xl:col-span-1"
+                    :class="color.accent ? '@xs:col-span-2' : '@xs:col-span-3'">
+                    <button type="button" class="group block w-full rounded-xl text-left" @click="copy(colors[color.key])">
+                        <span class="sr-only">Copiar </span>
                         <span class="mb-3 flex h-20 items-end rounded-xl p-3 font-mono text-xs font-medium @xl:h-24"
                               :style="{ backgroundColor: colors[color.key] }"
                               :class="color.accent ? 'text-inverse' : 'text-on-brand'">
@@ -103,12 +103,11 @@ function swapColors() {
                         <span class="relative flex min-w-0 items-center">
                             <span class="pointer-events-none absolute left-3 size-5 rounded-md border border-ink/10"
                                   :style="{ backgroundColor: colors[pair[field.key]] }"></span>
-                            <select v-model="pair[field.key]" class="ds-input w-full min-w-0 cursor-pointer appearance-none truncate pr-9 pl-10">
+                            <select v-model="pair[field.key]" class="ds-input w-full pl-10">
                                 <optgroup v-for="group in [brand, ...groups]" :key="group.title" :label="group.title">
                                     <option v-for="item in group.items" :key="item.key" :value="item.key">{{ item.name }} · {{ colors[item.key] }}</option>
                                 </optgroup>
                             </select>
-                            <ChevronDown class="pointer-events-none absolute right-3 text-muted" :size="16" aria-hidden="true" />
                         </span>
                     </label>
                     <button v-if="field.key === 'text'" type="button" title="Intercambiar colores" aria-label="Intercambiar colores"
@@ -144,8 +143,9 @@ function swapColors() {
             <ul class="mt-5 grid gap-x-4 gap-y-5 @sm:grid-cols-2" :class="group.layout">
                 <li v-for="color in group.items" :key="color.key">
                     <button type="button" class="group flex w-full items-center gap-3 rounded-lg text-left"
-                            :aria-label="'Copiar ' + colors[color.key] + ', ' + color.name" :title="'--color-' + color.key"
+                            :title="'--color-' + color.key"
                             @click="copy(colors[color.key])">
+                        <span class="sr-only">Copiar </span>
                         <span class="size-11 shrink-0 rounded-lg border border-ink/10" :style="{ backgroundColor: colors[color.key] }"></span>
                         <span class="grid gap-1">
                             <span class="text-[13px] font-semibold group-hover:text-brand">{{ color.name }}</span>

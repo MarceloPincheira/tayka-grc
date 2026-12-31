@@ -22,7 +22,7 @@ async function openGroupLibrary(page: Page) {
             id: 998001, document_id: 998, number: 1, title, kind: 'policy', status: 'published',
             current: true, company_id: 7, sgsi_group_name: published, mime: 'application/pdf',
             created_at: '2026-01-01', valid_from: '2026-01-01', valid_until: null,
-            can_manage: true, previewable: false, organization_wide: false,
+            can_manage: true, can_update: true, previewable: false, organization_wide: false,
         }
         Object.assign(json.props, {
             versions: [version], readings: [version], documentUses: {}, pending: {}, history: {}, readers: {},

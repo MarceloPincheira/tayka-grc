@@ -97,3 +97,7 @@ La función 29 requiere que tu organización habilite el [conector remoto de sol
 ---
 
 [← Capacitación, cambios y privacidad](10-operaciones.md) · [Índice del manual](README.md)
+
+## Comprobar permisos de integración
+
+Antes de importar o exportar, comprueba en **Mis accesos** la operación de intercambio y las facultades sobre el módulo, la empresa y los registros. Revisa el lote con la misma cuenta que lo creó. Validar un lote, aplicarlo, revertirlo y descargar el resultado son operaciones distintas. Si el OSI retira el permiso, comprueba también las tareas pendientes. Para la asistencia local revisa el consentimiento y las fuentes habilitadas antes de conectar el cliente. La conexión conserva los límites de la cuenta.

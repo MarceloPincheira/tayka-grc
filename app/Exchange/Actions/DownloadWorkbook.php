@@ -21,7 +21,7 @@ final class DownloadWorkbook
 
     public function rejectedRows(User $user, int $batch): StreamedResponse
     {
-        $item = $this->policy->batch($user, $batch);
+        $item = $this->policy->batch($user, $batch, false, 'rejects');
         $mapping = $this->exports->mapping($item->template_id, $item->company_id);
         $rows = collect($this->plan->build($user, $item)['rows'])
             ->filter(fn ($row) => $row['error'] !== null)
@@ -29,7 +29,7 @@ final class DownloadWorkbook
 
         $columns = $mapping + ['rejection' => Workbook::REJECTION];
         $response = $this->workbook->download("rechazos-$batch", $columns, $rows);
-        $this->policy->authorize($user->refresh(), $item->company_id, 'actions', true);
+        $this->policy->authorize($user->refresh(), $item->company_id, 'actions', true, 'rejects');
         Audit::record('exchange.rejections', 'exchange_batches', $batch, ['count' => $rows->count()]);
 
         return $response;
@@ -37,12 +37,12 @@ final class DownloadWorkbook
 
     public function export(User $user, int $company, string $module, ?int $template, bool $blank): StreamedResponse
     {
-        $this->policy->authorizeDownload($user, $company, $module);
+        $this->policy->authorizeDownload($user, $company, $module, 'download');
         [$mapping, $rows] = $this->exports->export($user, $company, $module, $template);
         $response = $this->workbook->download("tayka-$module-$company", $mapping, $blank ? [] : $rows);
 
         // Un permiso puede expirar mientras se genera el archivo.
-        $this->policy->authorizeDownload($user->refresh(), $company, $module);
+        $this->policy->authorizeDownload($user->refresh(), $company, $module, 'download');
         Audit::record('exchange.download', 'companies', $company, compact('module', 'template'));
 
         return $response;

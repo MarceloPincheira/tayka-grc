@@ -113,15 +113,15 @@ it('reemplaza cada actividad RACI y detecta la baja de una ficha sin cuenta', fu
     $item = DB::table($type)->insertGetId(['name' => 'Ficha'] + ($type === 'assets' ? ['company_id' => $this->company] : []));
     $fields = ['type' => $type, 'resource_id' => $item, 'activity' => 'Revisar', 'responsible_id' => $person,
         'accountable_id' => $new, 'consulted_id' => $this->person, 'informed_id' => $this->person];
-    DB::table('raci')->insert($fields + ['starts_at' => now()->subDay()]);
+    $version = DB::table('raci')->insertGetId($fields + ['starts_at' => now()->subDay()]);
     $this->get('/organizacion')->assertInertia(fn (Page $p) => $p->has('pending', 1)->where('pending.0.kind', 'RACI'));
     $this->post("/organizacion/personas/$person/baja", ['reason' => 'Término de contrato'])->assertValid();
     $this->get('/organizacion')->assertInertia(fn (Page $p) => $p->where('pending.0.kind', 'RACI')->where('pending.0.owner_id', null));
     $this->postJson('/organizacion/raci', $fields)->assertInvalid('responsible_position_id');
     $this->travel(1)->hour();
     $position = DB::table('positions')->insertGetId(['name' => 'OSI']);
-    $roles = ['type' => $type, 'resource_id' => $item, 'activity' => 'Revisar', 'responsible_position_id' => $position,
-        'accountable_position_id' => $position, 'consulted_position_id' => $position, 'informed_position_id' => $position];
+    $roles = ['previous_id' => $version, 'type' => $type, 'resource_id' => $item, 'activity' => 'Revisar', 'responsible_position_id' => $position,
+        'accountable_position_id' => DB::table('positions')->insertGetId(['name' => 'Dirección de prueba']), 'consulted_position_id' => $position, 'informed_position_id' => $position];
     $this->actingAs($this->tech)->post('/organizacion/raci', $roles)->assertForbidden();
     $this->actingAs($this->officer)->postJson('/organizacion/raci', ['accountable_position_id' => 999999] + $roles)->assertInvalid('accountable_position_id');
     $this->postJson('/organizacion/raci', $fields + $roles)->assertInvalid('responsible_id');
@@ -141,7 +141,8 @@ it('revalida la elegibilidad de una suplencia incluso dentro de su vigencia', fu
 it('descarta acciones y alcances sin efecto operativo antes de crear una solicitud', function () {
     $data = ['user_id' => $this->holder->id, 'company_id' => $this->company, 'reason' => 'Solicitud interna'];
     $this->postJson('/accesos', $data + ['resource' => 'actions', 'action' => 'upload'])->assertInvalid('action');
-    $this->postJson('/accesos', $data + ['resource' => 'audit_events', 'action' => 'view'])->assertInvalid('company_id');
-    $this->postJson('/accesos', $data + ['resource' => 'dashboard', 'action' => 'view', 'resource_id' => 1])->assertInvalid('resource_id');
+    $data += ['resource' => 'permission', 'action' => 'grant', 'scope_kind' => 'E', 'starts_at' => now()->toDateTimeString(), 'indefinite' => true];
+    $this->postJson('/accesos', ['scope_kind' => 'G', 'permission_code' => 'actions.view'] + $data)->assertInvalid('company_id');
+    $this->postJson('/accesos', $data + ['permission_code' => 'dashboard.view', 'resource_id' => 1])->assertInvalid('resource_id');
     $this->assertDatabaseCount('privilege_requests', 0);
 });

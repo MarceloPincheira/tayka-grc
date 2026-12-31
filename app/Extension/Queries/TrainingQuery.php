@@ -111,7 +111,7 @@ final class TrainingQuery
         return ExtensionPage::summary($record) + $record->only(['objective', 'starts_on', 'due_on', 'attendance_required', 'minimum_score']) + [
             'quiz' => array_map(fn ($q) => ['prompt' => $q['prompt'], 'options' => $q['options']], $quiz),
             'started' => $record->starts_on <= today()->toDateString(),
-            'new_people' => $actor->allows('manage', 'training', $record->id, $record->company_id) ? TrainingRoster::missing($record)->count('a.person_id') : 0,
+            'new_people' => $actor->allows('manage', 'training', $record->id, $record->company_id, 'training.roster') ? TrainingRoster::missing($record)->count('a.person_id') : 0,
             'materials' => ($all ? $materials : $materials->only([$current->id]))->map(fn ($m) => $m->only(['version', 'created_at']) + [
                 'material' => $m->details['material'], 'video_url' => $m->details['video_url'] ?? null,
                 'presentation' => isset($m->details['presentation_id']),

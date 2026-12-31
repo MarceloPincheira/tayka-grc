@@ -3,8 +3,12 @@
 namespace App\Workspace\Actions;
 
 use App\Identity\Models\Position;
+use App\Identity\Policies\AccessPolicy;
+use App\Identity\Services\PositionSeparation;
+use App\Identity\Services\RaciDistribution;
 use App\Models\User;
 use App\Support\Services\Audit;
+use App\Workspace\Data\InventoryRaciData;
 use App\Workspace\Data\SupplierIdentityData;
 use App\Workspace\Data\SupplierServiceData;
 use App\Workspace\Models\SupplierService;
@@ -15,16 +19,66 @@ use Illuminate\Validation\ValidationException;
 
 final class ManageSupplier
 {
-    public function identify(User $actor, int $supplier, SupplierIdentityData $data): void
+    public function __construct(private AccessPolicy $access) {}
+
+    public function identify(User $actor, int $supplier, SupplierIdentityData|InventoryRaciData $data): void
     {
         DB::transaction(function () use ($actor, $supplier, $data) {
-            abort_unless($actor->allows('manage', 'inventory'), 403);
-            $current = DB::table('suppliers')->lockForUpdate()->find($supplier, ['legal_name', 'trade_name', 'revision']);
+            abort_unless($actor->allows('manage', 'inventory', null, null, 'suppliers.update'), 403);
+            $positions = array_keys(SupplierIdentityData::POSITION_RULES);
+            if ($data instanceof InventoryRaciData) {
+                abort_unless($data->type === 'suppliers' && $this->access->isOrganizationOfficer($actor), 403);
+                $positions = [...$positions, ...InventoryRaciData::EXTRA_FIELDS];
+            }
+            $attributes = $data instanceof InventoryRaciData ? ['inform_all_others'] : ['legal_name', 'trade_name', ...InventoryRaciData::EXTRA_FIELDS];
+            $current = DB::table('suppliers')->lockForUpdate()->find($supplier, [
+                'id', ...$attributes, 'revision', ...$positions,
+            ]);
             abort_unless(is_object($current), 404);
-            $this->checkRevision($current->revision, $data->revision);
-            $fields = ['legal_name' => $data->legal_name, 'trade_name' => $data->trade_name, 'revision' => $data->revision + 1];
-            DB::table('suppliers')->where('id', $supplier)->update($fields + ['updated_at' => now()]);
-            Audit::record('supplier.identity.updated', 'suppliers', $supplier, ['before' => (array) $current, 'after' => $fields]);
+            $distribution = null;
+            if ($data instanceof InventoryRaciData) {
+                $changes = $data->informationRuleChange($current);
+                $distribution = $data->distributionChange($current);
+                if ($distribution !== null) {
+                    $changes += RaciDistribution::primary($distribution['after']);
+                }
+                foreach ($data->changes($current) as $assignment) {
+                    $changes[$assignment->field] = $assignment->new_id;
+                }
+                if (! $changes) {
+                    return;
+                }
+            } else {
+                $this->checkRevision($current->revision, $data->revision);
+                $changes = $data->except('revision')->toArray();
+            }
+            foreach (array_intersect_key($changes, array_flip($positions)) as $field => $position) {
+                if ($position !== null) {
+                    Position::require($position, $field);
+                }
+            }
+            if (! array_key_exists('informed_position_id', $changes)) {
+                RaciDistribution::ensureReassignment('suppliers', $current, $changes);
+            }
+            if ($data instanceof SupplierIdentityData) {
+                unset($current->id, $current->consulted_position_id, $current->informed_position_id);
+            }
+            $fields = ['revision' => $current->revision + 1] + $changes + (array) $current;
+            if ($fields['owner_position_id'] !== $current->owner_position_id || $fields['custodian_position_id'] !== $current->custodian_position_id) {
+                PositionSeparation::ensure(
+                    $fields['owner_position_id'],
+                    $fields['custodian_position_id'],
+                    array_key_exists('custodian_position_id', $changes) ? 'custodian_position_id' : 'owner_position_id',
+                );
+            }
+            DB::table('suppliers')->where('id', $supplier)->update($changes + ['revision' => $fields['revision'], 'updated_at' => now()]);
+            if ($distribution !== null) {
+                RaciDistribution::sync('suppliers', $supplier, $distribution['after']);
+            }
+            Audit::record('supplier.identity.updated', 'suppliers', $supplier, [
+                'before' => (array) $current + ($distribution['before'] ?? []),
+                'after' => $fields + ($distribution['after'] ?? []),
+            ]);
         });
     }
 
@@ -34,7 +88,7 @@ final class ManageSupplier
             // Serializar también altas concurrentes, cuando todavía no existe ninguna fila de servicio.
             $provider = InventoryQuery::suppliers($actor)->lockForUpdate()->find($supplier, ['id']);
             abort_unless($provider !== null, 403);
-            $manageable = Scope::companies($actor, 'inventory', 'manage')->pluck('id');
+            $manageable = Scope::companies($actor, 'inventory', 'manage', 'suppliers.service')->pluck('id');
             $current = $service === null ? null : SupplierService::query()->where('supplier_id', $supplier)
                 ->whereIn('company_id', $manageable)->lockForUpdate()->find($service);
             abort_if($service !== null && ! $current, 403);

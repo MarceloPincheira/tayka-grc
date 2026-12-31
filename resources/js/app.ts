@@ -4,12 +4,15 @@ import { createInertiaApp } from '@inertiajs/vue3'
 import PrimeVue from 'primevue/config'
 import Aura from '@primeuix/themes/aura'
 import Layout from './Layout.vue'
+import TSelectMenu from './Design/TSelectMenu.vue'
+import { installAccessibility } from './Design/accessibility'
 import { enableDialogBackdrop } from './dialogBackdrop'
 import { installAppearance } from './useAppearance'
 
 const pages = import.meta.glob<{ default: DefineComponent & { layout?: unknown } }>(['./Pages/*.vue', './Pages/*/*.vue'])
 const standalone = ['DesignSystem', 'Identity/Login', 'Identity/Challenge', 'Identity/Mfa']
 
+installAccessibility()
 createInertiaApp({
     title: title => title ? title + ' · Tayka GRC' : 'Tayka GRC',
     resolve: async name => {
@@ -21,7 +24,7 @@ createInertiaApp({
     },
     setup({ el, App, props, plugin }) {
         enableDialogBackdrop()
-        const app = createApp({ render: () => h(App, props) }).use(plugin).use(PrimeVue, {
+        const app = createApp({ render: () => [h(App, props), h(TSelectMenu)] }).use(plugin).use(PrimeVue, {
             theme: {
                 preset: Aura,
                 options: { darkModeSelector: 'html[data-theme="dark"]', cssLayer: { name: 'primevue', order: 'theme, base, primevue, components, utilities' } },

@@ -3,6 +3,8 @@
 namespace App\Workspace\Actions;
 
 use App\Identity\Models\Position;
+use App\Identity\Services\PositionSeparation;
+use App\Identity\Services\RaciDistribution;
 use App\Models\User;
 use App\Support\Services\Audit;
 use App\Workspace\Data\InventoryReassignmentData;
@@ -32,7 +34,9 @@ final class ReassignAssets
         $items = [];
         $versions = [];
         foreach ($batch->ids as $id) {
-            $asset = InventoryPolicy::correction($actor, 'assets', (int) $id);
+            $asset = InventoryPolicy::editable($actor, 'assets', (int) $id, 'reassign');
+            PositionSeparation::ensure($batch->position, $asset->custodian_position_id, 'position');
+            RaciDistribution::ensureReassignment('assets', $asset, ['owner_position_id' => $batch->position], 'position');
             $versions[$id] = $this->version($asset);
             $items[] = ['id' => $id, 'name' => $asset->name, 'previous' => $asset->owner_position_id];
         }
@@ -59,7 +63,7 @@ final class ReassignAssets
             foreach ($batch->payload['versions'] as $id => $version) {
                 try {
                     DB::transaction(function () use ($actor, $id, $version, $position) {
-                        $asset = InventoryPolicy::correction($actor, 'assets', $id, true);
+                        $asset = InventoryPolicy::editable($actor, 'assets', $id, 'reassign');
                         abort_unless(hash_equals($version, $this->version($asset)), 409);
                         $this->inventory->reassign($actor, 'assets', $id, new InventoryReassignmentData('owner_position_id', $asset->owner_position_id, $position));
                     });

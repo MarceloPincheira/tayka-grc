@@ -29,7 +29,7 @@ final class ApplyBatch
     public function correct(User $actor, int $id, array $numbers, array $fields, ?string $choice, string $revision): void
     {
         DB::transaction(function () use ($actor, $id, $numbers, $fields, $choice, $revision) {
-            $batch = $this->open($actor, $id);
+            $batch = $this->open($actor, $id, 'correct');
             $current = $this->plan->build($actor, $batch);
             $this->checkRevision($revision, $current);
             $rows = $batch->rows;
@@ -70,7 +70,7 @@ final class ApplyBatch
     public function execute(User $actor, int $id, array $numbers, array $changes, string $revision): int
     {
         return DB::transaction(function () use ($actor, $id, $numbers, $changes, $revision) {
-            $batch = $this->open($actor, $id);
+            $batch = $this->open($actor, $id, 'apply');
             $current = $this->plan->build($actor, $batch, true);
             $rows = collect($current['rows'])->filter(fn ($row) => ! isset($row['done']));
             $selected = $rows->whereIn('number', $numbers);
@@ -157,7 +157,7 @@ final class ApplyBatch
     public function reverse(User $actor, int $id, string $reason): int
     {
         return DB::transaction(function () use ($actor, $id, $reason) {
-            $batch = $this->open($actor, $id);
+            $batch = $this->open($actor, $id, 'revert');
             $changes = DB::table('exchange_changes')->where('batch_id', $id)->orderByDesc('id')->lockForUpdate()->get();
             if ($changes->isEmpty()) {
                 throw ValidationException::withMessages(['batch' => 'La carga no contiene cambios aplicados.']);
@@ -266,9 +266,9 @@ final class ApplyBatch
         ];
     }
 
-    private function open(User $actor, int $id): Batch
+    private function open(User $actor, int $id, string $operation): Batch
     {
-        $batch = $this->policy->batch($actor, $id, true);
+        $batch = $this->policy->batch($actor, $id, true, $operation);
         if ($batch->reverted_at) {
             throw ValidationException::withMessages(['batch' => 'Esta carga ya fue revertida.']);
         }

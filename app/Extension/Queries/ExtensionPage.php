@@ -29,17 +29,33 @@ final class ExtensionPage
                 ...match ($resource) {
                     'changes' => ['status'],'training' => ['starts_on', 'due_on'],default => []
                 }], 'page', $filters->page ?? 1);
-        $companies = Scope::companies($actor, $resource, 'manage');
+        $companies = Scope::companies($actor, $resource, 'manage', "$resource.create");
+        $abilities = [];
+        $keys = match ($resource) {
+            'changes' => ['update', 'execute', 'review', 'close', 'file'],
+            'training' => ['material', 'roster', 'attendance', 'assess', 'file', 'certificate'],
+            'continuity' => ['update', 'plan', 'schedule', 'complete', 'file'],
+            'privacy' => ['update', 'assess', 'retain', 'dispose', 'proof'],
+            default => [],
+        };
+        foreach ($keys as $key) {
+            $action = in_array($key, ['file', 'proof', 'certificate'], true) ? 'view' : 'manage';
+            $abilities[$key] = $record && $actor->allows($action, $resource, $record->getKey(), $record->getAttribute('company_id'), "$resource.$key");
+        }
+        $manage = $abilities['update'] ?? false;
+        $assignActions = ($abilities['complete'] ?? false) || ($abilities['review'] ?? false);
         $ids = $companies->pluck('id');
-        $manage = $record && $actor->allows('manage', $resource, $record->getKey(), $record->getAttribute('company_id'));
-        if ($manage) {
+        if ($record && ($manage || $assignActions || ($abilities['plan'] ?? false) || ($resource === 'privacy' && $abilities['assess']))) {
             $ids->push($record->getAttribute('company_id'));
         }
         $sources = [];
         foreach ($ids->unique() as $company) {
             $refs = new References($actor, $company);
             foreach ($options as $key) {
-                if ($key === 'people' && ! $actor->allows('manage', 'changes', null, $company)) {
+                if ($key === 'actions' ? ! $assignActions : ! $manage && ! $companies->contains('id', $company)) {
+                    continue;
+                }
+                if ($key === 'people' && ! $refs->canSelectPeople()) {
                     continue;
                 }
                 $sources[$company][$key] = $refs->options($key)->values();
@@ -52,7 +68,7 @@ final class ExtensionPage
         return [
             'companies' => $companies, 'positions' => $ids->isNotEmpty() ? Position::options() : [],
             'sources' => $sources, 'records' => $rows->items(), 'page' => $rows->currentPage(),
-            'more' => $rows->hasMorePages(), 'manage' => $manage,
+            'more' => $rows->hasMorePages(), 'manage' => $manage, 'abilities' => $abilities,
         ];
     }
 

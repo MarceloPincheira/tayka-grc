@@ -18,6 +18,10 @@ it('carga una evaluación respaldada por control y riesgos guiados de activo y p
     $this->artisan('db:seed', ['--class' => GapReviewSeeder::class, '--no-interaction' => true])->assertSuccessful();
     $this->artisan('db:seed', ['--class' => GapReviewSeeder::class, '--no-interaction' => true])->assertSuccessful();
     $testCompany = DB::table('companies')->where('id', '<>', $other)->sole()->id;
+    foreach (['assets', 'processes'] as $type) {
+        expect(DB::table($type)->where('company_id', $testCompany)
+            ->whereColumn('owner_position_id', 'custodian_position_id')->exists())->toBeFalse();
+    }
     $this->assertDatabaseCount('control_assessments', 2);
     $this->assertDatabaseCount('risk_assessments', 4);
     $this->assertDatabaseCount('risk_controls', 2);

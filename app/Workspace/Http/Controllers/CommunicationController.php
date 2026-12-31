@@ -32,7 +32,7 @@ final class CommunicationController
     public function post(Request $request, int $company, ManageCommunications $action): RedirectResponse
     {
         $actor = $request->user();
-        abort_unless($actor->allows('manage', 'communication', null, $company), 403);
+        abort_unless($actor->allows('manage', 'communication', null, $company, 'communication.post'), 403);
         $action->post($actor, $company, DiscussionData::validateAndCreate($request->all()));
 
         return back()->with('success', 'Entrada registrada.');

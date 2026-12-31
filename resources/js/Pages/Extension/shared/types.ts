@@ -19,6 +19,7 @@ export type RegisterProps<T extends Summary> = {
     page: number
     more: boolean
     manage: boolean
+    abilities: Record<string, boolean>
     detail: T | null
     year?: number | null
 }

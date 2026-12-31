@@ -212,12 +212,17 @@ Respalda la base, los objetos privados y las claves de la instalación. Para inc
 docker compose build web
 docker compose up -d --wait web
 just migrate
+docker compose exec -T web php artisan tayka:verificar-eventos
 just build
 docker compose up -d --wait horizon scheduler
 just status
 ```
 
 Las migraciones conservan los datos existentes. La carga de ejemplos sigue siendo opcional. Antes de recibir documentación, revisa los [límites de importación](docs/asistencia-local.md#operación-y-límites) y la política de retención de tu organización.
+
+### Investigar cambios y verificar el historial
+
+Antes de habilitar tráfico, migra la base y verifica la cobertura. En **Gobierno → Bitácora → Eventos del sistema** el OSI puede consultar la cuenta, la petición y las diferencias permitidas. La [guía de integridad y custodia](docs/auditoria/integridad-eventos.md) explica cómo crear el primer comprobante externo y contrastarlo después de una restauración. El historial empieza al aplicar la migración.
 
 ## Comandos de desarrollo
 
@@ -249,13 +254,14 @@ Con los servicios activos, ejecuta `just verify` para verificar el conjunto comp
 | `just test` | Pruebas de servidor con Pest en la base separada `tayka_test`. |
 | `just frontend-test` | Tipos de TypeScript, pruebas de interfaz con Vitest y transporte del conector local con Node. |
 | `just browser-test` | Recorridos de Playwright en escritorio y móvil sobre la última compilación. |
-| `just verify` | Larastan, integridad del código, Pint, Pest, TypeScript, Vitest, compilación, Playwright y restauración aislada. |
+| `just verify` | Larastan, integridad del código, Pint, Pest, TypeScript, Vitest, conector, compilación, Playwright con accesibilidad, escenarios del SGSI, revisión de UX, carga y restauración aislada. |
 
-El [hook de pre-commit](.githooks/pre-commit) y la CI ejecutan Larastan sobre el índice de Git con la [misma configuración de nivel 6](phpstan.neon.dist). Prepara los cambios que quieras analizar antes de ejecutar la verificación completa. Playwright utiliza una red aislada con `test-web` y PostgreSQL de pruebas en memoria.
+El [hook de pre-commit](.githooks/pre-commit) y la CI ejecutan Larastan sobre el índice de Git con la [misma configuración de nivel 6](phpstan.neon.dist). Prepara los cambios que quieras analizar antes de ejecutar la verificación completa. En `just verify`, Playwright distribuye la suite general en tres partes con `sh bin/verify-browser`. Cada parte usa una red privada, un servidor, credenciales propias y PostgreSQL en memoria. El comando requiere la compilación de interfaz previa.
 
 <details>
 <summary>Revisión visual, accesibilidad y carga</summary>
 
+- `sh bin/review-ux --grupos` verifica los cambios de modo del SGSI en una instalación temporal, en serie y con los dos tamaños de pantalla.
 - `sh bin/review-ux` genera [capturas y comprobaciones de accesibilidad](docs/auditoria/experiencia.md#repetir-la-revisión) en un entorno desechable.
 - `sh bin/review-ux --flujos` recorre [altas, decisiones y cierres](docs/auditoria/flujos-escritorio.md).
 - `sh bin/verify-load` repite el [ensayo de concurrencia](docs/auditoria/carga.md) con las imágenes ya construidas.

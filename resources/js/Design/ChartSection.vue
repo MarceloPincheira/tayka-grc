@@ -66,7 +66,7 @@ function draw() {
                 },
                 y: {
                     min: 0, max: 100,
-                    grid: { color: colors.line },
+                    grid: { color: colors.control },
                     border: { display: false },
                     ticks: { font, color: colors.muted, stepSize: 20, callback: value => value + ' %' },
                 },
@@ -133,7 +133,7 @@ onBeforeUnmount(() => chart?.destroy())
                 </div>
             </div>
             <div class="relative h-56 @xl:h-64">
-                <canvas ref="canvas" role="img" :aria-label="'Cobertura mensual de ' + control.name" aria-describedby="coverage-caption"></canvas>
+                <canvas ref="canvas" role="img" :aria-label="'Cobertura mensual de ' + control.name" aria-describedby="coverage-caption" aria-details="coverage-data"></canvas>
             </div>
             <p id="coverage-caption" class="mt-4 text-xs leading-5 text-muted">
                 La línea continua muestra la implementación y la discontinua, la verificación. La tabla recoge los valores de cada mes.
@@ -143,7 +143,7 @@ onBeforeUnmount(() => chart?.destroy())
         <section class="ds-panel @container">
             <h2 class="ds-title">Detalle mensual</h2>
             <p class="ds-description">Indica siempre cuántas filiales representa el porcentaje y conserva la misma escala al cambiar de control.</p>
-            <table class="mt-4 w-full table-fixed text-right text-xs tabular-nums @md:text-sm">
+            <table id="coverage-data" class="mt-4 w-full table-fixed text-right text-xs tabular-nums @md:text-sm">
                 <caption class="sr-only">Cobertura mensual de {{ control.name }}</caption>
                 <thead class="bg-soft text-muted">
                     <tr>

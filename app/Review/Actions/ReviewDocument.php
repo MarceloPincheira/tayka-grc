@@ -25,17 +25,24 @@ final class ReviewDocument
         $op = $data->operation;
         $f = $data->fields;
         if ($op === 'transcribir') {
-            $v = ReviewPolicy::version($actor, $id);
+            $v = ReviewPolicy::version($actor, $id, operation: 'transcribe');
             $file = $f['file_id'] ? ReviewFile::query()->where('version_id', $id)->findOrFail($f['file_id']) : null;
             $result = StructuredText::extract($file->format ?? DocumentReview::format($v), $file?->verified() ?? VersionVault::verifiedBytes($v));
-            ReviewPolicy::version($actor->refresh(), $id);
+            ReviewPolicy::version($actor->refresh(), $id, operation: 'transcribe');
             Audit::record('review.transcribe', 'document_version', $id, ['file_id' => $f['file_id']]);
 
             return $result;
         }
 
         return DB::transaction(function () use ($actor, $id, $op, $f) {
-            $v = ReviewPolicy::version($actor, $id, ! in_array($op, ['comentar', 'responder', 'dictamen'], true), true);
+            $operation = match ($op) {
+                'programar', 'ratificar' => 'schedule',
+                'comentar', 'responder', 'dictamen' => 'review',
+                'adjuntar' => 'upload',
+                'guardar', 'decidir', 'proponer' => 'update',
+                default => 'manage',
+            };
+            $v = ReviewPolicy::version($actor, $id, true, true, $operation);
             $details = ['author_id' => $actor->id, 'created_at' => now(), 'version_id' => $id];
             $result = [];
             $key = ['version_id' => $id];
@@ -121,7 +128,7 @@ final class ReviewDocument
                     break;
                 case 'programar':
                     $owner = Participants::eligible()->findOrFail($f['owner_id']);
-                    ReviewPolicy::version($owner, $id, true);
+                    ReviewPolicy::version($owner, $id, operation: 'schedule');
                     DB::table('review_schedules')->updateOrInsert($key, ['owner_id' => $owner->id, 'due_on' => $f['due_on'], 'days' => $f['days']]);
                     break;
                 case 'regla':

@@ -6,26 +6,22 @@ import TButton from '../../../Design/TButton.vue'
 import TField from '../../../Design/TField.vue'
 import PositionHint from '../../../Design/PositionHint.vue'
 import SelectEntry from '../Shared/SelectEntry.vue'
+import RaciDistribution from './RaciDistribution.vue'
 import { nameOf, type Activity, type Directory, type Kind } from './organization'
-import { kinds, roles } from './raci'
+import { positionConflict } from '../../../positionConflict'
+import { activityDraft, kinds, roles } from './raci'
 
 const props = defineProps<{ data: Directory, item?: Activity, kind: Kind | '' }>()
 const emit = defineEmits<{ close: [], saved: [] }>()
 const title = useId()
 const dialog = ref<HTMLDialogElement>()
-const form = useForm({
-    type: props.item?.type ?? (props.kind || 'assets'),
-    resource_id: props.item?.resource_id ?? null,
-    activity: props.item?.activity ?? '',
-    responsible_position_id: props.item?.responsible_position_id ?? null,
-    accountable_position_id: props.item?.accountable_position_id ?? null,
-    consulted_position_id: props.item?.consulted_position_id ?? null,
-    informed_position_id: props.item?.informed_position_id ?? null,
-})
+const form = useForm(activityDraft(props.item, props.kind))
+const valid = ref(false)
 const positions = computed(() => props.data.catalogs.positions)
 const records = computed(() => props.data.resources[form.type].map(item => ({
     id: item.id, name: item.name + (item.company_id ? ' · ' + nameOf(props.data.companies, item.company_id) : ''),
 })))
+const conflict = computed(() => positionConflict(form.accountable_position_id, form.responsible_position_id))
 const duplicate = computed(() => !props.item && props.data.raci.some(row =>
     !row.ends_at && form.type === row.type && form.resource_id === row.resource_id && form.activity.trim() === row.activity))
 
@@ -42,7 +38,7 @@ onMounted(() => {
 })
 
 function save() {
-    if (form.processing || duplicate.value) return
+    if (form.processing || !form.isDirty || !valid.value || duplicate.value || conflict.value) return
     form.post('/organizacion/raci', {
         preserveScroll: true,
         onSuccess() {
@@ -59,7 +55,7 @@ function save() {
 
 <template>
     <dialog ref="dialog" :aria-labelledby="title"
-        class="ds-dialog m-auto w-[min(94vw,44rem)] rounded-panel bg-white text-ink shadow-xl backdrop:bg-slate-950/40"
+        class="ds-dialog m-auto w-[min(94vw,48rem)] rounded-panel bg-white text-ink shadow-xl backdrop:bg-slate-950/40"
         @cancel="form.processing && $event.preventDefault()" @close="emit('close')">
         <header class="ds-dialog-header">
             <h2 :id="title" class="ds-title">{{ item ? 'Cambiar responsables' : 'Nueva actividad' }}</h2>
@@ -81,19 +77,23 @@ function save() {
             <p v-if="duplicate" role="alert" class="text-warning">La actividad ya existe para este elemento. Usa «Cambiar responsables» en la fila correspondiente.</p>
             <fieldset v-if="positions.length" class="border-t border-line">
                 <legend class="sr-only">Responsabilidades por cargo</legend>
-                <p class="my-4 text-sm text-muted">Un cargo puede tener más de un rol.{{ item ? ' El reparto anterior quedará en el historial.' : '' }}</p>
+                <p class="my-4 text-sm text-muted">Quien ejecuta (R) y quien responde por el resultado (A) deben ocupar cargos distintos.{{ item ? ' El reparto anterior quedará en el historial.' : '' }}</p>
                 <p v-if="!item && form.type === 'processes' && form.resource_id" class="mb-4 text-sm text-muted">
                     La ficha del proceso sugiere al custodio para R y al propietario para A. Puedes ajustar ambos para esta actividad.
                 </p>
                 <div class="grid gap-4 sm:grid-cols-2">
-                    <SelectEntry v-for="(label, key) in roles" :key="key" v-model="form[key]" :label="label" :options="positions" />
+                    <SelectEntry v-model="form.responsible_position_id" :label="roles.responsible_position_id" :options="positions" />
+                    <SelectEntry v-model="form.accountable_position_id" :label="roles.accountable_position_id" :options="positions" />
+                    <RaciDistribution v-model:valid="valid" :draft="form" :positions mandatory-consultation
+                        :reserved="[form.responsible_position_id, form.accountable_position_id]" />
                 </div>
+                <p v-if="conflict" role="alert" class="mt-3 text-danger">Selecciona cargos distintos para R y A.</p>
             </fieldset>
             <PositionHint v-else :positions :staffed="{}" />
             <p v-if="Object.keys(form.errors).length" role="alert" tabindex="-1" class="text-danger">{{ Object.values(form.errors).join(' ') }}</p>
             <footer class="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
                 <TButton variant="secondary" :disabled="form.processing" @click="dialog?.close()">Cancelar</TButton>
-                <TButton type="submit" :loading="form.processing" :disabled="duplicate || !records.length || !positions.length">Guardar responsabilidades</TButton>
+                <TButton type="submit" :loading="form.processing" :disabled="!form.isDirty || !valid || conflict || duplicate || !records.length || !positions.length">Guardar responsabilidades</TButton>
             </footer>
         </form>
     </dialog>

@@ -25,7 +25,7 @@ it('separa las áreas por tarea y las filtra antes de mostrar sus grupos', () =>
     expect(restricted.map(g => g.label)).not.toContain('Terceros')
     expect(restricted.flatMap(g => g.items.map(i => i.label))).toEqual(['Resumen','Mis accesos','Evidencias','Biblioteca','Inventario'])
     const technical = navigation({nav:['/organizacion','/accesos'],roles:['tecnico'],inventoryTypes:[]})
-    expect(technical.flatMap(g => g.items.map(i => i.label))).toEqual(['Personas y cuentas','Empresas','Accesos'])
+    expect(technical.flatMap(g => g.items.map(i => i.label))).toEqual(['Mis accesos','Personas y cuentas','Empresas'])
 })
 
 it.each([
@@ -41,6 +41,7 @@ it.each([
     ['/riesgos/ciclos','/riesgos'],
     ['/riesgos/ciclos?repetir=8','/riesgos'],
     ['/riesgos/ciclos/8','/riesgos'],
+    ['/bitacora/sistema?reason=review','/bitacora'],
 ])('identifica el destino de %s', (url, target) => {
     expect(selectedDestination(url)).toBe(target)
 })
@@ -137,4 +138,12 @@ it('retira la pestaña Servicios del inventario y de las sugerencias de navegaci
 it('centra el Inventario en los registros y retira Dependencias de la navegación', () => {
     expect(inventorySections('assets', officer.inventoryTypes)).not.toContain('dependencias')
     expect(findDestinations(officer, 'dependencias').map(item => item.href)).not.toContain('/inventario?tab=dependencias')
+})
+
+it('reserva el catálogo y las solicitudes al OSI y mantiene el arranque sin exponer perfiles', () => {
+    const profiles = (roles: string[]) => findDestinations({ ...officer, roles }, 'perfiles')
+    expect(profiles(['oficial'])).toMatchObject([{ href: '/accesos?seccion=perfiles' }])
+    for (const role of ['tecnico','comite','arranque']) expect(profiles([role])).toEqual([])
+    expect(navigation({ ...officer, roles: ['arranque'] }).flatMap(g => g.items.map(i => i.label))).toContain('Accesos')
+    expect(findDestinations(officer,'mis accesos')).toMatchObject([{ href: '/accesos?seccion=mis-accesos' }])
 })

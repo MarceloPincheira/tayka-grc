@@ -11,6 +11,7 @@ use App\Identity\Models\Company;
 use App\Identity\Models\Position;
 use App\Models\User;
 use App\Support\Services\Audit;
+use App\Workspace\Actions\RecertifyAccess;
 use App\Workspace\Models\OperationalEvent;
 use App\Workspace\Policies\OperationsPolicy;
 use Illuminate\Support\Collection;
@@ -92,15 +93,17 @@ final class OperationsQuery
                     if ($visible['id'] !== $id) {
                         continue;
                     }
-                    $editable = $actor->allows('manage', 'actions', $action, $company);
+                    $create = ! $action && $actor->allows('manage', 'actions', null, $company, 'actions.create');
+                    $options = $action ? [] : $this->actions($actor, $company, true);
+                    $editable = $action ? in_array(true, $this->correctionPermissions($actor, $action, $company), true) : $create || count($options);
                     $steps = array_values(array_filter($measure['steps'], fn ($i) => $run->results[$i] === 'fail', ARRAY_FILTER_USE_KEY));
                     $events = $action ? $this->schedule->history($actor, 'actions', $action, ['cause', 'executed', 'effective', 'reopened']) : [];
                     $failure = ['id' => $id, 'name' => $measure['name'], 'company_id' => $company, 'control' => $cell['code'],
                         'steps' => $steps, 'date' => $visible['performed_on'], 'period' => $cell['period_from'].' – '.$cell['period_until'],
-                        'version' => $visible['version_id'], 'action_id' => $action, 'state' => $this->state($events), 'events' => $events, 'editable' => $editable];
+                        'version' => $visible['version_id'], 'action_id' => $action, 'state' => $this->state($events), 'events' => $events, 'editable' => $editable, 'can' => ['create' => $create]];
 
-                    return ['failures' => [$failure], 'positions' => $editable && ! $action ? Position::options() : [],
-                        'actions' => $editable && ! $action ? $this->actions($actor, $company, true) : []];
+                    return ['failures' => [$failure], 'positions' => $create ? Position::options() : [],
+                        'actions' => $options];
                 }
             }
         }
@@ -120,17 +123,34 @@ final class OperationsQuery
         return 'pending';
     }
 
+    /** @return array<string,bool> */
+    private function correctionPermissions(User $actor, int $id, int $company): array
+    {
+        $can = fn (string $operation) => $actor->allows('manage', 'actions', $id, $company, "actions.$operation");
+        $proof = $can('proof');
+        $independent = $can('verify') && ! OperationalEvent::where(['source' => 'actions', 'source_id' => $id, 'kind' => 'executed', 'author_id' => $actor->id])->exists();
+
+        return [
+            'causa' => $proof && $can('cause'),
+            'ejecutar' => $proof && $can('progress'),
+            'verificar' => $independent,
+            'close' => $independent && $can('close'),
+        ];
+    }
+
     /** @return array<string,mixed> */
     private function action(User $actor, int $id): array
     {
         $row = OperationsPolicy::authorizeSource($actor, 'actions', $id);
         $officer = $actor->hasRole('oficial');
-        $editable = $actor->allows('manage', 'actions', $id, $row->company_id);
+        $editable = false;
         $corrections = [];
         if (DB::table('corrective_runs')->where('action_id', $id)->exists()) {
+            $can = $this->correctionPermissions($actor, $id, $row->company_id);
+            $editable = in_array(true, $can, true);
             $events = $this->schedule->history($actor, 'actions', $id, ['cause', 'executed', 'effective', 'reopened']);
             $corrections[] = ['id' => $id, 'company_id' => $row->company_id, 'name' => $row->name, 'action_id' => $id,
-                'events' => $events, 'state' => $this->state($events), 'editable' => $editable];
+                'events' => $events, 'state' => $this->state($events), 'editable' => $editable, 'can' => $can];
         }
         $overdue = [];
         if ($officer && $row->progress < 100 && $row->due_on < today()->toDateString()) {
@@ -151,7 +171,7 @@ final class OperationsQuery
     private function lessons(User $actor, string $source, int $id, ?object $row = null): array
     {
         $row ??= OperationsPolicy::authorizeSource($actor, $source, $id);
-        $manage = $actor->allows('manage', $source, $id, $row->company_id);
+        $manage = $actor->allows('manage', $source, $id, $row->company_id, $source === 'incidents' ? 'incidents.lesson' : "$source.update");
         $sameCompany = OperationalEvent::where(['kind' => 'lesson', 'company_id' => $row->company_id])
             ->with('author:id,name')->latest('id')->get()->filter(fn ($event) => OperationsPolicy::maySeeLesson($actor, $event));
         $lessons = $sameCompany->where('source', $source)->where('source_id', $id)->map(function ($event) use ($sameCompany) {
@@ -216,7 +236,17 @@ final class OperationsQuery
     {
         abort_unless(OperationsPolicy::mayReview($actor), 403);
 
-        return ['officer' => $actor->hasRole('oficial'), 'campaigns' => $this->schedule->campaigns($id ?: null)];
+        $campaigns = $this->schedule->campaigns($id ?: null);
+        $officers = User::role('oficial')->pluck('id')->flip();
+        foreach ($campaigns as $campaign) {
+            foreach ($campaign->items as $item) {
+                $item->officer = $officers->has($item->user_id);
+                $item->remaining = $item->decision === 'revoke' && ! $item->checked_at
+                    ? RecertifyAccess::remaining(User::findOrFail($item->user_id), $item->snapshot) : [];
+            }
+        }
+
+        return ['officer' => true, 'campaigns' => $campaigns];
     }
 
     /** @return Collection<int, \stdClass> */
@@ -224,6 +254,6 @@ final class OperationsQuery
     {
         return Scope::restrict(DB::table('actions')->where('company_id', $company), $actor, 'actions', 'id', 'company_id')
             ->when($manage, fn ($query) => $query->where('progress', '<', 100))->orderBy('name')->get(['id', 'name', 'company_id as company'])
-            ->filter(fn ($action) => ! $manage || $actor->allows('manage', 'actions', $action->id, $company))->values();
+            ->filter(fn ($action) => ! $manage || $actor->allows('manage', 'actions', $action->id, $company, 'actions.link'))->values();
     }
 }

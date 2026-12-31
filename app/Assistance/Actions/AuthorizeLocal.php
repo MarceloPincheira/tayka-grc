@@ -7,6 +7,7 @@ use App\Assistance\Policies\LocalPolicy;
 use App\Mcp\Services\Connector;
 use App\Models\User;
 use App\Support\Services\Audit;
+use App\Support\Services\SystemEvents;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -94,6 +95,7 @@ final class AuthorizeLocal
                 abort_unless(array_intersect($rule['operations'], $session->operations)
                     && array_intersect($rule['classes'], $session->classes), 401);
 
+                app(SystemEvents::class)->identify($actor);
                 $token = bin2hex(random_bytes(32));
                 $session->digest = hash('sha256', $token);
                 $session->verifier = null;

@@ -3,6 +3,7 @@ import { computed, ref, useId, watch } from 'vue'
 import { Link, usePage } from '@inertiajs/vue3'
 import { ArrowUpRight } from 'lucide-vue-next'
 import { formatRisk, riskBaseBand, riskBaseBands } from '../../../Design/guidedRisk'
+import TRiskBandLegend from '../../../Design/TRiskBandLegend.vue'
 import { methods } from '../../Risk/models'
 import { distribution, riskGroups, type DashboardRisk } from './overview'
 
@@ -40,8 +41,9 @@ const rows = computed(() => {
             const risks = current.cells.get(id) ?? []
             const band = riskBaseBand(current.method, current.scale, y, x)
             const coordinates = byAsset.value ? 'Amenaza ' + y + ', vulnerabilidad ' + x : 'Probabilidad ' + y + ', impacto ' + x
-            const label = coordinates + ' · ' + risks.length + (risks.length === 1 ? ' riesgo' : ' riesgos') + (band ? ' · ' + band.label + ' · Base ' + y * x : '')
-            return { id, count: risks.length, label, style: band?.style ?? 'bg-soft text-ink' }
+            const visibleCount = (band ? band.mark + ' ' : '') + risks.length
+            const label = coordinates + ' · ' + visibleCount + (risks.length === 1 ? ' riesgo' : ' riesgos') + (band ? ' · ' + band.label + ' · Base ' + y * x : '')
+            return { id, count: risks.length, label, band }
         }),
     }))
 })
@@ -92,23 +94,22 @@ watch([group, () => props.risks], () => { position.value = '' })
                             <span class="ds-label sticky left-0 bg-white">{{ row.y }}</span>
                             <button v-for="cell in row.cells" :key="cell.id" type="button"
                                 :aria-label="cell.label" :title="cell.label" :aria-pressed="cell.id === position"
-                                :disabled="!cell.count" :class="cell.style"
-                                class="h-10 rounded-lg text-base font-bold enabled:cursor-pointer enabled:hover:inset-ring-2 enabled:hover:inset-ring-ink/50 aria-pressed:inset-ring-2 aria-pressed:inset-ring-ink disabled:font-normal disabled:text-sm"
-                                @click="position = cell.id === position ? '' : cell.id">{{ cell.count }}</button>
+                                :disabled="!cell.count" :class="cell.band?.style ?? 'bg-soft text-ink'"
+                                class="flex h-11 flex-col items-center justify-center rounded-lg text-base font-bold enabled:cursor-pointer enabled:hover:inset-ring-2 enabled:hover:inset-ring-ink/50 aria-pressed:inset-ring-2 aria-pressed:inset-ring-ink disabled:font-normal disabled:text-sm"
+                                @click="position = cell.id === position ? '' : cell.id">
+                                <span v-if="cell.band" :data-band="cell.band.mark" aria-hidden="true" class="text-xs leading-none font-bold">{{ cell.band.mark }}</span>
+                                {{ cell.count }}
+                            </button>
                         </template>
                         <span></span><span v-for="x in group.columns" :key="x" class="ds-label sticky bottom-0 bg-white">{{ x }}</span>
                     </div>
                 </div>
                 <span class="ds-label col-start-2 pl-7 text-center">{{ byAsset ? 'Vulnerabilidad' : 'Impacto' }}</span>
             </div>
-            <ul class="flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs" :class="{ 'print:hidden': printCells }">
-                <li v-for="band in bands" :key="band.label" class="flex items-center gap-1.5">
-                    <span class="size-3.5 rounded-sm" :class="band.style" aria-hidden="true"/>{{ band.label }} <span class="text-muted">{{ band.range }}</span>
-                </li>
-            </ul>
+            <TRiskBandLegend :bands class="justify-center" :class="{ 'print:hidden': printCells }" />
             <p class="mt-3 text-xs leading-5 text-muted">
                 <template v-if="group.method === 'process' && phase === 'residual'">Ejes del inherente. </template>
-                <template v-if="bands.length">El color indica la banda del producto de los ejes. </template>
+                <template v-if="bands.length">La letra y el color indican la banda del producto de los ejes. </template>
                 <template v-else-if="group.scale > 10">Ejes resumidos con las coordenadas evaluadas. </template>
                 <span class="print:hidden">Selecciona un contador para ver sus escenarios.</span>
             </p>

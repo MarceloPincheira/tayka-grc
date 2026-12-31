@@ -24,12 +24,15 @@ export type Assessment = {
 }
 export type Cell = Omit<Assessment, 'projected_level' | 'projected_reason' | 'target_reason'> & Scope & Omit<Edition, 'section'> & {
     scope_id:number; edition_id:number; country:string; company:string; applicable:boolean; verified:boolean; editable:boolean
-    requestable:boolean; review_on:string; documents:(Attachment & Period & {available_today:boolean})[]
+    testable?:boolean; reusable?:boolean; assignable?:boolean; requestable:boolean; review_on:string; documents:(Attachment & Period & {available_today:boolean})[]
     evidence_summary:{approved:number; required:number}
     risks:Name[]
     open_requests:Pick<EvidenceItem, 'id' | 'title' | 'status' | 'due_on'>[]
     topics:{id:number; title:string; resolved_at:string; status:string; actions:{id:number; name:string; progress:number; due_on:string}[]}[]
     history:(Assessment & {id:number; version_id:number|null; document_version_id:number|null; document_previewable:boolean; created_at:string; edition:string})[]
+}
+export type LegalCell = Pick<Cell,'id'|'code'|'name'|'country'|'company'|'company_id'|'period_from'|'period_until'|'service'|'owner_position_id'> & {
+    documents: Cell['documents']; openable: boolean; writable: boolean
 }
 export type Row = Name & {
     code:string; cells:Cell[]; coverage:number|null; implemented_count:number; company_count:number; verified:boolean
@@ -43,7 +46,10 @@ export type GroupDeclaration = {
     requested_at:string|null; certificate_reference:string|null; certifier:string|null
     certified_on:string|null; valid_until:string|null; current:boolean
 }
+export type FrameworkAccess = Record<'view'|'catalog'|'import'|'map'|'scope'|'declaration'|'request'|'certify', boolean>
 export type Controls = {
+    frameworkAccess: FrameworkAccess
+    benchmarkAccess: Record<'view'|'record'|'import',boolean>
     evidenceWork:Pick<Evidence, 'items' | 'decisions' | 'positions' | 'staffed'>
     partial?: boolean
     measures: import('./Measures/controlMeasures').ControlMeasure[]
@@ -52,9 +58,9 @@ export type Controls = {
     declarations:GroupDeclaration[]
     corporateName?:string|null
     company_id?:number; manage:boolean; today:string; companies:Company[]; scopes:Scope[]; matrix:Row[]; positions:Name[]; staffed:Record<number,number[]>
-    editions:Edition[]; obligations:Legal[]; policies:Attachment[]
+    legalCells: Omit<LegalCell,'documents'|'openable'|'writable'>[]; legalEditable: number[]; editions:Edition[]; obligations:Legal[]; policies:Attachment[]
     evidence:(Attachment & Period & {company_id:number; control_id:number; service:string; valid_until:string})[]
-    links:{id:number; control_id:number; equivalent_id:number}[]; assets:(Name & {company_id:number})[]
+    links:{id:number; control_id:number; equivalent_id:number}[]; assets:(Name & {company_id:number; recordable:boolean})[]
     benchmarks:{id:number; asset_id:number; profile:string; technology:string; version:string; tested_on:string; source:string; result:keyof typeof resultNames}[]
     maturity:{radar:{decision_id:number; label:string; current:number; target:number; gap:number; reason:string; version_id:number|null}[]; average:number|null; unrated:number; unrated_controls:string[]}
     cis:{label:string; selected:string[]; excluded:string[]; progress:number|null}[]
@@ -85,6 +91,9 @@ export type DocumentVersion = Attachment & {
     author_name:string|null; approver_name:string|null; reviewed_at:string|null
     mime:string; transcribed:boolean; previewable:boolean; source_note:string|null; organization_wide:boolean; superseded:boolean
     document_id:number; kind:keyof typeof documentKinds; status:keyof typeof stateNames; current:boolean; can_manage:boolean; can_approve:boolean
+    can_update:boolean; can_submit:boolean; can_review:boolean; can_publish:boolean; can_obsolete:boolean; can_upload:boolean
+    can_file:boolean; can_download:boolean; can_export:boolean; can_readers:boolean; can_external:boolean; can_schedule:boolean
+    can_history:boolean; can_compare:boolean; can_transcribe:boolean
     valid_from:string; valid_until:string|null; company_id:number; created_at:string; published_at:string|null; obsolete_at:string|null; damaged_at:string|null
     comment:string|null; target_company_id:number|null; position_id:number|null; area_id:number|null; reading_days:number|null; confirmation:boolean
 }
@@ -101,12 +110,13 @@ export type RequestScope = Period & {
 }
 export type Evidence = {
     schedules:EvidenceSchedule[]; staffed:Record<number,number[]>
+    can_create:boolean; creationCompanies:(Name & {can_upload:boolean; can_readers:boolean})[]
     manage:boolean; officer:boolean; companies:Name[]; users:Name[]; people:Name[]; areas:Name[]; positions:Name[]; roles:string[]
     rules:{company_id:number; extension_role:string; segregation:boolean}[]; scopes:Scope[]; today:string
     items:EvidenceItem[]; decisions:RequestScope[]; versions:DocumentVersion[]
     readers:Record<number,{user_id:number; granted_at:string}[]>
     documentUses: Record<number,DocumentUse[]>
-    readings:(Attachment & {document_id:number; sgsi_group_name:string|null; mime:string; transcribed:boolean; previewable:boolean; organization_wide:boolean; kind:keyof typeof documentKinds; valid_from:string; valid_until:string|null; due_on:string|null; read_on:string|null})[]
+    readings:(Attachment & {can_file:boolean; can_download:boolean; can_export:boolean; document_id:number; sgsi_group_name:string|null; mime:string; transcribed:boolean; previewable:boolean; organization_wide:boolean; kind:keyof typeof documentKinds; valid_from:string; valid_until:string|null; due_on:string|null; read_on:string|null})[]
     pending:Record<number,(Name & {due_on:string})[]>
     history:Record<number,{id:number; person:string|null; reader:string|null; read_on:string; proof:string|null}[]>
 }

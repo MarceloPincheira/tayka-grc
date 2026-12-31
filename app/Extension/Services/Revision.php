@@ -23,7 +23,7 @@ final class Revision
 
     public static function creating(User $actor, string $resource, int $company, int $position): void
     {
-        abort_unless($actor->allows('manage', $resource, null, $company) && Company::query()->whereKey($company)->lockForUpdate()->exists(), 403);
+        abort_unless($actor->allows('manage', $resource, null, $company, "$resource.create") && Company::query()->whereKey($company)->lockForUpdate()->exists(), 403);
         Position::require($position);
     }
 

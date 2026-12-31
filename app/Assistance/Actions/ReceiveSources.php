@@ -20,7 +20,7 @@ final class ReceiveSources
 {
     public function execute(User $actor, UploadData $upload): int
     {
-        abort_unless($actor->allows('manage', 'exchange', null, $upload->company) && Company::whereKey($upload->company)->exists(), 403);
+        abort_unless($actor->allows('manage', 'exchange', null, $upload->company, 'intake.upload') && Company::whereKey($upload->company)->exists(), 403);
         $files = [];
         $size = 0;
         $add = function (string $path, string $bytes, bool $nested = false) use (&$files, &$size) {

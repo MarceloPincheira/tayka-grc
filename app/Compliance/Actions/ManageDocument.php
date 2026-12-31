@@ -21,7 +21,6 @@ final class ManageDocument
 {
     public function create(User $user, DocumentVersionData $data): void
     {
-        $this->validateReaders($data);
         $group = CorporateGroup::sharedSgsi();
         $document = [
             'id' => $data->document_id,
@@ -29,6 +28,9 @@ final class ManageDocument
             'title' => $data->title,
             'kind' => $data->kind,
         ];
+        $target = (object) ['document_id' => $data->document_id, 'company_id' => $document['company_id'], 'kind' => $data->kind];
+        $this->authorizeDraft($user, $data, $target);
+        $this->validateReaders($data);
         $design = $this->prepareDesign($data);
         $source = $design ? RichMarkdown::render($design->body) : ($data->file ?? $data->markdown);
 
@@ -114,17 +116,27 @@ final class ManageDocument
         return $fields;
     }
 
+    private function authorizeDraft(User $user, DocumentVersionData $data, object $version): void
+    {
+        abort_unless(DocumentPolicy::draft($user, $data->document_id, $version->company_id), 403);
+        if ($data->file) {
+            abort_unless(DocumentPolicy::manage($user, $version, 'upload'), 403);
+        }
+        if ($data->reader_ids) {
+            abort_unless(DocumentPolicy::manage($user, $version, 'readers'), 403);
+        }
+        if (in_array($data->kind, DocumentPolicy::READING_KINDS, true)) {
+            abort_unless($user->hasRole('oficial'), 403);
+        }
+    }
+
     private function confirmDraft(
         User $user,
         DocumentVersionData $data,
         object $version,
         ?DocumentDesign $design,
     ): string {
-        abort_unless(DocumentPolicy::manage($user->refresh(), $version), 403);
-        if (in_array($data->kind, DocumentPolicy::READING_KINDS, true)) {
-            abort_unless($user->hasRole('oficial'), 403);
-        }
-
+        $this->authorizeDraft($user->refresh(), $data, $version);
         Participants::require($data->reader_ids, 'reader_ids');
         $design?->save($version);
         foreach ($data->reader_ids as $reader) {
@@ -139,7 +151,7 @@ final class ManageDocument
     {
         DB::transaction(function () use ($actor, $id, $validate) {
             $document = Document::whereNull('request_id')->lockForUpdate()->findOrFail($id);
-            abort_unless($actor->allows('manage', 'document', $id, $document->company_id), 403);
+            abort_unless($actor->allows('manage', 'document', $id, $document->company_id, 'document.readers'), 403);
 
             $access = $validate();
             if ($access->enabled) {

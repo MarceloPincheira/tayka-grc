@@ -1,0 +1,139 @@
+/* Los separadores decorativos mantienen su propio contraste. */
+:where(input, select, textarea, button, label, fieldset, .border-slate-300:has(> button, > input, > [contenteditable])) {
+    --color-slate-300: var(--color-control);
+}
+
+/* Las matrices y tarjetas con marco propio conservan su señal de selección. */
+@layer base {
+    button[aria-pressed="true"], .peer[type="radio"]:checked + span {
+        box-shadow: inset 0 -3px currentColor;
+    }
+}
+
+:root {
+    --ds-focus-width: 2px;
+    --ds-focus-color: var(--color-brand);
+}
+/* Los campos aprovechan el borde existente sin añadir otro halo. */
+:where(input:not([type="checkbox"], [type="radio"]), select, textarea):focus-visible {
+    outline-offset: calc(-1 * var(--ds-focus-width));
+}
+.ds-focus-group:has(> :is(.ds-focus-target, [contenteditable="true"]):focus-visible) {
+    outline: var(--ds-focus-width) solid var(--ds-focus-color);
+    outline-offset: calc(-1 * var(--ds-focus-width));
+}
+/* Solo se traslada el indicador del control principal. Los botones conservan el suyo. */
+.ds-focus-group > :is(.ds-focus-target, [contenteditable="true"]):focus-visible,
+.ds-search-row > input:focus {
+    outline: none;
+}
+.ds-search-row {
+    position: relative;
+}
+.ds-search-row::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    border-bottom: 1px solid var(--color-line);
+    pointer-events: none;
+}
+.ds-search-row:has(> input:focus)::after {
+    border-bottom: var(--ds-focus-width) solid var(--ds-focus-color);
+}
+.ds-search-row:has(> input:focus) > svg {
+    color: var(--ds-focus-color);
+}
+:where(#menu-principal, .bg-inverse) :focus-visible {
+    outline-color: var(--color-mint);
+}
+
+/* Ampliar la zona que recibe el toque sin escalar el icono ni el texto. */
+@media (pointer: coarse) {
+    .ds-touch-target, .ds-action, .ds-dialog-header > button,
+    .ds-toolbar button, .ds-search-row > input, [role="listbox"] > [role="option"] {
+        min-width: 48px;
+        min-height: 48px;
+    }
+    .ds-sidebar-nav :is(button, a), .ds-input, .ds-toolbar input[type=search] {
+        min-height: 48px;
+    }
+}
+
+html[data-contrast="more"] {
+    --ds-focus-width: 3px;
+    --color-ink: #00141c;
+    --color-muted: #253b47;
+    --color-control: #354d59;
+    --color-brand: #005147;
+    --color-brand-hover: #003e37;
+    --color-brand-active: #002e29;
+    --color-selected: #c6f2e6;
+    --color-slate-500: var(--color-muted);
+    --color-slate-600: var(--color-muted);
+}
+html[data-contrast="more"]:is([data-theme="dark"], [data-design-theme="dark"]) {
+    --color-white: #07131c;
+    --color-soft: #020a10;
+    --color-ink: #ffffff;
+    --color-muted: #d6e5ed;
+    --color-control: #c6dce8;
+    --color-brand: #82ffdf;
+    --color-brand-hover: #b1ffea;
+    --color-brand-active: #6ef5d3;
+    --color-selected: #133c38;
+}
+html[data-contrast="more"] :focus-visible {
+    outline-width: var(--ds-focus-width);
+}
+html[data-contrast="more"] main a[href] {
+    text-decoration: underline;
+    text-underline-offset: .2em;
+}
+
+html[data-text="large"] {
+    font-size: 112.5%;
+}
+/* Los tamaños fijos de las etiquetas también responden al tamaño de lectura. */
+html[data-text="large"] :is(.text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[12px\]) {
+    font-size: .75rem;
+}
+html[data-text="large"] :is(.text-\[13px\], .text-\[13\.5px\]) {
+    font-size: .8125rem;
+}
+html[data-text="large"] .text-\[15px\] {
+    font-size: .9375rem;
+}
+
+html[data-motion="reduce"], html[data-motion="reduce"] *,
+html[data-motion="reduce"] *::before, html[data-motion="reduce"] *::after {
+    animation: none !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation: none !important;
+        transition-duration: 0s !important;
+        transition-delay: 0s !important;
+        scroll-behavior: auto !important;
+    }
+}
+@media (forced-colors: active) {
+    html:root {
+        --ds-focus-width: 3px;
+        --ds-focus-color: Highlight;
+    }
+    :focus-visible {
+        outline-width: var(--ds-focus-width) !important;
+        outline-color: Highlight !important;
+    }
+    button[aria-pressed="true"], .peer[type="radio"]:checked + span, [role="option"][aria-selected="true"] {
+        outline: 2px solid Highlight;
+        outline-offset: -3px;
+    }
+    a[aria-current="page"]::before {
+        border-color: Highlight;
+    }
+}

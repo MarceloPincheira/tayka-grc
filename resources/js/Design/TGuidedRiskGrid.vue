@@ -34,7 +34,7 @@ const rows = computed(() => {
                 band ? score + ' de ' + max + ', ' + band.label : 'Sin puntaje',
                 ...(evaluated ? ['Valor de la fase en esta celda'] : []),
             ].join('. ')
-            return { impact: cell.impact, description, score, style: band?.style, evaluated }
+            return { impact: cell.impact, description, score, band, evaluated }
         }),
     }))
 })
@@ -52,9 +52,10 @@ const rows = computed(() => {
                         <span aria-hidden="true" class="ds-label sticky left-0 z-10 bg-white">{{ row.likelihood }}</span>
                         <div v-for="cell in row.cells" :key="cell.impact" :title="cell.description" :data-assessment="cell.evaluated ? phase : undefined">
                             <span class="sr-only">{{ cell.description }}</span>
-                            <span aria-hidden="true" :class="[cell.style ?? 'bg-soft text-muted', cell.evaluated && 'inset-ring-2 inset-ring-ink']"
+                            <span aria-hidden="true" :class="[cell.band?.style ?? 'bg-soft text-muted', cell.evaluated && 'inset-ring-2 inset-ring-ink']"
                                 class="relative grid h-12 place-items-center rounded-lg text-xs font-semibold @md:text-sm">
                                 {{ cell.score }}
+                                <span v-if="cell.band" :data-band="cell.band.mark" class="absolute bottom-0.5 left-1 text-xs leading-none font-bold">{{ cell.band.mark }}</span>
                                 <component v-if="cell.evaluated" :is="phase === 'inherent' ? Diamond : Circle"
                                     class="absolute right-1.5 top-1.5 size-2 fill-current" :stroke-width="3" />
                             </span>

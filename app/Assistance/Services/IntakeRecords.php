@@ -11,6 +11,8 @@ use App\Identity\Actions\SaveCatalogEntry;
 use App\Identity\Data\CatalogEntryData;
 use App\Identity\Models\Position;
 use App\Identity\Policies\AccessPolicy;
+use App\Identity\Services\PositionSeparation;
+use App\Identity\Services\RaciDistribution;
 use App\Models\User;
 use App\Risk\Actions\RiskRegistration;
 use App\Risk\Data\RiskData;
@@ -50,10 +52,11 @@ final class IntakeRecords
     {
         return match ($module) {
             'positions' => app(AccessPolicy::class)->administer($actor),
-            'controls','legal_obligations' => $actor->allows('manage', 'control'),
-            'suppliers','clients' => $actor->allows('manage', 'inventory'),
-            'risks' => $actor->allows('manage', 'risks', null, $company),
-            default => isset(self::FIELDS[$module]) && $actor->allows('manage', 'inventory', null, $company),
+            'controls' => $actor->allows('manage', 'control', null, null, 'frameworks.import'),
+            'legal_obligations' => $actor->allows('manage', 'control', null, $company, 'legal.update'),
+            'suppliers','clients' => $actor->allows('manage', 'inventory', null, null, $module.'.create'),
+            'risks' => $actor->allows('manage', 'risks', null, $company, 'risks.create'),
+            default => isset(self::FIELDS[$module]) && $actor->allows('manage', 'inventory', null, $company, $module === 'supplier_services' ? 'suppliers.service' : $module.'.create'),
         };
     }
 
@@ -168,6 +171,33 @@ final class IntakeRecords
             }
         }
 
+        return $this->positionError($module, $values, (array) $target);
+    }
+
+    /**
+     * El libro puede cambiar solo el propietario. También se valida el estado al deshacer un lote.
+     *
+     * @param  array<string, mixed>  $values
+     * @param  array<string, mixed>  $current
+     */
+    public function positionError(string $module, array $values, array $current): ?string
+    {
+        if (! in_array($module, ['assets', 'processes', 'suppliers'], true)) {
+            return null;
+        }
+        $next = $values + $current;
+        $owner = $next['owner_position_id'] ?? null;
+        $custodian = $next['custodian_position_id'] ?? null;
+        if ($owner === ($current['owner_position_id'] ?? null) && $custodian === ($current['custodian_position_id'] ?? null)) {
+            return null;
+        }
+        try {
+            PositionSeparation::ensure($owner, $custodian, 'rows');
+            RaciDistribution::ensureReassignment($module, (object) $current, $values, 'rows');
+        } catch (ValidationException $error) {
+            return $error->getMessage();
+        }
+
         return null;
     }
 
@@ -188,7 +218,7 @@ final class IntakeRecords
             return app(SaveCatalogEntry::class)->execute(CatalogEntryData::validateAndCreate(['type' => 'positions'] + ($record ? ['id' => $id, 'revision' => $record->revision] : []) + $values));
         }
         if ($module === 'controls') {
-            return app(ManageControlCatalog::class)->addEdition($actor, ControlEditionData::validateAndCreate($values));
+            return app(ManageControlCatalog::class)->importEdition($actor, ControlEditionData::validateAndCreate($values));
         }
         if ($module === 'legal_obligations') {
             return app(SaveObligation::class)->execute($actor, LegalData::validateAndCreate($values), $id);
@@ -198,6 +228,7 @@ final class IntakeRecords
             if (! $record) {
                 return $risks->register($actor, RiskData::validateAndCreate(['company_id' => $company] + $values));
             }
+            abort_unless($actor->allows('manage', 'risks', $id, $company, 'risks.update'), 403);
             if ($record->name !== $values['name']) {
                 $risks->rename($actor, 'risks', $id, new RiskTitleData($values['name'], $record->name));
             }
@@ -228,9 +259,17 @@ final class IntakeRecords
         } else {
             $changes = Arr::only($values, InventoryPolicy::CORRECTIONS[$module]);
             $inventory->update($actor, new InventoryEditData($module, $id, $record->company_id ?? null, InventoryPolicy::revision($module, $record), $changes));
-            foreach (InventoryPolicy::positionFields($module) as $key => $legacy) {
+            $assignments = [];
+            foreach (array_keys(InventoryPolicy::positionFields($module)) as $key) {
                 if (isset($values[$key]) && $record->{$key} !== $values[$key]) {
-                    $inventory->reassign($actor, $module, $id, new InventoryReassignmentData($key, $record->{$key}, $values[$key]));
+                    $assignments[$key] = new InventoryReassignmentData($key, $record->{$key}, $values[$key]);
+                }
+            }
+            if ($module === 'assets' && isset($assignments['owner_position_id'], $assignments['custodian_position_id'])) {
+                $inventory->reassignPair($actor, $id, $assignments['owner_position_id'], $assignments['custodian_position_id']);
+            } else {
+                foreach ($assignments as $assignment) {
+                    $inventory->reassign($actor, $module, $id, $assignment);
                 }
             }
         }

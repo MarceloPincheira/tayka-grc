@@ -19,3 +19,8 @@ it('ofrece transcribir únicamente un Word o PDF intacto sin extracción y con p
         expect(mayTranscribe({ ...file, ...change })).toBe(false)
     }
 })
+
+it('respeta la delegación de transcripción y los límites de acceso al archivo', () => {
+    expect(mayTranscribe({ ...file, can_manage: false, can_transcribe: true })).toBe(true)
+    expect(availability({ ...file, previewable: true, can_file: false, can_download: false })).toBe('restricted')
+})

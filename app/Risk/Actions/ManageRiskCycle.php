@@ -19,7 +19,7 @@ final class ManageRiskCycle
     public function create(User $actor, RiskCycleData $data): int
     {
         return DB::transaction(function () use ($actor, $data) {
-            abort_unless($actor->allows('manage', 'risks', null, $data->company_id), 403);
+            abort_unless($actor->allows('manage', 'risks', null, $data->company_id, 'risks.cycle'), 403);
             $ids = Risk::whereIn('id', $data->risk_ids)->where('company_id', $data->company_id)->where('method', $data->method)
                 ->orderBy('id')->lockForUpdate()->pluck('id');
             if ($ids->count() !== count($data->risk_ids)) {
@@ -36,7 +36,8 @@ final class ManageRiskCycle
     public function review(User $actor, int $id, int $risk, RiskReviewData $data): void
     {
         DB::transaction(function () use ($actor, $id, $risk, $data) {
-            $cycle = $this->open($actor, $id);
+            $cycle = $this->open($actor, $id, $risk);
+            abort_if($data->strategy === 'accept' && ! $actor->allows('manage', 'risks', $risk, $cycle->company_id, 'risks.accept'), 403);
             $row = $this->query->rows($cycle, $risk)[0] ?? null;
             abort_if($row === null, 403);
             if (! $row['ready'] || $row['inherent']['id'] !== $data->inherent_id || $row['residual']['id'] !== $data->residual_id) {
@@ -64,9 +65,9 @@ final class ManageRiskCycle
         });
     }
 
-    private function open(User $actor, int $id): RiskCycle
+    private function open(User $actor, int $id, ?int $risk = null): RiskCycle
     {
-        $cycle = $this->query->authorized($actor, $id, true);
+        $cycle = $this->query->authorized($actor, $id, true, $risk);
         if ($cycle->closed_at) {
             throw ValidationException::withMessages(['cycle' => 'El ciclo cerrado conserva el resultado histórico.']);
         }

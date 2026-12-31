@@ -33,12 +33,7 @@ final class SearchQuery
      */
     public function results(User $actor, SearchData $filters): array
     {
-        $union = null;
-        foreach (self::SOURCES as $table => [, $resource]) {
-            $source = $this->matches($actor, $filters->q, $table, $resource);
-            $union = $union ? $union->unionAll($source) : $source;
-        }
-        $matches = DB::query()->fromSub($union, 'matches');
+        $matches = $this->matchingRecords($actor, $filters->q);
 
         // Los filtros incluyen todas las coincidencias autorizadas, incluso las de páginas posteriores.
         $groups = (clone $matches)->select('source', 'company_id')->selectRaw('count(*) as total')
@@ -57,19 +52,15 @@ final class SearchQuery
             $groups = $groups->where('company_id', $filters->company);
         }
         $selected = ['type' => $filters->type, 'company' => $filters->company];
-        $page = $matches->orderByDesc('exact_code')->orderByDesc('rank')->orderBy('source')->orderBy('id')->orderBy('company_id')
+        $page = $this->ordered($matches)
             ->paginate(self::PER_PAGE, page: $filters->page, total: $groups->sum('total'))
             ->appends(['q' => $filters->q, ...$selected]);
 
         $results = [];
         foreach ($page->items() as $item) {
-            [$label, $resource, $destination] = self::SOURCES[$item->source];
             $results[] = [
                 'ref' => "$item->source:$item->id:$item->company_id",
-                'label' => $label,
-                'name' => $item->title,
-                'url' => $this->url($item->source, $resource, $destination, $item),
-                'company' => $names->get($item->company_id),
+                ...$this->summary($item, $names->get($item->company_id)),
                 'rank' => $item->rank,
             ];
         }
@@ -85,6 +76,48 @@ final class SearchQuery
                 'prev_page_url' => $page->previousPageUrl(),
                 'next_page_url' => $page->nextPageUrl(),
             ],
+        ];
+    }
+
+    /** @return list<array{label: string, name: string, url: string, company: ?string}> */
+    public function suggestions(User $actor, SearchData $filters): array
+    {
+        $items = $this->ordered($this->matchingRecords($actor, $filters->q))->limit(5)->get();
+        $names = Company::whereKey($items->pluck('company_id')->unique())->pluck('name', 'id');
+        $results = [];
+        foreach ($items as $item) {
+            $results[] = $this->summary($item, $names->get($item->company_id));
+        }
+
+        return $results;
+    }
+
+    private function matchingRecords(User $actor, string $term): Builder
+    {
+        $union = null;
+        foreach (self::SOURCES as $table => [, $resource]) {
+            $source = $this->matches($actor, $term, $table, $resource);
+            $union = $union ? $union->unionAll($source) : $source;
+        }
+
+        return DB::query()->fromSub($union, 'matches');
+    }
+
+    private function ordered(Builder $matches): Builder
+    {
+        return $matches->orderByDesc('exact_code')->orderByDesc('rank')->orderBy('source')->orderBy('id')->orderBy('company_id');
+    }
+
+    /** @return array{label: string, name: string, url: string, company: ?string} */
+    private function summary(object $item, ?string $company): array
+    {
+        [$label, $resource, $destination] = self::SOURCES[$item->source];
+
+        return [
+            'label' => $label,
+            'name' => $item->title,
+            'url' => $this->url($item->source, $resource, $destination, $item),
+            'company' => $company,
         ];
     }
 

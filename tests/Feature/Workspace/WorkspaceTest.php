@@ -9,6 +9,7 @@ use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
     $this->position = DB::table('positions')->insertGetId(['name' => 'CTO']);
+    $this->custodianPosition = DB::table('positions')->insertGetId(['name' => 'Custodia de prueba']);
     $this->officer = User::factory()->create();
     $this->officer->assignRole(Role::findOrCreate('oficial'));
     $this->actingAs($this->officer);
@@ -18,7 +19,7 @@ beforeEach(function () {
 it('recorre causas y dependencias sin perder el origen ante ciclos', function () {
     $base = ['company_id' => $this->company, 'owner_position_id' => $this->position];
     foreach (['services' => 'Identidad', 'processes' => 'Ingreso', 'assets' => 'Identidades'] as $type => $name) {
-        $this->post('/inventario/'.$type, $base + ['name' => $name, 'kind' => 'Información', 'custodian_position_id' => $this->position, 'sensitivity' => 'Confidencial', 'criticality' => 'Alta'])->assertSessionHasNoErrors();
+        $this->post('/inventario/'.$type, $base + ['name' => $name, 'kind' => 'Información', 'custodian_position_id' => $this->custodianPosition, 'sensitivity' => 'Confidencial', 'criticality' => 'Alta'])->assertSessionHasNoErrors();
     }
     $nodes = collect(['assets', 'services', 'processes'])->map(fn ($t) => $t.':'.DB::table($t)->value('id'));
     foreach ([0, 1, 2] as $i) {
@@ -82,7 +83,7 @@ function grantWorkspace(User $user, int $company, string $resource, string $acti
 it('vincula el sistema a la integración por servicio y protege el inventario de otra filial', function () {
     $company = $this->company;
     $base = ['company_id' => $company, 'owner_position_id' => $this->position];
-    $this->post('/inventario/assets', $base + ['name' => 'Identidad', 'custodian_position_id' => $this->position, 'sensitivity' => 'Interna', 'criticality' => 'Alta', 'kind' => 'Sistema'])->assertValid()->assertRedirect();
+    $this->post('/inventario/assets', $base + ['name' => 'Identidad', 'custodian_position_id' => $this->custodianPosition, 'sensitivity' => 'Interna', 'criticality' => 'Alta', 'kind' => 'Sistema'])->assertValid()->assertRedirect();
     $this->post('/inventario/services', $base + ['name' => 'Verificación'])->assertValid()->assertRedirect();
     $this->post('/inventario/clients', ['name' => 'Banco'])->assertValid()->assertRedirect();
     $service = DB::table('services')->sole()->id;
@@ -97,7 +98,7 @@ it('vincula el sistema a la integración por servicio y protege el inventario de
     grantWorkspace($reader, $company, 'inventory');
     $this->actingAs($reader)->get("/inventario?impact=assets:$asset")->assertInertia(fn (Page $p) => $p
         ->has('rows.services', 1)->has('impact', 3)->where('impact.0.path.0', 'Identidad · Valida ingresos')
-        ->where('rows.assets.0.custodian_position_id', $this->position)->where('rows.assets.0.sensitivity', 'Interna')
+        ->where('rows.assets.0.custodian_position_id', $this->custodianPosition)->where('rows.assets.0.sensitivity', 'Interna')
         ->where('rows.integrations.0.api', 'Consulta')->where('rows.integrations.0.permissions', 'Lectura'));
     $this->get("/inventario?impact=services:$secret")->assertNotFound();
     $this->get('/buscar?q=Tesoreria')->assertInertia(fn (Page $p) => $p->has('results', 0));

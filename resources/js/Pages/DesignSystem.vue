@@ -3,6 +3,7 @@ import { Head, router } from '@inertiajs/vue3'
 import { BookOpen, ChevronRight, Download, Menu, Moon } from 'lucide-vue-next'
 import { nextTick, onBeforeMount, onBeforeUnmount, ref, shallowRef } from 'vue'
 import GuideNav from '../Design/GuideNav.vue'
+import AccessibilityDialog from '../Design/AccessibilityDialog.vue'
 import GuideSearch from '../Design/GuideSearch.vue'
 import { sections } from '../Design/navigation'
 import { downloadTokens, refreshGuideColors } from '../Design/tokens'
@@ -65,16 +66,17 @@ onBeforeUnmount(() => {
         <dialog ref="menu" class="m-0 h-dvh max-h-none w-72 text-ink backdrop:bg-inverse/45" aria-label="Menú de navegación">
             <GuideNav :active="section.id" @close="menu?.close()" />
         </dialog>
-        <header class="border-b border-line bg-white">
-            <div class="mx-auto flex h-16 max-w-[1280px] items-center gap-2 px-4 sm:h-[72px] sm:gap-4 sm:px-7 xl:px-10">
+        <header class="ds-toolbar border-b border-line bg-white">
+            <div class="mx-auto flex h-16 max-w-[1280px] items-center gap-2 px-4 sm:h-[72px] sm:px-7 xl:px-10 2xl:gap-4">
                 <button class="rounded-lg p-2 hover:bg-soft lg:hidden" aria-label="Abrir menú" aria-haspopup="dialog" @click="menu?.showModal()"><Menu :size="20"/></button>
-                <a href="#inicio" class="flex min-w-0 items-center gap-2 text-[13px] font-medium text-muted hover:text-brand sm:shrink-0">
-                    <BookOpen :size="18" class="hidden sm:block" aria-hidden="true" />Sistema de diseño
+                <a href="#inicio" class="hidden min-w-0 items-center gap-2 text-[13px] font-medium text-muted hover:text-brand min-[412px]:flex">
+                    <BookOpen :size="18" class="hidden shrink-0 sm:block" aria-hidden="true" /><span class="truncate">Sistema de diseño</span>
                 </a>
                 <ChevronRight :size="15" class="hidden text-slate-400 min-[832px]:block" aria-hidden="true" />
-                <span class="hidden truncate text-[13px] font-semibold min-[832px]:block">{{ section.name }}</span>
-                <div class="ml-auto flex shrink-0 items-center gap-1 sm:gap-3">
+                <span class="hidden shrink-0 text-[13px] font-semibold min-[832px]:block">{{ section.name }}</span>
+                <div class="ml-auto flex shrink-0 items-center gap-1 2xl:gap-3">
                     <GuideSearch />
+                    <AccessibilityDialog />
                     <button type="button" aria-label="Modo oscuro" :aria-pressed="dark"
                         :title="dark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'"
                         class="flex h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2 text-[13px] font-semibold text-muted hover:bg-soft hover:text-ink aria-pressed:text-brand motion-safe:transition-colors"

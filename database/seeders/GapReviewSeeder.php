@@ -93,6 +93,7 @@ final class GapReviewSeeder extends Seeder
                     'password' => Str::random(48), 'active' => false,
                 ])->id;
                 $context->osi = DB::table('positions')->insertGetId(['name' => '[Prueba] Responsable del laboratorio GAP']);
+                $custodian = DB::table('positions')->insertGetId(['name' => '[Prueba] Custodia del laboratorio GAP']);
                 $company = DB::table('companies')->insertGetId(['name' => self::COMPANY, 'country' => 'CL']);
                 $today = CarbonImmutable::today();
                 $scope = DB::table('control_scopes')->insertGetId([
@@ -110,7 +111,7 @@ final class GapReviewSeeder extends Seeder
                     $asset = $scenario['method'] === 'asset';
                     $subjects[$group] ??= DB::table($asset ? 'assets' : 'processes')->insertGetId([
                         'company_id' => $company, 'name' => '[Prueba] '.$scenario['name'], 'owner_position_id' => $context->osi,
-                        'custodian_position_id' => $context->osi,
+                        'custodian_position_id' => $custodian,
                     ] + ($asset ? ['kind' => 'Sistema', 'criticality' => 'Alta', 'sensitivity' => 'Interna'] : []));
 
                     $decision = DB::table('control_decisions')->insertGetId([

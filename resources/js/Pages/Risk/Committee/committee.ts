@@ -27,6 +27,10 @@ export interface Committee {
     delegations: { id: number; delegate_id: number; starts_at: string; ends_at: string; permissions: string[]; approved_at?: string; revoked_at?: string }[]
 }
 
+export function committeeRule(origin: string) {
+    return origin === 'access_review' ? 'privilege' : origin
+}
+
 export function committeeSection(hash: string, topics: Pick<Topic, 'id' | 'resolved_at'>[]) {
     if (hash === '#informes' || hash === '#suplencias') return 'suplencias'
     if (hash === '#sesiones') return 'sesiones'

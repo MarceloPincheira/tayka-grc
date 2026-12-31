@@ -66,8 +66,8 @@ it('deniega la nómina aunque pueda consultar o administrar el inventario', func
         $request['inventory_type'] = 'assets';
         $request['resource_id'] = DB::table('assets')->insertGetId(['company_id' => $this->company, 'name' => 'Registro de prueba']);
     }
-    $this->post('/accesos', $request)->assertValid();
-    $this->post('/accesos/'.DB::table('privilege_requests')->sole()->id.'/aprobar')->assertValid();
+    DB::table('privilege_requests')->insert(['status' => 'granted', 'starts_at' => now(),
+        'requested_by' => $this->officer->id, 'decided_by' => $this->officer->id] + $request);
     $this->actingAs($reader)->get(INVENTORY_ASSETS_URL)
         ->assertInertia(fn (Page $page) => $page->missing('peopleAssets'));
     $this->followingRedirects()->get(LEGACY_INVENTORY_PEOPLE_URL.'&company='.$this->company)

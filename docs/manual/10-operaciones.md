@@ -4,11 +4,17 @@ En **Organización → Capacitación** puedes preparar un curso o completar una 
 
 ## Comprobar el acceso antes de empezar
 
-1. Para crear registros necesitas **Administrar** en el módulo para la empresa o el grupo. Con **Consultar** puedes abrir las fichas autorizadas.
-2. Si falta una opción, revisa alcance y vigencia en **Mis accesos** o **Organización → Accesos**. En Cambios puedes **Aprobar** sin administrar el plan. Privacidad exige un permiso adicional para los expedientes.
+1. Para crear un registro, solicita al OSI el permiso de alta del módulo y su requisito de consulta sobre la empresa o el grupo. Para trabajar sobre una ficha existente, el OSI puede limitar la asignación a ese registro.
+2. Si falta una opción, revisa alcance y vigencia en **Mis accesos** o **Organización → Accesos**. El OSI puede conceder permisos individuales o [crear un perfil](02-organizacion.md#crear-un-perfil-y-mantener-sus-versiones). Cada permiso se comprueba al ejecutar la tarea o descargar un respaldo.
 3. Prepara los respaldos de asistencia, evaluación externa, cambios y privacidad en PDF, JPG, PNG o TXT de hasta 3 MB.
 
 Si ves **Esta página no tiene registros**, pulsa **Volver a la primera página**. Si la ficha cambió mientras trabajabas, ábrela de nuevo y comprueba la versión antes de repetir una operación.
+
+### Ejemplos de delegación
+
+- **Capacitación.** Para mantener un curso, el OSI puede asignar **Consultar curso y avance** y **Versionar material y evaluación** a su registro. La nómina, la asistencia, la calificación, los respaldos y los certificados tienen permisos separados. Los participantes acceden a su material, su evaluación y su certificado por la inscripción.
+- **Cambios.** Para delegar la ejecución, combina **Consultar cambio** y **Registrar pasos y reversión**. Asigna **Aprobar o rechazar versión** a quienes deban votar. Para cerrar necesitas también revisar el resultado. La descarga de evidencias se autoriza aparte.
+- **Privacidad.** Para conservar información, combina **Consultar registro de tratamientos** y **Registrar conservación**. Resolver una disposición vencida y descargar su respaldo son operaciones independientes. El acceso a expedientes se tramita por separado.
 
 ## Crear una campaña y convocar participantes
 
@@ -99,7 +105,7 @@ Cada cuenta vota una vez por versión. Un rechazo bloquea su ejecución. Antes d
 
 ## Atender una solicitud de derechos
 
-Necesitas consultar todos los tratamientos afectados y tener permiso sobre **Expedientes de privacidad por tratamiento** en cada uno. Para abrir o responder un expediente necesitas administrarlo.
+Necesitas consultar todos los tratamientos afectados y tener **Consultar expediente** en cada uno. Para abrir, responder, registrar un incidente o descargar un respaldo sensible, solicita también el permiso correspondiente sobre cada tratamiento vinculado.
 
 1. En **Derechos de los titulares → Abrir expediente restringido**, usa una referencia única en la empresa y sin datos personales. Indica derecho, recepción, fecha límite, responsable y tratamientos afectados. Pulsa **Registrar solicitud**.
 2. Verifica **Solicitud seleccionada** y el plazo. Una solicitud **Vencida** sigue abierta.

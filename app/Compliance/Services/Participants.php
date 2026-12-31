@@ -4,6 +4,7 @@ namespace App\Compliance\Services;
 
 use App\Identity\Models\Position;
 use App\Models\User;
+use App\Risk\Policies\AuditReaderPolicy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -15,6 +16,7 @@ final class Participants
     {
         return User::query()->where('active', true)
             ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            ->whereNotIn('id', AuditReaderPolicy::conflictingUsers(now()->toImmutable(), null))
             ->whereNotIn('id', DB::table('audit_readers as ar')->join('audits as a', 'a.id', 'ar.audit_id')
                 ->whereNull('ar.revoked_at')->where('a.ends_on', '>=', today()->toDateString())->select('ar.user_id'));
     }

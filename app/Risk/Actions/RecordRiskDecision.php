@@ -16,7 +16,7 @@ final class RecordRiskDecision
     public function execute(User $actor, int $riskId, array $input): void
     {
         DB::transaction(function () use ($actor, $riskId, $input) {
-            $risk = $this->policy->manage($actor, 'risks', $riskId);
+            $risk = $this->policy->manage($actor, 'risks', $riskId, ($input['kind'] ?? '') === 'excepcion' ? 'exception' : 'accept');
             $data = RiskDecisionData::validateAndCreate($input);
             $needsReview = $data->kind === 'excepcion';
             $decisionId = DB::table('risk_decisions')->insertGetId($data->toArray() + [

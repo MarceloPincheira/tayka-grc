@@ -98,6 +98,7 @@ return [
     'cipher' => 'AES-256-CBC',
 
     'key' => env('APP_KEY'),
+    'system_events_key' => env('SYSTEM_EVENTS_SEAL_KEY'),
 
     'previous_keys' => [
         ...array_filter(

@@ -4,6 +4,7 @@ namespace App\Mcp\Services;
 
 use App\Mcp\Models\Connection;
 use App\Models\User;
+use App\Risk\Policies\AuditReaderPolicy;
 use App\Support\Services\Audit;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -39,7 +40,7 @@ final class Connector
     {
         $users = config('connector.users');
 
-        return self::enabled() && $user->enabled() && $user->hasEnabledTwoFactorAuthentication()
+        return self::enabled() && $user->enabled() && ! AuditReaderPolicy::active($user->id) && $user->hasEnabledTwoFactorAuthentication()
             && ($users === ['*'] || in_array((string) $user->id, $users, true));
     }
 

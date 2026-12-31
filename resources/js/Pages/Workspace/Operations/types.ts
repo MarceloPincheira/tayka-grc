@@ -28,6 +28,7 @@ export type Event = {
     recipient?: number
 }
 export type Failure = {
+    can?: Record<string, boolean>
     id: number
     name: string
     date: string
@@ -81,6 +82,11 @@ export type Reviews = {
         next_on: string
         items: {
             grant_id: number
+            user_id: number
+            officer: boolean
+            committee_id: number | null
+            proposal: string | null
+            remaining: number[]
             name: string
             decision: string | null
             checked_at?: string
@@ -88,6 +94,9 @@ export type Reviews = {
             decided_at?: string
             decided_by?: number
             snapshot: {
+                label?: string
+                permissions?: string[]
+                scope_type?: string | null
                 resource: string
                 action: string
                 resource_id: number | null

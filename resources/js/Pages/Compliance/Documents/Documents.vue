@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { router, usePage } from '@inertiajs/vue3'
-import { Plus, Download, Search, History, Link2, ScanText, BookOpen, File, FileWarning } from 'lucide-vue-next'
+import { Plus, Download, Search, History, Link2, ScanText, BookOpen, File, FileWarning, FileLock2 } from 'lucide-vue-next'
 import { matches, nameFor, documentKinds, stateNames, type Evidence, type DocumentVersion } from '../types'
 import TField from '../../../Design/TField.vue'
 import TButton from '../../../Design/TButton.vue'
@@ -30,7 +30,7 @@ const access = ref<Availability | ''>('')
 const editingTranscript = ref(false)
 const dirtyTranscript = ref(false)
 const versionInfo = ref<HTMLElement>()
-const contentIcons = { direct: BookOpen, transcribed: ScanText, file: File, damaged: FileWarning }
+const contentIcons = { direct: BookOpen, transcribed: ScanText, file: File, damaged: FileWarning, restricted: FileLock2 }
 const page = usePage<{ auth: { nav: string[] } }>()
 const query = new URL(page.url, window.location.origin).searchParams
 type Opening = 'history' | 'uses' | 'read' | 'transcribe' | 'approvals'
@@ -90,7 +90,7 @@ function clear() {
     filter.value=''
 }
 function mayCreate(item: DocumentVersion) {
-    return props.data.manage && item.can_manage && !item.superseded && (item.kind === 'procedure' || props.data.officer)
+    return item.can_update && !item.superseded
 }
 function useTranscription(draft: TranscribedDraft) {
     const item = version.value
@@ -180,7 +180,7 @@ function state(v:DocumentVersion){
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <TButton v-if="search || filter || kind || access" variant="ghost" size="sm" class="max-sm:px-1" @click="clear">Limpiar filtros</TButton>
-                <TButton v-if="data.manage" @click="create()"><template #icon><Plus/></template>Crear documento</TButton>
+                <TButton v-if="data.can_create" @click="create()"><template #icon><Plus/></template>Crear documento</TButton>
             </div>
         </div>
         <p v-if="selected !== undefined && !version" class="empty" role="status">
@@ -256,7 +256,7 @@ function state(v:DocumentVersion){
                             :aria-label="'Transcribir y leer '+last.title+' · v'+last.number" aria-haspopup="dialog" @click="view(last.id, 'transcribe')">
                             Transcribir y leer
                         </button>
-                        <a v-else-if="content === 'file'" :href="'/evidencias/versiones/'+last.id" class="text-xs font-semibold text-brand hover:underline">
+                        <a v-else-if="content === 'file' && last.can_download" :href="'/evidencias/versiones/'+last.id" class="text-xs font-semibold text-brand hover:underline">
                             Descargar original
                         </a>
                     </div>
@@ -298,7 +298,7 @@ function state(v:DocumentVersion){
                 <summary class="cursor-pointer">Aprobaciones e impacto</summary>
                 <DocumentApprovals v-if="loadApprovals" :id="version.id" :kind="version.kind" :officer="data.officer"/>
             </details>
-            <div v-if="version.can_manage && version.status==='approved' && !version.superseded && !version.damaged_at && !editingTranscript"
+            <div v-if="version.can_publish && version.status==='approved' && !version.superseded && !version.damaged_at && !editingTranscript"
                 class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-soft px-4 py-3">
                 <p class="text-sm">Esta versión está aprobada y pendiente de publicación.</p>
                 <PostForm :action="'/evidencias/versiones/'+version.id+'/transicion'" submit="Publicar versión">
@@ -307,37 +307,37 @@ function state(v:DocumentVersion){
             </div>
             <VersionHistory v-if="series" :inert="editingTranscript" :versions="series.versions" :uses="data.documentUses" :state
                 :selected="version.id" :initial="initialPanel" @view="view"/>
-            <DocumentReader v-if="availability(version) === 'direct'" :key="version.status" :id="version.id" collapsible :start-expanded/>
+            <DocumentReader v-if="availability(version) === 'direct'" :key="version.status" :id="version.id" :allow-download="version.can_download" :allow-export="version.can_export" collapsible :start-expanded/>
             <template v-else-if="!version.damaged_at">
-                <a v-if="!version.transcribed" :href="'/evidencias/versiones/'+version.id" class="inline-flex items-center gap-2 justify-self-start">
+                <a v-if="version.can_download && (!version.transcribed || !version.can_file)" :href="'/evidencias/versiones/'+version.id" class="inline-flex items-center gap-2 justify-self-start">
                     <Download :size="16" aria-hidden="true"/>Descargar versión
                 </a>
-                <Transcription v-if="version.transcribed || mayTranscribe(version)" :id="version.id"
+                <Transcription v-if="version.can_file && (version.transcribed || mayTranscribe(version))" :allow-download="version.can_download" :id="version.id"
                     :transcribed="version.transcribed" :generate="opening === 'transcribe'" :start-expanded
                     v-model:editing="editingTranscript" @dirty="dirtyTranscript=$event"
-                    :allow-draft="mayCreate(version)" @draft="useTranscription"/>
-                <DocumentHashes v-else :id="version.id"/>
+                    :allow-draft="mayCreate(version) && data.manage" @draft="useTranscription"/>
+                <DocumentHashes v-else-if="version.can_file" :id="version.id"/>
             </template>
             <div v-show="!editingTranscript" class="grid min-w-0 grid-cols-1 gap-4">
                 <div v-if="version.status==='observed'" class="grid justify-items-start gap-3 rounded-lg bg-warning-soft p-4">
                     <h3>Cambios solicitados</h3>
                     <p class="whitespace-pre-line">{{version.comment}}</p>
                     <TButton v-if="latest && latest.number>version.number" variant="secondary" @click="view(latest.id)">Ver versión {{latest.number}}</TButton>
-                    <TButton v-else-if="data.manage && (version.kind==='procedure' || data.officer)" @click="create(version)">Crear versión corregida</TButton>
+                    <TButton v-else-if="mayCreate(version)" @click="create(version)">Crear versión corregida</TButton>
                 </div>
                 <p v-else-if="version.comment" class="whitespace-pre-line">{{version.comment}}</p>
                 <p v-if="version.superseded" class="rounded-lg bg-soft p-4 text-muted">Esta edición se conserva en el historial. Solo la última versión se puede tramitar.</p>
                 <template v-else-if="!version.damaged_at">
-                    <PostForm v-if="version.can_manage && version.status==='draft'" :action="'/evidencias/versiones/'+version.id+'/transicion'" submit="Enviar a revisión">
+                    <PostForm v-if="version.can_submit && version.status==='draft'" :action="'/evidencias/versiones/'+version.id+'/transicion'" submit="Enviar a revisión">
                         <input type="hidden" name="action" value="review">
                     </PostForm>
-                    <PostForm v-else-if="version.can_approve && version.status==='review'" :action="'/evidencias/versiones/'+version.id+'/transicion'" submit="Registrar decisión">
-                        <p v-if="decision==='observe'" class="col-span-full text-muted">Indica qué debe corregirse. La corrección se presentará en una nueva versión.</p>
+                    <PostForm v-else-if="(version.can_approve || version.can_review) && version.status==='review'" :action="'/evidencias/versiones/'+version.id+'/transicion'" submit="Registrar decisión">
+                        <p v-if="decision==='observe' || !version.can_approve" class="col-span-full text-muted">Indica qué debe corregirse. La corrección se presentará en una nueva versión.</p>
                         <p v-else class="col-span-full text-muted">Al aprobar se enviará un aviso a todos los lectores. El documento estará disponible una vez publicado y vigente.</p>
-                        <label>Decisión<select v-model="decision" name="action" required><option value="">Elige una opción</option><option value="approve">Aprobar</option><option value="observe">Solicitar cambios</option></select></label>
+                        <label>Decisión<select v-model="decision" name="action" required><option value="">Elige una opción</option><option v-if="version.can_approve" value="approve">Aprobar</option><option v-if="version.can_review" value="observe">Solicitar cambios</option></select></label>
                         <label>Comentario{{decision==='observe'?' (obligatorio)':''}}<textarea v-model="reviewComment" name="comment" maxlength="4000" :required="decision==='observe'"/></label>
                     </PostForm>
-                    <details name="version-task" v-else-if="version.can_manage && version.status==='published' && !obsolete(version)">
+                    <details name="version-task" v-else-if="version.can_obsolete && version.status==='published' && !obsolete(version)">
                         <summary>Retirar versión</summary>
                         <PostForm danger :action="'/evidencias/versiones/'+version.id+'/transicion'" submit="Marcar como obsoleta">
                             <p class="col-span-full">{{version.valid_from>data.today?'Se cancelará la entrada en vigor. La versión vigente conservará su plazo hasta el siguiente reemplazo.':'Los lectores dejarán de tener acceso a esta versión de inmediato.'}} Se conservará el historial.</p>
@@ -345,8 +345,8 @@ function state(v:DocumentVersion){
                         </PostForm>
                     </details>
                 </template>
-                <template v-if="version.can_manage">
-                    <details name="version-task">
+                <template v-if="version.can_readers || version.can_external">
+                    <details v-if="version.can_readers" name="version-task">
                         <summary>Accesos individuales al documento</summary>
                         <p v-if="version.organization_wide" class="mb-3 text-muted">Revocar un permiso individual no elimina el acceso que concede la difusión a toda la organización.</p>
                         <ul class="mb-4 divide-y divide-line">
@@ -376,11 +376,11 @@ function state(v:DocumentVersion){
                         </details>
                         <details name="version-task">
                             <summary>Confirmaciones y constancias externas</summary>
-                            <p v-if="!data.history[version.id]?.length" class="text-muted">Sin lecturas registradas.</p>
+                            <p v-if="version.can_readers && !data.history[version.id]?.length" class="text-muted">Sin lecturas registradas.</p>
                             <p v-for="event in data.history[version.id]" :key="event.id" class="mb-2 wrap-anywhere">
                                 Lectura #{{event.id}} · {{event.reader||event.person}} · {{event.read_on}} {{event.proof}}
                             </p>
-                            <PostForm v-if="data.people.length" class="mt-4" :action="'/evidencias/versiones/'+version.id+'/constancia'" submit="Registrar constancia">
+                            <PostForm v-if="version.can_external && data.people.length" class="mt-4" :action="'/evidencias/versiones/'+version.id+'/constancia'" submit="Registrar constancia">
                                 <label>Persona sin cuenta<select name="person_id" required><option v-for="p in data.people" :key="p.id" :value="p.id">{{p.name}}</option></select></label>
                                 <label>Fecha de lectura<input type="date" name="read_on" required :min="version.valid_from" :max="data.today"></label>
                                 <label class="col-span-full">Constancia o referencia verificable<textarea name="proof" required maxlength="4000"/></label>

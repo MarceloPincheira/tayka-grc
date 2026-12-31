@@ -9,19 +9,22 @@ it('no deriva permisos de una empresa, filtra acciones y alcance y revoca al ven
     $user = User::factory()->create(['person_id' => $person]);
     $company = DB::table('companies')->insertGetId(['name' => 'Sur', 'country' => 'Chile']);
     DB::table('employments')->insert(['person_id' => $person, 'company_id' => $company, 'starts_at' => now()]);
+    $asset = DB::table('assets')->insertGetId(['company_id' => $company, 'name' => 'Registro sintético']);
+    $risk = DB::table('risks')->insertGetId(['company_id' => $company, 'asset_id' => $asset, 'name' => 'Escenario',
+        'threat' => 'Interrupción', 'vulnerability' => 'Dependencia', 'owner_id' => $officer->id]);
     $this->actingAs($officer)->post('/accesos', [
-        'user_id' => $user->id, 'resource' => 'risks', 'resource_id' => 30, 'company_id' => $company,
-        'action' => 'view', 'ends_at' => now()->addHour()->toDateTimeString(), 'reason' => 'Revisión individual',
+        'user_id' => $user->id, 'resource' => 'permission', 'permission_code' => 'risks.view', 'resource_id' => $risk, 'company_id' => $company,
+        'action' => 'grant', 'scope_kind' => 'R', 'scope_type' => 'risks', 'starts_at' => now()->toDateTimeString(), 'ends_at' => now()->addHour()->toDateTimeString(), 'reason' => 'Revisión individual',
     ])->assertRedirect();
-    expect($user->allows('view', 'risks', 30, $company))->toBeFalse();
+    expect($user->allows('view', 'risks', $risk, $company))->toBeFalse();
     $this->post('/accesos/'.DB::table('privilege_requests')->value('id').'/aprobar')->assertRedirect();
-    expect($user->allows('view', 'risks', 30, $company))->toBeTrue()
-        ->and($user->allows('view', 'risks', 30, $company + 1))->toBeFalse()
-        ->and($user->allows('view', 'risks', 31, $company))->toBeFalse()
+    expect($user->allows('view', 'risks', $risk, $company))->toBeTrue()
+        ->and($user->allows('view', 'risks', $risk, $company + 1))->toBeFalse()
+        ->and($user->allows('view', 'risks', $risk + 1, $company))->toBeFalse()
         ->and($user->allows('view', 'risks'))->toBeFalse()
-        ->and($user->allows('manage', 'risks', 30, $company))->toBeFalse();
+        ->and($user->allows('manage', 'risks', $risk, $company))->toBeFalse();
     $this->travel(61)->minutes();
-    expect($user->allows('view', 'risks', 30, $company))->toBeFalse();
+    expect($user->allows('view', 'risks', $risk, $company))->toBeFalse();
 });
 
 it('impide la autoelevación técnica, el acceso implícito y la concesión sin aprobación', function () {
@@ -29,8 +32,9 @@ it('impide la autoelevación técnica, el acceso implícito y la concesión sin 
     $other = User::factory()->create();
     $grant = ['resource' => 'document', 'action' => 'manage', 'reason' => 'Revisar políticas'];
     $this->actingAs($technical)->post('/accesos', $grant + ['user_id' => $technical->id])->assertForbidden();
-    $this->post('/accesos', $grant + ['user_id' => $other->id])->assertRedirect();
-    $this->post('/accesos/'.DB::table('privilege_requests')->value('id').'/aprobar')->assertForbidden();
+    $this->post('/accesos', $grant + ['user_id' => $other->id])->assertForbidden();
+    $this->post('/accesos/1/aprobar')->assertForbidden();
+    $this->assertDatabaseCount('privilege_requests', 0);
     expect($technical->allows('view', 'document'))->toBeFalse()
         ->and($technical->allows('view', 'risks'))->toBeFalse()
         ->and($other->allows('view', 'document'))->toBeFalse();
@@ -40,7 +44,7 @@ it('impide la autoelevación técnica, el acceso implícito y la concesión sin 
 it('mantiene pendiente de verificación la aprobación Slack aunque haya aprobado el oficial', function () {
     $officer = User::factory()->create()->assignRole('oficial');
     $user = User::factory()->create();
-    $this->actingAs($officer)->post('/accesos', ['user_id' => $user->id, 'action' => 'view', 'resource' => 'document', 'slack_url' => 'https://tayka.slack.com/archives/C111/p555', 'reason' => 'Validar políticas'])->assertRedirect();
+    $this->actingAs($officer)->post('/accesos', ['user_id' => $user->id, 'resource' => 'permission', 'action' => 'grant', 'starts_at' => now()->toDateTimeString(), 'permission_code' => 'document.view', 'scope_kind' => 'G', 'group_confirmed' => true, 'indefinite' => true, 'slack_url' => 'https://tayka.slack.com/archives/C111/p555', 'reason' => 'Validar políticas'])->assertRedirect();
     $id = DB::table('privilege_requests')->value('id');
     $this->post("/accesos/$id/aprobar")->assertRedirect();
     expect($user->allows('view', 'document'))->toBeFalse();
@@ -54,7 +58,7 @@ it('mantiene pendiente de verificación la aprobación Slack aunque haya aprobad
 it('aplica los cambios del oficial solo tras una decisión del comité', function (string $vote, bool $approved) {
     $officer = User::factory()->create()->assignRole('oficial');
     $member = User::factory()->create()->assignRole('comite');
-    $this->actingAs($officer)->post('/accesos', ['user_id' => $officer->id, 'action' => 'grant', 'resource' => 'tecnico', 'reason' => 'Operación de sistemas'])->assertRedirect();
+    $this->actingAs($officer)->post('/accesos', ['user_id' => $officer->id, 'action' => 'grant', 'resource' => 'tecnico', 'group_confirmed' => true, 'reason' => 'Operación de sistemas'])->assertRedirect();
     $request = DB::table('privilege_requests')->first();
     $this->post("/accesos/$request->id/aprobar")->assertForbidden();
     expect($officer->fresh()->hasRole('tecnico'))->toBeFalse();
@@ -68,7 +72,7 @@ it('impide otorgar permisos funcionales o roles a una cuenta de auditor de certi
     $officer = User::factory()->create()->assignRole('oficial');
     $auditor = User::factory()->create();
     $company = DB::table('companies')->insertGetId(['name' => 'Sur', 'country' => 'Chile']);
-    $request = ['user_id' => $auditor->id, 'resource' => 'actions', 'action' => 'manage', 'reason' => 'Trabajo de revisión'];
+    $request = ['user_id' => $auditor->id, 'resource' => 'permission', 'action' => 'grant', 'starts_at' => now()->toDateTimeString(), 'permission_code' => 'actions.view', 'scope_kind' => 'G', 'group_confirmed' => true, 'indefinite' => true, 'reason' => 'Trabajo de revisión'];
     $this->actingAs($officer)->post('/accesos', $request)->assertRedirect();
     $id = DB::table('privilege_requests')->value('id');
     $audit = DB::table('audits')->insertGetId(['company_id' => $company, 'name' => 'Auditoría ISO', 'starts_on' => today(), 'ends_on' => today()->addDay(), 'versions' => '[]']);
@@ -76,14 +80,14 @@ it('impide otorgar permisos funcionales o roles a una cuenta de auditor de certi
     $this->post("/accesos/$id/aprobar")->assertRedirect();
     $this->assertDatabaseHas('privilege_requests', ['id' => $id, 'status' => 'revoked']);
     $this->postJson('/accesos', $request)->assertUnprocessable();
-    $this->postJson('/accesos', array_replace($request, ['resource' => 'comite', 'action' => 'grant']))->assertUnprocessable();
+    $this->postJson('/accesos', ['user_id' => $auditor->id, 'resource' => 'comite', 'action' => 'grant', 'group_confirmed' => true, 'reason' => 'Intento de alta'])->assertUnprocessable();
     expect($auditor->allows('manage', 'actions', null, $company))->toBeFalse();
 });
 
 it('retira el rol sin alterar los demás permisos y mantiene la decisión histórica', function () {
     $officer = User::factory()->create()->assignRole('oficial');
     $tech = User::factory()->create()->assignRole('tecnico');
-    $form = ['user_id' => $tech->id, 'resource' => 'comite', 'action' => 'grant', 'reason' => 'Participación temporal'];
+    $form = ['user_id' => $tech->id, 'resource' => 'comite', 'action' => 'grant', 'group_confirmed' => true, 'reason' => 'Participación temporal'];
     $this->actingAs($tech)->post('/accesos', $form)->assertForbidden();
     $this->actingAs($officer)->post('/accesos', $form)->assertRedirect();
     $id = DB::table('privilege_requests')->value('id');

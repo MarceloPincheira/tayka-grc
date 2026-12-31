@@ -10,6 +10,41 @@ En la cabecera, junto a la campana, y en **Mi perfil → Datos y foto → Aparie
 
 Usa Tab para llegar al selector, Intro o Espacio para abrirlo, las flechas para cambiar de opción y Escape para cerrarlo. Al cambiar de tema se conservan los filtros, el contenido de los formularios y las series de los gráficos. Si falla el guardado, sigue activa la última selección confirmada.
 
+### Accesibilidad
+
+Abre **Accesibilidad** en la guía o en el inicio de sesión. Dentro de Tayka GRC, abre **Apariencia → Accesibilidad** en la cabecera o en el perfil. Puedes combinar **Mayor contraste**, **Texto ampliado** y **Reducir movimiento**. El navegador recuerda los ajustes para este sitio. **Restablecer ajustes** conserva el tema de tu cuenta.
+
+Consulta la [revisión de accesibilidad visual y de teclado](accesibilidad.md) para interpretar las matrices sin depender del color, elegir contornos de campos y comprobar el foco.
+
+### Foco en campos y buscadores
+
+Cada control muestra una única señal de foco. El indicador ocupa dos píxeles y aumenta a tres con mayor contraste o colores forzados. Su tamaño no desplaza los elementos adyacentes.
+
+- Para una entrada independiente usa `TField` o `ds-input`. El contorno se ajusta al borde redondeado. Si hay un error, conserva el color de validación y su mensaje.
+- En los buscadores de menús, `ds-search-row` agrupa la lupa y la entrada. La línea inferior recorre la fila completa. La marca de selección pertenece a la opción elegida.
+- Para un campo compuesto, usa `ds-focus-group` en el contenedor y `ds-focus-target` en el control principal que es hijo directo. El área editable de un editor se reconoce por `contenteditable`. Las acciones independientes de buscar, cerrar o quitar una etiqueta conservan su propio foco.
+
+Comprueba con Tab, flechas y Escape que siempre se distingue el destino del teclado. Las [pruebas de foco](../tests/browser/foco-compuesto.spec.ts) cubren la guía, Controles, la matriz RACI y el editor.
+
+### Interacción en pantallas táctiles
+
+| Situación | Decisión para Tayka GRC | Referencia |
+| --- | --- | --- |
+| Cabecera, acciones, campos y opciones | Con puntero principal de baja precisión, reserva al menos 48 × 48 px CSS para los botones y las opciones. Amplía la zona pulsable sin estirar los iconos. Usa `ds-touch-target` en acciones independientes y `ds-toolbar` en la cabecera. | [Google web.dev](https://web.dev/articles/accessible-tap-targets) y [Apple HIG](https://developer.apple.com/design/human-interface-guidelines/buttons) |
+| Búsqueda | `TField` de tipo `search` y `TSelectMenu` ofrecen una acción de borrado cuando hay texto editable. Tab permite llegar a la acción. Al borrar, el foco vuelve a la entrada y se mantienen las demás selecciones. | [Apple sobre campos](https://developer.apple.com/design/human-interface-guidelines/text-fields) y [búsqueda en IBM Carbon](https://carbondesignsystem.com/components/search/usage/) |
+| Operación en curso | `TButton` conserva su etiqueta y ancho, queda deshabilitado y expone `aria-busy`. El indicador sustituye al icono o aparece bajo el texto. Para operaciones largas acompáñalo con un estado específico como «Cargando archivo…». | [Microsoft Fluent 2](https://fluent2.microsoft.design/components/web/react/core/spinner/usage/) |
+| Formularios en paneles | El cuerpo se lee de arriba abajo. Usa `grid-cols-1` en móvil, ajusta los controles nativos al ancho útil y reserva el desplazamiento lateral para el contenedor propio de una tabla o matriz. Mantén el contador de navegación en una sola línea. | [Apple sobre distribución](https://developer.apple.com/design/human-interface-guidelines/layout) y [reajuste de W3C](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html) |
+
+Comprueba a 320, 390 y 430 px que las fechas y el adjunto de nombre largo respetan los márgenes. Desliza en diagonal, cambia de solicitud y comprueba que se puede ampliar el contenido. Mantén el gesto de zoom disponible. La prueba automática mide las cajas y el desplazamiento. El rebote al soltar el dedo requiere comprobación en el teléfono.
+
+En [Botones](http://localhost:8080/diseno#botones), desmarca **Mostrar icono** y activa **En carga** para comprobar que la acción conserva su posición. En [Formularios](http://localhost:8080/diseno#formularios), filtra el tipo de activo y borra el texto para recuperar las opciones.
+
+### Búsqueda global
+
+Al enfocar la cabecera con un toque, un clic, ⌘ K o Ctrl K, muestra las búsquedas recientes de esa cuenta y sesión en la pestaña. Permite repetirlas y borrarlas. Guarda como máximo cinco consultas confirmadas. Si el navegador bloquea el almacenamiento, la búsqueda sigue funcionando en memoria.
+
+Muestra secciones al escribir. A partir de dos caracteres y tras una pausa de 300 ms, incorpora hasta cinco registros autorizados. Descarta respuestas anteriores y conserva la búsqueda completa si fallan las sugerencias. Con las flechas se recorren los destinos y con Escape se vuelve al campo. Ajusta el panel al espacio visible sobre el teclado móvil.
+
 ### Comparación en la guía
 
 Abre la [guía en modo oscuro](http://localhost:8080/diseno?tema=oscuro#inicio). Usa **Modo oscuro** en la cabecera para comparar la misma sección con la presentación clara. El selector admite Espacio e Intro. Los datos de los ejemplos se conservan al alternar. Puedes compartir la URL de la sección con el tema elegido.
@@ -21,7 +56,7 @@ Para comprobar el contraste en escritorio, compara la [matriz de riesgos](http:/
 | Página y paneles | `#0B141E` y `#132430` | Separar las superficies de trabajo |
 | Texto principal y secundario | `#E8F2F6` y `#A2B8C5` | Mantener legibles las cifras, fechas y ayudas |
 | Acción principal | `#4DD9C1` con texto `#062C2B` | Usar el acento turquesa para la acción y el foco |
-| Campos y separadores | `#6A8799` y `#314553` | Reservar el borde más visible para los campos y diálogos |
+| Campos y separadores | `#88A6B6` y `#314553` | Reservar el borde más visible para los campos |
 
 La [paleta oscura](../resources/css/design-theme.css) se comparte con todos los módulos. En la guía, `?tema=oscuro` permite probarla sin cambiar la cuenta. Usa `text-on-brand` en acciones de color, `text-on-inverse` en navegación y las parejas de fondo y texto de cada estado, como `bg-danger-soft text-danger`. El radar vuelve a leer los colores al cambiar el tema. El QR conserva su fondo blanco y los documentos exportados mantienen su formato de impresión.
 
@@ -43,6 +78,7 @@ Elige el color por su función. Los tokens son valores con nombre que comparten 
 | `text-ink` | `#102f3c` | Títulos, nombres de controles y valores que hay que comparar |
 | `text-muted` | `#526775` | Ayudas, identificadores y fechas |
 | `text-brand` | `#08796b` | Enlaces y acciones sobre fondos claros |
+| `border-control` | `#657d8b` | Contornos que permiten reconocer un campo |
 | `border-line` | `#e1e7ec` | Separadores entre grupos y contornos de paneles |
 | `bg-soft` | `#f6f8fa` | Fondo de página y superficies de ejemplo |
 
@@ -88,6 +124,10 @@ Los [componentes Vue](../resources/js/Design) usan TypeScript. PrimeVue 4 aporta
 En la vista previa cambia entre `sm`, `md` y `lg`. Parte de `md` para formularios y comprueba si `sm` resulta cómodo en las filas de una tabla. Activa «En carga» para ver cómo `loading` bloquea otra pulsación mientras se procesa la acción. Usa `disabled` si falta un requisito y explica cerca del botón cómo cumplirlo.
 
 ### [Formularios](http://localhost:8080/diseno#formularios)
+
+En **Tipo de activo** puedes probar el [menú de selección única](../resources/js/Design/TSelectMenu.vue). Abre la lista y escribe parte del nombre, con o sin tildes. La marca indica el valor actual. Pulsa en cualquier punto de una fila para elegirla. Con teclado, usa Intro o Espacio para abrir, las flechas para moverte e Intro para confirmar. Escape cancela la búsqueda y Tab continúa al campo siguiente.
+
+Para añadir un selector, conserva un `<select class="ds-input">` con etiqueta visible y opciones de texto. [La aplicación](../resources/js/app.ts) monta el menú compartido en todas las vistas, incluidos filtros y diálogos. Usa `v-model` o el evento `change` habitual. Puedes agrupar opciones con `optgroup` y deshabilitar las que no correspondan. Si el campo admite varios cargos, utiliza el [selector múltiple de responsabilidades](../resources/js/Pages/Identity/Organization/PositionPicker.vue).
 
 Pon una etiqueta visible en cada [`TField`](../resources/js/Design/TField.vue). Usa `hint` para indicar qué se espera y `placeholder` para un ejemplo. Cuando hay un error, el componente sustituye la ayuda por el mensaje asociado al campo. Propón una corrección concreta, como «Indica qué evidencia necesitas».
 

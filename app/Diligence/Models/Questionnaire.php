@@ -20,9 +20,9 @@ final class Questionnaire extends Model
         return ['reviewed_at' => 'datetime'];
     }
 
-    public function accessible(User $user, string $action = 'view'): bool
+    public function accessible(User $user, string $action = 'view', ?string $code = null): bool
     {
-        return $user->allows($action, 'diligence', $this->id, $this->company_id);
+        return $user->allows($action, 'diligence', $this->id, $this->company_id, $code);
     }
 
     /** @return HasMany<Answer, $this> */
@@ -33,7 +33,7 @@ final class Questionnaire extends Model
 
     public function canReceive(User $user, bool $forQuestion): bool
     {
-        return $this->accessible($user) && (! $forQuestion || $this->accessible($user, 'update'));
+        return $this->accessible($user) && (! $forQuestion || $this->accessible($user, 'update', 'diligence.answer'));
     }
 
     public function assignedTo(User $user, int $area, ?int $position): bool

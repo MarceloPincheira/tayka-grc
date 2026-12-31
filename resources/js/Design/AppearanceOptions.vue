@@ -2,6 +2,7 @@
 import { Check, Monitor, Moon, Sun } from 'lucide-vue-next'
 import { ref } from 'vue'
 import { useAppearance } from '../useAppearance'
+import AccessibilityOptions from './AccessibilityOptions.vue'
 import type { Preference } from '../appearance'
 
 const props = defineProps<{ compact?: boolean }>()
@@ -54,4 +55,8 @@ function move(event: KeyboardEvent, index: number) {
         <template v-else-if="preference === 'system'">Según tu dispositivo · {{ mode === 'dark' ? 'Oscuro' : 'Claro' }}</template>
         <template v-else>Preferencia guardada en tu cuenta.</template>
     </p>
+    <div class="mt-3 border-t border-line pt-3">
+        <h3 class="mb-1 px-2 font-display font-bold">Accesibilidad</h3>
+        <AccessibilityOptions />
+    </div>
 </template>

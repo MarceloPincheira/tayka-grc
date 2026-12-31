@@ -24,7 +24,7 @@ final class ExtractSource implements ShouldQueue
     public function handle(DocumentReader $reader): void
     {
         $actor = User::findOrFail($this->actorId);
-        $source = IntakePolicy::source($actor, $this->sourceId);
+        $source = IntakePolicy::source($actor, $this->sourceId, 'upload');
         if ($source->status !== 'queued') {
             return;
         }
@@ -34,7 +34,7 @@ final class ExtractSource implements ShouldQueue
         } catch (Throwable) {
             $source->status = 'unreadable';
         }
-        IntakePolicy::source($actor->refresh(), $source->id);
+        IntakePolicy::source($actor->refresh(), $source->id, 'upload');
         $source->save();
         $previous = Auth::user();
         Auth::setUser($actor);

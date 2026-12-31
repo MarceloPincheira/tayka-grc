@@ -8,6 +8,7 @@ use App\Assistance\Queries\MetadataQuery;
 use App\Assistance\Services\SharedContent;
 use App\Models\User;
 use App\Support\Services\Audit;
+use App\Support\Services\SystemEvents;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -66,6 +67,7 @@ final class CallTool
                 $known = in_array($tool, ['consultar', 'recibir', 'sugerir', 'proponer'], true);
                 $log = ['client' => $session->client, 'tool' => ! $input ? 'list' : ($known ? $tool : 'unknown')];
                 abort_unless($this->policy->current($actor, $session), 401);
+                app(SystemEvents::class)->identify($actor);
                 $tools = $this->tools($actor, $session);
                 if (! $input) {
                     Audit::record('local.call', 'local_session', $session->id, $log);

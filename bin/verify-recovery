@@ -25,6 +25,8 @@ source_app() {
 }
 source_app php artisan migrate --force
 source_app php tests/RecoveryFixture.php prepare
+mkdir "$tmp/seals"
+stack run --rm -T --no-deps --user "$owner" -v "$tmp/seals:/seals" test-web php artisan tayka:verificar-eventos --sellar=/seals/initial.json
 # No quedan escritores en ejecución al capturar las dos partes del respaldo.
 db pg_dump -Fc -U tayka tayka_test_browser > "$tmp/db.dump"
 tar -cf "$tmp/objects.tar" -C "$tmp/source" .
@@ -39,6 +41,7 @@ tar -xf "$tmp/objects.tar" -C "$tmp/restored"
 restore_app() {
     stack run --rm -T --no-deps --user "$owner" -e DB_DATABASE=tayka_test_restore -v "$tmp/restored:/app/storage/app/private" test-web "$@"
 }
+stack run --rm -T --no-deps --user "$owner" -e DB_DATABASE=tayka_test_restore -v "$tmp/seals:/seals:ro" test-web php artisan tayka:verificar-eventos --comprobar=/seals/initial.json
 restore_app php tests/RecoveryFixture.php restore
 restore_app php artisan tayka:avisos
 restore_app php artisan queue:work redis --stop-when-empty --tries=4 --timeout=60

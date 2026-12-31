@@ -5,6 +5,7 @@ html:is([data-theme="dark"], [data-design-theme="dark"]) {
     --color-white: #132430;
     --color-ink: #e8f2f6;
     --color-muted: #a2b8c5;
+    --color-control: #88a6b6;
     --color-line: #314553;
     --color-inverse: #0a1c29;
     --color-nav-active: #12564f;

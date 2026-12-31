@@ -191,7 +191,7 @@ it('mantiene las codificaciones corporativas y conserva el código de las que es
     $this->assertDatabaseHas('asset_codings', ['id' => $coding->id, 'prefix' => 'ARC']);
     $this->patch("$catalog/$coding->id", ['name' => $coding->name, 'prefix' => 'DAT', 'active' => true])->assertValid();
     $input = ['name' => 'Boletín', 'kind' => $coding->name, 'company_id' => $this->company,
-        'owner_position_id' => $this->position, 'custodian_position_id' => $this->position,
+        'owner_position_id' => $this->position, 'custodian_position_id' => DB::table('positions')->insertGetId(['name' => 'Custodia de prueba']),
         'sensitivity' => 'Interna', 'criticality' => 'Media'];
     $this->post('/inventario/assets', $input)->assertValid();
     $row = $this->get('/inventario')->viewData('page')['props']['rows']['assets'][0];
@@ -208,7 +208,7 @@ it('mantiene las codificaciones corporativas y conserva el código de las que es
 
 it('registra un servicio como activo con código propio', function () {
     $input = ['name' => 'Atención técnica', 'kind' => 'Servicio', 'company_id' => $this->company,
-        'owner_position_id' => $this->position, 'custodian_position_id' => $this->position,
+        'owner_position_id' => $this->position, 'custodian_position_id' => DB::table('positions')->insertGetId(['name' => 'Custodia de prueba']),
         'sensitivity' => 'Interna', 'criticality' => 'Alta'];
     $this->post('/inventario/assets', $input)->assertValid()->assertRedirect();
     $row = $this->get('/inventario')->viewData('page')['props']['rows']['assets'][0];

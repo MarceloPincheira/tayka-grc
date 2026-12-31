@@ -24,6 +24,7 @@ Route::post('/contratos/{id}/evidencias', [InventoryController::class, 'attach']
 Route::post('/contratos/{id}/terminar', [InventoryController::class, 'terminate'])->whereNumber('id');
 
 Route::get('/buscar', SearchController::class);
+Route::post('/buscar/sugerencias', [SearchController::class, 'suggestions']);
 Route::controller(CommunicationController::class)->group(function () {
     Route::get('/comunicaciones', 'index');
     Route::post('/comunicaciones/{company}', 'post')->whereNumber('company');

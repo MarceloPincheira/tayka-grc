@@ -18,7 +18,7 @@ final class AssessRisk
     public function execute(User $user, int $id, AssessmentData $data): void
     {
         DB::transaction(function () use ($user, $id, $data) {
-            $risk = $this->policy->manage($user, 'risks', $id);
+            $risk = $this->policy->manage($user, 'risks', $id, $data->kind === 'simulacion' ? 'simulate' : 'assess');
             $baseline = $this->baseline($id, $data);
             $point = RiskScoring::calculate($risk->method, $data, $baseline
                 ? json_decode($baseline->factors, true, flags: JSON_THROW_ON_ERROR) : []);

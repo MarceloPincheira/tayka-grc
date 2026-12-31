@@ -18,8 +18,8 @@ final class IntakeQuery
     /** @return array<string,mixed> */
     public function page(User $actor, ?int $id): array
     {
-        $companies = Scope::companies($actor, 'exchange', 'manage');
-        abort_if($companies->isEmpty() && ! $actor->allows('manage', 'exchange'), 403);
+        $companies = Scope::companies($actor, 'exchange', 'manage', 'intake.view');
+        abort_if($companies->isEmpty() && ! $actor->allows('manage', 'exchange', null, null, 'intake.view'), 403);
         $batches = IntakeBatch::where('user_id', $actor->id)->whereIn('company_id', $companies->pluck('id'))->latest('id')->get(['id', 'company_id', 'created_at']);
         $page = compact('companies', 'batches');
         if (! $id) {

@@ -70,6 +70,13 @@ final readonly class DocumentReadingBatch
                 ->get(['person_id', 'company_id', 'area_id', 'position_id', 'starts_at'])->groupBy('person_id') : collect();
     }
 
+    public function direct(User $user, object $version): bool
+    {
+        return $this->direct->has("$user->id/$version->document_id")
+            || ($version->organization_wide && in_array($version->kind, DocumentPolicy::READING_KINDS, true)
+                && $this->affiliations->get($user->id) !== null);
+    }
+
     public function granted(User $user, object $version): ?string
     {
         if (! $user->enabled()) {

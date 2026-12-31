@@ -4,10 +4,10 @@ import { Link } from '@inertiajs/vue3'
 import { states, type Failure, type Option } from './types'
 import RecordForm from './RecordForm.vue'
 import Timeline from './Timeline.vue'
-defineProps<{ item: Failure; positions: Option[]; proofs: Option[]; actions: Option[]; atAction?: boolean }>()
+const props = defineProps<{ item: Failure; positions: Option[]; proofs: Option[]; actions: Option[]; atAction?: boolean }>()
 const method = ref('why')
 const steps = ref(1)
-const link = ref('')
+const link = ref(props.item.can?.create ? '' : String(props.actions[0]?.id ?? ''))
 </script>
 <template>
     <article class="grid gap-3 wrap-anywhere">
@@ -26,7 +26,7 @@ const link = ref('')
             <label>
                 Acción correctiva
                 <select v-model="link" name="action" class="ds-input">
-                    <option value="">Crear nueva</option>
+                    <option v-if="item.can?.create" value="">Crear nueva</option>
                     <option v-for="a in actions" :key="a.id" :value="a.id">{{ a.name }}</option>
                 </select>
             </label>
@@ -50,7 +50,7 @@ const link = ref('')
         <template v-else-if="atAction">
             <p v-if="!proofs.length" class="text-muted">Se necesita un respaldo vigente de la misma empresa.</p>
             <details
-                v-for="mode in ['causa', item.state === 'pending' || item.state === 'reopened' ? 'ejecutar' : 'verificar']"
+                v-for="mode in ['causa', item.state === 'pending' || item.state === 'reopened' ? 'ejecutar' : 'verificar'].filter(mode => item.can?.[mode])"
                 :key="mode"
             >
                 <summary class="cursor-pointer font-semibold text-brand">
@@ -98,7 +98,7 @@ const link = ref('')
                             Resultado
                             <select name="effective" class="ds-input" required>
                                 <option value="">Seleccionar</option>
-                                <option v-if="item.state !== 'effective'" value="yes">Eficaz · cerrar</option>
+                                <option v-if="item.can?.close && item.state !== 'effective'" value="yes">Eficaz · cerrar</option>
                                 <option value="no">Ineficaz · reabrir</option>
                             </select>
                         </label>

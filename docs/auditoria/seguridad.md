@@ -187,3 +187,33 @@ Se ejecutaron `composer audit --locked` y `npm audit --audit-level=high` en cont
 Para las plantillas queda pendiente medir el consumo de memoria al abrir catálogos extensos con múltiples imágenes, además de revisar el contraste de cada diseño personalizado y la fidelidad en las aplicaciones de oficina del destinatario.
 
 Quedan pendientes la validación de la custodia de claves y objetos en el entorno de destino, las pruebas con la infraestructura de distribución real y la revisión de las audiencias por el responsable del SGSI. Las copias ya descargadas están fuera del control de revocación de la aplicación. El equipo debe gestionar su circulación y retiro.
+
+## Control de acceso por perfil
+
+Las pruebas usan datos sintéticos y la base PostgreSQL aislada. La revisión sigue el [alcance de autorización](../../openspec/changes/perfiles-de-permisos-rbac/design.md).
+
+| Referencia | Prueba reproducible | Límite operativo |
+| --- | --- | --- |
+| OWASP Top 10 A01 | [Matriz de permisos](../../tests/Feature/Rbac/PermissionsTest.php), [superficies de entrada](../../tests/Unit/AccessBoundariesTest.php), [archivos](../../tests/Feature/Compliance/ExportPermissionsTest.php) y [auditor](../../tests/Feature/Risk/AuditReaderTest.php). Se comprueban empresa, registro, vigencia, decisiones y denegación antes de entregar originales. | El inventario de entradas localiza rutas nuevas. Cada operación necesita además pruebas de comportamiento. |
+| MITRE ATT&CK T1098 | [Perfiles y reemplazos](../../tests/Feature/Identity/PermissionProfilesTest.php) ejercita autoasignación, alteración del trámite, rol de soporte, revocación, relevo, bajas concurrentes y fallo de bitácora. | Revisar cuentas privilegiadas y avisos en el entorno de destino. La cuenta técnica de instalación se controla en el host. |
+| CIS Controls 6 | [Catálogo](../../resources/rbac.csv), [verificación](../../tests/Feature/Identity/CheckRbacTest.php) y [navegación](../../tests/browser/perfiles.spec.ts). Incluye recertificación y comprobación de acceso residual. | Antes de habilitar el servicio en cada instalación, ejecutar el verificador descrito en [operación](../operacion.md) y conciliar incidencias con el OSI. |
+
+El acceso delegado a la bitácora incluye metadatos del evento. La vista de cambios completos está reservada al OSI. Las cuentas P06 solo consultan el expediente liberado dentro del período permitido. Una revisión externa y el control independiente de las cuentas de infraestructura quedan a cargo de la instalación.
+
+## Eventos del sistema e integridad
+
+La [guía de verificación](integridad-eventos.md) describe qué se registra, cómo investigar, qué se excluye y cómo preservar comprobantes. La revisión local se limita a los escenarios ejercitados.
+
+| Referencia | Evidencia | Pendiente de operación |
+| --- | --- | --- |
+| [OWASP A09 de 2025](https://owasp.org/Top10/2025/A09_2025-Security_Logging_and_Alerting_Failures/) y [registro seguro](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html) | [Solicitudes](../../tests/Feature/SystemEvents/RequestEventsTest.php) comprueba accesos, errores e identidad descartada. [Consulta](../../tests/Feature/SystemEvents/ConsultationTest.php) comprueba restricciones y ocultación de detalles. | Integrar la revisión de señales y los fallos de persistencia en el monitoreo externo. |
+| [MITRE ATT&CK T1565.001](https://attack.mitre.org/techniques/T1565/001/) | [Integridad](../../tests/Feature/SystemEvents/IntegrityTest.php) simula un cambio directo, alteración del historial y pérdida de sus últimas entradas. | Separar propietarios, custodiar el comprobante más reciente y supervisar cambios de esquema desde fuera de la base. |
+| [CIS Control 8](https://www.cisecurity.org/controls/audit-log-management) | [Recorrido](../../tests/browser/ciclo-eventos.spec.ts) con cuentas separadas y [restauración](../../bin/verify-recovery) con comprobante independiente del respaldo. | Definir frecuencia de revisión, custodia, retención y ensayos con volumen real. |
+
+## Integración continua y detección de secretos
+
+El control de la cadena de suministro y de la configuración de CI cubre parte de OWASP Top 10, MITRE ATT&CK T1552.001 y CIS Control 16. GitHub Actions obtiene el historial completo con permisos de lectura y ejecuta Gitleaks sin red y con los valores ocultos. Las dos excepciones nuevas identifican cada revisión, ruta, regla y línea. Corresponden a una contraseña sintética de una prueba negativa y a la suma pública de un recurso. Se comprobó que el historial pasa y que volver a analizar la línea de prueba fuera de su revisión produce un hallazgo y código de salida 1.
+
+`sh bin/verify` crea entornos de prueba distintos para los cambios de configuración global, los ejemplos de interfaz, la carga y la recuperación. Los escenarios del SGSI y de UX se ejecutan en serie dentro de su propio entorno. No se publican las credenciales de los usuarios de prueba ni las capturas como artefactos. Se conservan las auditorías de dependencias y de las cinco imágenes. El escaneo solo cubre patrones detectables en las referencias descargadas. Cada alerta nueva requiere revisión individual y, si corresponde a una credencial real, su revocación.
+
+La verificación previa detectó once avisos en seis paquetes de Composer. Se actualizaron únicamente esos paquetes dentro de las restricciones existentes. Se repitieron `composer validate --strict`, la instalación desde el archivo de bloqueo, `composer audit --locked` y la auditoría de npm sin avisos de vulnerabilidad. Esta comprobación depende de las bases de avisos disponibles en cada ejecución.

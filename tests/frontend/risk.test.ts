@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { committeeSection, minuteTask } from '../../resources/js/Pages/Risk/Committee/committee'
+import { committeeRule, committeeSection, minuteTask } from '../../resources/js/Pages/Risk/Committee/committee'
 import { canRenameRecord, nextDeadline, normalizeSearch, recordState, recordTask, scoped, sourceLink, verificationLinks } from '../../resources/js/Pages/Risk/models'
 
 describe('Seguimiento de riesgos y compromisos', () => {
+    it('aplica la misma regla de privilegios al recertificar accesos del OSI', () => {
+        expect(committeeRule('access_review')).toBe('privilege')
+        expect(committeeRule('privilege')).toBe('privilege')
+        expect(committeeRule('action')).toBe('action')
+    })
+
     it('encuentra etiquetas con acentos y espacios en la búsqueda', () => {
         expect(normalizeSearch('  REVISIÓN de Áreas ')).toBe('revision de areas')
     })
@@ -32,6 +38,8 @@ describe('Estados de las listas y enlaces del comité', () => {
         expect(canRenameRecord('incidents', { ...current, status: 'cerrado' }, today)).toBe(false)
         expect(canRenameRecord('audits', { ...current, certification: true }, today)).toBe(false)
         expect(canRenameRecord('audits', current, '2026-12-11')).toBe(false)
+        expect(canRenameRecord('actions', { ...current, can: { update: false, progress: true } }, today)).toBe(false)
+        expect(canRenameRecord('audits', { ...current, can: { update: false, close: false } }, today)).toBe(false)
     })
 
     it('mantiene vigente el último día del plazo y distingue el cierre de la acción', () => {
@@ -39,6 +47,7 @@ describe('Estados de las listas y enlaces del comité', () => {
         expect(recordState('actions', entry, '2026-12-11')).toBe('Vencida')
         expect(recordState('actions', { ...entry, progress: 100 }, '2026-12-11')).toBe('Completada')
         expect(recordState('audits', entry, today)).toBe('En curso')
+        expect(recordState('audits', { ...entry, closed_at: '2026-12-08 12:00:00' }, today)).toBe('Finalizada')
         expect(recordState('audits', entry, '2026-12-11')).toBe('Finalizada')
         expect(recordState('audits', entry, '2026-11-30')).toBe('Programada')
         expect(recordState('incidents', entry, today)).toBe('En proceso')

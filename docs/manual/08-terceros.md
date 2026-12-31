@@ -43,3 +43,7 @@ En **Terceros → Debida diligencia** (`/terceros`) puedes responder un cuestion
 ---
 
 [← Incidentes, auditorías y continuidad](07-incidentes.md) · [Índice del manual](README.md) · [Panel, comité y revisión de dirección →](09-gobierno.md)
+
+## Delegar tareas de terceros
+
+El OSI puede crear un perfil para consultar los terceros y añadir las operaciones del cuestionario que correspondan al encargo. Verifica en **Mis accesos** si la asignación es corporativa o está limitada a una empresa. Cuando distribuyas una solicitud, comprueba el destinatario y la vigencia del envío. La respuesta del destinatario queda limitada a su solicitud. El acceso a un cuestionario tampoco habilita por sí solo la descarga de toda la biblioteca.

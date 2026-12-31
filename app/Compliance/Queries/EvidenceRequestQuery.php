@@ -21,9 +21,8 @@ final class EvidenceRequestQuery
             return collect();
         }
         $requests = $this->requests($actor, $decisions);
-        $fileAccess = $requests->filter(fn ($task) => $task->is_mine || $task->grant_upload
-            || $task->grant_view || $task->grant_approve)->pluck('id');
-        $events = $this->eventsByRequest($requests->pluck('id'), $fileAccess);
+        $fileAccess = $requests->filter(fn ($task) => $task->is_mine || $task->grant_file)->pluck('id');
+        $events = $this->eventsByRequest($requests->pluck('id'), $requests->filter(fn ($task) => $task->is_mine || $task->grant_history)->pluck('id'));
         $versions = DocumentPolicy::versions()
             ->whereIn('doc.request_id', $fileAccess)
             ->whereNotNull('v.confirmed_at')
@@ -41,7 +40,7 @@ final class EvidenceRequestQuery
             $task->control_url = $task->control_visible && $task->scope_from <= $today
                 && $task->scope_until >= $today && $task->decided_on <= $today
                 ? '/controles?tab=cobertura&decision_id='.$task->decision_id : null;
-            unset($task->extension_role, $task->segregation, $task->control_visible, $task->decided_on,
+            unset($task->grant_file, $task->grant_history,$task->grant_assign,$task->extension_role, $task->segregation, $task->control_visible, $task->decided_on,
                 $task->scope_from, $task->scope_until, $task->grant_view, $task->grant_upload,
                 $task->grant_approve, $task->grant_manage, $task->grant_extend);
         }
@@ -168,7 +167,7 @@ final class EvidenceRequestQuery
         $task->can_extend = $task->extension_role === 'oficial' ? (bool) $task->grant_extend : $actor->hasRole($task->extension_role);
         $task->can_assign = $task->owner_position_id === null
             && $task->status !== 'approved'
-            && $task->grant_manage && $task->control_visible;
+            && ($task->grant_manage || $task->grant_assign) && $task->control_visible;
         $task->can_review = $task->grant_approve
             && $task->versions->isNotEmpty()
             && (! $task->segregation || $actor->id !== $task->versions->first()['author_id']);

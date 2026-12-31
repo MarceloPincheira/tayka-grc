@@ -1,8 +1,8 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { navigation } from '../../resources/js/navigation'
 import { useTableSort } from '../../resources/js/Design/tableSort'
-import { scopeFrom, scopeHref, useSavedSort } from '../../resources/js/Pages/Workspace/Shared/space'
+import { personal, scopeFrom, scopeHref, useSavedSort } from '../../resources/js/Pages/Workspace/Shared/space'
 
 it('conserva el alcance al pasar del panel a los controles sin tocar enlaces específicos', () => {
     expect(scopeHref('/controles', { company: 4, scope: 5 })).toBe('/controles?company_id=4&scope_id=5')
@@ -60,4 +60,17 @@ it.each(['company', 'contact', 'dimension', 'actions'])('guarda y restaura el or
     saved.value = option
     expect(order.direction(column)).toBe('none')
     expect(saved.value).toBe('')
+})
+
+it('conserva el motivo de validación del lote mientras protege los errores de autorización', async () => {
+    const reason = 'El cargo ya está informado. Modifica la matriz RACI.'
+    const reply = (status: number) => Response.json({ errors: { position: [reason] } }, { status })
+    vi.stubGlobal('document', { cookie: '' })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(reply(422)).mockResolvedValueOnce(reply(403)))
+    try {
+        await expect(personal('/lote', {})).rejects.toMatchObject({ message: '422', errors: { position: [reason] } })
+        await expect(personal('/lote', {})).rejects.not.toHaveProperty('errors')
+    } finally {
+        vi.unstubAllGlobals()
+    }
 })

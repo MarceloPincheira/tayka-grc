@@ -110,3 +110,7 @@ Para varias pruebas, usa **Importar Excel**. Copia los encabezados indicados en 
 ---
 
 [← Inventario y dependencias](03-inventario.md) · [Índice del manual](README.md) · [Biblioteca y evidencias →](05-documentos.md)
+
+## Trabajar como responsable de controles
+
+Con P03, elige la empresa autorizada y abre el control. Puedes consultar su estado, evaluar madurez y proyección, registrar pruebas y vincular respaldos del período a los que tengas acceso. También puedes consultar y crear solicitudes de evidencia. El OSI debe conceder aparte la descarga de archivos, la revisión del trabajo de terceros o la decisión de aplicabilidad. En **Mis accesos** comprueba la fuente y vigencia antes de pedir una ampliación.

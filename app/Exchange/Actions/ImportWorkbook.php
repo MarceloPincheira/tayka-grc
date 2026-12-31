@@ -5,6 +5,7 @@ namespace App\Exchange\Actions;
 use App\Compliance\Actions\RecordBenchmark;
 use App\Compliance\Data\BenchmarkData;
 use App\Exchange\Models\Batch;
+use App\Exchange\Policies\ExchangePolicy;
 use App\Exchange\Queries\ExportQuery;
 use App\Exchange\Services\Workbook;
 use App\Models\User;
@@ -45,6 +46,7 @@ final class ImportWorkbook
         $rows = $this->workbook->read($file, ExportQuery::BENCHMARKS);
 
         DB::transaction(function () use ($user, $company, $rows) {
+            app(ExchangePolicy::class)->authorize($user->refresh(), $company, 'benchmarks', true);
             foreach ($rows as $row) {
                 try {
                     $data = BenchmarkData::validateAndCreate($row['fields']);

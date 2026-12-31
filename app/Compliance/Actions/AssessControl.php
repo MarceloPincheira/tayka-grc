@@ -20,7 +20,7 @@ final class AssessControl
             // Las altas, ediciones y vinculaciones de medidas bloquean esta decisión en modo compartido.
             $decision = ControlDecision::query()->with('scope')->where('applicable', true)->lockForUpdate()->findOrFail($id);
             $scope = $decision->scope;
-            abort_unless($actor->allows('update', 'control', $decision->control_id, $scope->company_id), 403);
+            abort_unless($actor->allows('update', 'control', $decision->control_id, $scope->company_id, 'control.assess'), 403);
 
             if ($scope->period_until < today()->toDateString()) {
                 throw ValidationException::withMessages([

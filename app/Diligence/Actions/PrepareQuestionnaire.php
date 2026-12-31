@@ -22,7 +22,7 @@ final class PrepareQuestionnaire
     {
         DB::transaction(function () use ($actor, $id, $data) {
             $item = Questionnaire::lockForUpdate()->findOrFail($id);
-            abort_unless($item->accessible($actor, 'manage'), 403);
+            abort_unless($item->accessible($actor, 'manage', 'diligence.update'), 403);
             abort_if($item->reviewed_at !== null, 409);
             if ($item->title !== $data->previous_name) {
                 throw ValidationException::withMessages(['previous_name' => 'El título cambió. Actualiza la ficha antes de guardar.']);
@@ -36,7 +36,7 @@ final class PrepareQuestionnaire
 
     public function create(User $user, QuestionnaireData $data): Questionnaire
     {
-        abort_unless($user->allows('manage', 'diligence', null, $data->company_id) && DB::table('companies')->where('id', $data->company_id)->exists(), 403);
+        abort_unless($user->allows('manage', 'diligence', null, $data->company_id, 'diligence.create') && DB::table('companies')->where('id', $data->company_id)->exists(), 403);
 
         return DB::transaction(function () use ($user, $data) {
             $previous = collect();

@@ -16,7 +16,7 @@ final class ReviewAlerts
         foreach (DB::table('review_schedules')->where('due_on', '<=', today()->addDays(7))->orderBy('version_id')->lazy() as $item) {
             $actor = Participants::eligible()->find($item->owner_id);
             $v = DocumentPolicy::versions()->where('v.id', $item->version_id)->first();
-            if (! $actor || ! $v || ! DocumentPolicy::manage($actor, $v) || ! DocumentPolicy::download($actor, $v)) {
+            if (! $actor || ! $v || ! $v->confirmed_at || $v->damaged_at || ! DocumentPolicy::manage($actor, $v, 'schedule')) {
                 continue;
             }
             $state = $item->due_on < today()->toDateString() ? 'atrasada' : 'próxima';

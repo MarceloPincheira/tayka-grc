@@ -38,7 +38,7 @@ final class DiligenceQuery
         $page = [
             'officer' => $officer,
             'actor' => $user->id,
-            'companies' => Scope::companies($user, 'diligence', 'manage'),
+            'companies' => Scope::companies($user, 'diligence', 'manage', 'diligence.create'),
             'records' => $this->records($rows),
             'selected' => $id,
         ];
@@ -48,7 +48,7 @@ final class DiligenceQuery
 
         $previous = $rows->firstWhere('id', $selected->previous_id);
         $manage = $selected->accessible($user, 'manage');
-        $canUpdate = $manage || $selected->accessible($user, 'update');
+        $canUpdate = $manage || $selected->accessible($user, 'update', 'diligence.answer');
         $answers = $selected->answers()->orderBy('id')->get();
         $backing = new QuestionnaireBackingQuery($user, $selected, $answers, $canUpdate);
         $details = (new QuestionnaireAnswersQuery($user, $selected, $backing))->rows($answers, $previous, $manage);
@@ -105,7 +105,7 @@ final class DiligenceQuery
     private function senders(Questionnaire $item): Collection
     {
         $grants = DB::table('privilege_requests')
-            ->where('resource', 'diligence')
+            ->whereIn('resource', ['diligence', 'profile', 'permission'])
             ->where('status', 'granted')
             ->select('user_id');
 

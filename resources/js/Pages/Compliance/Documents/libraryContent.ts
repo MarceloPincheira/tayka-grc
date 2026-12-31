@@ -12,10 +12,12 @@ export const contentLabels = {
     transcribed: 'Transcrito',
     file: 'Solo archivo',
     damaged: 'Archivo dañado',
+    restricted: 'Solo ficha',
 }
 export type Availability = keyof typeof contentLabels
 
 type Source = Pick<DocumentVersion, 'damaged_at' | 'previewable' | 'transcribed'>
+    & Partial<Pick<DocumentVersion, 'can_file' | 'can_download' | 'can_transcribe'>>
 const docx = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 const formats: Record<string, string> = {
     [docx]: 'Word',
@@ -34,13 +36,14 @@ export function formatName(mime: string) {
 
 export function availability(source: Source): Availability {
     if (source.damaged_at) return 'damaged'
+    if (source.can_file === false) return source.can_download ? 'file' : 'restricted'
     if (source.transcribed) return 'transcribed'
     if (source.previewable) return 'direct'
     return 'file'
 }
 
 export function mayTranscribe(source: Source & Pick<DocumentVersion, 'mime' | 'can_manage'>) {
-    return source.can_manage && availability(source) === 'file' && [docx, 'application/pdf'].includes(source.mime)
+    return (source.can_transcribe ?? source.can_manage) && availability(source) === 'file' && [docx, 'application/pdf'].includes(source.mime)
 }
 
 type VersionMetadata = Pick<DocumentVersion, 'number' | 'mime' | 'valid_from' | 'valid_until' | 'organization_wide'>
@@ -91,6 +94,7 @@ export function libraryUrl(view: LibraryView, id?: number, current?: URLSearchPa
     return '/evidencias?' + query
 }
 
-export function mayOpenApprovals(version: Pick<DocumentVersion, 'status' | 'can_manage' | 'can_approve' | 'damaged_at'>) {
-    return !version.damaged_at && (version.can_manage || (version.status === 'review' && version.can_approve))
+export function mayOpenApprovals(version: Pick<DocumentVersion, 'status' | 'can_manage' | 'can_approve' | 'damaged_at'>
+    & Partial<Pick<DocumentVersion, 'can_review' | 'can_schedule'>>) {
+    return !version.damaged_at && (version.can_manage || version.can_schedule || (version.status === 'review' && (version.can_approve || !!version.can_review)))
 }

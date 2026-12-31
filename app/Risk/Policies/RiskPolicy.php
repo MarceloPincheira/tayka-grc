@@ -17,7 +17,7 @@ final class RiskPolicy
     public static function external(int $id): bool
     {
         return DB::table('audit_readers as r')->join('audits as a', 'a.id', 'r.audit_id')
-            ->where('r.user_id', $id)->whereNull('r.revoked_at')->where('a.ends_on', '>=', today()->toDateString())->exists();
+            ->whereNull('a.closed_at')->where('r.user_id', $id)->whereNull('r.revoked_at')->where('a.ends_on', '>=', today()->toDateString())->exists();
     }
 
     public static function eligibleDelegate(User $user): bool
@@ -78,17 +78,16 @@ final class RiskPolicy
         if (! $user->enabled() || $table !== 'audits') {
             return false;
         }
-        $day = today()->toDateString();
 
-        return $row->starts_on <= $day && $row->ends_on >= $day &&
-            DB::table('audit_readers')->where(['audit_id' => $row->id, 'user_id' => $user->id])->whereNull('revoked_at')->exists();
+        return AuditReaderPolicy::grant($user->id, $row->id) !== null;
     }
 
-    public function manage(User $user, string $table, int $id): object
+    public function manage(User $user, string $table, int $id, string $operation = 'update'): object
     {
         $columns = $table === 'incidents' ? ['id', 'company_id', 'name', 'status', 'versions'] : ['*'];
         $row = DB::table($table)->lockForUpdate()->find($id, $columns);
-        abort_unless(is_object($row) && $user->allows('manage', $table, $id, $row->company_id), 403);
+        abort_unless(is_object($row) && $user->allows('manage', $table, $id, $row->company_id, "$table.$operation"), 403);
+        abort_if($table === 'audits' && $row->closed_at, 409);
 
         return $row;
     }

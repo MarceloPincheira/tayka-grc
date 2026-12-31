@@ -91,6 +91,20 @@ Un diagnóstico se actualiza al consultar el sistema. Un corte permite volver a 
 
 *Apunta el identificador del registro, el autor y la hora si necesitas pedir una revisión interna.*
 
+## Reconstruir un cambio inesperado
+
+Abre **Gobierno → Bitácora → Eventos del sistema**. La consulta requiere permiso corporativo de bitácora. El OSI puede ver las diferencias autorizadas y el rol de conexión. Un lector delegado recibe metadatos. El perfil de auditor de expedientes conserva su alcance asignado.
+
+1. Elige **Señal de revisión → Con señal** y pulsa **Filtrar**. Para investigar un cambio concreto, limpia ese filtro e indica el tipo de objeto, su ID y la operación. Por ejemplo, busca `actions` y `data.update` para revisar un cambio de avance.
+2. Despliega la fila. Revisa el ID de cuenta, la hora con zona, el origen y el resultado. En **Cambios registrados** compara **Antes** y **Después**. Los campos que muestran **Valor reservado** cambiaron, pero su contenido queda protegido.
+3. Pulsa **Seguir correlación** para ver la petición, las modificaciones asociadas y el evento funcional, cuando exista. Si alguien envió un identificador de actor, **Identidad enviada por el cliente** indica que el servidor lo descartó. Comprueba el resultado de `request.completed` para saber cómo terminó la petición.
+4. Usa **Ver historial del objeto** para comprobar si hubo cambios posteriores. Una intervención sin contexto de aplicación puede proceder de mantenimiento o de una carga autorizada. Contrasta el rol de conexión y la hora con la ventana de trabajo.
+5. Conserva el número del evento, la correlación y los identificadores del registro. Si hay una discrepancia, solicita la comprobación del historial y preserva la evidencia antes de corregir los datos.
+
 ---
 
 [← Debida diligencia](08-terceros.md) · [Índice del manual](README.md) · [Capacitación, cambios y privacidad →](10-operaciones.md)
+
+## Consultar como Dirección
+
+Con **Dirección (P02)** entra a **Resumen** y abre **Indicadores**. Comprueba la empresa seleccionada. La ficha de origen y cada detalle conservan sus propios permisos. Para crear un indicador, cambiarlo o registrar una medición pide al OSI la operación correspondiente. La revisión por dirección tiene una autorización propia, adicional a la consulta de auditorías.

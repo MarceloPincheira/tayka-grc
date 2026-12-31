@@ -3,6 +3,7 @@
 namespace App\Identity\Console\Commands;
 
 use App\Identity\Actions\Account;
+use App\Identity\Policies\PrivilegePolicy;
 use App\Models\User;
 use App\Support\Services\Audit;
 use Illuminate\Console\Command;
@@ -40,6 +41,10 @@ final class BootstrapCommand extends Command
         }
 
         return DB::transaction(function () use ($email, $recover, $restart, $minutes, $reason) {
+            PrivilegePolicy::lockAuthority();
+            if (PrivilegePolicy::hasOfficer()) {
+                return $this->deny('Ya existe un OSI habilitado.', $restart);
+            }
             Role::where('name', 'arranque')->lockForUpdate()->firstOrFail();
             $user = User::role('arranque')->lockForUpdate()->first();
             if ((! $recover && User::exists()) || ($recover && ! $this->canRecover($user, $email, $restart))) {

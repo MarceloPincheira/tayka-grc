@@ -76,7 +76,7 @@ function clearSearch() {
             <fieldset class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
                 <legend class="sr-only">Tamaño del icono en píxeles</legend>
                 <span class="ds-label" aria-hidden="true">Tamaño en px</span>
-                <div class="flex grow rounded-lg bg-track p-1">
+                <div class="flex grow flex-wrap rounded-lg bg-track p-1">
                     <label v-for="value in tokens.icons.size" :key="value" class="grow cursor-pointer">
                         <input v-model="size" type="radio" name="icon-size" :value="value" :aria-label="value + ' px'" class="peer sr-only" />
                         <span class="block min-w-10 rounded-md py-2 text-center text-[13px] font-medium text-muted tabular-nums peer-checked:bg-white peer-checked:text-brand peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-brand">
@@ -94,10 +94,10 @@ function clearSearch() {
         <p role="alert" class="sr-only">{{ failed && 'No se pudo copiar ' + failed }}</p>
         <ul v-if="results.length" aria-label="Iconos de Lucide" class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,8rem),1fr))] gap-3">
             <li v-for="item in results" :key="item.name">
-                <button type="button" :aria-label="'Copiar ' + item.name" :aria-description="item.label"
-                        class="group relative flex h-full min-h-28 w-full flex-col items-center justify-center gap-1 rounded-xl border px-1 py-3 transition-colors hover:border-brand hover:bg-teal-50/60 motion-reduce:transition-none"
+                <button type="button" class="group relative flex h-full min-h-28 w-full flex-col items-center justify-center gap-1 rounded-xl border px-1 py-3 wrap-anywhere transition-colors hover:border-brand hover:bg-teal-50/60 motion-reduce:transition-none"
                         :class="copied === item.name ? 'border-brand bg-teal-50' : 'border-line bg-white'"
                         @click="copy(item.name)">
+                    <span class="sr-only">Copiar </span>
                     <Copy :size="13" aria-hidden="true" class="absolute top-2 right-2 text-brand opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" />
                     <span class="mb-1 grid size-8 place-items-center text-ink group-hover:text-brand">
                         <component :is="item.icon" :size="size" :stroke-width="tokens.icons.strokeWidth" aria-hidden="true" />

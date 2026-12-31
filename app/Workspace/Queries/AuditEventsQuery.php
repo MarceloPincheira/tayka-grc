@@ -2,6 +2,7 @@
 
 namespace App\Workspace\Queries;
 
+use App\Models\User;
 use App\Workspace\Data\AuditFiltersData;
 use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Support\Facades\DB;
@@ -9,11 +10,14 @@ use Illuminate\Support\Facades\DB;
 final class AuditEventsQuery
 {
     /** @return Paginator<int, \stdClass> */
-    public function page(AuditFiltersData $filters): Paginator
+    public function page(User $actor, AuditFiltersData $filters): Paginator
     {
         $events = DB::table('audit_events as events')
             ->leftJoin('users', 'events.user_id', 'users.id')
-            ->select('events.*', 'users.name as actor');
+            ->select('events.id', 'events.event', 'events.user_id', 'events.created_at', 'events.object_id', 'events.object_type', 'events.result', 'users.name as actor');
+        if ($actor->hasRole('oficial')) {
+            $events->addSelect('events.changes');
+        }
         if (! empty($filters->event)) {
             $events->where('events.event', 'ilike', '%'.$filters->event.'%');
         }

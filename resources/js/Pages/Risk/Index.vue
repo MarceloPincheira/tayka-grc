@@ -188,9 +188,9 @@ const styles = {
             <RiskDetail v-if="resource === 'risks'" :entry="active" :options="options" :today="today" :officer="officer" />
             <ActionDetail v-else-if="resource === 'actions'" :entry="active" :options="options" :today="today" />
             <Cases v-else :entry="active" :options="options" :officer="officer" :audit="resource === 'audits'" :today="today" />
-            <ContextPanel :key="'impacto-' + resource + active.id" kind="impacto" :id="active.id" :source="resource"
+            <ContextPanel v-if="!active.certification" :key="'impacto-' + resource + active.id" kind="impacto" :id="active.id" :source="resource"
                 label="Mapa de impacto" :auto="query.get('panel') === 'impacto'" />
-            <ContextPanel v-if="resource !== 'risks'" :key="resource + active.id" :kind="resource === 'actions' ? 'acciones' : resource === 'audits' ? 'auditorias' : 'incidentes'"
+            <ContextPanel v-if="!active.certification && resource !== 'risks'" :key="resource + active.id" :kind="resource === 'actions' ? 'acciones' : resource === 'audits' ? 'auditorias' : 'incidentes'"
                 :id="active.id" :label="resource === 'actions' ? 'Corrección, escalamiento y lecciones' : 'Lecciones aprendidas'"
                 :auto="query.get('panel') === 'seguimiento'" />
             <ContextPanel v-if="resource === 'risks' && officer" :key="'excepcion-' + active.id" kind="riesgos" :id="active.id"

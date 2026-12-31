@@ -66,7 +66,7 @@ onMounted(() => {
             <template v-if="entry.delivered_on">
                 <p>Entregada el {{ shortDate(entry.delivered_on) }} · {{ entry.resolution }}</p>
                 <p>{{ entry.reason }}</p>
-                <a class="font-semibold text-brand" :href="path + '/derechos/' + entry.id + '/evidencia'">
+                <a v-if="entry.file" class="font-semibold text-brand" :href="path + '/derechos/' + entry.id + '/evidencia'">
                     Descargar evidencia de entrega
                 </a>
             </template>
@@ -83,7 +83,7 @@ onMounted(() => {
     </section>
     <section class="ds-panel grid min-w-0 gap-4">
         <h2 class="ds-title">Incidentes de privacidad</h2>
-        <details v-if="detail.cases && detail.origins?.length">
+        <details v-if="detail.incidentActivities && detail.origins?.length">
             <summary class="cursor-pointer font-semibold text-brand">Vincular incidente del SGSI</summary>
             <Command :target="path + '/incidentes'" submit="Guardar decisión">
                 <Input label="Incidente" name="incident_id" type="select" :values="detail.origins" />
@@ -91,7 +91,7 @@ onMounted(() => {
                     label="Tratamientos afectados"
                     name="activities"
                     type="many"
-                    :values="detail.activities"
+                    :values="detail.incidentActivities"
                     :fixed="detail.id"
                 />
                 <Input
@@ -129,7 +129,7 @@ onMounted(() => {
             <p>Impacto · {{ entry.impact }}</p>
             <p>Medidas · {{ entry.measures }}</p>
             <p>Decisión · {{ entry.notification }} · {{ entry.reason }}</p>
-            <a class="font-medium text-brand" :href="path + '/incidentes/' + entry.id + '/evidencia'">Descargar evidencia</a>
+            <a v-if="entry.file" class="font-medium text-brand" :href="path + '/incidentes/' + entry.id + '/evidencia'">Descargar evidencia</a>
         </article>
     </section>
 </template>

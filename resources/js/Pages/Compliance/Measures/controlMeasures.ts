@@ -27,11 +27,11 @@ export function linkOptions<T extends { id: number }>(options: T[], measures: Co
     return options.filter(option => !linked.has(option.id))
 }
 
-export function measureActions(cell: Period & Pick<Cell, 'applicable' | 'editable'>,
+export function measureActions(cell: Period & Pick<Cell, 'applicable' | 'editable' | 'testable'>,
     { today, filters, manage }: Pick<Controls, 'today' | 'filters' | 'manage'>) {
     const active = cell.applicable && (!filters.date || filters.date === today)
         && cell.period_from <= today && today <= cell.period_until
-    return { manage: active && manage, execute: active && cell.editable }
+    return { manage: active && manage, execute: active && (cell.testable ?? cell.editable) }
 }
 
 export function executionWindow(cell: Period & { documents: (Period & { available_today: boolean })[] },

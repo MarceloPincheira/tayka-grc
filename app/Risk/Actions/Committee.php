@@ -9,11 +9,21 @@ use App\Risk\Policies\RiskPolicy;
 use App\Risk\Queries\RiskQuery;
 use App\Support\Services\Audit;
 use App\Support\Services\Inbox;
+use App\Workspace\Actions\RecertifyAccess;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 final class Committee
 {
+    private static function beneficiary(Topic $topic): ?int
+    {
+        return match ($topic->origin_type) {
+            'privilege' => DB::table('privilege_requests')->where('id', $topic->origin_id)->value('user_id'),
+            'access_review' => DB::table('access_checks')->where('id', $topic->origin_id)->value('user_id'),
+            default => null,
+        };
+    }
+
     public static function requestPrivilege(int $requestId, string $details): int
     {
         return self::propose('privilege', $requestId, "Cambio de privilegios #$requestId", $details)->id;
@@ -36,6 +46,7 @@ final class Committee
     {
         abort_unless($topic->status === 'agenda', 409);
         $voters = User::role('comite')->where('active', true)->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
+            ->when(self::beneficiary($topic), fn ($q, $beneficiary) => $q->whereKeyNot($beneficiary))
             ->when($substitution, fn ($q) => $q->where('id', '!=', $substitution->holder_id))
             ->orderBy('id')->pluck('id')->all();
         $quorum = $substitution ? count($voters) : (int) $data['quorum'];
@@ -71,7 +82,7 @@ final class Committee
     public static function vote(Topic $topic, User $actor, string $vote): void
     {
         abort_unless($topic->status === 'votacion' && $topic->deadline?->isFuture(), 409);
-        abort_unless($actor->hasRole('comite') && in_array($actor->id, $topic->electorate ?? [], true), 403);
+        abort_unless($actor->enabled() && $actor->id !== self::beneficiary($topic) && $actor->hasRole('comite') && in_array($actor->id, $topic->electorate ?? [], true), 403);
         $data = ['user_id' => $actor->id, 'topic_id' => $topic->id];
         abort_if(DB::table('committee_votes')->where($data)->exists(), 409);
         DB::table('committee_votes')->insert($data + ['vote' => $vote, 'created_at' => now()]);
@@ -85,7 +96,8 @@ final class Committee
         if ($topic->status !== 'votacion') {
             return;
         }
-        $votes = DB::table('committee_votes')->where('topic_id', $topic->id)->pluck('vote');
+        $votes = DB::table('committee_votes')->where('topic_id', $topic->id)
+            ->when(self::beneficiary($topic), fn ($q, $beneficiary) => $q->where('user_id', '!=', $beneficiary))->pluck('vote');
         if ($votes->count() < count($topic->electorate ?? []) && $topic->deadline?->isFuture()) {
             return;
         }
@@ -128,6 +140,8 @@ final class Committee
             'snapshot' => $riskId ? RiskQuery::snapshot($riskId) : null]);
         if ($topic->origin_type === 'privilege') {
             Privilege::committeeDecision($id, $topic->id, $approved);
+        } elseif ($topic->origin_type === 'access_review') {
+            RecertifyAccess::committeeDecision($id, $topic->id, $approved);
         }
         Audit::record('comite.resultado', 'committee_topics', $topic->id, ['status' => $topic->status, 'votes' => $votes->count(), 'yes' => $inFavor]);
     }

@@ -269,3 +269,45 @@ it('congela fórmulas y cifras, detecta sustituciones del respaldo y protege el 
     $this->getJson("$url/cortes/$cut")->assertJsonPath('partial', true)->assertJsonCount(0, 'controls.0.files');
     $this->postJson("$url/informes", compact('cut') + ['format' => 'pdf', 'template' => 'auditoria-v1'])->assertForbidden();
 });
+
+it('publica para P06 solo la selección de su encargo sin descarga de originales y revalida cada respaldo', function () {
+    $version = directionEvidence();
+    $grant = [
+        'user_id' => $this->reader->id, 'requested_by' => $this->officer->id, 'decided_by' => $this->officer->id,
+        'resource' => 'auditor', 'action' => 'grant', 'status' => 'granted', 'scope_kind' => 'R', 'scope_type' => 'audits',
+        'company_id' => $this->company, 'resource_id' => $this->reviewAudit, 'reason' => 'Lectura interna',
+        'starts_at' => now(), 'ends_at' => now()->addDay(), 'granted_at' => now(),
+    ];
+    $request = DB::table('privilege_requests')->insertGetId($grant);
+    $url = $this->reviewUrl;
+    $this->getJson("$url/catalogo")->assertJsonPath('readers.0.id', $this->reader->id);
+    $id = $this->postJson("$url/expedientes", ['reader_id' => $this->reader->id, 'versions' => [$version]])->assertCreated()->json('id');
+    $path = "$url/expedientes/$id";
+    $this->actingAs($this->reader)->getJson($path)->assertOk()->assertJsonPath('index.0.code', 'T.3')->assertJsonPath('downloadable', false);
+    $this->get("$path/descarga")->assertForbidden();
+    $this->get("/evidencias/versiones/$version")->assertForbidden();
+    DB::table('audits')->update(['versions' => '[]']);
+    $this->getJson($path)->assertForbidden();
+    DB::table('audits')->update(['versions' => json_encode([$version])]);
+    DB::table('privilege_requests')->where('id', $request)->update(['status' => 'revoked']);
+    $this->getJson($path)->assertForbidden();
+    DB::table('privilege_requests')->insert($grant);
+    $this->getJson($path)->assertForbidden();
+});
+
+it('separa la lectura de auditoría, el diagnóstico, la conservación del corte y la configuración de plantillas', function () {
+    $url = $this->reviewUrl;
+    $permit = fn (string $code) => DB::table('privilege_requests')->insert([
+        'user_id' => $this->reader->id, 'requested_by' => $this->officer->id, 'resource' => 'permission',
+        'action' => 'grant', 'permission_code' => $code, 'company_id' => $this->company, 'resource_id' => $this->reviewAudit,
+        'scope_kind' => 'R', 'scope_type' => 'audits', 'starts_at' => now(), 'reason' => 'Revisión', 'status' => 'granted',
+    ]);
+    $permit('audits.view');
+    $this->actingAs($this->reader)->getJson("$url/catalogo")->assertForbidden();
+    $permit('direction.view');
+    $this->getJson("$url/catalogo")->assertOk();
+    $this->postJson("$url/cortes", $this->reviewFilter)->assertForbidden();
+    $permit('direction.snapshot');
+    $this->postJson("$url/cortes", $this->reviewFilter)->assertCreated();
+    $this->postJson("$url/plantillas", ['name' => 'Lista', 'questions' => [['question' => '¿Está vigente?', 'criterion' => 'Anual', 'expected' => 'Acta']]] + array_diff_key($this->reviewFilter, ['date' => null]))->assertForbidden();
+});

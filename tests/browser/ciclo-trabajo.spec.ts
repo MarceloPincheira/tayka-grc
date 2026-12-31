@@ -227,7 +227,7 @@ test('alta de cliente e integración con servicio de la empresa y dependencia de
         await form.getByLabel('Nombre').fill(name)
         if (tab === 'processes') {
             await form.getByLabel('Propietario (cargo)').selectOption({ label: 'OSI' })
-            await form.getByLabel('Custodio (cargo)').selectOption({ label: 'OSI' })
+            await form.getByLabel('Custodio (cargo)').selectOption({ label: 'CFO' })
         } else {
             await form.getByLabel('Responsable (cargo)').selectOption({ label: 'OSI' })
         }

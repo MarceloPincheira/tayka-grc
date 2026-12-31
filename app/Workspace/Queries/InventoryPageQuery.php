@@ -5,6 +5,7 @@ namespace App\Workspace\Queries;
 use App\Identity\Models\Company;
 use App\Identity\Models\Position;
 use App\Identity\Policies\AccessPolicy;
+use App\Identity\Rbac\Permissions;
 use App\Models\User;
 use App\Workspace\Models\Asset;
 use App\Workspace\Models\AssetCoding;
@@ -21,7 +22,17 @@ final class InventoryPageQuery
         $rows = InventoryQuery::rows($actor, clientProfiles: true);
         $nodes = InventoryQuery::nodes($rows);
         $allowed = Scope::companies($actor, 'inventory')->pluck('id');
-        $companyIds = $allowed->merge(array_column($nodes, 'company_id'))->filter()->unique();
+        $capabilities = [];
+        $codes = $actor->hasRole('oficial') ? [] : Permissions::operationsFor($actor);
+        $extra = collect();
+        foreach ($codes as $code) {
+            [$type,$verb] = explode('.', $code);
+            if (in_array($type, [...InventoryQuery::ENTITIES, 'inventory'], true)) {
+                $capabilities[$code] = Scope::companies($actor, 'inventory', $verb === 'view' ? 'view' : 'manage', $code)->pluck('id');
+                $extra = $extra->merge($capabilities[$code]);
+            }
+        }
+        $companyIds = $allowed->merge($extra)->merge(array_column($nodes, 'company_id'))->filter()->unique();
         abort_unless($companyIds->isNotEmpty() || $actor->allows('view', 'inventory'), 403);
 
         $origin = validator(['impact' => $impact], ['impact' => 'nullable|string|max:64'])
@@ -38,11 +49,11 @@ final class InventoryPageQuery
             $asset->code = Asset::code($asset->id, $prefixes->get($asset->kind ?? ''));
         }
         $edges = InventoryQuery::edges($rows, $nodes);
-        InventoryQuery::prepareEditing($rows, $edges, $nodes, $manageable, $global);
+        InventoryQuery::prepareEditing($rows, $edges, $nodes, $manageable, $global, $capabilities);
 
-        $supplierServices = SupplierService::listing($allowed);
+        $supplierServices = SupplierService::listing($allowed->merge($capabilities['suppliers.view'] ?? []));
         $positionIds = null;
-        if ($manageable->isEmpty()) {
+        if (! $global && $manageable->isEmpty() && ! array_filter(array_keys($capabilities), fn ($code) => ! str_ends_with($code, '.view'))) {
             $positionIds = collect($nodes)->pluck('owner_position_id')
                 ->merge($supplierServices->pluck('owner_position_id'))
                 ->merge(collect($nodes)->pluck('custodian_position_id'))
@@ -55,7 +66,7 @@ final class InventoryPageQuery
             ...($this->policy->isOrganizationOfficer($actor) ? ['peopleAssets' => $this->people($allowed)] : []),
             'companies' => Company::whereKey($companyIds)->orderBy('name')->get(['id', 'name']),
             'rows' => $rows,
-            'assetCodings' => $global ? $codings : ($manageable->isEmpty() ? [] : $codings->where('active', true)->values()),
+            'assetCodings' => $global ? $codings : ($manageable->isEmpty() && ! isset($capabilities['assets.create']) && ! isset($capabilities['assets.update']) ? [] : $codings->where('active', true)->values()),
             'assetOptions' => [
                 'sensitivity' => Asset::SENSITIVITY,
                 'criticality' => Asset::CRITICALITY,
@@ -65,10 +76,10 @@ final class InventoryPageQuery
             'origin' => $origin,
             'impact' => $origin === null ? [] : InventoryQuery::trace($origin, $edges, $nodes),
             'positions' => Position::options($positionIds),
-            'staffed' => Position::staffed($manageable->all()),
-            'versions' => InventoryQuery::contractVersions($actor, $rows['contracts'], $manageable),
+            'staffed' => Position::staffed(($positionIds === null ? $manageable->merge($extra) : $manageable)->unique()->values()->all()),
+            'versions' => InventoryQuery::contractVersions($actor, $rows['contracts'], $manageable->merge($capabilities['contracts.proof'] ?? [])),
             'supplierServices' => $supplierServices,
-            'manageable' => $manageable,
+            'manageable' => $manageable, 'inventoryPermissions' => $capabilities,
             'global' => $global,
             'today' => today()->toDateString(),
         ];

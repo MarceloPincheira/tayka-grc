@@ -47,6 +47,7 @@ type Request = {
     overdue: boolean
     respond: boolean
     activities: Item[]
+    file: boolean
 }
 type Incident = Item & {
     incident_id: number
@@ -56,6 +57,7 @@ type Incident = Item & {
     notification: string
     reason: string
     activities: Item[]
+    file: boolean
 }
 export type Activity = Summary & {
     versions: Version[]
@@ -65,6 +67,7 @@ export type Activity = Summary & {
     selectedCase?: number
     incidents?: Incident[]
     activities?: Item[]
+    incidentActivities?: Item[]
     origins?: Item[]
     positions?: Item[]
 }

@@ -2,6 +2,7 @@
 
 use App\Compliance\Services\IsoCatalog;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -156,4 +157,23 @@ it('revierte todas las inserciones si la bitácora rechaza el último paso', fun
     expect(runIsoCommand(syntheticIsoBatch(), expected: 1))->toContain('No se pudo completar');
     $this->assertDatabaseCount('controls', 0)->assertDatabaseCount('control_editions', 0)
         ->assertDatabaseCount('iso_references', 0)->assertDatabaseCount('audit_events', 0);
+});
+
+it('autoriza la importación web solo por la sesión con permiso corporativo de importar', function () {
+    $osi = User::factory()->create()->assignRole('oficial');
+    $operator = User::factory()->create();
+    $grant = function (string $code) use ($operator, $osi) {
+        return DB::table('privilege_requests')->insertGetId(['requested_by' => $osi->id, 'user_id' => $operator->id, 'resource' => 'permission', 'action' => 'grant', 'scope_kind' => 'G', 'permission_code' => $code, 'status' => 'granted', 'reason' => 'Instalación autorizada', 'starts_at' => now()]);
+    };
+    $grant('frameworks.view');
+    $path = '/controles/importacion';
+    $this->actingAs($operator)->post($path, ['user_id' => $osi->id])->assertForbidden();
+    $id = $grant('frameworks.import');
+    $file = fn (string $json) => UploadedFile::fake()->createWithContent('catalogo.json', $json);
+    $this->post($path, ['file' => $file('{}')])->assertInvalid('file');
+    $this->assertDatabaseCount('iso_references', 0);
+    $this->post($path, ['file' => $file(json_encode(syntheticIsoBatch(), JSON_THROW_ON_ERROR)), 'user_id' => $osi->id])->assertValid()->assertRedirect();
+    $this->assertDatabaseCount('iso_references', 123)->assertDatabaseHas('audit_events', ['event' => 'iso.imported', 'user_id' => $operator->id]);
+    DB::table('privilege_requests')->where('id', $id)->update(['status' => 'revoked']);
+    $this->post($path)->assertForbidden();
 });

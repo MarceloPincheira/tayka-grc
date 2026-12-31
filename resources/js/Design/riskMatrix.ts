@@ -6,13 +6,17 @@ export interface RiskPoint {
     assessed_on?: string
 }
 
+export function withBandMark<T extends { label: string }>(band: T) {
+    return { ...band, mark: band.label[0] }
+}
+
 // Umbrales ilustrativos exclusivos de la escala de la guía de diseño.
 export const levels = [
     { label: 'Bajo', range: '1–4', max: 4, style: 'bg-success-soft text-success' },
     { label: 'Medio', range: '5–10', max: 10, style: 'bg-warning-soft text-warning' },
     { label: 'Alto', range: '11–16', max: 16, style: 'bg-orange-200 text-orange-950' },
     { label: 'Crítico', range: '17–25', max: 25, style: 'bg-rose-200 text-rose-950' },
-]
+].map(withBandMark)
 
 export function validScale(scale: number) {
     return Number.isInteger(scale) && scale >= 2 && scale <= 100

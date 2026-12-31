@@ -81,6 +81,32 @@ it('previsualiza, reasigna solo elementos sin cambios y evita reiterar el lote',
     $this->actingAs(User::factory()->create())->getJson('/espacio/historial/assets/'.$ids[1].'/'.$this->company)->assertNotFound();
 });
 
+it('autoriza la reasignación en lote con su permiso propio y lo revalida al confirmar', function () {
+    $operator = User::factory()->create();
+    $grant = fn (string $code) => DB::table('privilege_requests')->insertGetId([
+        'user_id' => $operator->id, 'requested_by' => $this->officer->id, 'resource' => 'permission',
+        'action' => 'grant', 'scope_kind' => 'E', 'company_id' => $this->company,
+        'permission_code' => $code, 'status' => 'granted', 'reason' => 'Ensayo de lote', 'starts_at' => now(),
+    ]);
+    $grant('assets.view');
+    $right = $grant('assets.reassign');
+    $asset = DB::table('assets')->insertGetId(['name' => 'Estación de ensayo', 'company_id' => $this->company]);
+    $owner = DB::table('positions')->insertGetId(['name' => 'Custodia de ensayo']);
+    $permissions = $this->actingAs($operator)->get('/inventario')->assertInertia(fn (Page $page) => $page
+        ->missing('rows.assets.0.edit_version'))->inertiaProps('inventoryPermissions');
+    expect($permissions['assets.reassign'])->toBe([$this->company]);
+    $payload = ['ids' => [$asset], 'position' => $owner];
+    $token = $this->postJson('/espacio/lote', $payload)->assertOk()->json('token');
+    $this->postJson('/espacio/confirmar', ['token' => $token])->assertOk()->assertJsonPath('results.0.updated', true);
+    $payload['position'] = DB::table('positions')->insertGetId(['name' => 'Nuevo cargo de ensayo']);
+    $token = $this->postJson('/espacio/lote', $payload)->assertOk()->json('token');
+    DB::table('privilege_requests')->where('id', $right)->update(['status' => 'revoked']);
+    $grant('assets.update');
+    $this->postJson('/espacio/confirmar', ['token' => $token])->assertOk()->assertJsonPath('results.0.updated', false);
+    $this->postJson('/espacio/lote', $payload)->assertForbidden();
+    $this->assertDatabaseHas('assets', ['id' => $asset, 'owner_position_id' => $owner]);
+});
+
 it('no escala automáticamente y conserva una sola notificación por decisión explícita', function () {
     $recipient = User::factory()->create()->assignRole('oficial');
     $action = DB::table('actions')->insertGetId(['company_id' => $this->company, 'name' => 'Obligación', 'owner_position_id' => DB::table('positions')->insertGetId(['name' => 'Responsable']), 'due_on' => today()->subWeek()]);

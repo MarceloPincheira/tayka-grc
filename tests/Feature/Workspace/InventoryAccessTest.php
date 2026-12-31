@@ -27,12 +27,14 @@ it('restringe la lectura al tipo, empresa y registro y oculta nombres, responsab
     $link = ['source' => "assets:$asset", 'target' => "services:$asset", 'reason' => 'Depende del servicio ajeno'];
     $this->post('/inventario/dependencias', $link)->assertValid();
     $grant = ['resource_id' => $asset] + $this->request;
-    $this->postJson('/accesos', $grant)->assertInvalid('inventory_type');
-    $this->postJson('/accesos', ['inventory_type' => 'assets', 'company_id' => $this->other] + $grant)->assertInvalid('inventory_type');
-    $this->postJson('/accesos', ['inventory_type' => 'assets', 'action' => 'manage'] + $grant)->assertInvalid('inventory_type');
-    $this->post('/accesos', ['inventory_type' => 'assets'] + $grant)->assertValid();
-    $id = DB::table('privilege_requests')->sole()->id;
-    $this->post("/accesos/$id/aprobar")->assertValid();
+    $request = ['resource' => 'permission', 'permission_code' => 'assets.view', 'scope_kind' => 'R',
+        'action' => 'grant', 'starts_at' => now()->toDateTimeString()] + $grant;
+    $this->postJson('/accesos', $request)->assertInvalid('resource_id');
+    $this->postJson('/accesos', ['scope_type' => 'assets', 'company_id' => $this->other] + $request)->assertInvalid('resource_id');
+    $this->postJson('/accesos', ['inventory_type' => 'assets', 'action' => 'manage'] + $grant)->assertInvalid('action');
+    // La compatibilidad histórica requiere mantener también las concesiones por tipo de inventario.
+    $id = DB::table('privilege_requests')->insertGetId(['inventory_type' => 'assets', 'status' => 'granted',
+        'starts_at' => now(), 'requested_by' => $this->officer->id, 'decided_by' => $this->officer->id] + $grant);
     $this->actingAs($this->reader)->get("/inventario?impact=assets:$asset")->assertInertia(fn (Page $p) => $p
         ->has('rows.assets', 1)->has('rows.processes', 0)->has('rows.services', 0)->has('companies', 1)
         ->missing('actors')->missing('eligible')->has('positions', 2)->where('positions.0.name', 'CTO')->where('positions.1.name', 'OSI')
@@ -67,8 +69,8 @@ it('conserva cada evaluación por filial y recorre el contrato al servicio y pro
     $this->post('/inventario/contracts', $other)->assertValid();
     $this->post("/contratos/$id/terminar", ['ends_on' => '2025-02-01'])->assertValid();
     $this->assertDatabaseHas('contracts', $other + ['ends_on' => null]);
-    $this->post('/accesos', $this->request)->assertValid();
-    $this->post('/accesos/'.DB::table('privilege_requests')->sole()->id.'/aprobar')->assertValid();
+    DB::table('privilege_requests')->insert(['status' => 'granted', 'starts_at' => now(),
+        'requested_by' => $this->officer->id, 'decided_by' => $this->officer->id] + $this->request);
     $this->actingAs($this->reader)->get("/inventario?impact=suppliers:$supplier")->assertInertia(fn (Page $p) => $p
         ->has('rows.contracts', 1)->where('rows.contracts.0.evaluation', 'Aprobado')
         ->where("nodes.contracts:$id.owner_position_id", $this->position)
@@ -89,8 +91,8 @@ it('muestra la integración aprobada sin publicar el servicio ni las demás inte
     $this->post('/inventario/integrations', ['environment' => 'Piloto'] + $data)->assertValid();
     $id = DB::table('integrations')->sole()->id;
     $this->post('/inventario/integrations', ['environment' => 'Producción'] + $data)->assertValid();
-    $this->post('/accesos', ['inventory_type' => 'integrations', 'resource_id' => $id] + $this->request)->assertValid();
-    $this->post('/accesos/'.DB::table('privilege_requests')->sole()->id.'/aprobar')->assertValid();
+    DB::table('privilege_requests')->insert(['status' => 'granted', 'starts_at' => now(),
+        'requested_by' => $this->officer->id, 'decided_by' => $this->officer->id] + ['inventory_type' => 'integrations', 'resource_id' => $id] + $this->request);
     $this->actingAs($this->reader)->get("/inventario?impact=clients:$client")->assertInertia(fn (Page $p) => $p
         ->has('rows.integrations', 1)->where('rows.integrations.0.environment', 'Piloto')->where('rows.integrations.0.data', 'Cifras de actividad')
         ->where('rows.integrations.0.operations', 'Listar')->where('rows.integrations.0.permissions', 'Lectura restringida')
@@ -122,8 +124,8 @@ it('limita los cargos con titular a la empresa gestionable y conserva la propied
         'function_id' => DB::table('functions')->insertGetId(['name' => 'Gestión']), 'starts_at' => now()->subDay()];
     DB::table('assignments')->insert(['company_id' => $this->company, 'position_id' => $this->position] + $assignment);
     DB::table('assignments')->insert(['company_id' => $this->other, 'position_id' => $this->custodianPosition] + $assignment);
-    $this->post('/accesos', ['action' => 'manage'] + $this->request)->assertValid();
-    $this->post('/accesos/'.DB::table('privilege_requests')->sole()->id.'/aprobar')->assertValid();
+    DB::table('privilege_requests')->insert(['status' => 'granted', 'starts_at' => now(),
+        'requested_by' => $this->officer->id, 'decided_by' => $this->officer->id] + ['action' => 'manage'] + $this->request);
     $this->actingAs($this->reader)->post('/inventario/services', $this->base + ['name' => 'Telefonía'])->assertValid()->assertRedirect();
     $this->get('/inventario')->assertInertia(fn (Page $p) => $p->has('staffed', 1)
         ->where("staffed.$this->company", [$this->position])->missing("staffed.$this->other"));
@@ -147,10 +149,10 @@ it('retira la referencia y el título de la evidencia contractual al caducar el 
     $contract = ['supplier_id' => $supplier, 'service' => 'Procesamiento', 'starts_on' => '2025-01-01',
         'evaluation' => 'Aprobado', 'criticality' => 'Alta', 'document_version_id' => $version] + $this->base;
     $this->post('/inventario/contracts', $contract)->assertValid()->assertRedirect();
-    $this->post('/accesos', ['inventory_type' => 'contracts', 'resource_id' => DB::table('contracts')->sole()->id] + $this->request)->assertValid();
-    $this->post('/accesos/'.DB::table('privilege_requests')->sole()->id.'/aprobar')->assertValid();
-    $this->post('/accesos', ['resource' => 'document', 'resource_id' => $doc, 'ends_at' => now()->addMinute()->toDateTimeString()] + $this->request)->assertValid();
-    $this->post('/accesos/'.DB::table('privilege_requests')->max('id').'/aprobar')->assertValid();
+    DB::table('privilege_requests')->insert(['status' => 'granted', 'starts_at' => now(),
+        'requested_by' => $this->officer->id, 'decided_by' => $this->officer->id] + ['inventory_type' => 'contracts', 'resource_id' => DB::table('contracts')->sole()->id] + $this->request);
+    DB::table('privilege_requests')->insert(['status' => 'granted', 'starts_at' => now(),
+        'requested_by' => $this->officer->id, 'decided_by' => $this->officer->id] + ['resource' => 'document', 'resource_id' => $doc, 'ends_at' => now()->addMinute()->toDateTimeString()] + $this->request);
     $this->actingAs($this->reader)->get('/inventario')->assertInertia(fn (Page $p) => $p
         ->has('versions', 1)->where('versions.0.name', 'Informe reservado · v1')->missing('versions.0.object_key')
         ->where('rows.contracts.0.document_version_id', $version));
@@ -195,8 +197,8 @@ it('deniega gestión ajena, cargos inexistentes, cambios vencidos y campos de cu
     $asset = DB::table('assets')->insertGetId($this->base + ['name' => 'Cuenta corriente']);
     $other = DB::table('assets')->insertGetId(['company_id' => $this->other, 'owner_id' => $this->officer->id, 'name' => 'Ahorro']);
     $service = DB::table('services')->insertGetId($this->base + ['name' => 'Soporte']);
-    $this->post('/accesos', ['action' => 'manage', 'ends_at' => now()->addHour()->toDateTimeString()] + $this->request)->assertValid();
-    $this->post('/accesos/'.DB::table('privilege_requests')->sole()->id.'/aprobar')->assertValid();
+    DB::table('privilege_requests')->insert(['status' => 'granted', 'starts_at' => now(),
+        'requested_by' => $this->officer->id, 'decided_by' => $this->officer->id] + ['action' => 'manage', 'ends_at' => now()->addHour()->toDateTimeString()] + $this->request);
     $target = "/inventario/assets/$asset/reasignar";
     $change = ['field' => 'owner_position_id', 'previous_id' => $this->position, 'new_id' => $this->custodianPosition];
     $this->actingAs($this->reader)->post("/inventario/assets/$other/reasignar", $change)->assertNotFound();
@@ -238,13 +240,14 @@ it('adjunta respaldos contractuales posteriores y filtra por empresa, vigencia y
     $this->post($url, ['version_id' => $next, 'created_by' => $this->reader->id])->assertValid()->assertRedirect();
     $this->postJson($url, ['version_id' => $next])->assertInvalid('version_id');
     $this->assertDatabaseHas('contract_evidence', ['contract_id' => $contract, 'version_id' => $next, 'created_by' => $this->officer->id]);
-    $this->post('/accesos', ['action' => 'manage', 'ends_at' => now()->addHour()->toDateTimeString()] + $this->request)->assertValid();
-    $this->post('/accesos/'.DB::table('privilege_requests')->sole()->id.'/aprobar')->assertValid();
+    DB::table('privilege_requests')->insert(['status' => 'granted', 'starts_at' => now(),
+        'requested_by' => $this->officer->id, 'decided_by' => $this->officer->id] + ['action' => 'manage', 'ends_at' => now()->addHour()->toDateTimeString()] + $this->request);
     $this->actingAs($this->reader)->post($url, ['version_id' => $later])->assertForbidden();
     $this->get('/inventario')->assertInertia(fn (Page $p) => $p->has('versions', 0)
         ->where('rows.contracts.0.document_version_id', null)->where('rows.contracts.0.evidence_ids', []));
-    $this->actingAs($this->officer)->post('/accesos', ['resource' => 'document', 'ends_at' => now()->addMinute()->toDateTimeString()] + $this->request)->assertValid();
-    $this->post('/accesos/'.DB::table('privilege_requests')->max('id').'/aprobar')->assertValid();
+    $this->actingAs($this->officer);
+    DB::table('privilege_requests')->insert(['status' => 'granted', 'starts_at' => now(),
+        'requested_by' => $this->officer->id, 'decided_by' => $this->officer->id] + ['resource' => 'document', 'ends_at' => now()->addMinute()->toDateTimeString()] + $this->request);
     $this->actingAs($this->reader)->post($url, ['version_id' => $later])->assertValid()->assertRedirect();
     $this->get('/inventario')->assertInertia(fn (Page $p) => $p->has('versions', 3)
         ->has('rows.contracts.0.evidence_ids', 3)->missing('versions.0.object_key')->missing('versions.0.sha256'));
@@ -267,7 +270,8 @@ it('limita las categorías de navegación y el acceso a indicadores al alcance v
         ->where('auth.inventoryTypes', fn ($types) => $types->contains('contracts') && $types->contains('assets')));
 
     $asset = DB::table('assets')->insertGetId($this->base + ['name' => 'Archivo de prueba']);
-    $this->post('/accesos', ['inventory_type' => 'assets', 'resource_id' => $asset] + $this->request)->assertValid();
+    $this->post('/accesos', ['resource' => 'permission', 'permission_code' => 'assets.view', 'scope_kind' => 'R', 'action' => 'grant',
+        'starts_at' => now()->toDateTimeString(), 'scope_type' => 'assets', 'resource_id' => $asset] + $this->request)->assertValid();
     $id = DB::table('privilege_requests')->sole()->id;
     $this->post("/accesos/$id/aprobar")->assertValid();
     $this->actingAs($this->reader)->get('/?view=indicadores')->assertInertia(fn (Page $p) => $p

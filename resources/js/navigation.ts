@@ -30,6 +30,7 @@ export function navigation(access: NavigationAccess): Group[] {
     const allowed = (path: string) => access.nav.includes(path)
     const admin = allowed('/organizacion')
     const functional = admin && access.roles.includes('oficial')
+    const accesses = functional || (admin && access.roles.includes('arranque'))
     const item = (label: string, href: string, icon: LucideIcon, visible = allowed(href)) =>
         visible ? [{ label, href, icon }] : []
 
@@ -40,7 +41,7 @@ export function navigation(access: NavigationAccess): Group[] {
             ...item('Bandeja','/bandeja',Bell),
             ...item('Acciones','/acciones',ClipboardCheck),
             ...item('Comunicaciones','/comunicaciones',MessageSquareText),
-            ...item('Mis accesos','/accesos',KeyRound,!admin && allowed('/accesos')),
+            ...item('Mis accesos','/accesos',KeyRound,!accesses && allowed('/accesos')),
         ]},
         {label:'Cumplimiento', icon:ShieldCheck, items:[
             ...item('Controles','/controles',BookOpenCheck),
@@ -66,7 +67,7 @@ export function navigation(access: NavigationAccess): Group[] {
             ...item(organizationTitles.asignaciones,'/organizacion?tab=asignaciones',UserRoundCheck,functional),
             ...item(organizationTitles.raci,'/organizacion?tab=raci',Workflow,functional),
             ...item('Capacitación','/capacitacion',BookOpenCheck),
-            ...item('Accesos','/accesos',KeyRound,admin && allowed('/accesos')),
+            ...item('Accesos','/accesos',KeyRound,accesses && allowed('/accesos')),
         ]},
         {label:'Gobierno', icon:Landmark, items:[
             ...item('Revisión de dirección','/revision-direccion',ScrollText),
@@ -106,6 +107,7 @@ export function selectedDestination(url: string) {
     }
     if (pathname === '/riesgos/ciclos' || pathname.startsWith('/riesgos/ciclos/')) return '/riesgos'
     if (pathname.startsWith('/controles/')) return '/controles'
+    if (pathname === '/bitacora/sistema') return '/bitacora'
     return pathname
 }
 
@@ -131,6 +133,10 @@ export function findDestinations(access: NavigationAccess, term: string) {
     const query = searchText(term.trim())
     if (query.length < 2) return []
     const items = navigation(access).flatMap(group => group.items.map(item => ({ ...item, area:group.label })))
+    if (access.roles.includes('oficial') && access.nav.includes('/accesos')) {
+        items.push({ label:'Perfiles de permisos', area:'Organización', href:'/accesos?seccion=perfiles', icon:KeyRound })
+        items.push({ label:'Mis accesos', area:'Organización', href:'/accesos?seccion=mis-accesos', icon:KeyRound })
+    }
     if (items.some(item => item.href === '/organizacion?tab=raci')) {
         items.push({ label:'Reasignar responsabilidades', area:'Organización', href:'/organizacion?tab=reasignacion', icon:UserRoundCheck })
     }

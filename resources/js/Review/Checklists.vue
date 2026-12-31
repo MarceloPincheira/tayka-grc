@@ -2,7 +2,7 @@
 import { reactive, ref } from 'vue'
 import TButton from '../Design/TButton.vue'
 import type { Catalog,Checklist } from './direction'
-const props=defineProps<{catalog:Catalog; list?:Checklist}>()
+const props=defineProps<{can:Record<string,boolean>;catalog:Catalog; list?:Checklist}>()
 const emit=defineEmits<{save:[op:string,input:object];open:[id:number]}>()
 const blank=()=>({question:'',criterion:'',expected:''})
 const form=reactive({name:'',framework:'annex',scope_id:props.catalog.scopes[0]?.id,questions:[blank()]})
@@ -12,7 +12,7 @@ const response=reactive({point:0,text:'',result:'cumple',version_id:null as numb
 <template>
     <section class="ds-panel min-w-0 space-y-4">
         <h2 class="ds-title">Listas de comprobación</h2>
-        <details>
+        <details v-if="can.template">
             <summary class="cursor-pointer font-semibold text-brand">Preparar una versión de plantilla</summary>
             <form class="mt-3 grid gap-3" @submit.prevent="emit('save','plantillas',form)">
                 <p class="ds-description">Usa el mismo nombre, marco y alcance para registrar otra versión.</p>
@@ -29,7 +29,7 @@ const response=reactive({point:0,text:'',result:'cumple',version_id:null as numb
                 <TButton type="submit">Guardar plantilla</TButton>
             </form>
         </details>
-        <div v-if="catalog.templates.length" class="flex flex-wrap items-end gap-2">
+        <div v-if="can.checklist && catalog.templates.length" class="flex flex-wrap items-end gap-2">
             <label class="ds-label min-w-0 max-w-full">Versión de plantilla<select class="ds-input block w-full min-w-0 max-w-full" v-model="template"><option v-for="t in catalog.templates" :key="t.id" :value="t.id">{{t.name}} · {{t.framework}} · v{{t.revision}}</option></select></label>
             <TButton :disabled="!template" @click="emit('save','listas',{template})">Iniciar lista</TButton>
         </div>
@@ -39,11 +39,13 @@ const response=reactive({point:0,text:'',result:'cumple',version_id:null as numb
             <label class="ds-label min-w-0 max-w-full">Punto<select class="ds-input block w-full min-w-0 max-w-full" v-model="response.point"><option v-for="(q,i) in list.questions" :key="i" :value="i">{{q.question}}</option></select></label>
             <p>{{list.questions[response.point]?.criterion}} · {{list.questions[response.point]?.expected}}</p>
             <p v-for="a in list.answers.filter(a=>a.point===response.point)">{{a.result}} · {{a.text}} · Evidencia #{{a.version_id??'—'}} · Hallazgo #{{a.finding_id??'—'}}</p>
+            <template v-if="can.checklist">
             <label class="ds-label min-w-0 max-w-full">Resultado<select class="ds-input block w-full min-w-0 max-w-full" v-model="response.result"><option v-for="r in ['cumple','parcial','no cumple','no aplica']">{{r}}</option></select></label>
             <label class="ds-label min-w-0 max-w-full">Observación<input class="ds-input block w-full min-w-0 max-w-full" v-model="response.text" required/></label>
             <label class="ds-label min-w-0 max-w-full">Evidencia<select class="ds-input block w-full min-w-0 max-w-full" v-model="response.version_id"><option :value="null">Sin evidencia</option><option v-for="v in catalog.versions" :value="v.id">{{v.title}} · v{{v.number}}</option></select></label>
             <label class="ds-label min-w-0 max-w-full">Hallazgo<select class="ds-input block w-full min-w-0 max-w-full" v-model="response.finding_id"><option :value="null">Sin hallazgo</option><option v-for="v in catalog.findings" :value="v.id">{{v.name}}</option></select></label>
             <TButton type="submit">Registrar respuesta</TButton>
+            </template>
         </form>
     </section>
 </template>

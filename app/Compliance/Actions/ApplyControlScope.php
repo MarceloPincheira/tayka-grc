@@ -21,7 +21,7 @@ final class ApplyControlScope
     public function create(User $actor, ControlScopeData $scope): int
     {
         return DB::transaction(function () use ($actor, $scope) {
-            abort_unless($actor->allows('manage', 'control'), 403);
+            abort_unless($actor->allows('manage', 'control', null, null, 'frameworks.scope'), 403);
 
             $companies = $this->companiesForScope($scope);
             $ids = [];
@@ -88,10 +88,12 @@ final class ApplyControlScope
     public function decide(User $actor, DecisionData $decision): void
     {
         DB::transaction(function () use ($actor, $decision) {
-            abort_unless($actor->allows('manage', 'control'), 403);
 
             $scope = ControlScope::query()->findOrFail($decision->scope_id);
             $targets = $this->lockTargets($scope, $decision);
+            foreach ($targets as $target) {
+                abort_unless($actor->allows('manage', 'control', null, $target->company_id, 'control.applicability'), 403);
+            }
             $edition = ControlEdition::query()->findOrFail($decision->edition_id);
             if ($edition->framework === 'cis' && $edition->edition !== $scope->cis_edition) {
                 throw ValidationException::withMessages(['edition_id' => 'La edición de CIS no coincide con el alcance.']);

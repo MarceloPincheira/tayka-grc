@@ -28,10 +28,15 @@ const priorEnd = props.prior?.valid_until
 const until = ref(priorEnd && priorEnd >= props.data.today ? priorEnd : '')
 const untilHint = useId()
 const editing = ref(true)
+const companyId = ref(props.data.creationCompanies[0]?.id)
+const scope = computed(() => props.prior ?? props.data.creationCompanies.find(company => company.id === companyId.value))
+watch(scope, current => {
+    if (!current?.can_upload) editing.value = true
+})
 const processingImage = ref(false)
 const changed = ref(false)
 const body = ref('')
-const loadBase = computed(() => props.prior?.mime === 'text/markdown' && !props.prior.damaged_at ? props.prior.id : undefined)
+const loadBase = computed(() => props.prior?.can_file && props.prior.mime === 'text/markdown' && !props.prior.damaged_at ? props.prior.id : undefined)
 const { value: original, preview, failed, pending, retry } = useDocumentText(() => loadBase.value, true)
 const { data: hashes } = useDocumentHashes(() => preview.value?.template ? preview.value.id : undefined)
 const page = usePage<{ auth: { name: string; sgsiGroup: string | null } }>()
@@ -59,7 +64,7 @@ const fields = computed(() => ({
 }))
 const controller = new AbortController()
 onBeforeUnmount(() => controller.abort())
-void templateRequest<Catalogue>('',undefined,controller.signal)
+if (props.data.manage) void templateRequest<Catalogue>('',undefined,controller.signal)
     .then(result => {
         catalogue.value = result
         if (props.fromTranscription) {
@@ -142,8 +147,8 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', guard))
             <div v-else class="col-span-full grid min-w-0 gap-4" :class="group ? 'md:grid-cols-[2fr_1fr]' : 'md:grid-cols-[2fr_1fr_1fr]'">
                 <TField v-model="title" name="title" label="Título" required maxlength="255"/>
                 <label v-if="!group">Empresa de registro
-                    <select required name="company_id">
-                        <option v-for="company in data.companies" :key="company.id" :value="company.id">{{ company.name }}</option>
+                    <select required name="company_id" v-model="companyId">
+                        <option v-for="company in data.creationCompanies" :key="company.id" :value="company.id">{{ company.name }}</option>
                     </select>
                 </label>
                 <label>Tipo de documento
@@ -156,17 +161,18 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', guard))
             </div>
             <div class="col-span-full border-t border-line pt-4">
                 <h3>2. Contenido</h3>
-                <p class="ds-description">Escribe con el editor visual o adjunta un archivo. Solo se guardará la opción seleccionada.</p>
+                <p class="ds-description">Escribe con el editor visual<template v-if="scope?.can_upload"> o adjunta un archivo. Solo se guardará la opción seleccionada</template>.</p>
             </div>
             <div class="col-span-full flex flex-wrap items-center gap-2" role="group" aria-label="Contenido de la versión">
                 <TButton size="sm" :variant="editing?'primary':'secondary'" :aria-pressed="editing" @click="editing=true">
                     <template #icon><FilePenLine/></template>Editor visual
                 </TButton>
-                <TButton size="sm" :variant="editing?'secondary':'primary'" :aria-pressed="!editing" :disabled="processingImage" @click="editing=false">
+                <TButton v-if="scope?.can_upload" size="sm" :variant="editing?'secondary':'primary'" :aria-pressed="!editing" :disabled="processingImage" @click="editing=false">
                     <template #icon><Paperclip/></template>Adjuntar archivo
                 </TButton>
-                <DocumentLink v-if="prior && !prior.damaged_at" class="ml-auto" :id="prior.id" :previewable="prior.previewable">
-                    {{prior.previewable?'Consultar':'Descargar'}} original · v{{prior.number}}
+                <DocumentLink v-if="prior && !prior.damaged_at && ((prior.previewable && prior.can_file) || prior.can_download)" class="ml-auto"
+                    :id="prior.id" :previewable="prior.previewable && prior.can_file" :allow-download="prior.can_download" :allow-export="prior.can_export">
+                    {{prior.previewable && prior.can_file?'Consultar':'Descargar'}} original · v{{prior.number}}
                 </DocumentLink>
             </div>
             <template v-if="editing">
@@ -228,7 +234,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', guard))
                 </label>
                 <p :id="untilHint" class="mt-1 text-xs leading-5 text-muted">Déjalo en blanco para guardar sin vencimiento.</p>
             </div>
-            <DistributionSettings :data :prior :procedure="kind === 'procedure'"/>
+            <DistributionSettings v-if="scope?.can_readers || kind !== 'procedure'" :data :prior :procedure="kind === 'procedure'"/>
         </PostForm>
     </WorkDialog>
 </template>

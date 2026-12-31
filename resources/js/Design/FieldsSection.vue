@@ -6,6 +6,7 @@ import TCode from './TCode.vue'
 import TField from './TField.vue'
 
 const asset = ref('')
+const category = ref('Información')
 const organization = ref('Grupo Andino')
 const password = ref('ejemplo')
 const evidence = ref('')
@@ -46,6 +47,16 @@ const code = `<TField
                 <TField v-model="asset" label="Nombre del activo" placeholder="Servidor de producción" hint="Incluye el entorno si corresponde.">
                     <template #icon><Server /></template>
                 </TField>
+                <label class="grid min-w-0 content-start gap-1.5 font-medium">
+                    Tipo de activo
+                    <select v-model="category" class="ds-input w-full font-normal">
+                        <option>Información</option>
+                        <option>Sistema</option>
+                        <option>Infraestructura</option>
+                        <option>Servicio</option>
+                    </select>
+                    <span class="text-xs font-normal text-muted">Abre la lista y escribe para buscar.</span>
+                </label>
                 <TField v-model="password" type="password" label="Contraseña de ejemplo" autocomplete="new-password">
                     <template #icon><LockKeyhole /></template>
                 </TField>

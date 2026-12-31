@@ -128,7 +128,7 @@ final class ReadDocumentVersion
     private function authorizedVersion(User $user, int $id, bool $preview): object
     {
         $version = DocumentPolicy::versions()->where('v.id', $id)->firstOrFail();
-        if (! DocumentPolicy::download($user, $version)) {
+        if (! DocumentPolicy::download($user, $version, $preview ? 'file' : 'download')) {
             Audit::record($preview ? 'version.preview.denied' : 'version.download.denied', 'document_version', $id);
             abort(403);
         }

@@ -26,7 +26,7 @@ final class Continuity
                 Revision::creating($actor, 'continuity', $company, $data->owner_position_id);
                 $record = new BusinessAnalysis(['company_id' => $company, 'process_id' => $data->process_id]);
             } else {
-                $record = ContinuityPolicy::get($actor, $id, 'manage');
+                $record = ContinuityPolicy::get($actor, $id, 'manage', 'continuity.update');
                 abort_unless($record->company_id === $company && $record->process_id === $data->process_id, 403);
                 Revision::current($record->version, $data->version);
                 Position::require($data->owner_position_id);
@@ -52,7 +52,7 @@ final class Continuity
     public function plan(User $actor, int $id, RecoveryPlanData $data): void
     {
         DB::transaction(function () use ($actor, $id, $data) {
-            $record = ContinuityPolicy::get($actor, $id, 'manage');
+            $record = ContinuityPolicy::get($actor, $id, 'manage', 'continuity.plan');
             Revision::current($record->version, $data->version);
             Position::require($data->owner_position_id);
             $plan = $record->plans()->create($data->except('evidence')->toArray() + [
@@ -65,7 +65,7 @@ final class Continuity
     public function schedule(User $actor, int $id, ExerciseData $data): void
     {
         DB::transaction(function () use ($actor, $id, $data) {
-            $record = ContinuityPolicy::get($actor, $id, 'manage');
+            $record = ContinuityPolicy::get($actor, $id, 'manage', 'continuity.schedule');
             $plan = $record->plans()->find($data->plan_id);
             abort_unless($plan !== null, 403);
             $exercise = $plan->exercises()->create($data->toArray() + ['author_id' => $actor->id]);
@@ -76,7 +76,7 @@ final class Continuity
     public function complete(User $actor, int $id, int $item, ExerciseResultData $data): void
     {
         DB::transaction(function () use ($actor, $id, $item, $data) {
-            $record = ContinuityPolicy::get($actor, $id, 'manage');
+            $record = ContinuityPolicy::get($actor, $id, 'manage', 'continuity.complete');
             $plan = $record->plans()->whereHas('exercises', fn ($q) => $q->whereKey($item))->first();
             abort_unless($plan !== null, 403);
             $exercise = $plan->exercises()->findOrFail($item);
@@ -89,7 +89,7 @@ final class Continuity
 
     public function proof(User $actor, int $id, int $item, bool $plan): Response
     {
-        $plans = ContinuityPolicy::get($actor, $id)->plans();
+        $plans = ContinuityPolicy::get($actor, $id, 'view', 'continuity.file')->plans();
         if ($plan) {
             return ExtensionProof::download($plans->find($item)?->proof_id);
         }

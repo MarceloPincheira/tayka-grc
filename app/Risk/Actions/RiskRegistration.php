@@ -20,7 +20,7 @@ final class RiskRegistration
     public function register(User $actor, RiskData $data): int
     {
         return DB::transaction(function () use ($actor, $data) {
-            abort_unless($actor->allows('manage', 'risks', null, $data->company_id), 403);
+            abort_unless($actor->allows('manage', 'risks', null, $data->company_id, 'risks.create'), 403);
             if ($data->method === 'process') {
                 $this->policy->inventory($actor, 'processes', (int) $data->process_id, $data->company_id);
             } else {

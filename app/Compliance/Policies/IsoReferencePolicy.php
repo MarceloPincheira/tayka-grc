@@ -9,7 +9,7 @@ final class IsoReferencePolicy
 {
     public function view(User $user, int $edition, string $date): bool
     {
-        if ($user->allows('manage', 'control')) {
+        if ($user->allows('manage', 'control', null, null, 'frameworks.view')) {
             return true;
         }
 

@@ -41,7 +41,7 @@ final class OperationalReview
     private function service(User $actor, int $id, array $fields): array
     {
         $service = SupplierService::visible($actor)->lockForUpdate()->findOrFail($id);
-        abort_unless($actor->allows('manage', 'inventory', null, $service->company_id), 403);
+        abort_unless($actor->allows('manage', 'inventory', null, $service->company_id, 'services.review'), 403);
         $day = today()->toDateString();
         abort_if(($service->starts_on && $service->starts_on > $day) || ($service->ends_on && $service->ends_on < $day), 409);
         OperationsPolicy::authorizeProof($actor, $service->company_id, $fields['version']);
@@ -82,7 +82,13 @@ final class OperationalReview
      * @return array{int,string} */
     private function lesson(User $actor, int $id, array $data): array
     {
-        $origin = OperationsPolicy::authorizeSource($actor, $data['origin'], $id, 'manage');
+        $operation = match ($data['origin']) {
+            'incidents' => 'incidents.lesson',
+            'actions' => 'actions.update',
+            'audits' => 'audits.update',
+            default => abort(404),
+        };
+        $origin = OperationsPolicy::authorizeSource($actor, $data['origin'], $id, 'manage', $operation);
         if (isset($data['prior'])) {
             $prior = OperationalEvent::where('kind', 'lesson')->findOrFail($data['prior']);
             abort_unless(OperationsPolicy::maySeeLesson($actor, $prior) && $prior->company_id === $origin->company_id, 404);

@@ -21,7 +21,7 @@ defineEmits<{ close: [] }>()
                 <p v-if="group" class="mb-2 px-3 text-[10.5px] font-bold tracking-[.13em] text-muted uppercase">{{ group }}</p>
                 <a v-for="item in sections.filter(s => s.group === group)" :key="item.id" :href="'#' + item.id"
                     :aria-current="active === item.id ? 'page' : undefined"
-                    :class="active === item.id ? 'bg-selected font-semibold text-brand-hover' : 'font-medium text-muted hover:bg-soft hover:text-ink'"
+                    :class="active === item.id ? 'relative bg-selected font-semibold text-brand-hover before:absolute before:left-1 before:h-4 before:border-l-[3px] before:border-brand' : 'font-medium text-muted hover:bg-soft hover:text-ink'"
                     class="flex min-h-8 [@media(min-height:741px)]:min-h-9 [@media(min-height:861px)]:min-h-10 items-center gap-3 rounded-lg px-3 py-1.5 text-[13.5px] tracking-[-.01em]" @click="$emit('close')">
                     <component :is="item.icon" :size="18" :stroke-width="1.8" aria-hidden="true" class="shrink-0" />
                     {{ item.name }}

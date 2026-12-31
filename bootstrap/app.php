@@ -5,11 +5,14 @@ use App\Compliance\Console\Commands\IsoImportCommand;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\ProtectTransport;
 use App\Identity\Console\Commands\CreateOfficerCommand;
+use App\Support\Http\Middleware\RequestEvents;
+use App\Support\Http\Middleware\SessionActor;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\StartSession;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -24,8 +27,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withCommands([IsoImportCommand::class, CreateOfficerCommand::class, DocumentManifestCommand::class])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trimStrings(except: ['markdown', fn (Request $request) => $request->is('oauth/*', 'revision-documental/*', 'evidencias/plantillas', 'evidencias/plantillas/vista')]);
+        $middleware->prepend(RequestEvents::class);
         $middleware->append(ProtectTransport::class);
-        $middleware->web(append: [HandleInertiaRequests::class]);
+        $middleware->appendToPriorityList(StartSession::class, SessionActor::class);
+        $middleware->web(append: [SessionActor::class, HandleInertiaRequests::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontFlash(['markdown', 'source_note', 'editor_json', 'page_sections', 'body', 'layout']);

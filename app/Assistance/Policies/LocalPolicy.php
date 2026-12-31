@@ -5,6 +5,7 @@ namespace App\Assistance\Policies;
 use App\Assistance\Models\LocalSession;
 use App\Mcp\Services\Connector;
 use App\Models\User;
+use App\Risk\Policies\AuditReaderPolicy;
 use Illuminate\Support\Facades\DB;
 
 final class LocalPolicy
@@ -15,7 +16,7 @@ final class LocalPolicy
 
     public function administer(User $actor): bool
     {
-        return $actor->enabled() && $actor->hasRole('oficial');
+        return $actor->enabled() && ! AuditReaderPolicy::active($actor->id) && $actor->hasRole('oficial');
     }
 
     /** @return array{operations:list<string>,classes:list<string>} */
@@ -28,7 +29,7 @@ final class LocalPolicy
 
     public function current(User $actor, LocalSession $session): bool
     {
-        return $actor->id === $session->user_id && $actor->enabled() && $actor->hasEnabledTwoFactorAuthentication()
+        return $actor->id === $session->user_id && $actor->enabled() && ! AuditReaderPolicy::active($actor->id) && $actor->hasEnabledTwoFactorAuthentication()
             && $session->session_version === $actor->session_version && $session->destination === Connector::issuer()
             && ! $session->revoked_at && $session->expires_at->isFuture();
     }

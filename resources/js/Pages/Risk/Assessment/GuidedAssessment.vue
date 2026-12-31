@@ -10,7 +10,7 @@ import { date, descriptions, methods, scoped, type Entry, type Options } from '.
 
 const props = defineProps<{ entry: Entry; method: GuidedMethod; options: Options; today: string }>()
 type Phase = 'inherente' | 'residual' | 'simulacion'
-const kind = ref<Phase>(props.entry.inherent ? 'residual' : 'inherente')
+const kind = ref<Phase>(!props.entry.can.assess ? 'simulacion' : props.entry.inherent ? 'residual' : 'inherente')
 const assessedOn = ref(props.today)
 const notes = ref('')
 const asset = computed(() => props.method === 'asset')
@@ -66,9 +66,9 @@ function saved() {
             :submit="kind === 'simulacion' ? 'Guardar borrador privado' : 'Registrar evaluación'" @saved="saved">
             <label class="grid gap-1.5 font-medium">Tipo de evaluación
                 <select v-model="kind" name="kind" class="ds-input">
-                    <option value="inherente">Inherente</option>
-                    <option value="residual" :disabled="!entry.inherent">Residual actual</option>
-                    <option value="simulacion" :disabled="!entry.inherent">Simulación privada</option>
+                    <option v-if="entry.can.assess" value="inherente">Inherente</option>
+                    <option v-if="entry.can.assess" value="residual" :disabled="!entry.inherent">Residual actual</option>
+                    <option v-if="entry.can.simulate" value="simulacion" :disabled="!entry.inherent">Simulación privada</option>
                 </select>
             </label>
             <label class="grid gap-1.5 font-medium">Fecha de evaluación

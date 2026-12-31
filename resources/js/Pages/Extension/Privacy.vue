@@ -146,7 +146,7 @@ const disposition = ref<Record<number, string>>({})
                         </article>
                     </div>
                 </details>
-                <details v-if="manage">
+                <details v-if="abilities.assess">
                     <summary class="cursor-pointer font-semibold text-brand">Evaluar impacto</summary>
                     <Command :target="path + '/evaluaciones'" :version="detail.version" submit="Confirmar evaluación">
                         <Input label="Riesgos para los titulares" name="risks" type="textarea" />
@@ -170,7 +170,7 @@ const disposition = ref<Record<number, string>>({})
             </section>
             <section class="ds-panel grid min-w-0 gap-4">
                 <h2 class="ds-title">Conservación</h2>
-                <details v-if="manage">
+                <details v-if="abilities.retain">
                     <summary class="cursor-pointer font-semibold text-brand">Definir plazo de conservación</summary>
                     <Command :target="path + '/conservacion'" :version="detail.version" submit="Registrar plazo">
                         <Input label="Categoría" name="category" type="select" :choices="current.categories" />
@@ -191,12 +191,12 @@ const disposition = ref<Record<number, string>>({})
                     <p v-for="row in rule.decisions" :key="row.id">
                         {{ shortDate(row.created_at) }} · {{ row.decision }} · {{ row.reason }} · Vencimiento previo
                         {{ shortDate(row.previous_due_on) }}
-                        <a :href="path + '/conservacion/' + row.id + '/evidencia'" class="font-semibold text-brand">
+                        <a v-if="abilities.proof" :href="path + '/conservacion/' + row.id + '/evidencia'" class="font-semibold text-brand">
                             Descargar evidencia
                         </a>
                     </p>
                     <Command
-                        v-if="rule.pending && manage"
+                        v-if="rule.pending && abilities.dispose"
                         :target="path + '/conservacion/' + rule.id"
                         submit="Confirmar disposición"
                     >

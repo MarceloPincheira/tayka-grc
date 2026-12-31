@@ -98,7 +98,7 @@ function useSuggestedName() {
         :dirty="form.isDirty" @close="editing=undefined">
         <form class="grid items-start gap-4 sm:grid-cols-2" @submit.prevent="save">
             <p v-if="editing?.has_measurements" class="col-span-full text-sm text-muted">Ya hay mediciones registradas. Se conservan la fuente, el tipo y la unidad para poder comparar los valores históricos.</p>
-            <label class="grid gap-2">Empresa<select class="ds-input" v-model="form.company_id" :disabled="!!editing" required @change="selectedMetric && !available(selectedMetric) && (form.metric = '')"><option value="">Seleccionar</option><option v-for="id in editable" :key="id" :value="id">{{ lookup(companies,id) }}</option></select></label>
+            <label class="grid gap-2">Empresa<select class="ds-input" v-model="form.company_id" :disabled="!!editing" required @change="selectedMetric && !available(selectedMetric) && (form.metric = '')"><option value="">Seleccionar</option><option v-for="id in editing ? [form.company_id] : editable" :key="id" :value="id">{{ lookup(companies,id) }}</option></select></label>
             <label class="grid gap-2">Fuente de medición
                 <select v-model="form.metric" class="ds-input" :disabled="editing?.has_measurements" @change="useSuggestedName">
                     <option value="">Registro manual</option>
@@ -135,7 +135,7 @@ function useSuggestedName() {
             </summary>
             <p class="ds-description">{{ item.objective }} {{ item.threshold!==null?(item.direction==='max'?'Máximo ':'Mínimo ')+indicatorValue(item, item.threshold):'' }}</p>
             <p v-if="item.metric" class="ds-description">{{ metricByKey.get(item.metric)?.description }}</p>
-            <MeasureIndicator v-if="item.editable && (!item.metric || item.can_calculate)" :id="item.id" :history="item.history"
+            <MeasureIndicator v-if="(item.can_measure ?? item.editable) && (!item.metric || item.can_calculate)" :id="item.id" :history="item.history"
                 :from :until :today :unit="item.unit" :automatic="!!item.metric"/>
             <p v-else-if="item.metric && !item.can_view_source" class="ds-description">Para consultar el origen de las mediciones, necesitas acceso a los datos de esta empresa en el módulo correspondiente.</p>
             <p v-for="row in item.history" :key="row.id" class="flex flex-wrap items-center gap-x-3 py-1 tabular-nums">

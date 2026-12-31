@@ -18,14 +18,14 @@ async function saved() {
         <TaskForm class="mt-4" :action="(incident ? '/incidentes/' : '/hallazgos/') + item.id + '/seguimiento'" submit="Guardar seguimiento" @saved="saved">
             <label class="grid content-start gap-1.5 font-medium">Estado
                 <select class="ds-input" name="status" :value="item.status" required>
-                    <option v-for="state in ['abierto', 'en_proceso', 'cerrado']" :key="state" :value="state">{{ followUpState(state, item.kind) }}</option>
+                    <option v-for="state in ['abierto', 'en_proceso', 'cerrado'].filter(state => state !== 'cerrado' || !incident || incident.can.close)" :key="state" :value="state">{{ followUpState(state, item.kind) }}</option>
                 </select>
             </label>
             <template v-if="incident">
                 <label class="grid gap-1.5 font-medium">Medidas de respuesta
                     <textarea class="ds-input h-auto py-2" name="measures" :value="incident.measures" maxlength="10000" required rows="4" />
                 </label>
-                <Choices label="Añadir riesgos afectados" name="risks" :options="scoped(options.origins?.risk, company).filter(r => !incident?.risks.some(x => x.id === r.id))" />
+                <Choices v-if="incident?.can.link" label="Añadir riesgos afectados" name="risks" :options="scoped(options.origins?.risk, company).filter(r => !incident?.risks.some(x => x.id === r.id))" />
             </template>
             <Choices label="Añadir evidencias" name="versions" :options="scoped(options.versions, company).filter(v => !item.versions.includes(v.id))" />
         </TaskForm>

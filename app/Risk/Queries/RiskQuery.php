@@ -8,8 +8,11 @@ use App\Identity\Models\Position;
 use App\Identity\Policies\AccessPolicy;
 use App\Models\User;
 use App\Risk\Models\Risk;
+use App\Risk\Policies\AuditReaderPolicy;
 use App\Risk\Policies\RiskPolicy;
 use App\Workspace\Queries\InventoryQuery;
+use App\Workspace\Queries\Scope;
+use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
@@ -183,12 +186,63 @@ final class RiskQuery
         return $topics[$control][$company] ?? collect();
     }
 
-    /** @return array<string, mixed> */
-    private function detail(User $user, string $resource, object $row): array
+    /**
+     * Consulta cada operación una vez y aplica su alcance a las filas visibles.
+     *
+     * @return Closure(object): array<string, bool>
+     */
+    private static function capabilities(User $user, string $resource): Closure
+    {
+        $operations = match ($resource) {
+            'actions' => ['progress', 'update', 'proof', 'close', 'link', 'file'],
+            'risks' => ['assess', 'simulate', 'update', 'accept', 'exception'],
+            'audits' => ['finding', 'update', 'close'],
+            'incidents' => ['update', 'link', 'close'],
+            default => abort(404),
+        };
+        $scopes = [];
+        if (! $user->allows('manage', $resource)) {
+            foreach ($operations as $operation) {
+                $scopes[$operation] = AccessPolicy::grants($user, $operation === 'file' ? 'view' : 'manage', $resource, "$resource.$operation")
+                    ->get(['company_id', 'resource_id']);
+            }
+        }
+
+        return static function (object $row) use ($operations, $scopes): array {
+            $allowed = [];
+            foreach ($operations as $operation) {
+                $allowed[$operation] = ! $scopes || $scopes[$operation]->contains(fn ($scope) => ($scope->company_id === null || $scope->company_id === $row->company_id)
+                    && ($scope->resource_id === null || $scope->resource_id === $row->id));
+            }
+
+            return $allowed;
+        };
+    }
+
+    /**
+     * @param  array<string, bool>  $can
+     * @return array<string, mixed>
+     */
+    private function detail(User $user, string $resource, object $row, array $can): array
     {
         $id = $row->id;
-        $row->manage = $user->allows('manage', $resource, $id, $row->company_id);
-        $row->actionable = $user->allows('manage', 'actions', null, $row->company_id);
+        if ($resource === 'audits') {
+            if ($row->closed_at) {
+                $can = array_fill_keys(array_keys($can), false);
+            }
+            $today = today()->toDateString();
+            $can['close'] = $can['close'] && $row->starts_on <= $today && $row->ends_on >= $today;
+            unset($row->closed_by);
+        }
+        $row->can = $can;
+        $row->manage = match ($resource) {
+            'actions' => ($row->progress < 100 || $can['close']) && ($can['progress'] || $can['update'] || $can['proof']),
+            'risks' => $can['assess'] || $can['simulate'],
+            'audits' => $can['finding'],
+            default => $can['update'] && ($row->status !== 'cerrado' || $can['close']),
+        };
+        $row->actionable = $user->allows('manage', 'actions', null, $row->company_id, 'actions.create')
+            && $user->allows('manage', 'actions', null, $row->company_id, 'actions.link');
         $row->company = DB::table('companies')->where('id', $row->company_id)->value('name');
         if (isset($row->versions)) {
             $row->versions = json_decode($row->versions, true);
@@ -246,20 +300,27 @@ final class RiskQuery
         if ($resource === 'audits') {
             // La autorización individual de certificación cubre el expediente y los hallazgos.
             // Los acuerdos, acciones y referencias documentales requieren sus propios permisos.
-            $certification = ! $user->allows('view', 'audits', $id, $row->company_id);
+            $grant = AuditReaderPolicy::grant($user->id, $id);
+            $certification = $grant !== null;
             if ($certification) {
+                $row->internal_reader = $grant > 0;
                 $row->versions = [];
                 $row->actionable = false;
+                $row->manage = false;
             }
-            if ($user->hasRole('oficial')) {
+            if (! $certification && $user->hasRole('oficial')) {
                 $row->readers = DB::table('audit_readers as r')->join('users as u', 'u.id', 'r.user_id')
                     ->where('r.audit_id', $id)->whereNull('r.revoked_at')->get(['u.id', 'u.name']);
             }
-            $row->findings = DB::table('findings')->where('audit_id', $id)->orderBy('id')->get()->each(function ($finding) use ($user, $certification) {
-                $finding->actions = $certification ? [] : $this->linkedActions($user, 'finding', $finding->id);
-                $finding->topics = $certification ? [] : ResolvedTopicQuery::forOrigin($user, 'finding', $finding->id, $finding->company_id);
-                $finding->versions = $certification ? [] : json_decode($finding->versions, true);
-            });
+            $row->findings = DB::table('findings')->where('audit_id', $id)->where('company_id', $row->company_id)
+                ->when($certification, fn ($q) => $q->select(['id', 'kind', 'status', 'name'])
+                    ->where(fn ($visible) => $visible->where('released', true)
+                        ->when($grant === 0, fn ($legacy) => $legacy->orWhereNull('released'))))
+                ->orderBy('id')->get()->each(function ($finding) use ($user, $certification) {
+                    $finding->actions = $certification ? [] : $this->linkedActions($user, 'finding', $finding->id);
+                    $finding->topics = $certification ? [] : ResolvedTopicQuery::forOrigin($user, 'finding', $finding->id, $finding->company_id);
+                    $finding->versions = $certification ? [] : json_decode($finding->versions, true);
+                });
             $row->certification = $certification;
         }
         if ($resource === 'incidents') {
@@ -272,6 +333,9 @@ final class RiskQuery
                 ->get(['risks.id', 'risks.name', 'risks.company_id'])->filter(fn ($risk) => $this->policy->view($user, 'risks', $risk))->values();
         }
         if ($resource === 'actions') {
+            if (! $can['file']) {
+                $row->versions = [];
+            }
             $row->commitments = $user->allows('view', 'diligence', null, $row->company_id)
                 ? DB::table('action_commitments')->where('action_id', $id)->get(['id', 'recipient', 'due_on']) : [];
             $row->origins = DB::table('action_origins')->where('action_id', $id)->get()->map(function ($link) use ($user, $row) {
@@ -324,13 +388,17 @@ final class RiskQuery
             'incidents' => DB::table('incidents')->select(['id', 'name', 'company_id', 'service_id', 'severity', 'occurred_at', 'status', 'measures', 'versions']),
             default => DB::table($resource),
         };
+        if ($resource !== 'audits') {
+            Scope::restrict($query, $user, $resource, "$resource.id", "$resource.company_id");
+        }
         $records = $query->when($id, fn ($q) => $q->where("$resource.id", $id))
             ->when($control, fn ($q) => $q->whereIn('company_id', $permitted)->whereIn('id', DB::table('risk_controls')->where('control_id', $control)->select('risk_id')))
-            ->orderByDesc("$resource.id")->get()->filter(fn ($row) => $this->policy->view($user, $resource, $row))->values();
+            ->orderByDesc("$resource.id")->get()->filter(fn ($row) => $resource !== 'audits' || $this->policy->view($user, $resource, $row))->values();
         abort_if($id && $records->isEmpty(), 403);
-        $companies = $entities->filter(fn ($c) => $user->allows('manage', $resource, null, $c->id))->values();
+        $companies = $entities->filter(fn ($c) => $user->allows('manage', $resource, null, $c->id, "$resource.create"))->values();
         abort_unless($records->isNotEmpty() || $user->allows('view', $resource) || $entities->contains(fn ($c) => $user->allows('view', $resource, null, $c->id)), 403);
-        $rows = $records->map(fn ($record) => $this->detail($user, $resource, $record));
+        $can = self::capabilities($user, $resource);
+        $rows = $records->map(fn ($record) => $this->detail($user, $resource, $record, $can($record)));
         if ($resource === 'risks') {
             $actions = $rows->pluck('actions')->flatten(1);
             $runs = CorrectiveRunQuery::forActions($user, $actions->pluck('id')->unique()->values()->all());
@@ -338,7 +406,7 @@ final class RiskQuery
                 $action->runs = $runs[$action->id] ?? [];
             }
         }
-        $scopes = $companies->pluck('id')->merge($rows->where('manage', true)->pluck('company_id'))->unique();
+        $scopes = $companies->pluck('id')->merge($rows->filter(fn ($row) => $row['manage'] || $row['can']['update'] || ($row['can']['link'] ?? false))->pluck('company_id'))->unique();
         $options = [];
         if ($scopes->isNotEmpty()) {
             if ($resource === 'audits' && $user->hasRole('oficial')) {

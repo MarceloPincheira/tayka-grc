@@ -58,19 +58,19 @@ const request=computed(()=>'/evidencias/solicitudes/'+props.item.id)
 <template>
     <WorkDialog panel :title="item.title+' · '+item.code" :dirty @close="$emit('close')">
         <template v-if="!embedded || total>1" #header>
-            <div role="group" aria-label="Recorrer solicitudes" class="flex flex-wrap items-center justify-between gap-2 px-5 pb-2 sm:px-7">
-                <TButton variant="secondary" size="sm" :disabled="!previous" @click="move(previous)">
-                    <template #icon><ChevronLeft/></template>Anterior
+            <div role="group" aria-label="Recorrer solicitudes" class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 pb-2 min-[400px]:px-5 sm:px-7">
+                <TButton variant="secondary" size="sm" class="justify-self-start max-[400px]:px-2!" :disabled="!previous" @click="move(previous)">
+                    <ChevronLeft aria-hidden="true" class="max-[400px]:hidden"/>Anterior
                 </TButton>
-                <p class="text-sm font-medium tabular-nums text-muted" aria-live="polite" aria-atomic="true">
+                <p class="text-sm font-medium tabular-nums whitespace-nowrap text-muted" aria-live="polite" aria-atomic="true">
                     <span class="sr-only">Solicitud </span>{{index+1}} de {{total}}
                 </p>
-                <TButton variant="secondary" size="sm" :disabled="!next" @click="move(next)">
-                    Siguiente<ChevronRight aria-hidden="true"/>
+                <TButton variant="secondary" size="sm" class="justify-self-end max-[400px]:px-2!" :disabled="!next" @click="move(next)">
+                    Siguiente<ChevronRight aria-hidden="true" class="max-[400px]:hidden"/>
                 </TButton>
             </div>
         </template>
-        <article ref="body" :key="item.id+'-'+item.status" class="grid gap-4" @input="dirty=true">
+        <article ref="body" :key="item.id+'-'+item.status" class="grid grid-cols-1 gap-4" @input="dirty=true">
             <RecordSummary :facts="[
                 { label: 'Responsable', value: requestOwner(item) },
                 { label: 'Plazo vigente', value: versionDate(item.due_on) },

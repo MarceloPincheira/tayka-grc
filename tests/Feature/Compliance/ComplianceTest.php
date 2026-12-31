@@ -1772,3 +1772,42 @@ it('enlaza el impacto documental con el escenario y la obligación de su alcance
         ->and($links["legal.$id.$file"]['url'])->toBe("/controles?tab=legal&scope_id=$scope&control_id=$control&item=$id");
     expect(DocumentImpact::references(User::factory()->create(), $version))->toBeEmpty();
 });
+
+it('P03 evalúa y pide evidencias puntuales sin descargar, revisar, programar o administrar el catálogo', function () {
+    $decision = controlDecision(controlScope($this->company), catalogEntry());
+    $actor = User::factory()->create();
+    rbacGrant($actor, 'P03', $this->company);
+    $this->actingAs($actor)->get('/controles')->assertOk();
+    measureControl($decision, $this->position);
+    $request = requestSupport($this->position, [$decision]);
+    $task = DB::table('evidence_requests')->find($request);
+    expect(EvidencePolicy::view($actor, $task))->toBeTrue()
+        ->and(EvidencePolicy::file($actor, $task))->toBeFalse()
+        ->and($actor->allows('approve', 'evidence', $request, $this->company))->toBeFalse();
+    $this->post('/controles', [])->assertForbidden();
+    $this->post('/evidencias/solicitudes', [
+        'decision_ids' => [$decision], 'owner_position_id' => $this->position, 'title' => 'Programación', 'period_from' => '2026-06-01',
+        'period_until' => '2026-06-01', 'due_on' => '2026-06-02', 'interval_days' => 7,
+    ])->assertForbidden();
+    rbacGrant($actor, 'evidence.file', $this->company);
+    expect(EvidencePolicy::file($actor, $task))->toBeTrue();
+});
+
+it('separa la matriz legal de la evaluación de controles y limita la edición por empresa', function () {
+    $decision = controlDecision(controlScope($this->company), catalogEntry());
+    $data = ['regulation' => 'Norma del ejercicio', 'article' => 'Sección 1', 'duty' => 'Revisar accesos', 'owner_position_id' => $this->position,
+        'valid_from' => '2026-01-01', 'valid_until' => '2026-12-31', 'status' => 'pending', 'decision_id' => $decision];
+    $this->post('/controles/obligaciones', $data)->assertValid();
+    $reviewer = User::factory()->create();
+    rbacGrant($reviewer, 'P03', $this->company);
+    $this->actingAs($reviewer)->get('/controles')->assertInertia(fn (Page $page) => $page->has('matrix', 1)->has('obligations', 0));
+    $legal = User::factory()->create();
+    rbacGrant($legal, 'legal.view', $this->company);
+    $this->actingAs($legal)->get('/controles')->assertInertia(fn (Page $page) => $page->has('matrix', 0)->has('obligations', 1)
+        ->where('legalCells.0.id', $decision)->missing('legalCells.0.justification')->has('legalEditable', 0));
+    $this->post('/controles/obligaciones', $data)->assertForbidden();
+    rbacGrant($legal, 'legal.update', $this->company);
+    $this->get('/controles')->assertInertia(fn (Page $page) => $page->where('legalEditable.0', $this->company));
+    $this->post('/controles/obligaciones', ['article' => 'Sección 2'] + $data)->assertValid();
+    $this->assertDatabaseCount('legal_obligations', 2);
+});

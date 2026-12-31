@@ -31,7 +31,7 @@ final class Changes
                 Revision::creating($actor, 'changes', $company, $data->owner_position_id);
                 $record = new ChangeRequest(['company_id' => $company]);
             } else {
-                $record = ChangePolicy::get($actor, $id, 'manage');
+                $record = ChangePolicy::get($actor, $id, 'manage', 'changes.update');
                 abort_unless($record->company_id === $company, 403);
                 Revision::current($record->version, $data->version);
                 Revision::require(in_array($record->status, self::EDITABLE, true), 'version', 'El cambio ya empezó a ejecutarse.');
@@ -83,7 +83,7 @@ final class Changes
     public function step(User $actor, int $id, ChangeStepData $data): void
     {
         DB::transaction(function () use ($actor, $id, $data) {
-            $record = ChangePolicy::get($actor, $id, 'manage');
+            $record = ChangePolicy::get($actor, $id, 'manage', 'changes.execute');
             $version = $this->current($record, $data->version);
             $rollback = $data->kind === 'reversión';
             $states = $rollback ? ['ejecución', 'ejecutado', 'reversión'] : ['aprobado', 'ejecución'];
@@ -101,7 +101,7 @@ final class Changes
     public function review(User $actor, int $id, ChangeReviewData $data): void
     {
         DB::transaction(function () use ($actor, $id, $data) {
-            $record = ChangePolicy::get($actor, $id, 'manage');
+            $record = ChangePolicy::get($actor, $id, 'manage', 'changes.review');
             $version = $this->current($record, $data->version);
             Revision::require(in_array($record->status, ['ejecutado', 'revertido'], true), 'review', 'Completa los pasos antes de la revisión.');
             (new References($actor, $record->company_id))->select('actions', $data->actions, true);
@@ -114,7 +114,7 @@ final class Changes
     public function close(User $actor, int $id, VersionData $data): void
     {
         DB::transaction(function () use ($actor, $id, $data) {
-            $record = ChangePolicy::get($actor, $id, 'manage');
+            $record = ChangePolicy::get($actor, $id, 'manage', 'changes.close');
             $version = $this->current($record, $data->version);
             Revision::require($record->status === 'revisado' && $version->events()->where('kind', 'revisión')->exists(),
                 'review', 'Falta completar la ejecución con evidencia y registrar la revisión posterior, o el cambio ya se cerró.');
@@ -128,7 +128,7 @@ final class Changes
 
     public function proof(User $actor, int $id, int $item): Response
     {
-        $record = ChangePolicy::get($actor, $id);
+        $record = ChangePolicy::get($actor, $id, 'view', 'changes.file');
         $event = ChangeEvent::query()->whereIn('version_id', $record->versions()->select('id')->getQuery())->find($item);
 
         return ExtensionProof::download($event?->proof_id);
