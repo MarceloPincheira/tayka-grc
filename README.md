@@ -1,12 +1,10 @@
 # Tayka GRC
 
-**Gobierno, riesgo y cumplimiento para una empresa o un grupo de sociedades.**
+**Puedes registrar una sola empresa o agregar varias y gestionarlas como grupo.**
 
-Tayka GRC reúne los activos, riesgos, controles y evidencias de un sistema de gestión de seguridad de la información (SGSI). Desde el panel ejecutivo puedes abrir un riesgo, revisar los controles que lo mitigan y consultar qué evidencia presentó cada sociedad.
+Tayka GRC reúne el gobierno, los riesgos y el cumplimiento de una organización en un único sistema de gestión de seguridad de la información (SGSI). Desde el panel puedes abrir un riesgo, revisar los controles que lo mitigan y comprobar qué evidencia aportó cada empresa.
 
-**[Manual de uso](docs/manual/README.md)** · [Primer arranque](#primer-arranque-local) · [Arquitectura](#arquitectura-del-sistema) · [Componentes](#diagrama-de-componentes) · [Guías](#guías-de-uso) · [Desarrollo](#comandos-de-desarrollo) · [Pruebas](#comprobaciones-locales)
-
-El [manual de uso](docs/manual/README.md) reúne recorridos paso a paso, diagramas de flujo y capturas con datos ficticios. Para leerlo sin conexión, abre [docs/manual/index.html](docs/manual/index.html) en tu copia local. Puedes buscar una tarea, ampliar una imagen o imprimir un capítulo sin iniciar la aplicación.
+**[Manual de uso](docs/manual/README.md)** · [Primer arranque](#primer-arranque-local) · [Guías](#guías-de-uso) · [Arquitectura](#arquitectura-del-sistema) · [Componentes](#diagrama-de-componentes) · [Seguridad](#seguridad-y-operación) · [Desarrollo](#comandos-de-desarrollo) · [Pruebas](#comprobaciones-locales)
 
 [![Panel de Tayka GRC con las tarjetas de seguimiento, la matriz de riesgos y el análisis de brechas](docs/manual/imagenes/resumen.png)](docs/manual/imagenes/resumen.png)
 
@@ -14,35 +12,120 @@ El [manual de uso](docs/manual/README.md) reúne recorridos paso a paso, diagram
 
 ## Cómo se consolida el SGSI
 
-Un control puede estar **implementado en 8 de 8 sociedades** y seguir con **verificación pendiente** si falta revisar la evidencia de una de ellas. Desde la ficha del control puedes identificar esa sociedad, el cargo responsable y el respaldo que falta revisar.
+En **Organización → Empresas**, registra cada razón social una sola vez. Puedes trabajar directamente con las empresas o activar **Usar un grupo empresarial** en **Configurar SGSI**. El grupo es opcional y reúne a todas las empresas del directorio bajo un nombre común. Configúralo una sola vez, sin registrarlo como una empresa adicional.
+
+El panel consolida los registros que tienes permiso para ver. Puedes designar una empresa para custodiar los documentos nuevos o elegirla en cada alta. En la [matriz legal](docs/manual/04-controles.md#registrar-una-obligación-en-la-matriz-legal) puedes registrar una obligación para varias sociedades y seguir por empresa su estado, responsable y evidencia. Al incorporar una sociedad, revisa qué obligaciones le corresponden.
+
+Para incluir una nueva sociedad en el [alcance declarado del grupo](docs/alcance-grupo.md#ampliar-la-certificación), guarda una nueva versión de la declaración. Cada certificado conserva las sociedades y el período cubiertos por esa emisión.
+
+**Implementación y verificación se evalúan por separado.** Dos empresas pueden haber implementado el mismo control de continuidad. Si solo una ha presentado una prueba de restauración aprobada y vigente, la verificación conjunta sigue pendiente. La ficha del control muestra dónde falta respaldo y a quién corresponde aportarlo.
 
 | Para responder esta pregunta | Empieza en | Qué puedes consultar |
 | --- | --- | --- |
 | ¿Qué requiere atención hoy? | **Resumen** | Matriz de riesgos, brechas de madurez, indicadores y plazos pendientes. |
 | ¿Qué respalda el cumplimiento? | **Controles** | Aplicabilidad, obligaciones legales, pruebas de medidas, evidencias y versiones documentales. |
 | ¿Qué se vería afectado por un incidente? | **Inventario** | Dependencias entre activos, procesos, servicios, proveedores e integraciones de clientes. |
-| ¿Quién debe actuar? | **Acciones** y **Responsabilidades** | Hallazgo de origen, plazo, cargo responsable y titular vigente en cada empresa. |
+| ¿Quién debe actuar? | **Acciones** y **Matriz RACI** | Hallazgo de origen, plazo, cargo responsable y titular vigente en cada empresa. |
 
 | [Cobertura por sociedad](docs/manual/04-controles.md#encontrar-un-control-y-comprobar-su-cobertura) | [Riesgo inherente y residual](docs/manual/06-riesgos.md#interpretar-las-matrices-y-localizar-escenarios) |
 | --- | --- |
 | [![Ficha de un control con la implementación y verificación por sociedad](docs/manual/imagenes/control-grupo.png)](docs/manual/imagenes/control-grupo.png) | [![Matrices de riesgo inherente y residual y escenarios registrados](docs/manual/imagenes/riesgos.png)](docs/manual/imagenes/riesgos.png) |
 | Comprueba qué empresa debe aportar o revisar un respaldo. | Compara las dos matrices y abre los escenarios de una celda. |
 
+## Primer arranque local
+
+Necesitas Git, Docker con el comando `docker compose`, [just](https://just.systems/), una terminal POSIX y OpenSSL. Ten a mano una aplicación de autenticación TOTP para el primer ingreso. PHP, Composer, Node y Bun se ejecutan en contenedores.
+
+Con Docker en marcha, clona el repositorio y prepara el entorno. La primera ejecución descarga imágenes y dependencias.
+
+```sh
+git clone https://github.com/MarceloPincheira/tayka-grc.git
+cd tayka-grc
+git switch feature/alcance-empresas-matriz-legal
+just setup
+just status
+```
+
+En `just status` comprueba que `web`, `horizon` y `scheduler` estén en marcha y que `postgres`, `cache` y `queue` indiquen `healthy`. Abre [Iniciar sesión](http://localhost:8080/login). Si el servidor tarda en responder, revisa `just logs web`.
+
+La receta [`setup`](justfile) configura `.githooks` como directorio de hooks de Git para este clon, construye las imágenes, instala las dependencias, compila la interfaz y aplica las migraciones. El [script de inicio](bin/init-env) genera `APP_KEY` y `DB_PASSWORD` al crear `.env` desde [`.env.example`](.env.example). Si ya tienes `.env`, lo conserva tal cual. Guarda esas claves fuera del control de versiones.
+
+**Si el puerto 8080 está ocupado**, ejecuta `sh bin/init-env` en la raíz del clon, añade `APP_PORT=8081` y ajusta `APP_URL=http://localhost:8081` en `.env` antes de ejecutar `just setup`. Usa ese puerto también en los enlaces locales de esta guía.
+
+Esta rama añade la [búsqueda por significado](#búsqueda-local-y-lectura-de-evidencias). Para utilizarla, inicia `semantic` por separado. Puedes explorar la aplicación con la búsqueda de texto desde el primer arranque.
+
+### Primer acceso al GRC
+
+1. Desde una consola autorizada, crea la cuenta del primer oficial de seguridad de la información (OSI). Sustituye el correo de ejemplo por el que usarás para entrar.
+
+   ```sh
+   just oficial oficial@example.org
+   ```
+
+2. Escribe la contraseña cuando la consola la solicite. Usa al menos 14 caracteres y un máximo de 72 bytes. El [comando de alta](app/Identity/Console/Commands/CreateOfficerCommand.php) registra la operación en la bitácora.
+3. [Inicia sesión](http://localhost:8080/login), [vincula el autenticador](docs/manual/01-primeros-pasos.md#iniciar-sesión-por-primera-vez) y guarda los códigos de recuperación en un lugar privado.
+4. Para configurar tu SGSI, [registra las sociedades](docs/manual/02-organizacion.md#registrar-sociedades-y-configurar-el-grupo), las personas y los cargos. Después [define el alcance de un servicio](docs/manual/02-organizacion.md#declarar-el-alcance-y-registrar-un-servicio-compartido). Si vas a probar el sistema con datos ficticios, puedes empezar por los ejemplos de la siguiente sección.
+
+Mientras haya un OSI habilitado, los [cambios de oficial](docs/operacion.md#relevo-y-baja-del-oficial-de-seguridad) se tramitan desde **Accesos**. Si prefieres designar al primer OSI desde la interfaz, usa `just artisan tayka:bootstrap correo@example.org` como alternativa al paso 1, con la instalación aún sin cuentas.
+
+### Datos base y ejemplos
+
+El arranque crea los roles necesarios sin cargar ejemplos. Ejecuta `just examples` solo en **una instalación de pruebas** con almacenamiento privado local y un único OSI activo. La [carga de datos ficticios](docs/datos-revision.md) añade dos sociedades y afecta a indicadores, historial y avisos. Si el directorio estaba vacío y aún no había grupo ni declaraciones, también crea el grupo de ejemplo y su primera declaración.
+
+En **Cumplimiento → Controles → Estado de controles**, busca `NX-ACC` y abre **Ver detalle** para comparar la revisión de privilegios de las dos sociedades. Luego busca `NX-REC` para identificar cuál tiene pendiente la verificación de continuidad.
+
+<details>
+<summary>Preparar el catálogo ISO del SGSI</summary>
+
+El repositorio incluye un importador y muestras ficticias. Para importar las ediciones admitidas de ISO 27001 y 27002, sigue la [guía del catálogo ISO](docs/catalogo-iso.md#instalación-local-reproducible). Necesitas los dos PDF autorizados que reconoce el extractor, Bash y Python 3.10 o posterior con las dependencias de la guía. Mantén los originales fuera del repositorio.
+
+- [`bin/import-iso`](bin/import-iso) permite comprobar el lote con `--check` e importarlo con `--apply` sin crear un archivo intermedio.
+- Si dispones de un lote JSON autorizado, móntalo en `web` y configura `TAYKA_ISO_SEED_PATH` con la ruta dentro del contenedor. Ejecuta `just artisan db:seed`. Si la ruta configurada falta o el lote es inválido, la carga falla. Sin esa variable, [el comando](database/seeders/DatabaseSeeder.php) solo repone roles estructurales faltantes.
+- Revisa el resultado en [Controles → Catálogo ISO](http://localhost:8080/controles?catalog=iso).
+
+</details>
+
+## Guías de uso
+
+El manual de uso incluye recorridos paso a paso y capturas con datos ficticios. Para buscar tareas, ampliar imágenes o imprimir un capítulo sin iniciar la aplicación, abre [`docs/manual/index.html`](docs/manual/index.html) en tu copia local.
+
+Empieza por el [índice de capítulos](docs/manual/README.md#encuentra-tu-tarea) o busca en el [índice por función](docs/manual/README.md#índice-por-función). Para seguir un caso completo, consulta [cómo comprobar una restauración en dos sociedades](docs/manual/README.md#ejemplo-de-principio-a-fin). Las guías siguientes amplían los procedimientos de cada módulo.
+
+| Área | Documentación |
+| --- | --- |
+| Trabajo diario | [Agenda, perspectivas, favoritos, búsqueda y edición por lote](docs/trabajo-diario.md) |
+| Ingreso de fuentes | [Carpetas, ZIP, hojas de cálculo, OCR en español y MCP local para ChatGPT, Codex y Claude](docs/asistencia-local.md) |
+| Seguimiento | [Mapa de impacto, acciones correctivas, excepciones y recertificación](docs/relaciones-eficacia.md) |
+| Auditoría y dirección | [Revisión documental, expedientes, cortes e informes](docs/revision-direccion.md) |
+| Gestión operativa | [Continuidad, capacitación, cambios y privacidad](docs/ampliaciones.md) |
+| Programa de capacitación | [Nómina y activos](docs/nomina-activos.md) · [Convocar, evaluar y certificar](docs/ampliaciones.md#organizar-el-plan-anual) |
+| Custodia del SGSI | [Cotejar originales, firmar el manifiesto y verificar la migración](docs/custodia-documental.md) |
+| Incorporación del SGSI | [Recorrido de incorporación y evaluación](docs/incorporacion-y-evaluacion-sgsi.md) · [Edición por módulo](docs/edicion-contextual.md) |
+| Organización | [Grupo, sociedades y servicios compartidos](docs/alcance-grupo.md) · [Titulares y reasignaciones](docs/continuidad-cargos.md) |
+| Documentos | [Biblioteca, transcripción enriquecida e historial de versiones](docs/gestion-documental.md) · [Plantillas y editor visual](docs/gestion-documental.md#diseñar-una-plantilla) · [Logo de la organización en Word y Markdown](docs/gestion-documental.md#configurar-el-logo-de-la-organización) |
+| Cumplimiento | [Aplicabilidad y matriz legal](docs/manual/04-controles.md) · [Solicitudes y revisión de evidencias](docs/manual/05-documentos.md#solicitar-evidencias-y-programar-entregas) · [Pruebas de cumplimiento](docs/auditoria/cumplimiento.md) |
+| Gestión del riesgo | [Riesgos, comité y debida diligencia](docs/riesgos-y-diligencia.md) · [Panel ejecutivo](docs/auditoria/panel.md) |
+| Integraciones | [Intercambio Excel](docs/intercambio.md) · [Consultas MCP con ChatGPT y Claude](docs/conector-mcp.md) |
+
+El [alcance funcional](GRC-alcance-funcional.md) conserva la numeración original. La función 11, guardias y escalamiento, se retiró. La 29 incorpora las consultas delegadas. El manual reúne las 28 funciones activas. La [matriz de trazabilidad](openspec/changes/desarrollo-completo-tayka-grc/trazabilidad.md) vincula los requisitos con sus pruebas.
+
+Las [tareas del plan de desarrollo](openspec/changes/roadmap-sgsi/tasks.md) enlazan los criterios de las fases 1 a 7 con su [registro de verificación](openspec/changes/roadmap-sgsi/verificacion.md).
+
 ## Arquitectura del sistema
 
-Tayka GRC es un **monolito modular**. La aplicación web, el programador de tareas y los trabajadores de Horizon ejecutan el mismo código Laravel en tres contenedores. El [entorno local](compose.yaml) expone la aplicación en `127.0.0.1:8080` y mantiene PostgreSQL y Redis en la red interna.
+Tayka GRC es un **monolito modular**. La aplicación web, el programador de tareas y los trabajadores de Horizon ejecutan el mismo código Laravel en tres contenedores. El [entorno local](compose.yaml) expone la aplicación en `127.0.0.1:8080` por defecto y mantiene PostgreSQL y Redis sin puertos publicados.
 
 ```mermaid
 flowchart TB
     accTitle: Arquitectura de Tayka GRC
-    accDescr: La web y el programador de Laravel usan PostgreSQL y una cola Redis. Horizon entrega los avisos. La web también utiliza caché y almacenamiento privado.
+    accDescr: La web y el programador de Laravel usan PostgreSQL y una cola Redis. Horizon entrega los avisos y procesa evidencias. El servicio de búsqueda por significado es opcional. La web también utiliza caché y almacenamiento privado.
     UI["Vue 3 · TypeScript<br/>Navegador"] -->|Inertia| WEB
     AI["ChatGPT o Claude<br/>Acceso opcional"] -.->|MCP · OAuth| WEB
     LOCAL["ChatGPT Desktop, Codex CLI<br/>Claude Code o Desktop"] -.->|stdio| CLI["Conector local"]
     CLI -.->|Sesión personal| WEB
     WEB["Laravel 13 · PHP 8.4<br/>Aplicación web"]
     SCHED["Scheduler<br/>Revisiones y plazos"]
-    WORK["Horizon<br/>Entrega de avisos"]
+    WORK["Horizon<br/>Avisos y lectura de evidencias"]
 
     WEB --> CACHE[("Redis<br/>Caché")]
     WEB --> FILES[("Archivos privados<br/>Disco local o S3")]
@@ -52,11 +135,13 @@ flowchart TB
     SCHED --> DB
     QUEUE --> WORK
     WORK --> DB
+    WORK --> FILES
+    WEB -.->|Red interna| SEM["semantic<br/>Búsqueda por significado"]
 
     classDef main fill:#10303d,stroke:#10303d,color:#fff
     classDef store fill:#e1f8f2,stroke:#0d796c,color:#113d39
     classDef client fill:#eff5fa,stroke:#64798b,color:#10303d
-    class WEB,SCHED,WORK main
+    class WEB,SCHED,WORK,SEM main
     class DB,CACHE,QUEUE,FILES store
     class UI,AI,LOCAL,CLI client
 ```
@@ -64,8 +149,6 @@ flowchart TB
 - **Interfaz y acceso.** Inertia conecta Laravel con Vue 3 y TypeScript. La interfaz usa Tailwind CSS y PrimeVue. El [conector remoto](docs/conector-mcp.md) permite consultas delegadas. El [conector local](docs/asistencia-local.md) ofrece operaciones por usuario, cliente y clasificación. Ambos son opcionales.
 - **Persistencia.** PostgreSQL conserva registros, relaciones, versiones, decisiones y bitácora. Los archivos se guardan en [almacenamiento privado](config/filesystems.php), con disco local por defecto y un adaptador S3 configurable.
 - **Trabajo en segundo plano.** Scheduler revisa plazos y vencimientos. La aplicación encola los avisos en una instancia de Redis separada de la caché. Horizon procesa cada aviso y [vuelve a comprobar su visibilidad](app/Support/DeliverNotice.php) antes de entregarlo.
-
-Para preparar un despliegue, revisa la [arquitectura técnica](Tayka-GRC-arquitectura.md) y las [decisiones de operación pendientes](docs/operacion.md), entre ellas el alojamiento, la custodia de claves y la recuperación de datos.
 
 ## Diagrama de componentes
 
@@ -134,95 +217,42 @@ flowchart TB
 
 **Ejemplo de interacción.** Ante un hallazgo de auditoría, `Risk` permite crear una acción y asociarla a dos riesgos. La acción conserva un único responsable y plazo. El equipo evalúa su efecto en cada riesgo por separado. El panel de `Workspace` muestra la exposición resultante y permite volver a los escenarios.
 
-## Primer arranque local
+## Seguridad y operación
 
-Necesitas Git, Docker con Compose, [just](https://just.systems/), una terminal POSIX y OpenSSL. Prepara el entorno y comprueba el estado de los servicios desde la raíz del repositorio.
+El [entorno de Compose](compose.yaml) usa el servidor de desarrollo de Laravel y monta el código local. Antes de desplegar, revisa la [arquitectura técnica](Tayka-GRC-arquitectura.md#8-decisiones-abiertas) y las [decisiones de operación](docs/operacion.md#límites-del-entorno-comprobado) sobre alojamiento, HTTPS, custodia de claves, copias y recuperación.
 
-```sh
-just setup
-just status
-```
-
-La receta [`setup`](justfile) crea `.env` si falta, configura el hook de Git, instala dependencias, compila la interfaz, aplica migraciones e inicia los servicios. Conserva `.env` en local. El [script de inicio](bin/init-env) genera la clave de la aplicación y la contraseña de PostgreSQL en la primera ejecución.
-
-### Primer acceso al GRC
-
-1. Crea la cuenta del oficial de seguridad de la información (OSI) con un correo propio desde una consola autorizada.
-
-   ```sh
-   just oficial oficial@example.org
-   ```
-
-2. Introduce la contraseña cuando la consola la solicite. Usa al menos 14 caracteres y un máximo de 72 bytes. El comando asigna el rol de oficial a una cuenta nueva y registra el alta en la bitácora.
-3. Abre [Iniciar sesión](http://localhost:8080/login), vincula un autenticador TOTP y guarda los códigos de recuperación.
-4. En **Organización**, registra las sociedades, las personas, las áreas, los cargos y las funciones. Asigna los titulares y define la vigencia de cada asignación.
-
-Si la organización necesita designar al oficial desde la interfaz, el flujo alternativo de arranque se inicia con `just artisan tayka:bootstrap correo@example.org`.
-
-### Datos base y ejemplos
-
-| Comando | Efecto |
-| --- | --- |
-| `just artisan db:seed` | Restablece los roles estructurales sin duplicarlos. Si se configura `TAYKA_ISO_SEED_PATH`, también importa el catálogo autorizado. |
-| `just examples` | Agrega [datos ficticios de revisión](docs/datos-revision.md) a la instalación actual. Requiere almacenamiento privado local y un único oficial activo. |
-
-> **Usa una instalación de pruebas para los ejemplos.** El arranque normal deja los datos de demostración fuera del SGSI. La carga opcional crea registros de negocio y puede añadir la primera declaración de alcance del grupo si el historial está vacío.
-
-<details>
-<summary>Preparar el catálogo ISO del SGSI</summary>
-
-El repositorio contiene el importador y muestras ficticias. Los textos de las normas se obtienen a partir de los dos PDF autorizados de la organización.
-
-1. Genera el lote con `python3 -B bin/iso/catalog.py -- PDF_27001 PDF_27002` y redirige la salida a un archivo JSON privado.
-2. Monta el archivo en el contenedor `web` y configura `TAYKA_ISO_SEED_PATH` con la ruta interna. Si el archivo configurado falta o es inválido, la carga falla.
-3. Ejecuta `just artisan db:seed` y revisa el resultado en [Controles → Catálogo ISO](http://localhost:8080/controles?catalog=iso).
-
-La [guía del catálogo ISO](docs/catalogo-iso.md) explica los requisitos y la importación directa sin archivo intermedio.
-
-</details>
-
-## Guías de uso
-
-Empieza por el [índice de capítulos](docs/manual/README.md#encuentra-tu-tarea) o busca en el [índice por función](docs/manual/README.md#índice-por-función). Para seguir un caso completo, consulta [cómo comprobar una restauración en dos sociedades](docs/manual/README.md#ejemplo-de-principio-a-fin). Las guías siguientes amplían los procedimientos de cada módulo.
-
-| Área | Documentación |
-| --- | --- |
-| Trabajo diario | [Agenda, perspectivas, favoritos, búsqueda y edición por lote](docs/trabajo-diario.md) |
-| Ingreso de fuentes | [Carpetas, ZIP, hojas de cálculo, OCR en español y MCP local para ChatGPT, Codex y Claude](docs/asistencia-local.md) |
-| Seguimiento | [Mapa de impacto, acciones correctivas, excepciones y recertificación](docs/relaciones-eficacia.md) |
-| Auditoría y dirección | [Revisión documental, expedientes, cortes e informes](docs/revision-direccion.md) |
-| Gestión operativa | [Continuidad, capacitación, cambios y privacidad](docs/ampliaciones.md) |
-| Programa de capacitación | [Nómina y activos](docs/nomina-activos.md) · [Convocar, evaluar y certificar](docs/ampliaciones.md#organizar-el-plan-anual) |
-| Custodia del SGSI | [Cotejar originales, firmar el manifiesto y verificar la migración](docs/custodia-documental.md) |
-| Incorporación del SGSI | [Recorrido de incorporación y evaluación](docs/incorporacion-y-evaluacion-sgsi.md) · [Edición por módulo](docs/edicion-contextual.md) |
-| Organización | [Grupo, sociedades y servicios compartidos](docs/alcance-grupo.md) · [Titulares y reasignaciones](docs/continuidad-cargos.md) |
-| Cumplimiento | [Biblioteca, transcripción enriquecida e historial de versiones](docs/gestion-documental.md) · [Plantillas y editor visual](docs/gestion-documental.md#diseñar-una-plantilla) · [Logo de la organización en Word y Markdown](docs/gestion-documental.md#configurar-el-logo-de-la-organización) · [Controles y evidencias](docs/auditoria/cumplimiento.md) |
-| Gestión del riesgo | [Riesgos, comité y debida diligencia](docs/riesgos-y-diligencia.md) · [Panel ejecutivo](docs/auditoria/panel.md) |
-| Integraciones | [Intercambio Excel](docs/intercambio.md) · [Consultas MCP con ChatGPT y Claude](docs/conector-mcp.md) |
-
-El [alcance funcional](GRC-alcance-funcional.md) conserva la numeración de las 28 funciones originales y añade las consultas delegadas de la función 29. La [matriz de trazabilidad](openspec/changes/desarrollo-completo-tayka-grc/trazabilidad.md) vincula los requisitos con sus pruebas.
-
-Las [especificaciones del roadmap](openspec/changes/roadmap-sgsi/tasks.md) enlazan los criterios de las fases 1 a 7 con su [registro de verificación](openspec/changes/roadmap-sgsi/verificacion.md).
+- **Accesos.** El segundo factor es obligatorio. Los [permisos vigentes](Tayka-GRC-arquitectura.md#4-identidad-y-accesos) determinan qué puede hacer cada persona sobre una empresa o un registro. Los filtros solo acotan la vista.
+- **Datos privados.** Con `PRIVATE_DISK=local` los archivos se guardan en `storage/app/private`. Para usar S3, revisa el [adaptador](config/filesystems.php) y valida los permisos del almacenamiento privado. Protege las claves necesarias para recuperar los archivos y el segundo factor.
+- **Asistentes opcionales.** El [acceso remoto de solo lectura](docs/conector-mcp.md#datos-que-pueden-salir-de-la-instalación) viene desactivado (`MCP_ENABLED=false`). La [asistencia local](docs/asistencia-local.md#preparar-una-conexión-local) se autoriza por separado. Revisa qué información puede recibir el proveedor antes de conectar un asistente.
+- **Información pública.** Usa datos ficticios en ejemplos, capturas, pruebas y contribuciones. Mantén fuera del repositorio y de los informes públicos los datos de clientes, las credenciales, los códigos de recuperación, los archivos privados y los registros de la instalación.
 
 ### Actualizar una instalación existente
 
-Respalda la base, los objetos privados y las claves de la instalación. Para incorporar OCR en español, vuelve a construir la imagen web. Aplica las migraciones con los servicios de la misma versión y comprueba que el programador y el procesador de avisos están activos.
-
-```sh
-docker compose build web
-docker compose up -d --wait web
-just migrate
-docker compose exec -T web php artisan tayka:verificar-eventos
-just build
-docker compose up -d --wait horizon scheduler
-just status
-```
-
-Las migraciones conservan los datos existentes. La carga de ejemplos sigue siendo opcional. Antes de recibir documentación, revisa los [límites de importación](docs/asistencia-local.md#operación-y-límites) y la política de retención de tu organización.
+1. Respalda PostgreSQL, los archivos privados y la configuración. Conserva las claves por separado. Registra la revisión y las imágenes actuales.
+2. Detén el tráfico y las escrituras. Para detener los procesos de Laravel en local, ejecuta `docker compose stop web horizon scheduler`. Sigue la [guía de actualización local](docs/operacion.md#operación-local) para reconstruir las imágenes, instalar las dependencias bloqueadas, compilar la interfaz y migrar la base.
+3. Con PostgreSQL y Redis activos y los procesos de Laravel aún detenidos, verifica el historial con `docker compose run --rm --no-deps web php artisan tayka:verificar-eventos`. Al migrar permisos, ejecuta `docker compose run --rm --no-deps -T web php artisan tayka:verificar-rbac` y conserva el [informe de permisos](docs/operacion.md#activación-controlada-de-los-permisos) en privado. Si falla un control, mantén las escrituras detenidas e investiga el resultado.
+4. Arranca los servicios de la misma revisión con `just up`. Comprueba `just status`, `just artisan horizon:status`, `just artisan schedule:list` y `just artisan queue:failed`. Prueba el segundo factor y la bandeja. Antes de recibir documentación, revisa los [límites de importación](docs/asistencia-local.md#operación-y-límites).
 
 ### Investigar cambios y verificar el historial
 
-Antes de habilitar tráfico, migra la base y verifica la cobertura. En **Gobierno → Bitácora → Eventos del sistema** el OSI puede consultar la cuenta, la petición y las diferencias permitidas. La [guía de integridad y custodia](docs/auditoria/integridad-eventos.md) explica cómo crear el primer comprobante externo y contrastarlo después de una restauración. El historial empieza al aplicar la migración.
+En **Gobierno → Bitácora → Eventos del sistema** el OSI puede consultar la cuenta, la petición y las diferencias permitidas. La cobertura del historial técnico empieza al aplicar su migración. La [guía de integridad y custodia](docs/auditoria/integridad-eventos.md) explica cómo emitir un comprobante externo y contrastarlo tras una restauración.
+
+### Búsqueda local y lectura de evidencias
+
+**Biblioteca.** La búsqueda comprueba los permisos en cada consulta. La caché guarda el texto extraído cifrado hasta 24 horas. Puedes precargarla después de importar documentos con `just artisan tayka:preparar-busqueda-documental`.
+
+**Búsqueda por significado.** El servicio `semantic` se inicia por separado después de `just setup` o `just up`. Con las migraciones aplicadas, arranca el motor y prepara los vectores de la biblioteca.
+
+```sh
+docker compose up -d --wait --build semantic web
+just artisan tayka:preparar-busqueda-documental --semantica
+```
+
+La primera compilación [descarga el modelo multilingüe](docker/semantic/Dockerfile) y verifica sus archivos. El servicio funciona en una red interna sin puerto publicado y mantiene los vectores en memoria. Si el motor falla, la búsqueda conserva las coincidencias de texto. Para desactivar la inferencia, define `SEMANTIC_SEARCH_ENABLED=false` en `.env` y reinicia los procesos de Laravel.
+
+**Lectura de evidencias.** Horizon procesa los adjuntos confirmados de controles aplicables del Anexo A de ISO 27001. Debe usar la misma imagen y el mismo almacenamiento privado que `web`. Para incorporar el histórico, comprueba la carga de la cola y ejecuta `just artisan tayka:preparar-texto-evidencias ID_OFICIAL --batch=50` con el identificador de un OSI activo autorizado. El tamaño de lote limita cada consulta. La orden recorre todo el histórico pendiente y omite lecturas vigentes.
+
+El extractor admite archivos de hasta 10 MiB y hasta 256 KiB de texto. Limita los PDF a 40 páginas, las imágenes a 16 megapíxeles y 8192 píxeles por lado y cada extracción a 42 segundos. Tesseract usa español y se aplica a imágenes y páginas sin texto reconocible. Un PDF con una capa de texto incompleta puede requerir revisión. Un fallo conserva la última lectura válida de la misma huella. Consulta las [pruebas del flujo](openspec/changes/evidencias-ocr-controles-iso/verificacion.md).
 
 ## Comandos de desarrollo
 
@@ -232,42 +262,39 @@ Ejecuta `just` para ver las recetas disponibles en el [justfile](justfile).
 | --- | --- |
 | `just up` / `just down` | Iniciar o detener los servicios conservando los datos. |
 | `just status` / `just logs web` | Revisar el estado de los contenedores o seguir los registros de un servicio. |
+| `just tools` | Reconstruir las imágenes de Node y Playwright y reinstalar las dependencias de interfaz. |
 | `just migrate` | Aplicar las migraciones pendientes. |
 | `just build` | Compilar los cambios de Vue y CSS. Recarga el navegador al terminar. |
 | `just artisan` | Consultar o ejecutar comandos de Laravel. |
 
-Después de importar documentos, puedes ejecutar `docker compose exec web php artisan tayka:preparar-busqueda-documental` para acelerar las primeras búsquedas. La caché guarda el texto extraído cifrado hasta 24 horas. Si falta, la aplicación lo prepara al consultar. La búsqueda comprueba los permisos en cada petición.
-
-### Búsqueda local y lectura de evidencias
-
-Con las migraciones aplicadas, inicia el servicio de vectores y conecta el servidor web a la red interna mediante `docker compose up -d --build semantic web`. La compilación descarga el modelo multilingüe fijado por revisión y comprueba sus huellas. El motor en ejecución solo usa la red interna, carece de puerto publicado y mantiene vectores en memoria. Para precargar la biblioteca usa `docker compose exec web php artisan tayka:preparar-busqueda-documental --semantica`. Puedes desactivar la inferencia con `SEMANTIC_SEARCH_ENABLED=false` en el entorno de Laravel. Si el motor falla, la búsqueda global conserva las coincidencias de texto.
-
-Las cargas confirmadas de controles aplicables del Anexo A se procesan en la cola de Laravel. Mantén Horizon activo con la misma imagen y acceso al almacén privado que el servidor web. Para incorporar el histórico, sustituye ID_OFICIAL por el identificador de un oficial activo con acceso y ejecuta `docker compose exec web php artisan tayka:preparar-texto-evidencias ID_OFICIAL --batch=50`. El lote controla el tamaño de cada consulta. La orden recorre el histórico pendiente y omite lecturas vigentes. Comprueba la carga de la cola antes de ejecutarla.
-
-El extractor admite archivos de hasta 10 MiB y hasta 256 KiB de texto. Limita los PDF a 40 páginas, las imágenes a 16 megapíxeles y 8192 píxeles por lado y cada extracción a 42 segundos. Tesseract usa español y se aplica a imágenes y páginas sin texto reconocible. Un PDF con una capa de texto incompleta puede requerir revisión. Un fallo conserva la última lectura válida de la misma huella. Consulta las [pruebas del flujo](openspec/changes/evidencias-ocr-controles-iso/verificacion.md).
-
 Para actualizar la edición sin conexión después de editar los capítulos en Markdown, ejecuta `docker compose run --rm --no-deps -T node node docs/manual/lector/generar.mjs`. El [generador](docs/manual/lector/generar.mjs) utiliza las dependencias del proyecto y comprueba los enlaces entre capítulos.
 
-Consulta el [sistema de diseño](docs/sistema-diseno.md) y su [guía interactiva](http://localhost:8080/diseno), disponible en desarrollo y pruebas.
+### Cómo contribuir
 
-Para **actualizar una instalación con datos**, sigue la [guía de operación](docs/operacion.md#operación-local). Respalda PostgreSQL, los archivos y la configuración. Usa `just tools` para reconstruir las imágenes de Node y Playwright e instalar las dependencias de interfaz. Al actualizar desde las primeras versiones, revisa los permisos de inventario sin tipo y las programaciones de evidencia en pausa antes de reanudarlas.
+Sigue las [convenciones del proyecto](AGENTS.md). Para cambiar un comportamiento, define los criterios de aceptación en [OpenSpec](openspec/changes/) y aplica TDD. Comprueba que la prueba falle por el comportamiento pendiente, implementa el cambio y refactoriza con las pruebas en verde. El ejecutable `.tools/openspec` es local y se instala por separado.
+
+- Organiza cada cambio [por módulo](Tayka-GRC-arquitectura.md#3-organización-del-código). Obtén la identidad de la sesión, valida la entrada con Spatie Laravel Data y comprueba la autorización en el servidor, también en trabajos y descargas.
+- Al modificar la interfaz, reutiliza los [componentes de diseño](resources/js/Design/) y las [convenciones de Tailwind CSS y PrimeVue](docs/sistema-diseno.md). La [guía interactiva](http://localhost:8080/diseno) está disponible en desarrollo y pruebas.
+- Conserva `composer.lock` y `package-lock.json` junto a sus manifiestos. El [instalador de interfaz](bin/install-frontend) usa Bun con `package-lock.json` como único bloqueo. Node ejecuta las herramientas.
+- Antes de cada commit, revisa los cambios preparados y el mensaje para excluir datos de clientes y secretos. El [hook de Git](.githooks/pre-commit) ejecuta Larastan en el contenedor.
 
 ## Comprobaciones locales
 
-Con los servicios activos, ejecuta `just verify` para verificar el conjunto completo o usa una comprobación específica.
+Después de `just setup`, mantén los servicios activos. Ejecuta `just verify` para recorrer la [secuencia local](bin/verify) o elige una comprobación concreta.
 
 | Comando | Qué comprueba |
 | --- | --- |
 | `just analyse` | Larastan de nivel 6 sobre los archivos de trabajo, incluidos los cambios sin preparar. |
-| `just scan-images` | Trivy sobre las cinco imágenes locales. Falla ante alertas altas o críticas o si falta un informe. |
 | `just format-check` | Formato PHP con Pint. |
 | `just test` | Pruebas de servidor con Pest en la base separada `tayka_test`. |
 | `just frontend-test` | Tipos de TypeScript, pruebas de interfaz con Vitest y transporte del conector local con Node. |
-| `just browser-test` | Recorridos de Playwright en escritorio y móvil sobre la última compilación. |
+| `just browser-test` | Playwright en escritorio y móvil sobre `tayka_test_browser`. Si cambiaste la interfaz, ejecuta primero `just build`. |
 | `just browser-groups` | Grupo opcional y custodia documental en escritorio y móvil. Ejecuta estos recorridos por separado porque modifican la configuración de la base de pruebas. |
 | `just verify` | Larastan, integridad del código, Pint, Pest, TypeScript, Vitest, conector, compilación, Playwright con accesibilidad, SGSI, inferencia y OCR, revisión de UX, carga y restauración aislada. |
 
-El [hook de pre-commit](.githooks/pre-commit) y la CI ejecutan Larastan sobre el índice de Git con la [misma configuración de nivel 6](phpstan.neon.dist). Prepara los cambios que quieras analizar antes de ejecutar la verificación completa. En `just verify`, Playwright distribuye la suite general en tres partes con `sh bin/verify-browser`. Cada parte usa una red privada, un servidor, credenciales propias y PostgreSQL en memoria. El comando requiere la compilación de interfaz previa.
+El hook y la CI ejecutan Larastan con la [configuración de nivel 6](phpstan.neon.dist) sobre el índice de Git. Prepara los cambios que quieras analizar y comprueba que `composer.lock` coincida con la versión preparada. La [prueba de integridad del código](bin/test-source) usa `HEAD`.
+
+`just verify` compila la interfaz antes de lanzar [Playwright en tres partes](bin/verify-browser). Cada una usa una red privada, un servidor, credenciales propias y PostgreSQL en memoria. La CI añade [controles de secretos, dependencias e imágenes](#integración-continua).
 
 <details>
 <summary>Revisión visual, accesibilidad y carga</summary>
@@ -276,16 +303,19 @@ El [hook de pre-commit](.githooks/pre-commit) y la CI ejecutan Larastan sobre el
 - `sh bin/review-ux --busqueda` ejecuta las pruebas de Python y los recorridos de búsqueda semántica y OCR con evidencias sintéticas, en un proyecto temporal de Compose. La primera compilación descarga el modelo y verifica las sumas de los archivos.
 - `sh bin/review-ux` genera [capturas y comprobaciones de accesibilidad](docs/auditoria/experiencia.md#repetir-la-revisión) en un entorno desechable.
 - `sh bin/review-ux --flujos` recorre [altas, decisiones y cierres](docs/auditoria/flujos-escritorio.md).
+- `sh bin/verify-recovery` ejecuta el [ensayo aislado de respaldo y restauración](docs/operacion.md#ensayo-de-respaldo-y-restauración).
 - `sh bin/verify-load` repite el [ensayo de concurrencia](docs/auditoria/carga.md) con las imágenes ya construidas.
 
 </details>
 
 ## Integración continua
 
-[GitHub Actions](.github/workflows/calidad.yml) ejecuta las verificaciones del proyecto en cada envío de cambios y cada solicitud de integración. También analiza el historial con Gitleaks, revisa las dependencias de Composer y npm y comprueba las [imágenes con Trivy](docs/auditoria/seguridad.md#actualización-del-21-de-diciembre-de-2026). [Dependabot](.github/dependabot.yml) busca actualizaciones semanales de Composer, npm, Docker y GitHub Actions.
+[GitHub Actions](.github/workflows/calidad.yml) ejecuta las verificaciones del proyecto en cada envío de cambios y cada solicitud de integración. También analiza el historial con Gitleaks, revisa las dependencias de Composer y npm y comprueba las [imágenes con Trivy](bin/scan-images). [Dependabot](.github/dependabot.yml) busca actualizaciones semanales de Composer, npm, Docker y GitHub Actions.
+
+`just scan-images` revisa las imágenes de `web`, `postgres`, `queue`, `node` y `browser`. Falla si detecta alertas altas o críticas o si falta un informe. La CI también construye `semantic` para sus pruebas. Esa imagen queda fuera de este análisis.
 
 <details>
-<summary>Repetir los controles adicionales de CI en local</summary>
+<summary>Ejecutar controles adicionales en local</summary>
 
 ```sh
 docker run --rm --network none -v "$PWD:/src:ro" zricethezav/gitleaks:v8.24.3 git --redact --no-banner --gitleaks-ignore-path /src/.gitleaksignore /src
@@ -298,4 +328,4 @@ La CI usa el npm del ejecutor de GitHub para revisar el bloqueo completo con `np
 
 </details>
 
-La [auditoría integral](docs/auditoria/README.md) incluye el [alcance de la revisión](openspec/changes/auditoria-integral-tayka-grc/proposal.md), los [hallazgos de seguridad](docs/auditoria/seguridad.md) y la [validación de OWASP Top 10, MITRE ATT&CK y CIS Controls](openspec/changes/desarrollo-completo-tayka-grc/seguridad-validacion.md).
+La [auditoría integral](docs/auditoria/README.md) incluye el [alcance de la revisión](openspec/changes/auditoria-integral-tayka-grc/proposal.md), los [hallazgos de seguridad](docs/auditoria/seguridad.md) y las [evidencias y comprobaciones pendientes de OWASP Top 10, MITRE ATT&CK y CIS Controls](openspec/changes/desarrollo-completo-tayka-grc/seguridad-validacion.md).
