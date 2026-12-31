@@ -65,7 +65,7 @@ test('la cuenta consulta sus avisos, personaliza su perfil y vuelve a entrar con
     await expect(page.getByLabel('Nombre visible')).toHaveValue(originalName)
     await page.getByLabel('Nombre visible').fill('Cuenta de revisión')
     await button('Guardar nombre').click()
-    await expect(page.getByText('Nombre visible actualizado.')).toBeVisible()
+    await expect(page.getByText('Nombre visible actualizado.')).toBeVisible({ timeout: 15_000 })
     const photo = page.getByLabel('Seleccionar foto de perfil', { exact: true })
     const icon = await bell.screenshot()
     await photo.setInputFiles({ name: 'icono.png', mimeType: 'image/png', buffer: icon })

@@ -22,3 +22,7 @@ El aislamiento y las suites adicionales aumentan la duración. Un fallo de una c
 ## Dependencias de la verificación
 
 Incorporar las actualizaciones compatibles de los paquetes señalados por Composer en el archivo de bloqueo. Conservar las comprobaciones de Composer y npm, la instalación desde los archivos de bloqueo y el umbral vigente del escaneo de imágenes.
+
+## Concurrencia de navegador
+
+El servidor PHP de pruebas atendía en serie a tres navegadores. Durante dos escrituras simultáneas se agotó la espera de cinco segundos en la misma ventana de ejecución. Configurar varios procesos únicamente en el servidor web de pruebas con `--no-reload`. Mantener los tres trabajadores de Playwright y las aserciones de resultado, con margen para escrituras bajo carga del runner.

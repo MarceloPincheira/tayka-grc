@@ -11,3 +11,7 @@
 ## 3. Dependencias
 
 - [x] 3.1 Resolver los avisos de Composer, verificar el archivo de bloqueo y repetir las auditorías.
+
+## 5. Concurrencia de navegador
+
+- [x] 5.1 Comprobar las escrituras concurrentes de ficha y perfil con tres trabajadores sobre el servidor de pruebas.

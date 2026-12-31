@@ -160,7 +160,7 @@ test('conserva la persona al consultar sus asignaciones y descarta enlaces obsol
     const name = 'Integrante de prueba ' + randomUUID().slice(0, 8)
     await dialog.getByLabel('Nombre completo').fill(name)
     await dialog.getByRole('button', { name: 'Guardar ficha' }).click()
-    await expect(main.getByRole('heading', { name })).toBeVisible()
+    await expect(main.getByRole('heading', { name })).toBeVisible({ timeout: 15_000 })
     await expect(page).toHaveURL(url => url.pathname === '/organizacion'
         && url.searchParams.get('tab') === 'personas' && /^\d+$/.test(url.searchParams.get('persona') ?? ''))
     const profile = new URL(page.url()).searchParams.get('persona')!

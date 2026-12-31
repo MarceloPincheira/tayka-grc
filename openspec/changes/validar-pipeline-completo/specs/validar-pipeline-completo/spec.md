@@ -37,3 +37,10 @@ Las revisiones publicadas SHALL satisfacer las auditorías configuradas sin desa
 #### Scenario: Revisión de los archivos de bloqueo
 - **WHEN** la auditoría de Composer detecta dependencias afectadas por avisos
 - **THEN** se actualizan las versiones bloqueadas necesarias, se verifica una instalación reproducible y se repiten las pruebas y auditorías sin excepciones nuevas de dependencias
+
+### Requirement: Verificación web en paralelo
+El servidor de pruebas SHALL atender las solicitudes simultáneas de los tres trabajadores de Playwright sin que una solicitud bloquee al resto.
+
+#### Scenario: Guardado simultáneo de perfil y ficha
+- **WHEN** se guardan una ficha y el nombre de un perfil durante las verificaciones de permisos
+- **THEN** se verifican el encabezado, la URL de la ficha y el aviso de éxito del perfil en escritorio y móvil sin omitir aserciones ni reintentar pruebas fallidas
