@@ -26,3 +26,7 @@
 ## 6. Consistencia numérica
 
 - [x] 6.1 Comprobar que los candidatos duplicados se puntúan una sola vez y preservan el orden de la respuesta.
+
+## 7. Contraste de documentos
+
+- [x] 7.1 Verificar el fin de la transición a oscuro antes de medir el contraste del formulario de vigencia en escritorio y móvil.

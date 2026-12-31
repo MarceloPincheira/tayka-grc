@@ -74,3 +74,10 @@ Cuando la rama contiene el servicio de inferencia, este SHALL calcular una únic
 #### Scenario: Un texto ocupa dos posiciones en el mismo lote
 - **WHEN** una consulta incluye dos apariciones del mismo texto, incluso con otros textos entre ellas
 - **THEN** ambas posiciones obtienen exactamente el mismo número en cualquier arquitectura, se respeta el orden original y la caché solo conserva vectores de los candidatos
+
+### Requirement: Contraste del formulario de vigencia documental
+La prueba de vigencia documental SHALL comprobar el contraste del diálogo una vez aplicado el tema oscuro y terminadas las transiciones de color.
+
+#### Scenario: El tema cambia con el formulario abierto
+- **WHEN** se configura la distribución de lectura y se pasa de tema claro a oscuro
+- **THEN** la auditoría comprueba el diálogo en escritorio y móvil con el tema oscuro aplicado, sin omitir reglas de contraste ni introducir pausas de duración fija
