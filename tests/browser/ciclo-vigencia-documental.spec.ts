@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { loginOfficer } from './auth'
-import { reviewPage } from './reviewPage'
+import { reviewPage, switchDialogToDark } from './reviewPage'
 
 test('guía la distribución y permite publicar sin fecha de vencimiento', async ({ page }, info) => {
     test.setTimeout(70000)
@@ -34,8 +34,12 @@ test('guía la distribución y permite publicar sin fecha de vencimiento', async
     await expect(summary).toContainText('todos los filtros')
     await expect(field('organization_wide')).toHaveValue('0')
     await page.setViewportSize({ width: 1440, height: 960 })
-    await page.emulateMedia({ colorScheme: 'dark' })
     await group.evaluate(el => el.scrollIntoView({ block: 'end' }))
+    await switchDialogToDark(page, dialog)
+    expect(await dialog.evaluate(el => ({
+        theme: document.documentElement.dataset.theme,
+        transitions: el.getAnimations({ subtree: true }).filter(anim => anim instanceof CSSTransition).length,
+    }))).toEqual({ theme: 'dark', transitions: 0 })
     await reviewPage(page)
     if (process.env.WORKSPACE_SNAPSHOTS) await page.screenshot({ path: info.outputPath('distribucion.png') })
     await page.setViewportSize({ width: 360, height: 800 })
