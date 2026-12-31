@@ -21,3 +21,10 @@
 ## 7. Contraste de documentos
 
 - [x] 7.1 Verificar el fin de la transición a oscuro antes de medir el contraste del formulario de vigencia en escritorio y móvil.
+
+## 8. Actualización de dependencias y guía de entrada
+
+- [x] 8.1 Contrastar los cambios de versiones, descartar incompatibilidades con desarrollo y verificar las instalaciones bloqueadas y las auditorías.
+- [x] 8.2 Comprobar la comparación documental y la integración de los paquetes PHP en contenedores aislados.
+- [x] 8.3 Verificar que la configuración describe los dos escenarios de organización y que sus enlaces y comandos corresponden a la revisión.
+- [x] 8.4 Revisar la documentación enlazada y comprobar sus referencias locales, la configuración inicial y el manual de uso sin conexión.

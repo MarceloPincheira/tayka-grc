@@ -4,7 +4,7 @@ En **Organización → Capacitación** puedes preparar un curso o completar una 
 
 ## Comprobar el acceso antes de empezar
 
-1. Para crear un registro, solicita al OSI el permiso de alta del módulo y su requisito de consulta sobre la empresa o el grupo. Para trabajar sobre una ficha existente, el OSI puede limitar la asignación a ese registro.
+1. Para crear un registro, solicita al oficial de seguridad (OSI) los permisos de consulta y alta del módulo para el alcance que necesitas. Para trabajar sobre una ficha existente, el OSI puede limitar la asignación a ese registro.
 2. Si falta una opción, revisa alcance y vigencia en **Mis accesos** o **Organización → Accesos**. El OSI puede conceder permisos individuales o [crear un perfil](02-organizacion.md#crear-un-perfil-y-mantener-sus-versiones). Cada permiso se comprueba al ejecutar la tarea o descargar un respaldo.
 3. Prepara los respaldos de asistencia, evaluación externa, cambios y privacidad en PDF, JPG, PNG o TXT de hasta 3 MB.
 
@@ -84,6 +84,10 @@ Cada cuenta vota una vez por versión. Un rechazo bloquea su ejecución. Antes d
 2. Si se cumplen los criterios para volver atrás durante la ejecución o al terminarla, abre **Registrar reversión · Paso 1**. Documenta el motivo, resultado y respaldo de cada paso hasta llegar a **revertido**.
 3. En estado **ejecutado** o **revertido**, completa **Revisión posterior**. Contrasta el resultado con el objetivo, explica desviaciones y conclusión, vincula las acciones de seguimiento y pulsa **Registrar revisión**.
 4. Comprueba el estado **revisado**, pulsa **Cerrar cambio** y verifica que figure **cerrado**. El cierre exige evidencias íntegras. Si una falla, identifica el paso afectado y solicita revisar el archivo. Las acciones vinculadas mantienen su propio estado.
+
+![Según los criterios de reversión, completa la ejecución o registra la vuelta atrás. En ambos casos revisa el resultado y verifica las evidencias antes del cierre.](diagramas/cambios.svg)
+
+*Por ejemplo, si el plan exige revertir ante una interrupción del servicio, explica cómo detectaste el corte y documenta cada paso de la reversión.*
 
 ## Registrar un tratamiento y evaluar su impacto
 

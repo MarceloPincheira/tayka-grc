@@ -59,9 +59,9 @@ Necesitas permiso de gestión de riesgos en la empresa, un cargo propietario y a
 
 *En la distribución general, la base de cada celda determina su color en ambas matrices. El número central cuenta escenarios y «Prom.» indica el promedio de sus puntajes registrados.*
 
-1. En **Método y escala**, elige la combinación que quieres comparar. Lee el eje vertical y multiplícalo por el horizontal. La celda conserva su color aunque tenga cero casos.
-2. Por activo, la base de la cuadrícula de 4 × 4 va de 1 a 16. Verde indica 1–4, amarillo 5–8, naranja 9–12 y rojo 13–16. La ficha valora el puntaje completo sobre 80, con límites superiores de 4, 18, 48 y 80.
-3. Por proceso, las bandas de 5 × 5 empiezan en 0, 3, 5, 10 y 15. Con probabilidad 4 e impacto 5, la base sigue en 20, banda **Extremo**, aunque una protección específica de grado 4 reduzca el puntaje a 8.
+1. En **Método y escala**, elige la combinación que quieres comparar. Lee el eje vertical y multiplícalo por el horizontal. Si la escala tiene bandas, compara la inicial de la celda con la leyenda. La banda se mantiene aunque haya cero casos.
+2. Por activo, la base de la cuadrícula de 4 × 4 va de 1 a 16. Las bandas son **B** (Bajo, 1–4), **M** (Medio, 5–8), **A** (Alto, 9–12) y **C** (Crítico, 13–16). La ficha valora el puntaje completo sobre 80, con límites superiores de 4, 18, 48 y 80.
+3. Por proceso, la escala de 5 × 5 usa **B** (Bajo) desde 0, **M** (Moderado) desde 3, **A** (Alto) desde 5, **C** (Crítico) desde 10 y **E** (Extremo) desde 15. Con probabilidad 4 e impacto 5, la base sigue en 20, banda **Extremo**, aunque una protección específica de grado 4 reduzca el puntaje a 8.
 4. Pulsa un contador con casos para revisar sus escenarios. **Estado de evaluación** filtra la lista inferior y conserva ambas matrices. En **Resumen**, alterna **Inherente** y **Residual actual** para ver cada fase.
 5. En escalas simples de más de diez niveles, las dos matrices comparten las filas y columnas con evaluaciones. Si aparecen los selectores **Filas de probabilidad** y **Columnas de impacto**, elige los tramos que contienen las coordenadas buscadas. Entre las matrices simples, solo la de 5 × 5 tiene bandas de color.
 6. Para comparar métodos en **Escenarios registrados**, pulsa **Inherente**, **Residual actual** o **Proyectado**. El orden usa el porcentaje del máximo de cada escala. En orden descendente, 4 de 4 (100 %) aparece antes que 12 de 25 (48 %). Al volver de una ficha con **Matriz de riesgos**, se conservan la búsqueda, la empresa, el método y el orden.
@@ -93,12 +93,12 @@ Necesitas permiso de gestión de riesgos en la empresa, un cargo propietario y a
 4. En **Revisar tratamiento**, elige **Reducir**, **Evitar**, **Transferir** o **Aceptar**. Justifica y pulsa **Guardar revisión**. Formaliza las aceptaciones y crea las acciones en la ficha correspondiente.
 5. Cuando todo esté revisado, pulsa **Preparar cierre** y **Confirmar cierre**. El cierre es definitivo. Usa **Imprimir o guardar PDF** para conservar el informe y **Preparar siguiente ciclo** para repetir la revisión con nuevas fechas.
 
----
-
-[← Biblioteca y evidencias](05-documentos.md) · [Índice del manual](README.md) · [Incidentes, auditorías y continuidad →](07-incidentes.md)
-
 ## Repartir el tratamiento
 
 Con **Gestor de riesgos (P04)** puedes crear y editar escenarios, evaluar, simular, preparar el tratamiento y proponer excepciones. El comité decide la excepción. La aceptación y la gestión de ciclos requieren facultades adicionales.
 
 Con **Responsable de acciones (P05)** abre **Acciones**, elige la tarea y registra causa, avance y respaldo de cierre. Puedes informar hasta el 99 %. La verificación, el cierre, el cambio de plazo y el cambio de responsable tienen permisos propios. Para limitar el encargo a una acción pide al OSI una asignación de registro.
+
+---
+
+[← Biblioteca y evidencias](05-documentos.md) · [Índice del manual](README.md) · [Incidentes, auditorías y continuidad →](07-incidentes.md)

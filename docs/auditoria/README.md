@@ -4,7 +4,9 @@ Se revisaron las **28 funciones** del [alcance original](../../GRC-alcance-funci
 
 Después de la auditoría se retiró la función 11 del SGSI. El área responsable gestiona las guardias fuera de Tayka GRC. Los resultados de la revisión original se conservan y las pruebas enlazadas para las funciones 11 y 25 reflejan el alcance vigente.
 
-Consulta también la [revisión de cálculos, navegación y orden de tablas](orden-y-revision.md).
+Para reproducir una prueba, consulta las [comprobaciones locales](../../README.md#comprobaciones-locales). Para revisar una entrega, compara la [ejecución de GitHub Actions](https://github.com/MarceloPincheira/tayka-grc/actions/workflows/calidad.yml) con el identificador de la revisión que vas a instalar. Las cifras de este informe corresponden a la auditoría original.
+
+Consulta también la [revisión de cálculos, navegación y orden de tablas](orden-y-revision.md) y el [informe histórico de seguridad de la revisión `3f8e221`](seguridad-3f8e221.md). Los enlaces a líneas de código de ese informe abren la versión examinada.
 
 ## Resumen para el responsable
 
@@ -69,6 +71,6 @@ Los casos anteriores incluyen denegaciones, permisos y verificaciones de documen
 
 ## Qué queda fuera de la validación local
 
-El [primer cambio](../../openspec/changes/desarrollo-completo-tayka-grc/tasks.md) conserva sus diez tareas abiertas. Incluyen la ejecución remota de CI, infraestructura y despliegue, objetivos de recuperación y retención, operación de alertas, responsables y aceptación de riesgo. Quedan además las pruebas de aceptación de usuarios y tecnologías de asistencia. Repetir el [procedimiento operativo](../operacion.md) contra el destino elegido antes de autorizar uso productivo. No se realizó despliegue ni se archivó ninguno de los cambios.
+Revisa las [tareas abiertas del proyecto](../../openspec/changes/desarrollo-completo-tayka-grc/tasks.md) antes de autorizar la entrega. La verificación local deja pendientes la infraestructura del destino, los objetivos de recuperación y retención, la operación de alertas, la aceptación de riesgos y las pruebas con usuarios y tecnologías de asistencia. Repite el [procedimiento operativo](../operacion.md) en el entorno elegido.
 
-La [prueba de trazabilidad](../../tests/Unit/AuditTraceabilityTest.php) contrasta títulos y numeración originales y comprueba las referencias locales del informe. La evidencia funcional proviene de las pruebas enlazadas. Para repetir el conjunto ejecuta `sh bin/verify` y `sh bin/verify-load` tras completar el arranque del [proyecto](../../README.md).
+La [prueba de trazabilidad](../../tests/Unit/AuditTraceabilityTest.php) contrasta títulos y numeración originales y comprueba las referencias locales del informe. La evidencia funcional proviene de las pruebas enlazadas. Tras el [arranque local](../../README.md#primer-arranque-local), ejecuta `sh bin/verify`. La [secuencia completa](../../bin/verify) incluye el ensayo de carga. Para repetir solo ese ensayo, usa `sh bin/verify-load`.

@@ -17,6 +17,18 @@ Al guardar el cargo se actualiza la selección. Quitar una función conserva la 
 3. Revisa **Organización → Responsabilidades → Reasignar responsabilidades**. El oficial puede ver los cargos en uso sin titular vigente, agrupados por empresa. Para la RACI de clientes y proveedores se comprueba el ámbito corporativo. La misma vista identifica responsabilidades anteriores que requieren revisión.
 4. Revisa los permisos de ambas cuentas. La asignación mantiene las responsabilidades institucionales y las concesiones de acceso se controlan por separado. Si el cargo tiene varios titulares, comprueba que todos deban recibir los pendientes.
 
+```mermaid
+flowchart TD
+    accTitle: Qué cambia al relevar a un titular
+    accDescr: Las actuaciones pasadas conservan a su autor. Desde el inicio del relevo el nuevo titular asume las tareas del cargo. Los permisos de cada cuenta se revisan por separado.
+    A["Relevo del titular"] --> B["Historial"]
+    A --> C["Pendientes"]
+    B --> D["Se conserva<br/>la autoría"]
+    C --> E["Pasan al<br/>nuevo titular"]
+    D --> F["Revisar los permisos<br/>de ambas cuentas"]
+    E --> F
+```
+
 ## Leer y modificar la matriz RACI
 
 En [Organización → Responsabilidades → Matriz RACI](http://localhost:8080/organizacion?tab=raci), cada fila identifica la actividad y su elemento de inventario. Los activos muestran también la empresa. Las columnas corresponden a los cargos que participan en las filas visibles. Una celda puede reunir varias letras.
@@ -28,7 +40,11 @@ En [Organización → Responsabilidades → Matriz RACI](http://localhost:8080/o
 
 **R** ejecuta la actividad, **A** responde por el resultado, **C** recibe la consulta e **I** recibe la información. El guion indica que ese cargo no interviene. «Cargo pendiente» indica que falta confirmar un cargo para un rol de la actividad.
 
-Usa **Nueva actividad** para crear una fila. El lápiz permite cambiar el reparto de una actividad vigente. **Incluir historial** muestra los periodos en UTC y las versiones anteriores de solo lectura. Los nombres de registros personales antiguos se conservan en el historial sin inferir cargos. En pantallas estrechas desplaza la tabla con el dedo o usa las flechas del teclado cuando tenga el foco.
+- En una fila de **Inventario**, **Cambiar responsables** actualiza la ficha de origen. Las actividades manuales conservan su reparto.
+- Usa **Nueva actividad** para registrar una tarea específica. En una fila manual, **Cambiar responsables** modifica esa actividad.
+- En **I · Se informa**, elige **Todos los demás cargos** si también quieres incluir cargos futuros. Puedes retirarlos de la distribución en **Excepto estos cargos**. Para mantener una lista cerrada, selecciona los cargos concretos. Los cargos con R, A o C quedan fuera de I. Guardar la matriz no envía avisos.
+
+Consulta el [procedimiento de asignación y revisión de vacantes](manual/02-organizacion.md#distribuir-responsabilidades-y-resolver-vacantes). **Incluir historial** muestra los periodos en UTC y las versiones anteriores de solo lectura. Los nombres de registros personales antiguos se conservan en el historial sin inferir cargos. En pantallas estrechas desplaza la tabla con el dedo o usa las flechas del teclado cuando tenga el foco.
 
 ## Qué se asigna
 

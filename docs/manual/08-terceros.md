@@ -33,6 +33,10 @@ En **Terceros → Debida diligencia** (`/terceros`) puedes responder un cuestion
 2. Escribe un término por línea para ocultarlo en el índice y las copias de texto UTF-8. **Los PDF, imágenes y archivos de Office requieren revisión aparte.** Excluye los que contengan datos que deban ocultarse o prepara una copia revisada y aprobada. Pulsa **Guardar perfil**.
 3. Abre **Preparar paquete ZIP**. Confirma perfil, destinatario y persona encargada del envío. Los adjuntos admiten hasta 25 MiB en conjunto. Pulsa **Autorizar y generar ZIP**. El paquete queda en **Envío pendiente**.
 
+![El oficial autoriza el ZIP. La persona designada lo revisa, lo entrega por el canal acordado y registra el envío con su fecha y hora en UTC.](diagramas/entrega.svg)
+
+*El estado cambia a **Envío confirmado** cuando la persona designada registra la entrega.*
+
 ## Entregar el archivo y dejar constancia
 
 1. Si eres la persona designada, pulsa **Descargar ZIP** con tu cuenta. Revisa `indice.json`, los adjuntos, las versiones y las ocultaciones. Si la descarga está bloqueada, pide al oficial que revise permisos y vigencia de los respaldos.
@@ -40,10 +44,10 @@ En **Terceros → Debida diligencia** (`/terceros`) puedes responder un cuestion
 3. Abre **Confirmar entrega realizada**. Si hace falta, pulsa **Comprobar descarga**. Indica la fecha y hora reales del envío en UTC, desde la descarga hasta el momento actual. Marca la confirmación y pulsa **Registrar envío**.
 4. Verifica **Envío confirmado**, la hora y el destinatario. Si posteriormente cambia un respaldo, revisa las entregas afectadas antes de preparar otra versión.
 
----
-
-[← Incidentes, auditorías y continuidad](07-incidentes.md) · [Índice del manual](README.md) · [Panel, comité y revisión de dirección →](09-gobierno.md)
-
 ## Delegar tareas de terceros
 
 El OSI puede crear un perfil para consultar los terceros y añadir las operaciones del cuestionario que correspondan al encargo. Verifica en **Mis accesos** si la asignación es corporativa o está limitada a una empresa. Cuando distribuyas una solicitud, comprueba el destinatario y la vigencia del envío. La respuesta del destinatario queda limitada a su solicitud. El acceso a un cuestionario tampoco habilita por sí solo la descarga de toda la biblioteca.
+
+---
+
+[← Incidentes, auditorías y continuidad](07-incidentes.md) · [Índice del manual](README.md) · [Panel, comité y revisión de dirección →](09-gobierno.md)

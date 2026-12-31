@@ -2,7 +2,7 @@
 
 ## ¿Qué tengo que resolver?
 
-Desde **Resumen → Mi trabajo** abre la agenda. Cada entrada lleva al registro en el que puedes actuar. **Bandeja** conserva los avisos. Si ya leíste un aviso, la entrega asociada sigue en la agenda hasta que se resuelva o cambie tu responsabilidad.
+Abre [Mi trabajo](http://localhost:8080/mi-trabajo) en la barra lateral y elige **Agenda**. Cada entrada lleva al registro en el que puedes actuar. **Bandeja** conserva los avisos. Si ya leíste un aviso, la entrega asociada sigue en la agenda hasta que se resuelva o cambie tu responsabilidad.
 
 | Entrada | Cuándo aparece | Cuándo deja de aparecer |
 | --- | --- | --- |
@@ -19,7 +19,13 @@ En **Semana** y **Mes** usa las flechas para cambiar de período y **Hoy** para 
 
 ## Encontrar un registro
 
-Pulsa **⌘K** en Mac o **Ctrl+K** para ir al buscador de la cabecera. El atajo se suspende cuando estás escribiendo en un campo o tienes abierto un diálogo. Escribe al menos dos caracteres y pulsa Enter.
+Pulsa **⌘K** en Mac o **Ctrl+K** para ir al buscador de la cabecera. El atajo se suspende cuando estás escribiendo en un campo o tienes abierto un diálogo. En el móvil, toca el buscador.
+
+1. Con el campo vacío puedes repetir una búsqueda reciente o borrar el historial de búsquedas de la pestaña.
+2. Escribe al menos dos caracteres. El menú muestra secciones y coincidencias que puedes consultar. Toca una opción o usa las flechas y **Enter** para abrirla.
+3. Para consultar la lista completa, elige **Ver todos los resultados** o pulsa **Enter** desde el campo. **Esc** cierra las sugerencias.
+
+![Resultados de «portal» en el buscador global con servicios, controles y una auditoría](manual/imagenes/busqueda-global.png)
 
 Los filtros de empresa y tipo se aplican a todos los resultados autorizados. Cada página contiene hasta 100 coincidencias. Puedes cambiar de página y recargar la dirección sin perder los filtros. El acceso al registro se valida de nuevo al abrirlo.
 

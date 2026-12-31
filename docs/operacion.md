@@ -2,7 +2,7 @@
 
 ## Límites del entorno comprobado
 
-El 20 de diciembre de 2026 se probó la instalación local en Docker Compose, Linux arm64. El código y las dependencias de desarrollo se montan en los contenedores. El servidor de desarrollo de Laravel solo publica el puerto 8080 en la interfaz de bucle local. Las conexiones a PostgreSQL y Redis son internas. Consulta el [primer arranque y el alta del oficial](../README.md#primer-arranque-local).
+El 20 de diciembre de 2026 se probó la instalación local en Docker Compose, Linux arm64. El código y las dependencias de desarrollo se montan en los contenedores. El [servidor local](../compose.yaml) escucha en `127.0.0.1`. Usa el puerto 8080 por defecto. Si cambias `APP_PORT`, ajusta también `APP_URL` y los enlaces locales de esta guía. Las conexiones a PostgreSQL y Redis son internas. Consulta el [primer arranque y el alta del oficial](../README.md#primer-arranque-local).
 
 Las decisiones de infraestructura siguen abiertas. Antes de asignar un entorno de producción se necesita confirmar los siguientes puntos con los responsables de la instalación.
 
@@ -19,28 +19,59 @@ El despliegue de producción debe entregar HTTPS al servidor de la aplicación o
 
 ## Operación local
 
-Antes de actualizar una instalación con datos, respaldar PostgreSQL, los objetos y la configuración de la revisión actual. Registrar la revisión de Git y los identificadores de imagen. Al pasar de la versión de desarrollo inicial a esta revisión, construir también las imágenes de PostgreSQL y Redis. No eliminar sus volúmenes.
+Haz una copia de PostgreSQL, los archivos privados y la configuración. Conserva las claves por separado y registra la revisión de Git y las imágenes actuales. Detén el tráfico y las escrituras antes de cambiar de versión. Conserva los volúmenes durante toda la actualización.
+
+```mermaid
+flowchart TD
+    accTitle: Cuándo reiniciar la aplicación
+    accDescr: Tras preparar el respaldo, detener las escrituras y migrar, verifica el esquema, el historial y los accesos que hayan cambiado. Ante cualquier fallo conserva la pausa. Si todo está correcto, reinicia y comprueba los servicios.
+    A["Preparar respaldo"] --> B["Detener tráfico,<br/>escrituras y procesos"]
+    B --> C["Actualizar y migrar"]
+    C --> D{"¿Pasaron las<br/>comprobaciones?"}
+    D -->|No| E["Investigar<br/>sin reiniciar"]
+    D -->|Sí| F["Reiniciar<br/>y probar"]
+```
+
+### 1. Detener la aplicación y aplicar la actualización
+
+Desde la raíz del proyecto, detén los tres procesos de Laravel. Con los archivos de la revisión elegida, reconstruye las imágenes, instala las dependencias bloqueadas y aplica las migraciones. Si falla un comando, detente y revisa el error antes de continuar.
 
 ```sh
+docker compose stop web horizon scheduler
 docker compose --profile tools build --pull web postgres queue node browser
-docker compose stop scheduler horizon
 docker compose up -d --wait postgres cache queue
-docker compose run --rm --no-deps web composer install
+docker compose run --rm --no-deps web composer install --no-interaction --prefer-dist
 docker compose run --rm -T node sh bin/install-frontend
 docker compose run --rm -T node node --run build
 docker compose run --rm --no-deps web php artisan migrate
+```
+
+### 2. Verificar antes de reanudar las escrituras
+
+Con PostgreSQL y Redis activos, usa contenedores temporales para revisar las migraciones y la [integridad del historial](auditoria/integridad-eventos.md#comprobaciones-periódicas-y-restauración).
+
+```sh
+docker compose run --rm --no-deps -T web php artisan migrate:status
+docker compose run --rm --no-deps -T web php artisan tayka:verificar-eventos
+```
+
+Al migrar permisos, completa también la [verificación de accesos](#activación-controlada-de-los-permisos). Si hay migraciones pendientes o falla una comprobación, mantén la aplicación detenida e investiga el resultado.
+
+### 3. Reiniciar y comprobar los servicios
+
+```sh
 docker compose up -d --wait web horizon scheduler
-docker compose exec web php artisan migrate:status
+docker compose ps
 docker compose exec web php artisan horizon:status
 docker compose exec web php artisan schedule:list
 docker compose exec web php artisan queue:failed
 ```
 
-Para verificar, abrir [el acceso local](http://localhost:8080/login), probar el segundo factor y revisar la bandeja. Si falla el arranque, detener las escrituras, conservar logs, versión y copia previa. Verificar compatibilidad del esquema antes de volver al código anterior. Si ya no es compatible, preparar una restauración en una base y almacenamiento separados, verificarla y redirigir el servicio solo después de reconciliar cambios posteriores. Evitar revertir migraciones de datos a ciegas.
+Abre [el acceso local](http://localhost:8080/login), prueba el segundo factor y revisa la bandeja. Si falla el arranque, detener las escrituras, conservar logs, versión y copia previa. Verificar compatibilidad del esquema antes de volver al código anterior. Si ya no es compatible, preparar una restauración en una base y almacenamiento separados, verificarla y redirigir el servicio solo después de reconciliar cambios posteriores. Evitar revertir migraciones de datos a ciegas.
 
 ## Perfil y notificaciones
 
-Pulsa tu nombre al pie del menú para abrir [Mi perfil](http://localhost:8080/perfil). En móvil, abre primero el menú. El nombre visible pertenece a la cuenta. El correo de inicio de sesión es de solo lectura y la ficha de Organización se administra por separado.
+Pulsa tu nombre al pie del menú para abrir [Mi perfil](http://localhost:8080/perfil). En móvil, abre primero el menú. Bajo el título aparecen tus roles en la plataforma o el aviso **Sin rol asignado**. El nombre visible pertenece a la cuenta. El correo de inicio de sesión es de solo lectura y la ficha de Organización se administra por separado.
 
 En **Apariencia**, elige **Claro**, **Oscuro** o **Sistema**. También puedes hacerlo desde el botón junto a la campana en cualquier módulo. La opción se guarda en tu cuenta sin necesidad de pulsar Guardar. **Sistema** es la opción inicial y sigue los cambios de cada dispositivo. Si cambiaste de cuenta en otra pestaña, recarga la anterior antes de elegir un tema.
 
@@ -69,10 +100,14 @@ Las consultas en línea y las descargas denegadas por permisos cuentan para el m
 
 ### Activación controlada de los permisos
 
-Ensaya primero en una copia aislada con el esquema actualizado. Mantén la instalación sin tráfico, con las escrituras y los procesos de cola detenidos, hasta conciliar los resultados y comprobar la restauración. Ejecuta el control después de las migraciones y antes de habilitar los módulos y sus plantillas. El destino del informe debe ser privado y quedar fuera de la aplicación y del repositorio.
+Ensaya primero en una copia aislada con el esquema actualizado. Mantén la instalación sin tráfico, con las escrituras y los procesos de cola detenidos, hasta conciliar los resultados y comprobar la restauración. Ejecuta el control después de las migraciones y antes de habilitar los módulos y sus plantillas. Define `INFORME_RBAC` en la terminal del equipo anfitrión con la ruta de un archivo nuevo en un directorio privado, fuera de la aplicación y del repositorio. El comando evita sobrescribir un informe existente.
 
 ```sh
-docker compose exec -T web php artisan tayka:verificar-rbac --lote=100 > "${INFORME_RBAC:?Define un archivo privado para el informe}" || exit 1
+(
+    umask 077
+    set -C
+    docker compose run --rm --no-deps -T web php artisan tayka:verificar-rbac --lote=100 > "${INFORME_RBAC:?Define un archivo privado para el informe}"
+)
 ```
 
 El verificador lee las concesiones por identificador en páginas de 1 a 500 filas. Compara las 43 combinaciones históricas de recurso y acción con la consulta de permisos vigentes. Comprueba las referencias de concesiones futuras y las designaciones P06. Los perfiles P02 a P05 se contrastan con las operaciones del catálogo. El informe contiene identificadores técnicos, operación, ámbito de grupo, empresa o registro, canal, totales, consultas y duración. El control no escribe concesiones. Un resultado distinto de cero detiene el despliegue completo, incluidas las plantillas dependientes.
@@ -96,14 +131,14 @@ Repetir la comprobación tras resolver las incidencias. Con resultado cero, vali
 Solo el operador autorizado puede recuperar la cuenta original desactivada o vencida. Utilizar la misma dirección y registrar el motivo real. El comando solicita una contraseña oculta. El plazo permitido está entre uno y sesenta minutos. La recuperación invalida sesiones y factores anteriores. Configurar TOTP y finalizar el arranque en cuanto se resuelva la incidencia.
 
 ```sh
-docker compose exec web php artisan tayka:bootstrap correo-original@tu-organizacion.cl --recover --minutes=10 --reason="Referencia de la incidencia autorizada"
+docker compose exec web php artisan tayka:bootstrap correo-original@example.org --recover --minutes=10 --reason="Referencia de la incidencia autorizada"
 ```
 
 Si la instalación sigue inconclusa y se perdieron los factores de la cuenta inicial aún activa, agregar `--restart-setup` al mismo comando de recuperación. El operador debe verificar la identidad y registrar la incidencia. La opción no extiende una recuperación temporal vigente. No se admite la contraseña anterior. Tras vencer el plazo se usa `--recover` sin `--restart-setup`.
 
 ## Ensayo de respaldo y restauración
 
-Ejecutar `sh bin/verify-recovery` después de construir las tres imágenes. El [script](../bin/verify-recovery) crea un proyecto efímero y una red interna independientes. La [prueba](../tests/RecoveryFixture.php) exige el entorno de pruebas, sus hosts y sus bases específicas. No utiliza el bucket ni la base de la instalación.
+Ejecuta `sh bin/verify-recovery` después de construir las imágenes de `web`, `postgres` y `queue`. El [script](../bin/verify-recovery) crea un proyecto efímero y una red interna independientes. La [prueba](../tests/RecoveryFixture.php) exige el entorno de pruebas, sus hosts y sus bases específicas. No utiliza el bucket ni la base de la instalación.
 
 1. Crea una identidad y un documento con dos versiones distintas. Cifra y confirma ambos archivos. Genera un aviso y comprueba que al vaciar la caché de prueba se conservan los permisos y el trabajo.
 2. Sin escritores activos, captura la base mediante `pg_dump -Fc` y el árbol de objetos en un TAR. Reinicia la cola, procesa el aviso y verifica los originales.

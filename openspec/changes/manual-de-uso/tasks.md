@@ -7,3 +7,8 @@
 ## 2. Publicación
 - [x] 2.1 Verificar enlaces, cobertura, imágenes, lectura móvil y confidencialidad.
 - [x] 2.2 Validar las especificaciones y comprobar los archivos preparados.
+
+## 3. Actualización visual
+- [x] 3.1 Renovar las capturas con la interfaz y datos de ejemplo de la revisión correspondiente.
+- [x] 3.2 Ilustrar la búsqueda, los ajustes de accesibilidad y los recorridos que requerían consultar varios apartados.
+- [x] 3.3 Regenerar el lector y verificar las imágenes, el texto alternativo y la lectura sin red.

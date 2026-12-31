@@ -2,6 +2,8 @@
 
 Esta guía sigue el [alcance funcional](../GRC-alcance-funcional.md) y la [arquitectura del sistema](../Tayka-GRC-arquitectura.md). Las horas se expresan en UTC. Las rutas pertenecen a la instalación de tu organización.
 
+Para un recorrido paso a paso, elige [evaluar un riesgo](manual/06-riesgos.md#registrar-un-escenario-y-elegir-el-método), [llevar un asunto a votación](manual/09-gobierno.md#llevar-un-asunto-a-votación) o [preparar un cuestionario](manual/08-terceros.md#crear-un-cuestionario-o-repetir-una-solicitud).
+
 ## Antes de empezar
 
 Usa tu cuenta individual con segundo factor. El oficial concede los permisos funcionales según la operación y el alcance. La empresa seleccionada en una pantalla sirve como filtro. Para vincular un activo, un servicio, un control o un archivo también necesitas autorización sobre ese recurso.

@@ -4,9 +4,9 @@ Desde los registros de Inventario, Controles, Riesgos, Acciones, Incidentes y Au
 
 ## Explorar un cambio
 
-1. Abre el registro que quieres analizar y despliega **Mapa de impacto**. En Inventario, aparece dentro de **Explorar dependencias**.
+1. Abre el registro que quieres analizar y despliega **Mapa de impacto**. En Inventario, aparece dentro de [Explorar dependencias](manual/03-inventario.md#recorrer-dependencias-y-comprobar-el-impacto).
 2. Cada resultado identifica la ruta autorizada y su motivo. Abre la ficha del resultado o elige **Explorar desde aquí** para continuar el recorrido.
-3. Ante un respaldo vencido, comprueba la verificación del control para la sociedad y para el grupo. Una versión vencida puede coexistir con otra suficiente. El dato de implementación y la evaluación residual mantienen sus valores hasta que se registren nuevas decisiones.
+3. Ante un respaldo vencido, comprueba el estado de verificación en cada alcance afectado. Una versión vencida puede coexistir con otra suficiente. El dato de implementación y la evaluación residual mantienen sus valores hasta que se registren nuevas decisiones.
 
 El mapa sigue los vínculos en ambos sentidos. Presenta la ruta más corta a cada destino visible y evita ciclos. Los servicios del proveedor se separan por sociedad. El contrato y sus vínculos explícitos permiten continuar hasta el servicio interno. Dos nombres iguales no acreditan una dependencia.
 
@@ -17,6 +17,18 @@ Una prueba aprobada puede contener pasos fallidos. La aprobación acredita la re
 1. Registra la investigación de la causa, sus preguntas e hipótesis, la conclusión que puedas sostener y el documento que la respalda.
 2. Registra la ejecución de la medida. La acción queda al 99 % hasta la comprobación independiente. El avance ordinario de Acciones también protege este cierre.
 3. Otra persona autorizada consigna el criterio, el resultado y el respaldo. La verificación favorable cierra la corrección. Si la medida falla o se acredita una reincidencia, se reabre manteniendo la traza anterior.
+
+```mermaid
+flowchart TD
+    accTitle: Cuándo se cierra una acción correctiva
+    accDescr: Al registrar la ejecución, la acción alcanza el 99 %. Una persona independiente comprueba su eficacia. Si la medida falla se reabre al 0 %. Si funciona se cierra al 100 %.
+    A["Investigar la causa"] --> B["Ejecutar la medida<br/>99 %"]
+    B --> C["Verificación<br/>independiente"]
+    C --> D{"¿Fue eficaz?"}
+    D -->|Sí| E["Cerrar<br/>100 %"]
+    D -->|No| F["Reabrir<br/>0 %"]
+    F --> B
+```
 
 ## Revisiones
 

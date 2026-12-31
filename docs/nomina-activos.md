@@ -2,8 +2,8 @@
 
 ## Registrar una persona
 
-1. En **Organización → Personas y cuentas**, busca su nombre. Si ya tiene ficha, ábrela para evitar duplicados. Si es nueva, pulsa **Crear ficha**. La empresa contratante es opcional.
-2. En la ficha, pulsa **Asignar cargo**. Elige la empresa donde desempeña ese cargo, el área, el cargo y la función. Se puede ejercer un cargo en otra empresa del grupo.
+1. En [Organización → Personas y cuentas](manual/02-organizacion.md#crear-una-ficha-y-habilitar-la-cuenta), busca su nombre. Si ya tiene ficha, ábrela para evitar duplicados. Si es nueva, pulsa **Crear ficha**. La empresa contratante es opcional.
+2. En la ficha, pulsa **Asignar cargo**. Elige la empresa donde desempeña ese cargo, el área, el cargo y la función. La empresa donde ejerce el cargo puede ser distinta de la contratante.
 3. Comprueba el inicio y el fin de la asignación. Si dejas ambos vacíos, empieza ahora y permanece vigente hasta que la cierres. Guarda la asignación.
 4. Pulsa **Ver personas en Activos**. También puedes abrir **Inventario → Activos → Personas** y buscar por nombre o cargo o filtrar por empresa.
 

@@ -4,6 +4,8 @@ En **Activos y riesgos → Inventario** y en **Terceros** hay un botón **Editar
 
 Los filtros siguen activos. Si el nuevo nombre ya no coincide con tu búsqueda, pulsa **Limpiar filtros** para encontrarlo. Si otra persona modificó la ficha de inventario mientras la tenías abierta, actualiza la página y compara los valores antes de guardar de nuevo.
 
+Si interrumpiste una edición, consulta [cómo recuperar un borrador](manual/03-inventario.md#corregir-una-ficha-y-recuperar-un-borrador) antes de volver a escribir los cambios.
+
 ## Qué permite cambiar cada ficha
 
 | Módulo | Acceso y alcance de la edición |
@@ -11,7 +13,7 @@ Los filtros siguen activos. Si el nuevo nombre ya no coincide con tu búsqueda, 
 | Activos | **Editar** permite corregir el nombre, tipo, sensibilidad y criticidad. **Cambiar propietario** y **Cambiar custodio** abren la confirmación de cargo. |
 | Servicios y procesos | Corrige el nombre o cambia el cargo responsable. La empresa y los vínculos se mantienen. |
 | Dependencias | Puedes corregir el motivo de un vínculo manual si gestionas ambos extremos. Los vínculos derivados se consultan desde el contrato o la integración. |
-| Proveedores | **Editar** permite cambiar la razón social y el nombre de fantasía para todo el grupo. Despliega la ficha para registrar un servicio o elegir **Editar o cerrar** junto a la empresa usuaria. |
+| Proveedores | **Editar** permite cambiar la razón social y el nombre de fantasía en la ficha compartida del proveedor. Despliega la ficha para registrar un servicio o elegir **Editar o cerrar** junto a la empresa usuaria. |
 | Clientes | **Editar** corrige el nombre compartido. Abre **Ver integraciones** para revisar qué servicio utiliza cada empresa. |
 | Contratos | Corrige el servicio descrito, la evaluación y la criticidad mientras esté abierto. Para vincular evidencia o registrar el término, despliega la ficha. Los contratos finalizados conservan su historia. |
 | Integraciones | Corrige la API, el entorno, los datos expuestos, las operaciones y los permisos descritos. El cliente y el servicio enlazado se conservan. |

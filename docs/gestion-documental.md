@@ -2,7 +2,9 @@
 
 Antes de incorporar archivos oficiales, sigue la [guía de custodia](custodia-documental.md) para cotejar originales y preparar una referencia firmada fuera de la instalación.
 
-Abre **Cumplimiento → Biblioteca**. Verás las pestañas disponibles para tu cuenta.
+Abre **Cumplimiento → Biblioteca** para gestionar políticas, procedimientos y versiones. Para [presentar o corregir un respaldo solicitado](manual/05-documentos.md#presentar-revisar-y-corregir-una-evidencia), abre **Evidencias**.
+
+Las pestañas disponibles en Biblioteca dependen de tus permisos.
 
 - **Mis lecturas** reúne las versiones vigentes que puedes consultar y las lecturas que debes confirmar.
 - **Documentos** reúne políticas, procedimientos y anexos. Aquí se crean versiones y se consulta su vigencia e historial. Una versión publicada y vigente puede asociarse a la evaluación de varios controles.

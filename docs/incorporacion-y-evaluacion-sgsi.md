@@ -2,23 +2,23 @@
 
 Para importar carpetas, ZIP y tablas XLSX, consulta [Incorporar sin asistente](asistencia-local.md#incorporar-sin-asistente).
 
-Esta guía reúne los cinco flujos de la [propuesta de incorporación y consulta](../openspec/changes/incorporacion-y-consulta-del-sgsi/proposal.md). Para una primera revisión, toma un control compartido por dos sociedades y recorre su alcance, prueba, documentación y riesgo asociado. Usa datos sintéticos en entornos de prueba.
+Elige un control y sigue su relación con los servicios, las obligaciones, las evidencias y el riesgo. Si estás evaluando la aplicación, usa [datos de prueba](datos-revision.md). El recorrido desarrolla la [propuesta de incorporación y consulta](../openspec/changes/incorporacion-y-consulta-del-sgsi/proposal.md).
 
 ## Recorrido de revisión
 
 | Paso | Dónde empezar | Qué comprobar |
 | --- | --- | --- |
-| 1. Identificar el perímetro | [Organización → Empresas](alcance-grupo.md#configurar-el-nombre-del-grupo) | El nombre corporativo aparece en Cobertura. Los nombres de las declaraciones y certificados históricos se conservan. |
+| 1. Identificar el perímetro | [Organización → Empresas](alcance-grupo.md#elegir-cómo-trabajar-con-las-empresas-del-sgsi) | Comprueba a qué empresas se presta el servicio y cuáles incluye la declaración de alcance. Cada certificado conserva el alcance de su emisión. |
 | 2. Asociar un servicio | [Terceros → Proveedores](alcance-grupo.md#proveedores-y-servicios-compartidos) | Busca la marca y la razón social antes del alta. Un aviso de coincidencia permite revisar posibles duplicados. Define por separado la contratante y las usuarias. Finalizar un uso conserva el resto. |
 | 3. Revisar una obligación | [Controles → Matriz legal](auditoria/cumplimiento.md#consulta-de-la-matriz-legal) | El día de consulta determina los alcances visibles. Filtra la vigencia de la obligación por separado. Abre la norma para leer el texto íntegro y volver sin perder la selección. «Sin evidencia visible» puede deberse a los permisos. |
 | 4. Conservar los originales | [Biblioteca → Documentos](gestion-documental.md#transcribir-un-word-o-pdf) | Transcribe un DOCX o PDF con texto, corrige una cifra y vuelve a abrir la ficha. Comprueba el historial y descarga el original. Para una fuente Markdown, [reúne la fuente y el Word o PDF emitido](gestion-documental.md#descargar-una-copia) en un ZIP. |
-| 5. Probar la medida | [Ficha del control → Implementación](auditoria/cumplimiento.md#medidas-y-pruebas-por-aplicación) | Define procedimiento, cargo, pasos y periodicidad. Registra la prueba de una sociedad con su evidencia autorizada. Otra persona revisa el registro. La otra sociedad mantiene su propio vencimiento y resultado. |
+| 5. Probar la medida | [Ficha del control → Implementación](auditoria/cumplimiento.md#medidas-y-pruebas-por-aplicación) | Define procedimiento, cargo, pasos y periodicidad. Registra la prueba con su evidencia autorizada. Pide a otra persona que revise el resultado. |
 | 6. Evaluar el riesgo | [Riesgos → Ciclos de evaluación](riesgos-y-diligencia.md#organizar-un-ciclo-de-evaluación) | Selecciona empresa, método y escenarios. Compara el inherente y el residual, completa las evaluaciones pendientes, justifica el tratamiento y comprueba el informe de cierre. |
 | 7. Comprobar el resumen | [Resumen → Matriz de riesgos](auditoria/panel.md#comparar-las-matrices-de-riesgo) | Alterna las fases, elige una escala compatible y abre un contador. Comprueba qué falta evaluar y la fecha del último respaldo. |
 
 ### Cómo interpretar los resultados
 
-- Si un control está implementado en todas las sociedades aplicables y falta verificar una, el grupo conserva la verificación pendiente. La cifra de implementación y el estado de verificación responden a preguntas distintas.
+- Un control implementado puede seguir pendiente de verificación si falta respaldo vigente en alguno de los alcances aplicables. La cifra de implementación y el estado de verificación responden a preguntas distintas.
 - Aprobar el registro de una prueba con un paso incumplido conserva el resultado **No conforme**. El registro no cambia automáticamente la madurez ni recalcula un riesgo.
 - En un ciclo, **Aceptar** registra una propuesta de tratamiento. La decisión formal sigue el circuito de aprobación del riesgo. Cierra el ciclo cuando el informe ya represente el corte deseado. Las evaluaciones posteriores quedan fuera de ese informe.
 - El panel identifica como crítico un valor que alcanza el umbral configurado para la consulta. El ciclo indica que se superó el apetito cuando el valor es estrictamente mayor que su propio umbral. Con un residual de 10/25 y ambos umbrales al 40 %, el panel lo incluye y el ciclo lo considera en el límite.
@@ -26,17 +26,11 @@ Esta guía reúne los cinco flujos de la [propuesta de incorporación y consulta
 
 ## Actualizar un entorno local existente
 
-El código PHP se monta desde el directorio de trabajo. Al cambiar de rama, Laravel puede consultar tablas nuevas antes de que se actualicen PostgreSQL y los recursos del navegador. Planifica la actualización sin usuarios editando. Conserva una copia recuperable de PostgreSQL, del almacenamiento privado y de las claves de la instalación en su ubicación segura. Evita subir respaldos al repositorio.
+El entorno local monta el código del directorio de trabajo. Al cambiar de rama, Laravel puede consultar tablas nuevas antes de que el esquema esté listo. Sigue los [pasos para actualizar una instalación existente](../README.md#actualizar-una-instalación-existente), desde el respaldo y la pausa de escrituras hasta la verificación y el reinicio. Conserva los respaldos y las claves fuera del repositorio.
 
-En una instalación ya configurada, desde la raíz del proyecto, revisa las migraciones pendientes y actualiza los componentes de la misma revisión.
+Una vez reiniciados los servicios, comprueba las migraciones y las herramientas de conversión.
 
 ```sh
-docker compose build web
-docker compose run --rm --no-deps web composer install --no-interaction --optimize-autoloader
-docker compose run --rm web php artisan migrate:status --pending
-docker compose run --rm web php artisan migrate
-just build
-docker compose up -d --wait --force-recreate web horizon scheduler
 docker compose exec -T web php artisan migrate:status --pending
 docker compose exec -T web sh -c 'command -v pandoc && command -v pdftotext && command -v prlimit'
 ```

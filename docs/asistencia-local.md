@@ -1,6 +1,6 @@
 # Conectar un asistente e incorporar un SGSI
 
-En **Incorporación del SGSI** puedes cargar, revisar, aplicar y revertir un lote con tu sesión web. La asistencia es opcional. La [conexión remota](conector-mcp.md) conserva sus permisos de lectura y su configuración independiente.
+En **Incorporación del SGSI** puedes cargar, revisar, aplicar y revertir un lote con tu sesión web. La asistencia es opcional. Puedes ir directamente a [Incorporar sin asistente](#incorporar-sin-asistente) o consultar los [formatos y límites de carga](#operación-y-límites). La [conexión remota](conector-mcp.md) conserva sus permisos de lectura y su configuración independiente.
 
 ## Comprobar qué aplicaciones tienen acceso
 
@@ -14,7 +14,7 @@ El asistente inicia el conector en tu equipo por entrada y salida estándar (STD
 
 **El proveedor del modelo puede recibir y procesar el contexto compartido.** Revisa las condiciones de tratamiento y retención. Para instalar y comprobar el conector puedes dejar cerrado **Compartir un fragmento**. No necesitas una clave de API. Nunca escribas contraseñas o códigos en el chat.
 
-1. **Antes de descargar**, comprueba que tienes verificación en dos pasos. El oficial habilita tu cuenta y aplicación en **Asistencia local → Administrar permisos locales**. Define las operaciones y clasificaciones permitidas. Los registros sin clasificación se consideran restringidos.
+1. **Antes de descargar**, comprueba que tienes verificación en dos pasos. El oficial habilita tu cuenta y aplicación en **Asistencia local → Administrar permisos locales**. La [política de acceso](../app/Assistance/Policies/LocalPolicy.php) bloquea el uso de la conexión mientras esté vigente una designación de lectura de auditoría (P06). Define las operaciones y clasificaciones permitidas. Los registros sin clasificación se consideran restringidos.
 2. **Elige una aplicación** en **Asistencia local → Instalar el conector**. También puedes entrar desde **Mi perfil → Conexiones → Gestionar o revocar conexiones locales**. Los [paquetes](../connector) se generan sin credenciales ni datos personales. Sigue solo la guía de tu aplicación.
 3. **Autoriza una sola solicitud a la vez**. Cuando se abra el navegador, comprueba que coinciden la aplicación y el servidor, inicia sesión con segundo factor y elige los permisos necesarios. Conserva abierta la aplicación o terminal hasta que termine. Si abriste varias solicitudes y no sabes cuál corresponde, deja que caduquen y vuelve a iniciar solo una.
 4. **Comprueba el resultado**. En **Mis conexiones** pulsa **Actualizar estado** si aparece **Esperando al conector**. La solicitud debe completarse en 5 minutos desde que se inició. Cuando figure **Activa**, revisa las herramientas en tu aplicación. Si caduca, reinicia el servidor MCP guardado. Si usas un instalador por terminal y aún no se registró, vuelve a ejecutar el instalador. Si falla otra vez, comprueba la dirección, la VPN, el certificado y el gestor de credenciales.
@@ -144,7 +144,7 @@ La entrega de texto no confirma lectura, acredita cumplimiento, verifica control
 | Proveedores y clientes | El alta corporativa requiere gestión global del inventario. Para modificaciones elige un destino verificado. Los servicios de proveedor y las integraciones se vinculan por identificadores autorizados. |
 | Riesgos | Selecciona método, activo o proceso, amenaza, vulnerabilidad y cargo. Las correcciones se limitan al nombre, el cargo y los controles adicionales. El escenario se revisa en Riesgos. |
 | Controles | Identifica código, nombre, marco y edición del catálogo. Una edición nueva conserva la identidad del control. La importación no decide aplicabilidad ni verificación. |
-| Obligaciones | Elige decisión de control de la empresa, norma, artículo, obligación, cargo, vigencia y estado pendiente. El cumplimiento se evalúa en el módulo correspondiente. |
+| Obligaciones | Indica la decisión de control de la empresa (`decision_id`), la norma, el artículo, la obligación, el cargo, la vigencia y el estado `pending`. Evalúa el cumplimiento en la matriz legal. |
 | Responsables | Registra cargos del catálogo. Esta vía no crea personas, cuentas, asignaciones laborales ni permisos. |
 
 ## Operación y límites
@@ -168,10 +168,10 @@ El ciclo inicial dejó en rojo siete pruebas Pest por las rutas pendientes, dos 
 | OWASP A03 y A08, MITRE ATT&CK T1565, CIS Controls 3 y 16 | [Incorporación](../tests/Feature/Assistance/ImportTest.php) cubre ZIP, fórmulas, OCR real en PDF mixto, ocho destinos, procedencia, cambios concurrentes, alteración y reversión protegida. | Ensayar restauración de originales y claves, límites de infraestructura y tratamiento de ficheros no confiables en el entorno de operación. |
 | OWASP A09, MITRE ATT&CK T1041, CIS Controls 8 y 13 | [Transporte local](../tests/connector/local.test.mjs) y pruebas de aceptación verifican destino, salida de datos y exclusión de secretos del registro de llamadas. | Revisar filtros de telemetría y la retención del proveedor. |
 
-En una base de pruebas aislada ya creada, ejecuta desde la raíz los comandos de comprobación. El [recorrido de navegador](../tests/browser/assistance.spec.ts) usa las credenciales sintéticas del entorno Playwright.
+Tras el [arranque local](../README.md#primer-arranque-local), ejecuta estas comprobaciones desde la raíz, con `web` y PostgreSQL en marcha. Pest usa la base aislada `tayka_test` de [PHPUnit](../phpunit.xml), creada al [inicializar PostgreSQL](../docker/init.sql). Espera a que termine cualquier otra suite que use la misma base. El [recorrido de navegador](../tests/browser/assistance.spec.ts) usa las credenciales sintéticas del entorno Playwright.
 
 ```sh
-docker compose run --rm --no-deps -T -e DB_DATABASE=tayka_test_mcp web vendor/bin/pest tests/Feature/Assistance tests/Feature/Mcp tests/Unit/ControllerArchitectureTest.php
+docker compose exec -T web vendor/bin/pest tests/Feature/Assistance tests/Feature/Mcp tests/Unit/ControllerArchitectureTest.php
 docker compose run --rm --no-deps -T node node --test tests/connector/local.test.mjs
-docker compose run --rm --no-deps -T node node node_modules/vitest/vitest.mjs run tests/frontend/assistance.test.ts
+docker compose run --rm --no-deps -T node node --run test -- tests/frontend/assistance.test.ts
 ```

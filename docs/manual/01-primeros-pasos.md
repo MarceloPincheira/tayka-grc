@@ -1,6 +1,6 @@
 # 01 · Primeros pasos y trabajo diario
 
-Al entrar, comprueba qué empresa estás consultando y qué tarea debes resolver. En Tayka GRC una persona puede ejercer un cargo en varias sociedades. Un mismo control puede estar verificado en una y pendiente en otra.
+Si tienes una cuenta nueva, vincula el autenticador. Si ya entraste, abre **Mi trabajo** para ver qué tareas te corresponden y cuándo vencen.
 
 ## Iniciar sesión por primera vez
 
@@ -12,7 +12,18 @@ Necesitas el enlace de tu instalación, una cuenta habilitada y un autenticador 
 4. Guarda los códigos de recuperación en un lugar privado y separado del teléfono. Pulsa **Ya los guardé. Continuar**. En los siguientes accesos usa el código temporal y **Verificar e ingresar**.
 5. Si perdiste el teléfono y conservas un código de recuperación, elige **Usar un código de recuperación**. Cada código sirve una vez. Si tampoco los tienes, pide al administrador que revise el acceso de tu cuenta.
 
-Abre **Mi perfil** desde el pie de la barra lateral. En **Datos y foto** puedes cambiar el nombre visible, la imagen y la apariencia **Claro**, **Oscuro** o **Sistema**. El directorio laboral tiene su propia ficha. En **Seguridad** puedes cambiar la contraseña o vincular otro autenticador. Conserva el anterior hasta confirmar el nuevo y guarda los nuevos códigos. Al terminar en un equipo compartido, pulsa **Cerrar sesión**.
+## Consultar tu rol y ajustar la accesibilidad
+
+Abre **Mi perfil** desde el pie de la barra lateral. La cabecera muestra **Rol en la plataforma** o la lista de roles. Para comprobar qué operaciones puedes realizar y hasta cuándo, consulta [Mis accesos](02-organizacion.md#solicitar-decidir-y-revocar-accesos).
+
+- En **Datos y foto** puedes cambiar el nombre visible y la imagen. El directorio laboral conserva su propia ficha.
+- En **Apariencia** elige **Claro**, **Oscuro** o **Sistema**. En **Accesibilidad** puedes combinar **Mayor contraste**, **Texto ampliado** y **Reducir movimiento**. El efecto es inmediato. **Restablecer ajustes** conserva el tema elegido.
+- También puedes abrir **Accesibilidad** antes de iniciar sesión o desde **Apariencia** junto a la campana. Los [ajustes de accesibilidad](../accesibilidad.md#cambiar-la-presentación) se guardan en el navegador y pueden seguir activos al cambiar de cuenta en un equipo compartido.
+- En **Seguridad** puedes cambiar la contraseña o vincular otro autenticador. Conserva el anterior hasta confirmar el nuevo y guarda los nuevos códigos. Al terminar en un equipo compartido, pulsa **Cerrar sesión**.
+
+![Menú Apariencia con las opciones Mayor contraste, Texto ampliado y Reducir movimiento](imagenes/accesibilidad.png)
+
+*Puedes combinar los tres ajustes. La marca junto a Sistema indica que el tema sigue la configuración del dispositivo.*
 
 ## Reconocer el panel y el alcance
 
@@ -35,7 +46,7 @@ Imagina que recibes un aviso para revisar una prueba de restauración. Puedes le
 
 1. En **Bandeja**, abre el registro con la flecha. **Marcar leído** cambia únicamente el estado del aviso.
 2. En **Mi trabajo → Agenda**, busca parte del título o filtra por tipo de pendiente. Revisa también **Sin plazo**. Una revisión puede carecer de fecha aunque quien entregó el archivo sí tuviera un vencimiento.
-3. Abre la tarea. Comprueba la empresa, el cargo, el período y la versión. Para el ejemplo, examina el respaldo y sigue el [proceso de revisión de evidencias](05-documentos.md).
+3. Abre la tarea. Comprueba la empresa, el cargo, el período y la versión. Para el ejemplo, examina el respaldo y sigue el [proceso de revisión de evidencias](05-documentos.md#presentar-revisar-y-corregir-una-evidencia).
 4. Vuelve a **Mi trabajo**. Si pediste una corrección, ahora le corresponde actuar a quien presentó el respaldo. Si solo consultaste el archivo, la revisión continúa pendiente.
 
 ![Agenda de Mi trabajo con un respaldo pendiente de revisión y el selector de período](imagenes/mi-trabajo.png)
@@ -44,10 +55,18 @@ Imagina que recibes un aviso para revisar una prueba de restauración. Puedes le
 
 ## Buscar, ordenar y volver a un registro
 
-- **Buscar en toda la aplicación.** Pulsa **Ctrl + K** o **⌘ + K** fuera de campos de texto y diálogos. Escribe al menos dos caracteres y pulsa **Enter**. Para buscar un control puedes escribir todo su código o solo una parte. Los códigos exactos aparecen primero. Usa los filtros **Tipo de registro** y **Empresa** si aparecen. Si no encuentras un registro, revisa la página de resultados y limpia los filtros antes de pedir acceso.
+1. Toca **Buscar** en la cabecera. En escritorio también puedes pulsar **Ctrl + K** o **⌘ + K** fuera de campos de texto y diálogos.
+2. Con el campo vacío, **Búsquedas recientes** muestra hasta cinco consultas de esta pestaña. Selecciona una para repetirla o pulsa **Borrar** para vaciar la lista.
+3. Escribe al menos dos caracteres. Las sugerencias se actualizan mientras escribes. Elige una sección o un registro para abrirlo. Con el teclado usa las flechas arriba y abajo, **Enter** para abrir y **Escape** para cerrar la lista.
+4. Para consultar la lista completa, pulsa **Ver todos los resultados** o **Enter** desde el campo de búsqueda. Si buscas un control, prueba con su código. Los códigos exactos aparecen primero. Si aparecen los filtros **Tipo de registro** y **Empresa**, revisa su selección antes de pedir acceso.
+
+![Resultados de «portal» en el buscador global con servicios, controles y una auditoría](imagenes/busqueda-global.png)
+
+*Si dos resultados se llaman igual, lee el tipo de registro y la empresa debajo del título antes de abrirlo.*
+
 - **Ordenar una tabla.** Pulsa el título de una columna para ordenar de menor a mayor y vuelve a pulsarlo para invertir el sentido. También puedes usar **Tab** y **Enter**. La flecha señala la columna activa. En móvil, algunos datos de la fila se agrupan y los controles de orden quedan encima. Las matrices de calor conservan los ejes.
 - **Guardar una referencia.** En la coincidencia, usa **Añadir a favoritos**. Al abrirla queda también en los recientes. Vuelve desde **Resumen → Favoritos y recientes**. Si se retira tu acceso, el favorito deja de dar acceso a la ficha.
-- **Investigar un cambio.** Abre **Historial** en la coincidencia para consultar autores, fechas y modificaciones. En controles y riesgos revisa también las evaluaciones. Para consultar operaciones de varias fichas usa la [bitácora](09-gobierno.md).
+- **Investigar un cambio.** Abre **Historial** en la coincidencia para consultar autores, fechas y modificaciones. En controles y riesgos revisa también las evaluaciones. Para consultar operaciones de varias fichas usa la [bitácora](09-gobierno.md#investigar-una-operación-en-la-bitácora).
 
 ## Registrar una conversación o una nota
 
@@ -64,7 +83,7 @@ Si falta un canal, el oficial puede revisar **Canales de la empresa**. Un canal 
 
 ## Si falta una opción
 
-Comprueba tu empresa, el período y la vigencia de tu asignación. En **Mis accesos** o **Organización → Accesos** revisa si puedes consultar el registro y realizar la acción. Para distinguir permisos de lectura, administración y aprobación consulta [Organización y accesos](02-organizacion.md).
+Comprueba tu empresa, el período y la vigencia de tu asignación. En **Mis accesos** o **Organización → Accesos** revisa si puedes consultar el registro y realizar la acción. Para distinguir permisos de lectura, administración y aprobación consulta [Organización y accesos](02-organizacion.md#solicitar-decidir-y-revocar-accesos).
 
 ---
 

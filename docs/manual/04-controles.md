@@ -77,7 +77,7 @@ Si cambias el alcance al editar, elige una evidencia de destino o selecciona **D
 
 *El estado de implementación y la verificación del respaldo se comprueban por separado.*
 
-El grupo puede alcanzar el 100 % de implementación y seguir pendiente de verificación. Revisa que las evidencias cubran todo el período de cada alcance aplicable. Si vence el único respaldo suficiente, se conserva la implementación y el riesgo residual mantiene su último valor y fecha hasta la reevaluación.
+Un control puede alcanzar el 100 % de implementación y seguir pendiente de verificación. Revisa que las evidencias cubran todo el período de cada alcance aplicable. Si vence el único respaldo suficiente, se conserva la implementación y el riesgo residual mantiene su último valor y fecha hasta la reevaluación.
 
 ## Programar una medida y registrar su prueba
 
@@ -101,16 +101,16 @@ Para varias pruebas, usa **Importar Excel**. Copia los encabezados indicados en 
 1. En la evaluación, abre **Qué significa cada nivel**. Selecciona el nivel actual y el objetivo en la escala inspirada en COBIT, de 0 a 5. Activa **Análisis detallado** para añadir la proyección y justificar cada nivel. Guarda la evaluación.
 2. Abre **Madurez → Análisis GAP**. Filtra por tema o usa **Elegir controles → Aplicar selección**. Con **Ver alcances** puedes comparar los servicios de un control.
 3. Resta el nivel actual al objetivo. Con actual 2 y objetivo 4, la brecha es 2 aunque proyectes llegar a 3. Los promedios excluyen alcances sin evaluar. El nivel 0 sí cuenta. Comprueba cuántas evaluaciones tienen proyección.
-4. Con cinco o más controles evaluados, usa **Configurar radar**, elige entre cinco y diez y pulsa **Aplicar al radar**. Enfoca un código para ver los niveles y el número de alcances. **Usar mayores brechas** recupera la selección automática.
+4. Con cinco o más controles evaluados, usa **Configurar radar**, elige entre cinco y diez y pulsa **Aplicar al radar**. Enfoca un código para ver los niveles y el número de alcances. Abre **Tabla de niveles del radar** para comparar los valores de cada control sin depender del gráfico. **Usar mayores brechas** recupera la selección automática.
 
 ![Análisis GAP con niveles de madurez por control y comparación de brechas](imagenes/analisis.png)
 
-*En el radar cada eje agrupa los alcances de un control. Al desplegar la revisión de privilegios en la tabla ves dos brechas distintas, de 2 y 1 puntos.*
-
----
-
-[← Inventario y dependencias](03-inventario.md) · [Índice del manual](README.md) · [Biblioteca y evidencias →](05-documentos.md)
+*La revisión de privilegios tiene nivel actual 4 y objetivo 5. Pulsa Ver alcances para comprobar cómo se distribuye la brecha entre los servicios evaluados.*
 
 ## Trabajar como responsable de controles
 
 Con P03, elige la empresa autorizada y abre el control. Puedes consultar su estado, evaluar madurez y proyección, registrar pruebas y vincular respaldos del período a los que tengas acceso. También puedes consultar y crear solicitudes de evidencia. El OSI debe conceder aparte la descarga de archivos, la revisión del trabajo de terceros o la decisión de aplicabilidad. En **Mis accesos** comprueba la fuente y vigencia antes de pedir una ampliación.
+
+---
+
+[← Inventario y dependencias](03-inventario.md) · [Índice del manual](README.md) · [Biblioteca y evidencias →](05-documentos.md)

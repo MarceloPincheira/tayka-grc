@@ -2,7 +2,7 @@
 
 **20 de diciembre de 2026** · Diseño técnico acordado · Documento para desarrollo y operación
 
-Tayka GRC se construirá como un **monolito modular en Laravel y PHP**. Cada instalación atenderá a una organización con una o varias empresas y un solo sistema de gestión de seguridad de la información (SGSI). La organización que despliegue el código operará su propia instalación.
+Tayka GRC es un **monolito modular en Laravel y PHP**. Cada organización opera su propia instalación y un único sistema de gestión de seguridad de la información (SGSI).
 
 Este diseño cubre las **28 funciones** del [alcance funcional](./GRC-alcance-funcional.md), sus procesos transversales y las consultas delegadas de la función 29. El orden de construcción responde a dependencias técnicas y conserva el alcance completo.
 
@@ -16,7 +16,7 @@ Las [funciones se gestionan desde el cargo](docs/continuidad-cargos.md). El text
 
 ## 1. Topología
 
-Docker Compose coordina los servicios de la instalación. La aplicación web, los procesos que ejecutan trabajos y el programador de tareas comparten el código de Laravel y se ejecutan en contenedores separados. El almacenamiento documental reside en un bucket de nube.
+Docker Compose coordina los servicios de la instalación. La aplicación web, los procesos que ejecutan trabajos y el programador de tareas comparten el código de Laravel y se ejecutan en contenedores separados. La aplicación y los trabajadores comparten el almacenamiento privado de los documentos.
 
 ```mermaid
 flowchart TD
@@ -28,11 +28,11 @@ flowchart TD
     SCHED --> DB
     QUEUE --> WORK["Workers de Horizon"]
     WORK --> DB
-    WORK --> STORE["Bucket privado en la nube"]
+    WORK --> STORE["Almacenamiento privado"]
     WEB --> STORE
 ```
 
-Las flechas muestran los principales flujos de datos. Los workers consultan Redis para recoger trabajos. Los procesos que acceden al bucket lo hacen a través de la aplicación y bajo las reglas del mismo SGSI.
+Las flechas muestran los principales flujos de datos. Los workers consultan Redis para recoger trabajos. Los procesos que acceden a los archivos privados lo hacen a través de la aplicación y bajo las reglas del mismo SGSI.
 
 | Servicio | Responsabilidad | Criterio operativo |
 | --- | --- | --- |
@@ -169,7 +169,7 @@ Las plantillas Dirección (P02), Responsable de controles (P03), Gestor de riesg
 
 ## 5. Datos y evidencias
 
-PostgreSQL conserva los datos estructurados y sus relaciones. El bucket privado de cada instalación conserva el contenido de los archivos. La elección del proveedor sigue abierta.
+PostgreSQL conserva los datos estructurados y sus relaciones. El [disco privado](config/filesystems.php) conserva los archivos. La [configuración local](.env.example) usa `PRIVATE_DISK=local` y los guarda en `storage/app/private`. El [ensayo de restauración](docs/operacion.md#ensayo-de-respaldo-y-restauración) comprueba ambos componentes. Para producción se prevé un bucket privado y queda pendiente elegir proveedor.
 
 | Registro en PostgreSQL | Información que debe poder reconstruirse |
 | --- | --- |

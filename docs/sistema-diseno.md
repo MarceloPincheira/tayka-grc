@@ -4,6 +4,8 @@
 
 La [ruta `/diseno`](../routes/web.php) está disponible en desarrollo local y pruebas. En producción queda deshabilitada. Los ejemplos usan datos ficticios y las decisiones de revisión se simulan en el navegador. Usa información inventada al probarlos.
 
+Para comprobar el foco, el contraste y los indicadores de riesgo sin depender del color, sigue la [revisión de accesibilidad](accesibilidad.md#cómo-repetir-la-revisión).
+
 ## Apariencia de Tayka GRC
 
 En la cabecera, junto a la campana, y en **Mi perfil → Datos y foto → Apariencia** se puede elegir **Claro**, **Oscuro** o **Sistema**. Sistema es el valor inicial. Sigue los cambios del dispositivo en el momento. La selección se guarda en la cuenta y se recupera al iniciar sesión en otro equipo. El acceso y la configuración inicial del segundo factor siguen al dispositivo.

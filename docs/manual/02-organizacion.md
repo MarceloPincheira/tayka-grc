@@ -11,7 +11,7 @@ Para incorporar a alguien, crea su ficha, asígnale el trabajo que desempeñará
 
 ## Registrar sociedades y configurar el grupo
 
-Necesitas administrar la organización. Prepara las razones sociales y acuerda quién custodiará los documentos comunes.
+Necesitas administrar la organización. Puedes registrar una empresa o agregar varias y gestionarlas como grupo. Prepara las razones sociales y acuerda quién custodiará los documentos comunes.
 
 1. En **Organización → Empresas**, usa **Buscar empresa**. Si falta una sociedad, pulsa **Registrar empresa**, completa **Razón social** y **País** y pulsa **Guardar empresa**.
 2. Abre **Configurar SGSI** y escribe el **Nombre del grupo**. Si hay una sola sociedad, puedes usar su nombre.
@@ -20,14 +20,14 @@ Necesitas administrar la organización. Prepara las razones sociales y acuerda q
 
 ## Declarar el alcance y registrar un servicio compartido
 
-Para gestionar la declaración necesitas permiso de gestión de controles de todo el grupo.
+Para gestionar la declaración necesitas permisos de gestión de controles sobre toda la organización. Si vas a trabajar con un solo servicio de una empresa, puedes ir al paso 3 cuando esté disponible la selección individual.
 
 1. Desde **Empresas**, abre **Gestionar la declaración de alcance del grupo**. Pulsa **Crear declaración** o **Nueva versión**, revisa el texto y las sociedades incluidas y pulsa **Guardar declaración**.
 2. Si solicitas certificación, tramítala con la certificadora y usa **Registrar solicitud de certificación** para dejar constancia. Al recibir la emisión, pulsa **Registrar certificado** y consigna referencia, organismo y fechas. Comprueba qué sociedades cubre el certificado vigente. Incorporar una filial a la declaración no amplía el certificado anterior.
 3. En **Cumplimiento → Controles → Marcos y alcances**, pulsa **Crear alcance**. Comprueba las sociedades, describe el servicio, período, procesos, partes interesadas y necesidades. Pulsa **Guardar alcance**.
 4. En **Registrar aplicabilidad**, elige el alcance y la edición del control. Señala la decisión, el cargo y la fecha de revisión. Justifica también las exclusiones y pulsa **Guardar decisión**.
 
-Cada empresa conserva sus evaluaciones y evidencias. Si el grupo propuesto está incompleto, revisa la última declaración. Para identificar qué empresas usan un servicio externo, consulta [Inventario y dependencias](03-inventario.md).
+Cada empresa conserva sus evaluaciones y evidencias. Si el grupo propuesto está incompleto, revisa la última declaración. Para identificar qué empresas usan un servicio externo, consulta [las empresas usuarias de un servicio](03-inventario.md#registrar-un-proveedor-y-sus-empresas-usuarias).
 
 ## Crear una ficha y habilitar la cuenta
 
@@ -83,11 +83,15 @@ Cada activo, proceso, proveedor o actividad tiene su propio reparto. En **Cambia
 
 Por ejemplo, en una organización con ocho cargos, asignas uno a R, otro a A y dos a C. Si excluyes a un cargo más, quedan tres con I. Al incorporar un noveno cargo, pasan a ser cuatro. Las versiones cerradas de actividades conservan el reparto del momento de cierre.
 
-La I identifica a quién corresponde informar. Para obtener constancia de lectura de una política, elige **Requerir confirmación** en **Confirmación de lectura** al [publicar el documento](05-documentos.md). Guardar la matriz por sí solo no envía avisos ni acredita la lectura.
+La I identifica a quién corresponde informar. Para obtener constancia de lectura de una política, elige **Requerir confirmación** en **Confirmación de lectura** al [definir los destinatarios del documento](05-documentos.md#definir-quién-podrá-leer-y-quién-debe-confirmar). Guardar la matriz por sí solo no envía avisos ni acredita la lectura.
 
 ### Asignar una actividad manual
 
 Para distribuir una tarea específica, puedes crear una actividad independiente del inventario.
+
+![Nueva actividad con los cargos CFO y Finanzas marcados en la lista de consulta](imagenes/selector-cargos.png)
+
+*Cada bloque funciona como una casilla. Las etiquetas bajo la lista muestran a quiénes se consultará, incluso si filtras por otro cargo.*
 
 1. Pulsa **Nueva actividad**, elige un activo, proceso, proveedor o cliente y describe la tarea.
 2. Elige cargos distintos para quien ejecuta **R** y quien responde por el resultado **A**. Selecciona al menos un cargo en **C**. La asignación de **I** es opcional. Para procesos, revisa la propuesta de custodio en R y propietario en A. Pulsa **Guardar responsabilidades**.
@@ -111,7 +115,7 @@ Como OSI, abre **Organización → Accesos → Perfiles**. Usa **Buscar perfil**
 
 ## Crear un perfil y mantener sus versiones
 
-1. Pulsa **Nuevo perfil**. Escribe un nombre único para el grupo y describe la **Finalidad**. Si prefieres partir de una versión publicada, pulsa **Duplicar** en su ficha, dale otro nombre, guarda la copia y abre **Editar borrador**. Las personas y fechas del original quedan fuera de la copia.
+1. Pulsa **Nuevo perfil**. Escribe un nombre único para el perfil y describe la **Finalidad**. Si prefieres partir de una versión publicada, pulsa **Duplicar** en su ficha, dale otro nombre, guarda la copia y abre **Editar borrador**. Las personas y fechas del original quedan fuera de la copia.
 2. Filtra los permisos por **Área** o escribe una acción, recurso o código en **Buscar permiso**. Marca las operaciones necesarias. Activa **Solo seleccionados** para comprobar la lista y los alcances compatibles.
 3. Revisa los requisitos pendientes. Pulsa **Agregar requisitos** si corresponde o desmarca las operaciones que los exigen. Por ejemplo, para delegar la actualización de un curso concreto, selecciona **Versionar material y evaluación** y añade **Consultar curso y avance**.
 4. Pulsa **Guardar borrador** para continuar más tarde. Si alguien guardó otra revisión mientras editabas, compara ambas listas antes de decidir si utilizas tu edición. Cierra el formulario y vuelve a abrir el borrador para partir de la última revisión.
@@ -143,9 +147,9 @@ En **Mis accesos**, usa **Buscar origen o permiso** y despliega **Ver permisos**
 
 ## Tramitar un traslado o una baja
 
-1. Si continúa en el grupo, usa **Trasladar** en la ficha y pulsa **Confirmar empresa**. Conserva sus cargos y permisos vigentes. Ajusta las asignaciones necesarias.
+1. Si la persona cambia de empresa dentro de la organización, usa **Trasladar** en la ficha y pulsa **Confirmar empresa**. Conserva sus cargos y permisos vigentes. Ajusta las asignaciones necesarias.
 2. En **Accesos → Revisiones**, abre **Ver solicitudes**, tramita los cambios y usa **Registrar revisión**. Escribe la conclusión y pulsa **Confirmar revisión**.
-3. Si abandona el grupo, abre **Seguridad y baja → Dar de baja** en su ficha, explica el motivo y pulsa **Confirmar baja global**. Se cierran sesiones y se revocan permisos y suplencias en todas las empresas. Revisa las vacantes y los pendientes. El historial conserva la autoría.
+3. Si deja la organización, abre **Seguridad y baja → Dar de baja** en su ficha, explica el motivo y pulsa **Confirmar baja global**. Se cierran sesiones y se revocan permisos y suplencias en todas las empresas. Revisa las vacantes y los pendientes. El historial conserva la autoría.
 
 ## Programar una suplencia del oficial
 

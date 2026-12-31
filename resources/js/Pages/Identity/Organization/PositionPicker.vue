@@ -31,6 +31,18 @@ const chip = {
     excluded: 'bg-track text-ink',
 }
 
+// En Chromium, al terminar un toque puede perderse la activación de Espacio.
+// Conservamos el clic nativo y lo emitimos una vez si la misma casilla sigue enfocada.
+let spaceTarget: EventTarget | null = null
+function beginSpace(event: KeyboardEvent) {
+    if (!event.repeat) spaceTarget = event.currentTarget
+}
+function endSpace(event: KeyboardEvent) {
+    const target = spaceTarget
+    spaceTarget = null
+    if (target === event.currentTarget && target instanceof HTMLInputElement) target.click()
+}
+
 function remove(id: number) {
     selection.value = selection.value.filter(value => value !== id)
     trigger.value?.focus({ preventScroll: true })
@@ -111,6 +123,7 @@ onBeforeUnmount(() => close())
                 <div class="mt-1 grid min-h-0 overflow-y-auto overscroll-contain sm:grid-cols-2">
                     <label v-for="p in options" :key="p.id" class="relative min-w-0">
                         <input v-model="selection" type="checkbox" :value="p.id"
+                            @keydown.space.prevent="beginSpace" @keyup.space.prevent="endSpace" @blur="spaceTarget = null"
                             class="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0" />
                         <span class="ds-touch-target flex h-full min-h-11 items-center gap-2 rounded-md px-2 py-2 wrap-anywhere peer-focus-visible:outline-2 peer-focus-visible:-outline-offset-2 peer-focus-visible:outline-brand"
                             :class="selectedIds.has(p.id) ? 'bg-selected text-brand' : 'peer-hover:bg-soft'">
