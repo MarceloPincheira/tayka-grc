@@ -70,3 +70,4 @@
 
 - [x] 11.1 Reproducir en navegador la diferencia entre el área resaltada y la casilla accesible.
 - [x] 11.2 Ampliar la casilla al bloque completo en el selector compartido y comprobar texto, espacio libre, marca visible, teclado y toque en ambas clases de editor.
+- [x] 11.3 Reproducir el cambio inmediato de toque a teclado y verificar Espacio breve, sostenido, con repetición y con pérdida de foco en los tres selectores.

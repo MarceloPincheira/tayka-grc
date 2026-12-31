@@ -191,3 +191,8 @@ El sistema SHALL permitir al OSI autorizado seleccionar varios cargos en C e I y
 - **THEN** todo el bloque actúa como una única casilla y alterna solo ese cargo una vez por clic o toque, sin cerrar la lista ni borrar la búsqueda
 - **AND** se actualizan las etiquetas y el recuento. La casilla conserva su nombre accesible y el foco visible en el bloque, Espacio alterna la selección y Escape vuelve al selector.
 - **AND** el botón que abre la lista incluye tanto el campo como la indicación visible de selección en su nombre accesible.
+
+#### Scenario: Pasar de la selección táctil al teclado
+- **WHEN** se toca un cargo y se pulsa Espacio inmediatamente sobre la casilla enfocada, incluso si se mantiene la tecla pulsada
+- **THEN** la selección cambia una sola vez al soltar Espacio. La repetición automática de la tecla no altera el recuento.
+- **AND** si el foco abandona la casilla antes de soltar la tecla, se cancela esa pulsación. El filtro permanece disponible.

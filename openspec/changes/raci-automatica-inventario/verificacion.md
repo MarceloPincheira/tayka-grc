@@ -73,3 +73,10 @@ El montaje local anterior conserva su política de acceso y bitácora funcional.
 - Antes del ajuste, Playwright reprodujo en escritorio y móvil que el clic y el toque sobre el espacio libre cerraban la lista sin marcar la casilla. La revisión posterior de accesibilidad detectó también la diferencia entre el texto visible y el nombre accesible del botón vacío. Se corrigieron ambos casos.
 - Pasaron los 22 recorridos de Playwright de matriz, procesos, proveedores e inventario en escritorio y móvil. El nuevo caso comprueba en los tres selectores que el área de la casilla coincide con el bloque, el cambio al pulsar el nombre, el borde o la marca, la conservación de la búsqueda, el recuento y las teclas Espacio y Escape. Se revisó la accesibilidad con el desplegable abierto.
 - Pasaron 439 pruebas de Vitest, la comprobación de tipos, la compilación y la validación de enlaces del manual. El ajuste es de presentación y conserva las reglas de permisos y de distribución de cargos. Las comprobaciones se realizaron con datos sintéticos sin modificar las asignaciones locales.
+
+### Espacio tras una selección táctil
+
+- En Chromium móvil, la tecla Espacio dejó marcada la casilla después de tocarla en 3 de 12 repeticiones. Una prueba aislada con una casilla HTML reprodujo la pérdida del clic al mantener Espacio inmediatamente después del toque.
+- Antes del cambio fallaron las dos ejecuciones con la pulsación de 220 ms. La duración simula mantener la tecla presionada. Se conserva la comprobación de la pulsación breve.
+- Con el cambio pasaron las siete repeticiones de escritorio y las siete de móvil en la integración de dependencias. Cada recorrido verifica consultados, informados y excepciones. Se comprueban la repetición de la tecla, la cancelación al perder el foco, el filtro y el retorno al selector. También pasaron los tipos y las 451 pruebas de Vitest.
+- El selector utiliza el mismo clic de la casilla para ratón, toque y teclado. El cambio no modifica las autorizaciones del servidor. La comprobación se hizo en Chromium con pantalla móvil emulada y queda pendiente contrastarla en un dispositivo físico.
