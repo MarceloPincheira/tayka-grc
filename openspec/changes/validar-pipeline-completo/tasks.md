@@ -20,3 +20,4 @@
 ## 5. Concurrencia de navegador
 
 - [x] 5.1 Comprobar las escrituras concurrentes de ficha y perfil con tres trabajadores sobre el servidor de pruebas.
+- [x] 5.2 Verificar la distribución de la suite completa en tres bases independientes tras reproducir contención en la base compartida.

@@ -59,3 +59,7 @@ El servidor de pruebas SHALL atender las solicitudes simultáneas de los tres tr
 #### Scenario: Guardado simultáneo de perfil y ficha
 - **WHEN** se guardan una ficha y el nombre de un perfil durante las verificaciones de permisos
 - **THEN** se verifican el encabezado, la URL de la ficha y el aviso de éxito del perfil en escritorio y móvil sin omitir aserciones ni reintentar pruebas fallidas
+
+#### Scenario: Inicios de sesión y bitácora en paralelo
+- **WHEN** tres trabajadores verifican perfiles y escrituras a la vez
+- **THEN** cada parte de Playwright usa un servidor, PostgreSQL y credenciales independientes, las tres partes cubren la suite completa sin reintentos y el fallo de cualquier parte se propaga al pipeline
