@@ -38,6 +38,8 @@ Cada solicitud de exportación genera una dirección firmada para esa cuenta, em
 
 ## Plantillas de acciones
 
+Para una primera carga, sigue el [ejemplo de preparación e importación de acciones](manual/11-integraciones.md#preparar-una-plantilla-e-importar-acciones). Si ya se aplicó el archivo, revisa [cuándo puedes revertir la carga](manual/11-integraciones.md#revertir-una-carga-de-acciones).
+
 Usa **Nueva plantilla** y asigna un nombre único dentro de la empresa. Puedes guardar las columnas sugeridas o abrir **Personalizar columnas** para editar los encabezados y ordenarlos con las flechas. Los encabezados deben ser distintos y tener hasta 100 caracteres. El nombre de plantilla también admite hasta 100 caracteres. El encabezado `Motivo del rechazo` está reservado. Guarda una plantilla nueva si cambia el formato y conserva la anterior para las cargas que la usan.
 
 **Plantillas anteriores con cuentas.** Las plantillas con `owner_id` y sus cargas quedan archivadas en la base de datos. Desde Excel ya no se pueden abrir, aplicar ni revertir esas cargas. Crea una plantilla con un nombre nuevo y descarga la matriz actual para conservar los identificadores corporativos. Completa los cargos pendientes antes de importar. El sistema evita convertir automáticamente identificadores de cuentas en cargos.

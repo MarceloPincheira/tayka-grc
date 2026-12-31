@@ -110,10 +110,12 @@ El oficial puede abrir **Programaciones → Revisar y pausar → Pausar programa
 
 *La persona responsable presenta el archivo. Quien revisa puede aceptarlo o explicar qué debe corregirse.*
 
-1. En **Seguimiento**, busca la solicitud y comprueba empresa, servicio, período y plazo. Pulsa **Adjuntar evidencia**, selecciona el **Archivo privado**, completa **Válida hasta** y pulsa **Presentar evidencia**. Verifica el estado **En revisión**.
+1. En **Seguimiento**, busca la solicitud y comprueba empresa, servicio, período y plazo. Pulsa **Adjuntar evidencia** y selecciona el **Archivo privado**. Se admiten TXT, CSV, PDF, JPG, PNG, DOCX y XLSX de hasta 10 MB. Completa **Válida hasta** y pulsa **Presentar evidencia**. Verifica el estado **En revisión**.
 2. Si te corresponde decidir, abre **Revisar evidencia**. Descarga la última versión y comprueba qué demuestra y hasta cuándo es válida. Elige **Aprobar** u **Observar** y pulsa **Registrar revisión**. Para observar, indica la corrección necesaria. Una evidencia vencida requiere corrección.
 3. Si recibes una observación, consulta el comentario, pulsa **Adjuntar corrección** y envía el archivo actualizado con **Presentar corrección**. Comprueba el número nuevo y **Versiones anteriores**.
 4. Tras la aprobación, usa **Abrir control** para verificar el vínculo y la cobertura del período completo.
+
+Para cotejar el contenido de una evidencia del Anexo A, consulta [cómo buscarla y revisar el texto extraído](01-primeros-pasos.md#buscar-ordenar-y-volver-a-un-registro). Solo verás resultados de archivos que puedes leer. Verificar el texto y aprobar la entrega son tareas independientes.
 
 ## Configurar la revisión y resolver prórrogas
 

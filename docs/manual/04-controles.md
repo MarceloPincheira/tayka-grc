@@ -21,7 +21,7 @@ Si cuatro de cinco empresas aplicables implementaron el control, el avance del g
 
 ## Declarar el grupo y crear el alcance de un servicio
 
-Necesitas al menos una empresa registrada en **Organización**. Si solo vas a evaluar un servicio de una empresa, puedes crear directamente su alcance cuando esté disponible la selección individual.
+Necesitas al menos una empresa registrada en **Organización**. Si trabajas sin grupo, pasa al paso 3. Si antes había un grupo, puedes consultar sus declaraciones en **Historial de alcance** cuando esté disponible.
 
 1. Para trabajar con el grupo, abre **Alcance del grupo → Crear declaración**. La declaración usa el único nombre definido en **Organización → Empresas**. Describe las actividades del SGSI, marca las sociedades incluidas y pulsa **Guardar declaración**.
 2. Si buscas certificar ese conjunto, pulsa **Registrar solicitud de certificación**. Envía la solicitud al organismo por el canal externo acordado. Cuando recibas el certificado, usa **Registrar certificado**, completa la referencia, el organismo y las fechas, y pulsa **Guardar certificado**.
@@ -43,7 +43,8 @@ Si el catálogo aparece vacío, pide a administración que compruebe la carga de
 
 1. En **Aplicabilidad → Registrar aplicabilidad**, selecciona el alcance y comprueba **Control y edición**. Si acabas de crear el primer alcance durante este proceso, ya estará seleccionado.
 2. Elige **Aplica** o **No aplica**. Indica el cargo responsable, la fecha de revisión y la justificación. Para una exclusión, explica qué característica del servicio sustenta la decisión.
-3. Pulsa **Guardar decisión**. En **Declaración de aplicabilidad (SoA)**, abre **Ver detalle** y coteja las sociedades, los períodos y la justificación. En un servicio de grupo, revisa las casillas de empresas antes de guardar. Se proponen todas las que aún necesitan una decisión para ese control. Las que desmarques quedan pendientes y podrás decidirlas después. Cada una conserva sus propias evaluaciones y evidencias.
+3. En un servicio compartido, revisa las empresas marcadas. Se proponen todas las que aún necesitan una decisión para ese control. Las que desmarques quedan pendientes y podrás decidirlas después.
+4. Pulsa **Guardar decisión**. En **Declaración de aplicabilidad (SoA)**, abre **Ver detalle** y coteja las empresas, los períodos y la justificación. Cada empresa conserva sus propias evaluaciones y evidencias.
 
 ![Declaración de aplicabilidad con las decisiones y el avance por empresa](imagenes/aplicabilidad.png)
 
@@ -80,7 +81,7 @@ Busca por nombre de empresa, norma, artículo o texto de la obligación. Para di
 
 *El estado de implementación y la verificación del respaldo se comprueban por separado.*
 
-El grupo puede alcanzar el 100 % de implementación y seguir pendiente de verificación. Revisa que las evidencias cubran todo el período de cada alcance aplicable. Si vence el único respaldo suficiente, se conserva la implementación y el riesgo residual mantiene su último valor y fecha hasta la reevaluación.
+Un control puede alcanzar el 100 % de implementación y seguir pendiente de verificación. Revisa que las evidencias cubran todo el período de cada alcance aplicable. Si vence el único respaldo suficiente, se conserva la implementación y el riesgo residual mantiene su último valor y fecha hasta la reevaluación.
 
 ## Programar una medida y registrar su prueba
 
@@ -104,16 +105,16 @@ Para varias pruebas, usa **Importar Excel**. Copia los encabezados indicados en 
 1. En la evaluación, abre **Qué significa cada nivel**. Selecciona el nivel actual y el objetivo en la escala inspirada en COBIT, de 0 a 5. Activa **Análisis detallado** para añadir la proyección y justificar cada nivel. Guarda la evaluación.
 2. Abre **Madurez → Análisis GAP**. Filtra por tema o usa **Elegir controles → Aplicar selección**. Con **Ver alcances** puedes comparar los servicios de un control.
 3. Resta el nivel actual al objetivo. Con actual 2 y objetivo 4, la brecha es 2 aunque proyectes llegar a 3. Los promedios excluyen alcances sin evaluar. El nivel 0 sí cuenta. Comprueba cuántas evaluaciones tienen proyección.
-4. Con cinco o más controles evaluados, usa **Configurar radar**, elige entre cinco y diez y pulsa **Aplicar al radar**. Enfoca un código para ver los niveles y el número de alcances. **Usar mayores brechas** recupera la selección automática.
+4. Con cinco o más controles evaluados, usa **Configurar radar**, elige entre cinco y diez y pulsa **Aplicar al radar**. Enfoca un código para ver los niveles y el número de alcances. Abre **Tabla de niveles del radar** para comparar los valores de cada control sin depender del gráfico. **Usar mayores brechas** recupera la selección automática.
 
 ![Análisis GAP con niveles de madurez por control y comparación de brechas](imagenes/analisis.png)
 
 *En el radar cada eje agrupa los alcances de un control. Al desplegar la revisión de privilegios en la tabla ves dos brechas distintas, de 2 y 1 puntos.*
 
----
-
-[← Inventario y dependencias](03-inventario.md) · [Índice del manual](README.md) · [Biblioteca y evidencias →](05-documentos.md)
-
 ## Trabajar como responsable de controles
 
 Con P03, elige la empresa autorizada y abre el control. Puedes consultar su estado, evaluar madurez y proyección, registrar pruebas y vincular respaldos del período a los que tengas acceso. También puedes consultar y crear solicitudes de evidencia. El OSI debe conceder aparte la descarga de archivos, la revisión del trabajo de terceros o la decisión de aplicabilidad. En **Mis accesos** comprueba la fuente y vigencia antes de pedir una ampliación.
+
+---
+
+[← Inventario y dependencias](03-inventario.md) · [Índice del manual](README.md) · [Biblioteca y evidencias →](05-documentos.md)

@@ -11,7 +11,7 @@ Puedes completar las cargas con tu sesión web sin conectar un asistente. Para c
 
 ## Descargar un Excel y comprobar su contenido
 
-Necesitas consultar **Intercambio Excel** y el módulo de origen para la empresa o el grupo. Un permiso individual sobre una ficha es insuficiente.
+Necesitas permisos de consulta sobre **Intercambio Excel** y el módulo de origen para la empresa seleccionada. Un permiso individual sobre una ficha es insuficiente.
 
 1. Abre **Excel** y confirma **Empresa** antes de elegir la operación. Cambiar de empresa borra la selección de archivos.
 2. En **Exportar**, elige **Módulo**. Para Acciones, selecciona **Predeterminado** o una plantilla de la empresa en **Formato de columnas**.
@@ -43,7 +43,7 @@ Si hay errores, pulsa **Descargar rechazos**, revisa el motivo de cada fila y vu
 
 ## Importar resultados de CIS Benchmarks
 
-Necesitas administrar los controles del grupo. En la empresa, necesitas gestionar el intercambio y consultar el inventario.
+Necesitas permisos de administración de controles para toda la organización. En la empresa, necesitas gestionar el intercambio y consultar el inventario.
 
 1. En **Excel → Importar CIS**, pulsa **Descargar plantilla de pruebas**.
 2. Completa identificador del activo, tecnología, perfil, versión, fecha de prueba, fuente y resultado. Usa una fecha igual o anterior a hoy. Comprueba en **Ver valores admitidos** las opciones `pass`, `fail`, `exception` y `untested`.
@@ -94,10 +94,10 @@ La función 29 requiere que tu organización habilite el [conector remoto de sol
 3. En **Mi perfil → Conexiones**, pulsa **Actualizar conexiones**. En **Conexiones remotas**, revisa la última consulta y selecciona **Revocar acceso → Confirmar revocación**. Para una instalación local, entra en **Gestionar o revocar conexiones locales → Revocar → Confirmar revocación**.
 4. Actualiza la lista y comprueba que la conexión desapareció y las nuevas consultas quedan bloqueadas. La revocación conserva las demás conexiones y el proveedor puede retener información ya recibida.
 
----
-
-[← Capacitación, cambios y privacidad](10-operaciones.md) · [Índice del manual](README.md)
-
 ## Comprobar permisos de integración
 
 Antes de importar o exportar, comprueba en **Mis accesos** la operación de intercambio y las facultades sobre el módulo, la empresa y los registros. Revisa el lote con la misma cuenta que lo creó. Validar un lote, aplicarlo, revertirlo y descargar el resultado son operaciones distintas. Si el OSI retira el permiso, comprueba también las tareas pendientes. Para la asistencia local revisa el consentimiento y las fuentes habilitadas antes de conectar el cliente. La conexión conserva los límites de la cuenta.
+
+---
+
+[← Capacitación, cambios y privacidad](10-operaciones.md) · [Índice del manual](README.md)

@@ -12,10 +12,10 @@ Tayka GRC es una plataforma de gobierno, gestión de riesgos y cumplimiento. Des
 
 | Para responder esta pregunta | Empieza en | Qué puedes consultar |
 | --- | --- | --- |
-| ¿Qué requiere atención hoy? | **Resumen** | Matriz de riesgos, brechas de madurez, indicadores y plazos pendientes. |
-| ¿Qué respalda el cumplimiento? | **Controles** | Aplicabilidad, obligaciones legales, pruebas de medidas, evidencias y versiones documentales. |
-| ¿Qué se vería afectado por un incidente? | **Inventario** | Dependencias entre activos, procesos, servicios, proveedores e integraciones de clientes. |
-| ¿Quién debe actuar? | **Acciones** y **Matriz RACI** | Hallazgo de origen, plazo, cargo responsable y titular vigente. |
+| ¿Qué requiere atención hoy? | [Resumen](docs/manual/09-gobierno.md#interpretar-el-panel-ejecutivo) | Matriz de riesgos, brechas de madurez, indicadores y plazos pendientes. |
+| ¿Qué respalda el cumplimiento? | [Controles](docs/manual/04-controles.md#evaluar-la-implementación-y-verificar-el-respaldo) | Aplicabilidad, obligaciones legales, pruebas de medidas, evidencias y versiones documentales. |
+| ¿Qué se vería afectado por un incidente? | [Inventario](docs/manual/03-inventario.md#recorrer-dependencias-y-comprobar-el-impacto) | Dependencias entre activos, procesos, servicios, proveedores e integraciones de clientes. |
+| ¿Quién debe actuar? | [Acciones](docs/manual/06-riesgos.md#compartir-una-acción-y-verificar-su-resultado) y [Matriz RACI](docs/manual/02-organizacion.md#distribuir-responsabilidades-y-resolver-vacantes) | [Hallazgo de origen](docs/manual/07-incidentes.md#convertir-un-hallazgo-en-una-acción), plazo, cargo responsable y titular vigente. |
 
 | [Verificación de controles](docs/manual/04-controles.md#encontrar-un-control-y-comprobar-su-cobertura) | [Riesgo inherente y residual](docs/manual/06-riesgos.md#interpretar-las-matrices-y-localizar-escenarios) |
 | --- | --- |
@@ -26,27 +26,41 @@ Tayka GRC es una plataforma de gobierno, gestión de riesgos y cumplimiento. Des
 
 Necesitas Git, Docker con el comando `docker compose`, [just](https://just.systems/), una terminal POSIX y OpenSSL. Ten a mano una aplicación de autenticación TOTP para el primer ingreso. PHP, Composer, Node y Bun se ejecutan en contenedores.
 
-Con Docker en marcha, clona el repositorio y prepara el entorno. La primera ejecución descarga imágenes y dependencias.
+Clona el repositorio y entra en la carpeta del proyecto.
 
 ```sh
 git clone https://github.com/MarceloPincheira/tayka-grc.git
 cd tayka-grc
 git switch feature/alcance-empresas-matriz-legal
+```
+
+**Si el puerto 8080 está ocupado**, ejecuta `sh bin/init-env`, añade `APP_PORT=8081` y ajusta `APP_URL=http://localhost:8081` en `.env`. Usa ese puerto también en los enlaces locales.
+
+Con Docker en marcha, prepara el entorno. La primera ejecución descarga imágenes y dependencias.
+
+```sh
 just setup
 just status
 ```
 
 En `just status` comprueba que `web`, `horizon` y `scheduler` estén en marcha y que `postgres`, `cache` y `queue` indiquen `healthy`. Abre [Iniciar sesión](http://localhost:8080/login). Si el servidor tarda en responder, revisa `just logs web`.
 
-La receta [`setup`](justfile) configura `.githooks` como directorio de hooks de Git para este clon, construye las imágenes, instala las dependencias, compila la interfaz y aplica las migraciones. El [script de inicio](bin/init-env) genera `APP_KEY` y `DB_PASSWORD` al crear `.env` desde [`.env.example`](.env.example). Si ya tienes `.env`, lo conserva tal cual. Guarda esas claves fuera del control de versiones.
-
-**Si el puerto 8080 está ocupado**, ejecuta `sh bin/init-env` en la raíz del clon, añade `APP_PORT=8081` y ajusta `APP_URL=http://localhost:8081` en `.env` antes de ejecutar `just setup`. Usa ese puerto también en los enlaces locales de esta guía.
+La receta [`setup`](justfile) configura `.githooks` como directorio de hooks de Git para este clon, construye las imágenes, instala las dependencias, compila la interfaz y aplica las migraciones. El [script de inicio](bin/init-env) genera `APP_KEY` y `DB_PASSWORD` al crear `.env` desde [`.env.example`](.env.example). Si `.env` ya existe, comprueba que ambas variables tengan valor. El script conserva el archivo sin modificarlo. Guarda las claves fuera del control de versiones.
 
 Esta rama añade la [búsqueda por significado](#búsqueda-local-y-lectura-de-evidencias). Para utilizarla, inicia `semantic` por separado. Puedes explorar la aplicación con la búsqueda de texto desde el primer arranque.
 
 ### Primer acceso al GRC
 
-1. Desde una consola autorizada, crea la cuenta del primer oficial de seguridad de la información (OSI). Sustituye el correo de ejemplo por el que usarás para entrar.
+Los pasos siguientes crean la cuenta del primer oficial de seguridad de la información (OSI) desde la consola.
+
+<details>
+<summary>Alternativa para designar al primer OSI desde la interfaz</summary>
+
+En una instalación sin cuentas, ejecuta `just artisan tayka:bootstrap correo@example.org` en lugar del alta directa. Entra con esa cuenta, vincula el autenticador y [crea la ficha y la cuenta](docs/manual/02-organizacion.md#crear-una-ficha-y-habilitar-la-cuenta) de la persona designada. Habilita al OSI en **Accesos** y pulsa **Finalizar arranque** en **Organización**. La sesión de arranque se cierra y la cuenta inicial queda desactivada.
+
+</details>
+
+1. En una consola autorizada, sustituye el correo de ejemplo por el que usarás para entrar.
 
    ```sh
    just oficial oficial@example.org
@@ -55,15 +69,19 @@ Esta rama añade la [búsqueda por significado](#búsqueda-local-y-lectura-de-ev
 2. Escribe la contraseña cuando la consola la solicite. Usa al menos 14 caracteres y un máximo de 72 bytes. El [comando de alta](app/Identity/Console/Commands/CreateOfficerCommand.php) registra la operación en la bitácora.
 3. [Inicia sesión](http://localhost:8080/login), [vincula el autenticador](docs/manual/01-primeros-pasos.md#iniciar-sesión-por-primera-vez) y guarda los códigos de recuperación en un lugar privado.
 4. En [Organización → Empresas](docs/manual/02-organizacion.md#registrar-sociedades-y-configurar-el-grupo) puedes registrar una empresa o agregar varias y gestionarlas como grupo.
-5. Registra a las personas y sus cargos. Luego [define el alcance de un servicio](docs/manual/02-organizacion.md#declarar-el-alcance-y-registrar-un-servicio-compartido) en tu sistema de gestión de seguridad de la información (SGSI).
+5. Registra a las personas y [asigna los cargos](docs/manual/02-organizacion.md#asignar-un-cargo-y-cambiar-de-titular). Luego [define el alcance de un servicio](docs/manual/02-organizacion.md#declarar-el-alcance-y-registrar-un-servicio-compartido) en tu sistema de gestión de seguridad de la información (SGSI).
 
-Mientras haya un OSI habilitado, los [cambios de oficial](docs/operacion.md#relevo-y-baja-del-oficial-de-seguridad) se tramitan desde **Accesos**. Si prefieres designar al primer OSI desde la interfaz, usa `just artisan tayka:bootstrap correo@example.org` como alternativa al paso 1, con la instalación aún sin cuentas.
+Mientras haya un OSI habilitado, los [cambios de oficial](docs/operacion.md#relevo-y-baja-del-oficial-de-seguridad) se tramitan desde **Accesos**.
 
 ### Datos base y ejemplos
 
-El arranque crea los roles necesarios sin cargar ejemplos. Ejecuta `just examples` solo en **una instalación de pruebas** con almacenamiento privado local y un único OSI activo. La [carga de datos ficticios](docs/datos-revision.md) añade dos sociedades y afecta a indicadores, historial y avisos. Si el directorio estaba vacío y aún no había grupo ni declaraciones, también crea el grupo de ejemplo y su primera declaración.
+El arranque crea los roles necesarios sin cargar ejemplos. Ejecuta `just examples` solo en **una instalación de pruebas** con almacenamiento privado local y un único OSI activo. La [carga de datos ficticios](docs/datos-revision.md) crea registros que afectan a los indicadores, el historial y los avisos. En un directorio vacío, sin grupo ni declaraciones previas, también crea un grupo ficticio y su primera declaración de alcance.
 
-En **Cumplimiento → Controles → Estado de controles**, busca `NX-ACC` y abre **Ver detalle** para revisar los privilegios de acceso. Luego busca `NX-REC` para identificar qué evidencia de continuidad falta por verificar.
+Sigue un riesgo desde la evaluación inicial hasta la evidencia que respalda el resultado.
+
+1. En **Activos y riesgos → Riesgos**, busca **Privilegios excesivos en el portal de operaciones**. Compara el riesgo inherente (20) con el último residual (10).
+2. En **Cumplimiento → Controles → Estado de controles**, busca `NX-ACC`. Pulsa **Ver detalle** y consulta el informe **Revisión de accesos al portal** que respalda el control.
+3. Compara el resultado con `NX-REC`, el control de continuidad del portal. Figura como implementado, pero la [prueba de restauración corregida](docs/manual/05-documentos.md#presentar-revisar-y-corregir-una-evidencia) sigue pendiente de aprobación.
 
 <details>
 <summary>Preparar el catálogo ISO del SGSI</summary>
@@ -80,7 +98,7 @@ El repositorio incluye un importador y muestras ficticias. Para importar las edi
 
 El manual de uso incluye recorridos paso a paso y capturas con datos ficticios. Para buscar tareas, ampliar imágenes o imprimir un capítulo sin iniciar la aplicación, abre [`docs/manual/index.html`](docs/manual/index.html) en tu copia local.
 
-Empieza por el [índice de capítulos](docs/manual/README.md#encuentra-tu-tarea) o busca en el [índice por función](docs/manual/README.md#índice-por-función). Para seguir un caso completo, consulta [cómo comprobar una restauración en dos sociedades](docs/manual/README.md#ejemplo-de-principio-a-fin). Las guías siguientes amplían los procedimientos de cada módulo.
+Empieza por el [índice de capítulos](docs/manual/README.md#encuentra-tu-tarea) o busca en el [índice por función](docs/manual/README.md#índice-por-función). Para seguir un caso completo, consulta [cómo comprobar una restauración y dar seguimiento a los resultados](docs/manual/README.md#ejemplo-de-principio-a-fin). Las guías siguientes amplían los procedimientos de cada módulo.
 
 | Área | Documentación |
 | --- | --- |
@@ -92,7 +110,7 @@ Empieza por el [índice de capítulos](docs/manual/README.md#encuentra-tu-tarea)
 | Programa de capacitación | [Nómina y activos](docs/nomina-activos.md) · [Convocar, evaluar y certificar](docs/ampliaciones.md#organizar-el-plan-anual) |
 | Custodia del SGSI | [Cotejar originales, firmar el manifiesto y verificar la migración](docs/custodia-documental.md) |
 | Incorporación del SGSI | [Recorrido de incorporación y evaluación](docs/incorporacion-y-evaluacion-sgsi.md) · [Edición por módulo](docs/edicion-contextual.md) |
-| Organización | [Grupo, sociedades y servicios compartidos](docs/alcance-grupo.md) · [Titulares y reasignaciones](docs/continuidad-cargos.md) |
+| Organización | [Alcance del SGSI y servicios compartidos](docs/alcance-grupo.md) · [Titulares y reasignaciones](docs/continuidad-cargos.md) |
 | Documentos | [Biblioteca, transcripción enriquecida e historial de versiones](docs/gestion-documental.md) · [Plantillas y editor visual](docs/gestion-documental.md#diseñar-una-plantilla) · [Logo de la organización en Word y Markdown](docs/gestion-documental.md#configurar-el-logo-de-la-organización) |
 | Cumplimiento | [Aplicabilidad y matriz legal](docs/manual/04-controles.md) · [Solicitudes y revisión de evidencias](docs/manual/05-documentos.md#solicitar-evidencias-y-programar-entregas) · [Pruebas de cumplimiento](docs/auditoria/cumplimiento.md) |
 | Gestión del riesgo | [Riesgos, comité y debida diligencia](docs/riesgos-y-diligencia.md) · [Panel ejecutivo](docs/auditoria/panel.md) |
@@ -220,9 +238,9 @@ El [entorno de Compose](compose.yaml) usa el servidor de desarrollo de Laravel y
 ### Actualizar una instalación existente
 
 1. Respalda PostgreSQL, los archivos privados y la configuración. Conserva las claves por separado. Registra la revisión y las imágenes actuales.
-2. Detén el tráfico y las escrituras. Para detener los procesos de Laravel en local, ejecuta `docker compose stop web horizon scheduler`. Sigue la [guía de actualización local](docs/operacion.md#operación-local) para reconstruir las imágenes, instalar las dependencias bloqueadas, compilar la interfaz y migrar la base.
-3. Con PostgreSQL y Redis activos y los procesos de Laravel aún detenidos, verifica el historial con `docker compose run --rm --no-deps web php artisan tayka:verificar-eventos`. Al migrar permisos, ejecuta `docker compose run --rm --no-deps -T web php artisan tayka:verificar-rbac` y conserva el [informe de permisos](docs/operacion.md#activación-controlada-de-los-permisos) en privado. Si falla un control, mantén las escrituras detenidas e investiga el resultado.
-4. Arranca los servicios de la misma revisión con `just up`. Comprueba `just status`, `just artisan horizon:status`, `just artisan schedule:list` y `just artisan queue:failed`. Prueba el segundo factor y la bandeja. Antes de recibir documentación, revisa los [límites de importación](docs/asistencia-local.md#operación-y-límites).
+2. Detén el tráfico y las escrituras. Sigue el [procedimiento de actualización local](docs/operacion.md#1-detener-la-aplicación-y-aplicar-la-actualización) para detener los procesos de Laravel, instalar las dependencias y aplicar las migraciones.
+3. [Verifica las migraciones y el historial](docs/operacion.md#2-verificar-antes-de-reanudar-las-escrituras) antes de reiniciar Laravel. Si cambian los permisos, comprueba también los [accesos](docs/operacion.md#activación-controlada-de-los-permisos) y guarda el informe en privado. Si falla una comprobación, mantén la aplicación detenida e investiga el resultado.
+4. Arranca los servicios de la misma revisión con `just up`. Comprueba `just status`, `just artisan migrate:status`, `just artisan horizon:status`, `just artisan schedule:list` y `just artisan queue:failed`. Prueba el segundo factor y la bandeja. Antes de recibir documentación, revisa los [límites de importación](docs/asistencia-local.md#operación-y-límites).
 
 ### Investigar cambios y verificar el historial
 
@@ -307,6 +325,8 @@ El hook y la CI ejecutan Larastan con la [configuración de nivel 6](phpstan.neo
 
 <details>
 <summary>Ejecutar controles adicionales en local</summary>
+
+Ejecuta estos comandos en la raíz del clon. Para que Gitleaks lea el historial desde el contenedor, el directorio `.git` debe estar dentro de la carpeta montada. Si usas un árbol de trabajo enlazado, ejecuta ese control desde el clon principal.
 
 ```sh
 docker run --rm --network none -v "$PWD:/src:ro" zricethezav/gitleaks:v8.24.3 git --redact --no-banner --gitleaks-ignore-path /src/.gitleaksignore /src

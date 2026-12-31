@@ -4,9 +4,9 @@ Desde los registros de Inventario, Controles, Riesgos, Acciones, Incidentes y Au
 
 ## Explorar un cambio
 
-1. Abre el registro que quieres analizar y despliega **Mapa de impacto**. En Inventario, aparece dentro de **Explorar dependencias**.
+1. Abre el registro que quieres analizar y despliega **Mapa de impacto**. En Inventario, aparece dentro de [Explorar dependencias](manual/03-inventario.md#recorrer-dependencias-y-comprobar-el-impacto).
 2. Cada resultado identifica la ruta autorizada y su motivo. Abre la ficha del resultado o elige **Explorar desde aquí** para continuar el recorrido.
-3. Ante un respaldo vencido, comprueba la verificación del control para la sociedad y para el grupo. Una versión vencida puede coexistir con otra suficiente. El dato de implementación y la evaluación residual mantienen sus valores hasta que se registren nuevas decisiones.
+3. Ante un respaldo vencido, comprueba el estado de verificación en cada alcance afectado. Una versión vencida puede coexistir con otra suficiente. El dato de implementación y la evaluación residual mantienen sus valores hasta que se registren nuevas decisiones.
 
 El mapa sigue los vínculos en ambos sentidos. Presenta la ruta más corta a cada destino visible y evita ciclos. Los servicios del proveedor se separan por sociedad. El contrato y sus vínculos explícitos permiten continuar hasta el servicio interno. Dos nombres iguales no acreditan una dependencia.
 

@@ -1,12 +1,12 @@
-# Grupo, alcance del SGSI y servicios de proveedores
+# Alcance del SGSI y servicios de proveedores
 
 En Tayka GRC hay una organización y un SGSI por instalación. La organización puede tener un único grupo empresarial o trabajar directamente con sus empresas. Cada razón social se registra una vez. El grupo se configura aparte y abarca todo el directorio.
 
-El [recorrido de incorporación y evaluación](incorporacion-y-evaluacion-sgsi.md) muestra cómo se utiliza este perímetro en Controles, Biblioteca y Riesgos.
+Para [registrar una empresa o configurar el grupo](manual/02-organizacion.md#registrar-sociedades-y-configurar-el-grupo), abre **Organización → Empresas**. El [recorrido de incorporación y evaluación](incorporacion-y-evaluacion-sgsi.md) muestra cómo se utiliza este perímetro en Controles, Biblioteca y Riesgos.
 
 | Registro | Qué determina |
 | --- | --- |
-| Nombre del grupo | La identidad corporativa actual que se muestra en la cobertura de controles. |
+| Nombre del grupo | La identidad corporativa que se muestra en la cobertura de controles cuando se configura el grupo. |
 | Empresas | Las sociedades del directorio, identificadas por razón social y país. |
 | Declaración de alcance | El nombre del grupo, el texto del alcance y las sociedades incluidas en cada versión. |
 | Certificado vigente | La última emisión externa registrada y dentro de sus fechas de validez. La lista de sociedades corresponde a la versión certificada. |

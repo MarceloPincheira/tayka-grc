@@ -1,6 +1,6 @@
 # Continuidad, capacitación, cambios y privacidad
 
-Los cuatro módulos comparten las empresas y los cargos de Organización. Las fichas se abren desde el listado o con un enlace que incluye el identificador del registro. El servidor comprueba la vigencia al abrir la ficha, guardar y descargar. Cada listado muestra hasta 25 registros por página.
+Para seguir una tarea completa, consulta [cómo probar un plan de recuperación](manual/07-incidentes.md#probar-el-plan-de-recuperación) o el [manual de capacitación, cambios y privacidad](manual/10-operaciones.md). Los cuatro módulos utilizan el directorio de Organización. Las fichas se abren desde el listado o con un enlace que incluye el identificador del registro. El servidor comprueba la vigencia al abrir la ficha, guardar y descargar. Cada listado muestra hasta 25 registros por página.
 
 ## Accesos
 
@@ -118,9 +118,9 @@ La [matriz de seguridad del proyecto](../openspec/changes/desarrollo-completo-ta
 | OWASP A04 y A08, MITRE ATT&CK T1565, CIS 3 | Cifrado, alteración del objeto y rechazo de cierre con respaldo dañado | Validar permisos del bucket, copias y recuperación de claves |
 | OWASP A09, CIS 8 y 16 | Autoría y cargo históricos, rechazo de identidades enviadas, exclusión de la referencia del titular en bitácora | Aprobar retención y supervisar alertas en producción |
 
-Para repetir la verificación se usan las [comprobaciones locales](../README.md#comprobaciones-locales) y los archivos [Pest](../tests/Feature/Extension/ExtensionTest.php), [Vitest](../tests/frontend/extension.test.ts) y [Playwright](../tests/browser/extension.spec.ts). La ejecución individual de Pest usa una base PostgreSQL desechable con prefijo `tayka_test` y un disco de pruebas independiente.
+Pest usa la base aislada `tayka_test` de [phpunit.xml](../phpunit.xml). Espera a que termine cualquier otra ejecución que use esa base. Para repetir la verificación se usan las [comprobaciones locales](../README.md#comprobaciones-locales) y los archivos [Pest](../tests/Feature/Extension/ExtensionTest.php), [Vitest](../tests/frontend/extension.test.ts) y [Playwright](../tests/browser/extension.spec.ts). La ejecución individual de Pest usa una base PostgreSQL desechable con prefijo `tayka_test` y un disco de pruebas independiente.
 
 ```sh
-docker compose exec -T -e DB_DATABASE=tayka_test_extension web vendor/bin/pest tests/Feature/Extension
-docker compose run --rm --no-deps -T node bun run test tests/frontend/extension.test.ts
+docker compose exec -T web vendor/bin/pest tests/Feature/Extension
+docker compose run --rm --no-deps -T node node --run test -- tests/frontend/extension.test.ts
 ```

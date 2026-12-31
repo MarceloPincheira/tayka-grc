@@ -51,12 +51,12 @@ Con las imágenes y dependencias locales instaladas, ejecuta `sh bin/review-ux`.
 
 Abre `storage/framework/testing/ux-review/index.html` en el navegador. Cada vista tiene enlaces a las dos capturas de escritorio y a la de móvil. Comprueba que se reconoce dónde empezar, que el contenido principal aparece antes de los ajustes y que la longitud de nombres y cifras no tapa las acciones. El proceso falla ante un desbordamiento horizontal de la página, un error de JavaScript, una ruta inaccesible o infracciones de las reglas automáticas seleccionadas. Una compilación intermedia mostró un desbordamiento de 67 px en Controles en móvil. Otra prueba con muchas sociedades detectó que las etiquetas ocultas de las celdas ampliaban la página. Se contuvo el texto dentro de cada botón y se repitieron ambos recorridos.
 
-Para probar también las operaciones con cuentas de distintos perfiles, ejecuta desde la raíz
+Para probar las operaciones con cuentas de distintos perfiles, ejecuta estos comandos desde la raíz. Este recorrido comparte un servidor de prueba y usa un solo trabajador. La [suite completa de navegador](../../bin/verify-browser) reparte las pruebas entre tres entornos aislados.
 
 ```sh
 docker compose run --rm -T node node --run build
 docker compose up -d --wait --force-recreate test-web
-docker compose run --rm -T -e WORKSPACE_A11Y=1 -e WORKSPACE_SNAPSHOTS=1 browser node --run e2e -- workspace.spec audit- --workers=3
+docker compose run --rm -T -e WORKSPACE_A11Y=1 -e WORKSPACE_SNAPSHOTS=1 browser node --run e2e -- workspace.spec audit- --workers=1
 ```
 
 Las capturas se generan en `test-results`, fuera de Git. El servidor de prueba genera cuentas y códigos de recuperación aislados. Los datos y claves de ese servidor no sirven para entrar a localhost:8080.

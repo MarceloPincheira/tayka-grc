@@ -1,6 +1,6 @@
 # Datos de revisión local
 
-Inicia sesión con el oficial habitual. Busca **[Ejemplo]** o selecciona **[Ejemplo] Nexo Norte** en los filtros de empresa. La segunda sociedad, **[Ejemplo] Nexo Sur**, tiene resultados distintos para comparar.
+Usa una instalación de prueba. Si es tu primera visita, [carga los ejemplos](#instalación-y-efectos) antes del recorrido. Inicia sesión con el oficial de seguridad y busca **[Ejemplo]**. Puedes comparar los resultados de **[Ejemplo] Nexo Norte** y **[Ejemplo] Nexo Sur**.
 
 ## Recorrido sugerido
 
@@ -14,7 +14,7 @@ Inicia sesión con el oficial habitual. Busca **[Ejemplo]** o selecciona **[Ejem
 
 ## Instalación y efectos
 
-Con las migraciones aplicadas, un único oficial habilitado y almacenamiento privado local, ejecuta el siguiente comando en el entorno de desarrollo si aún no has cargado los ejemplos.
+La [carga](../database/seeders/ReviewSeeder.php) añade registros persistentes a la instalación y afecta a los indicadores. Comprueba que estás en un entorno de prueba con las migraciones aplicadas, un único oficial habilitado y almacenamiento privado local. Ejecuta `just examples` o el comando equivalente.
 
 ```sh
 docker compose exec web php artisan db:seed --class=ReviewSeeder --no-interaction
@@ -22,7 +22,7 @@ docker compose exec web php artisan db:seed --class=ReviewSeeder --no-interactio
 
 La carga es explícita y se ejecuta una sola vez. Se puede repetir el comando para confirmar su estado. El bloqueo de PostgreSQL y el evento `review.seeded` de [Bitácora](http://localhost:8080/bitacora) evitan duplicados aunque edites los ejemplos. Ante un error, la transacción se revierte y se retiran los archivos nuevos. Se conservan los registros existentes y el catálogo ISO.
 
-- **Totales y alcance.** Los ejemplos se suman a los indicadores globales. Si el grupo aún no tiene declaración del SGSI, queda registrada una primera versión de ejemplo solo para las dos sociedades ficticias. Aparece en el historial y se puede crear una nueva versión con la composición que corresponda. Si ya existe una declaración se conserva y los ejemplos usan alcances operativos independientes. La carga no registra solicitudes ni certificados.
+- **Alcance.** Si el directorio estaba vacío y aún no había grupo ni declaraciones, la [carga de cumplimiento](../database/seeders/Review/ComplianceSeeder.php) crea un grupo y su primera declaración con las dos empresas de ejemplo. Si ya había empresas, un grupo o una declaración, conserva la configuración existente y usa alcances operativos independientes. La carga no registra solicitudes de certificación ni certificados.
 - **Identidad.** Se conservan las credenciales y permisos del oficial actual. Las tres cuentas de ejemplo tienen contraseñas aleatorias descartadas, sin roles. El titular ficticio del OSI puede consultar los tres cuestionarios de ejemplo y responder los dos abiertos durante 90 días. El lote de Excel y dos avisos internos quedan asociados al oficial existente.
 - **Operación.** La carga no envía mensajes externos, habilita Slack ni aplica importaciones. Los vencimientos se calculan desde el día de la carga. Mientras mantengas los registros, los procesos ordinarios pueden generar avisos internos al vencer los respaldos. Los permisos externos, las suplencias, la configuración global del comité, las sesiones y los secretos quedan fuera de la carga.
 

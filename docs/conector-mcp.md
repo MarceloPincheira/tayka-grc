@@ -2,7 +2,7 @@
 
 Esta guía describe la conexión remota de solo lectura. Consulta también la [instalación privada para ChatGPT Desktop, Codex CLI y Claude](asistencia-local.md).
 
-La función 29 permite hacer preguntas sobre el SGSI con la cuenta personal de Tayka GRC. La integración es opcional y viene desactivada. Cada consulta vuelve a comprobar los permisos vigentes. El conector no puede modificar registros de negocio, aprobar decisiones, confirmar lecturas ni descargar archivos.
+Puedes consultar el sistema de gestión de seguridad de la información (SGSI) con tu cuenta de Tayka GRC. La integración es opcional y viene desactivada. Cada consulta vuelve a comprobar los permisos vigentes. El conector no puede modificar registros de negocio, aprobar decisiones, confirmar lecturas ni descargar archivos.
 
 ## Para quien consulta
 
@@ -40,7 +40,7 @@ Los únicos argumentos son enteros positivos opcionales. `empresa_id` limita a u
 docker compose exec web php artisan passport:keys
 ```
 
-4. Configura el entorno. Para comenzar con un grupo reducido, sustituye los identificadores ficticios por los de las cuentas habilitadas. El valor `*` de `MCP_USER_IDS` permite que todas las cuentas habilitadas con segundo factor puedan consentir. Puedes quitar proveedores o categorías de sus listas. Una ampliación de categorías requiere otra autorización para acceder a las nuevas.
+4. Configura el entorno. Para comenzar con un grupo reducido, sustituye los identificadores ficticios por los de las cuentas habilitadas. Si omites `MCP_USER_IDS`, se usa `*` y cualquier cuenta que reúna los requisitos podrá autorizar la conexión. El [servidor](../app/Mcp/Services/Connector.php) exige una cuenta activa con segundo factor y excluye a quien tenga una designación de lectura de auditoría (P06) vigente. La lista de cuentas no amplía los permisos sobre los registros. Puedes quitar proveedores o categorías de sus listas. Una ampliación de categorías requiere otra autorización para acceder a las nuevas.
 
 ```dotenv
 APP_URL=https://grc.example.org
@@ -81,6 +81,6 @@ docker compose exec web php artisan tayka:mcp-client Claude https://claude.ai/ap
 
 ### Prueba y retirada
 
-Prueba cada proveedor con una cuenta de alcance reducido y datos ficticios. Comprueba una consulta permitida, otra de una empresa restringida y el rechazo tras revocar en el perfil. La bitácora identifica al titular, el cliente, la operación y el resultado. El consentimiento expira a los 10 minutos. El acceso dura 15 minutos y la renovación rota con un plazo de 14 días. El canje admite secreto en HTTP Basic o en el formulario y exige PKCE S256 para la autorización inicial.
+Prueba cada proveedor con una cuenta de alcance reducido y datos ficticios. Comprueba una consulta permitida, otra de una empresa restringida y el rechazo tras revocar en el perfil. La bitácora identifica al titular, el cliente, la operación y el resultado. La solicitud para autorizar la conexión [caduca a los 10 minutos](../app/Mcp/OAuth/Actions/PrepareConsent.php). El acceso dura 15 minutos y la renovación rota con un plazo de 14 días. El canje admite secreto en HTTP Basic o en el formulario y exige PKCE S256 para la autorización inicial.
 
-Para suspender el servicio configura `MCP_ENABLED=false` y recarga la configuración. Esto bloquea las consultas y el canje. Las autorizaciones siguen disponibles para revocarlas desde el perfil. Si la retirada es definitiva revócalas antes de volver a habilitarlo. Elimina también la configuración del cliente en el proveedor. Conservar el servicio desactivado permite seguir utilizando el resto de Tayka GRC.
+Para suspender el conector remoto configura `MCP_ENABLED=false` y recarga la configuración. Para retirar una [conexión local](asistencia-local.md#comprobar-qué-aplicaciones-tienen-acceso), revócala por separado. Con el conector remoto desactivado se bloquean las consultas remotas y el canje de credenciales. Las autorizaciones siguen disponibles para revocarlas desde el perfil. Si la retirada es definitiva revócalas antes de volver a habilitarlo. Elimina también la configuración del cliente en el proveedor. Conservar el servicio desactivado permite seguir utilizando el resto de Tayka GRC.
