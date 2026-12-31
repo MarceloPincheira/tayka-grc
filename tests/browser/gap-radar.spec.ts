@@ -60,6 +60,8 @@ test('configura los controles del radar en Madurez y en el Panel ejecutivo', asy
     await method.selectOption('process-5')
     const populated = /Probabilidad 4, impacto 5.*1 riesgo.*Extremo/
     await expect(matrix.getByRole('button', { name: populated })).toHaveClass(/bg-rose-900/)
+    await expect(matrix.getByRole('button', { name: populated })).toHaveAccessibleName(/E 1 riesgo/)
+    await expect(matrix.getByRole('button', { name: /Probabilidad 5, impacto 5/ })).toHaveAccessibleName(/E 0 riesgos/)
     await expect(matrix.getByRole('button', { name: /Probabilidad 5, impacto 5.*0 riesgos.*Extremo/ })).toHaveClass(/bg-rose-900/)
     await matrix.getByRole('button', { name: 'Inherente', exact: true }).click()
     await expect(matrix.getByRole('button', { name: populated })).toHaveClass(/bg-rose-900/)

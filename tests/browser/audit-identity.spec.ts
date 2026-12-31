@@ -71,7 +71,8 @@ test('la empresa contratante es opcional y puede diferir de la empresa donde se 
     const button = (name: string) => main.getByRole('button', { name, exact: true })
     await loginOfficer(page)
     await page.goto('/organizacion?tab=empresas')
-    await expect(main.getByRole('link', { name: 'Gestionar la declaración de alcance del grupo' })).toHaveAttribute('href', '/controles?tab=grupo')
+    await expect(button('Registrar empresa')).toBeVisible()
+    await expect(main.getByRole('link', { name: 'Gestionar la declaración de alcance del grupo' })).toHaveCount(0)
     for (const name of [employer, company]) {
         await page.getByRole('button', { name: 'Registrar empresa', exact: true }).press('Enter')
         await main.getByLabel('Razón social').fill(name)

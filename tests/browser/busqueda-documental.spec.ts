@@ -110,8 +110,7 @@ test('encuentra el texto del archivo y abre la versión correcta desde el buscad
     await expect(dialog).toContainText(title + ' · v1')
 })
 
-test('relaciona una pregunta con un pasaje mediante el modelo local', async ({ page }) => {
-    test.skip(!process.env.TAYKA_TEST_SEMANTIC, 'Requiere el servicio de inferencia en la red de prueba')
+if (process.env.TAYKA_TEST_SEMANTIC === '1') test('relaciona una pregunta con un pasaje mediante el modelo local', async ({ page }) => {
     const title = 'Simulacro ' + crypto.randomUUID().slice(0, 8)
     await loginOfficer(page)
     await page.goto('/evidencias?view=documentos')

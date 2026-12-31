@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { loginOfficer } from './auth'
 
-test('revisa el alcance del grupo y protege la cobertura durante una ampliación', async ({ page }, info) => {
+if (process.env.SGSI_GROUP_TEST === '1') test('revisa el alcance del grupo y protege la cobertura durante una ampliación', async ({ page }, info) => {
     test.setTimeout(90_000)
     const code = randomUUID().slice(0, 8)
     const group = 'Grupo de prueba ' + code
@@ -56,6 +56,7 @@ test('revisa el alcance del grupo y protege la cobertura durante una ampliación
     await loginOfficer(page)
     await registerCompany(first)
     await configureGroup(true)
+    await expect(page.getByRole('link', { name: 'Gestionar la declaración de alcance del grupo' })).toHaveAttribute('href', '/controles?tab=grupo')
     await page.goto('/controles')
     await page.getByRole('button', { name: 'Alcance del grupo' }).click()
     await expect(page).toHaveURL('/controles?tab=grupo')

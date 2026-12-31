@@ -111,6 +111,8 @@ services:
       exec php artisan serve --no-reload --host=127.0.0.1 --port=8000'
     environment:
       APP_ENV: testing
+      # Evita que una petición larga bloquee a los otros navegadores de prueba.
+      PHP_CLI_SERVER_WORKERS: "3"
       APP_URL: http://localhost:8000
       MCP_ENABLED: 'true'
       MCP_KEYS_PATH: /tmp/mcp-keys

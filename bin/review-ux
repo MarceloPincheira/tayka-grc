@@ -3,8 +3,8 @@ set -eu
 cd "$(git rev-parse --show-toplevel)"
 case "${1:-}" in
     '') examples=1 ;;
-    --flujos) examples=0 ;;
-    *) echo 'Uso: sh bin/review-ux [--flujos]' >&2; exit 2 ;;
+    --flujos|--grupos|--busqueda) examples=0 ;;
+    *) echo 'Uso: sh bin/review-ux [--flujos|--grupos|--busqueda]' >&2; exit 2 ;;
 esac
 mkdir -p storage/framework/testing
 scratch=$(mktemp -d "$PWD/storage/framework/testing/ux.XXXXXXXX")
@@ -27,7 +27,11 @@ volumes:
   ux-build:
   ux-access:
 YAML
+mode=${1:-}
 ux_compose() {
+    if [ "$mode" = --busqueda ]; then
+        set -- -f docker/search-tests.yaml "$@"
+    fi
     docker compose -p "$project" -f compose.yaml -f "$scratch/compose.yaml" --profile tools "$@"
 }
 cleanup() {
@@ -38,7 +42,24 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 1' INT TERM
 ux_compose run --rm -T node node --run build
+if [ "$mode" = --busqueda ]; then
+    ux_compose up -d --wait semantic
+    ux_compose exec -T semantic python -m unittest -v
+fi
 ux_compose up -d --wait test-web || { ux_compose logs test-web; exit 1; }
+if [ "$mode" = --busqueda ]; then
+    ux_compose run --rm -T browser node --run e2e -- \
+        busqueda-documental.spec evidencia-ocr.spec --workers=1 --reporter=list \
+        --output=storage/framework/testing/busqueda-documental
+    exit 0
+fi
+if [ "$mode" = --grupos ]; then
+    # Las pruebas cambian el modo de toda la instalación. Usar una base nueva y un solo trabajador.
+    ux_compose run --rm -T -e SGSI_GROUP_TEST=1 browser node --run e2e -- \
+        sgsi-comun.spec biblioteca-grupo.spec alcance-modulos.spec identidad-empresas.spec group-declarations.spec --workers=1 --reporter=list \
+        --output=storage/framework/testing/sgsi-grupos
+    exit 0
+fi
 if [ "$examples" = 0 ]; then
     ux_compose run --rm -T -e WORKSPACE_SNAPSHOTS=1 browser node --run e2e -- \
         ciclo- audit-delivery.spec exchange.spec personal.spec --project=escritorio \

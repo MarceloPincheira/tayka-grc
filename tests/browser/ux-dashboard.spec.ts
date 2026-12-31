@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { loginOfficer } from './auth'
+import { openCompanyView } from './ux-company'
 import { reviewPage } from './reviewPage'
 
 if (process.env.WORKSPACE_UX === '1') {
@@ -46,6 +47,9 @@ if (process.env.WORKSPACE_UX === '1') {
         await expect(matrix.getByRole('link', { name: /Reactivación de cuentas/ })).toBeVisible()
         await page.getByRole('button', { name: /Filtros del panel/ }).click()
         const company = page.getByRole('combobox', { name: 'Empresa', exact: true })
+        await expect(company).toHaveCount(0)
+        await openCompanyView(page, 'Norte')
+        await page.getByRole('button', { name: /Filtros del panel/ }).click()
         const value = await company.locator('option').filter({ hasText: 'Nexo Sur' }).getAttribute('value')
         await company.selectOption(value!)
         await page.getByRole('button', { name: /Aplicar/ }).click()

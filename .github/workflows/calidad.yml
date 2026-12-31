@@ -7,7 +7,7 @@ permissions:
 jobs:
   verificar:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1, detecta repositorios SHA-256
         with:
@@ -18,7 +18,7 @@ jobs:
       - name: Preparar servicios y dependencias bloqueadas
         run: |
           sh bin/init-env
-          docker compose --profile tools build web postgres queue node browser
+          docker compose --profile tools build web postgres queue node browser semantic
           docker compose run --rm --no-deps -T web composer install --no-interaction --prefer-dist
           docker compose run --rm -T node sh bin/install-frontend
           docker compose up -d --wait web

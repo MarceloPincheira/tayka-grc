@@ -3,8 +3,7 @@ import { readFileSync } from 'node:fs'
 import { loginOfficer } from './auth'
 import { reviewPage } from './reviewPage'
 
-test('adjunta un PDF mixto, encuentra su segunda página y revalida la evidencia privada', async ({ page }, info) => {
-    test.skip(!process.env.TAYKA_TEST_OCR, 'Requiere el archivo sintético del entorno de pruebas de OCR')
+if (process.env.TAYKA_TEST_OCR === '1') test('adjunta un PDF mixto, encuentra su segunda página y revalida la evidencia privada', async ({ page }, info) => {
     test.setTimeout(65000)
     const source = JSON.parse(readFileSync('storage/framework/testing/browser-identities/ocr-' + info.project.name + '.json', 'utf8'))
     await loginOfficer(page)
