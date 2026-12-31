@@ -7,3 +7,7 @@
 - [x] 2.1 Comprobar primero las suites omitidas, incorporarlas a la verificación y conservar el fallo de cada control.
 - [x] 2.2 Validar los recorridos especiales en contenedores y documentar los límites del control de seguridad.
 - [x] 2.3 Reproducir y corregir discrepancias de accesibilidad detectadas en la matriz del panel, sin excluir reglas.
+
+## 3. Dependencias
+
+- [x] 3.1 Resolver los avisos de Composer, verificar el archivo de bloqueo y repetir las auditorías.

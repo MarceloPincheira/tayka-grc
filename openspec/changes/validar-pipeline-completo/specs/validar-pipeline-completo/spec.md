@@ -30,3 +30,10 @@ El panel SHALL incluir el texto visible de cada celda en su nombre accesible, co
 #### Scenario: Revisión con datos de ejemplo
 - **WHEN** una persona consulta una matriz de riesgos del panel en escritorio o móvil
 - **THEN** la inicial del nivel y la cifra visible se pueden identificar por voz, incluso cuando la celda está vacía, y la auditoría de accesibilidad comprueba la coincidencia
+
+### Requirement: Dependencias respaldadas por auditorías
+Las revisiones publicadas SHALL satisfacer las auditorías configuradas sin desactivar avisos, conservando las restricciones del proyecto.
+
+#### Scenario: Revisión de los archivos de bloqueo
+- **WHEN** la auditoría de Composer detecta dependencias afectadas por avisos
+- **THEN** se actualizan las versiones bloqueadas necesarias, se verifica una instalación reproducible y se repiten las pruebas y auditorías sin excepciones nuevas de dependencias

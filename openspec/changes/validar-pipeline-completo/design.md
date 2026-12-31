@@ -18,3 +18,7 @@ Ejecutar todas las suites aplicables a cada revisión, incluidos los escenarios 
 ## Risks / Trade-offs
 
 El aislamiento y las suites adicionales aumentan la duración. Un fallo de una comprobación debe detener la entrega y quedar visible. Las excepciones históricas pierden efecto al cambiar la revisión.
+
+## Dependencias de la verificación
+
+Incorporar las actualizaciones compatibles de los paquetes señalados por Composer en el archivo de bloqueo. Conservar las comprobaciones de Composer y npm, la instalación desde los archivos de bloqueo y el umbral vigente del escaneo de imágenes.
