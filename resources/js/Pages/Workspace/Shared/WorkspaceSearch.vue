@@ -5,8 +5,8 @@ import { ArrowUpLeft, ArrowUpRight, Clock3, FileText, LoaderCircle, Search } fro
 import { findDestinations, isSearchShortcut, type NavigationAccess } from '../../../navigation'
 import { scopeFrom, scopeHref } from './space'
 import { useRecentSearches } from './recentSearches'
+import { SearchSnippet, type SearchResult } from './SearchSnippet'
 
-type Match = { label: string; name: string; company: string | null; url: string }
 const props = defineProps<{ auth: NavigationAccess }>()
 const emit = defineEmits<{ navigate: [] }>()
 const page = usePage<{ auth: { id: number; themeContext: string } | null }>()
@@ -20,7 +20,7 @@ const open = ref(false)
 const query = ref('')
 const term = computed(() => query.value.trim())
 const destinations = computed(() => findDestinations(props.auth, term.value).slice(0, 5))
-const records = ref<Match[]>([])
+const records = ref<SearchResult[]>([])
 const busy = ref(false)
 const failed = ref(false)
 const available = ref<number>()
@@ -79,7 +79,7 @@ watch([open, term, owner], ([show, q, account], _, cleanup) => {
                 body: JSON.stringify({ q }),
             })
             if (!response.ok) throw new Error()
-            const data: { results: Match[] } = await response.json()
+            const data: { results: SearchResult[] } = await response.json()
             if (!controller.signal.aborted) records.value = data.results
         } catch {
             if (!controller.signal.aborted) failed.value = true
@@ -118,7 +118,7 @@ function submit() {
     open.value = false
     router.get('/buscar', { q }, { onSuccess: () => confirmSearch(q, account) })
 }
-function openRecord(event: MouseEvent, record: Match) {
+function openRecord(event: MouseEvent, record: SearchResult) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
     event.preventDefault()
     const q = term.value
@@ -172,7 +172,7 @@ onBeforeUnmount(() => {
                         class="rounded-md px-2 py-2 text-[13px] font-semibold text-brand hover:bg-selected focus-visible:-outline-offset-2"
                         @click="clear(); reuse('')">Borrar</button>
                 </div>
-                <p v-if="!recent.length" class="px-2 pt-1 pb-3 leading-5 text-muted">Escribe al menos dos caracteres para buscar secciones o registros.</p>
+                <p v-if="!recent.length" class="px-2 pt-1 pb-3 leading-5 text-muted">Escribe al menos dos caracteres para buscar secciones, registros o contenido de documentos.</p>
                 <button v-for="item in recent" :key="item" type="button" data-recent
                     class="ds-search-link" @click="reuse(item)">
                     <Clock3 :size="17" aria-hidden="true" class="shrink-0 text-muted" />
@@ -197,13 +197,14 @@ onBeforeUnmount(() => {
                     </p>
                     <p v-else-if="failed" class="px-3 py-3 text-muted">No se pudieron cargar las sugerencias. Pulsa Intro para buscar.</p>
                     <p v-else-if="records.length" class="ds-label px-3 py-2">Registros<span class="sr-only">, {{ records.length }} coincidencias</span></p>
-                    <p v-else-if="!destinations.length" class="px-3 py-3 text-muted">Sin coincidencias. Prueba con otro nombre o código.</p>
+                    <p v-else-if="!destinations.length" class="px-3 py-3 text-muted">Sin coincidencias. Prueba con otras palabras o con un código.</p>
                 </div>
                 <a v-for="(record, index) in records" :key="index" class="ds-search-link" :href="record.url" @click="openRecord($event, record)">
                     <FileText :size="18" aria-hidden="true" class="shrink-0 text-brand"/>
                     <span class="min-w-0 grow wrap-anywhere">
                         <span class="block font-semibold">{{ record.name }}</span>
-                        <span class="block text-xs text-muted">{{ [record.label, record.company].filter(Boolean).join(' · ') }}</span>
+                        <span class="block text-xs text-muted">{{ [record.label, record.status, record.company].filter(Boolean).join(' · ') }}</span>
+                        <SearchSnippet :unit="record.unit" :page="record.page" :period="record.period" :method="record.method" :control="record.control" :snippet="record.snippet" :semantic="record.semantic" class="mt-1" />
                     </span>
                     <ArrowUpRight :size="16" aria-hidden="true" class="shrink-0 text-muted"/>
                 </a>

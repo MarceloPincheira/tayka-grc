@@ -3,6 +3,7 @@
 use App\Workspace\Http\Controllers\CommunicationController;
 use App\Workspace\Http\Controllers\IndicatorController;
 use App\Workspace\Http\Controllers\InventoryController;
+use App\Workspace\Http\Controllers\SavedEvidenceSearchController;
 use App\Workspace\Http\Controllers\SearchController;
 use App\Workspace\Policies\InventoryPolicy;
 use App\Workspace\Queries\InventoryQuery;
@@ -25,6 +26,12 @@ Route::post('/contratos/{id}/terminar', [InventoryController::class, 'terminate'
 
 Route::get('/buscar', SearchController::class);
 Route::post('/buscar/sugerencias', [SearchController::class, 'suggestions']);
+Route::prefix('espacio/consultas-evidencias')->controller(SavedEvidenceSearchController::class)->group(function () {
+    Route::get('/', 'index');
+    Route::post('/', 'store');
+    Route::post('/{id}/revalidar', 'compare')->whereNumber('id');
+    Route::delete('/{id}', 'destroy')->whereNumber('id');
+});
 Route::controller(CommunicationController::class)->group(function () {
     Route::get('/comunicaciones', 'index');
     Route::post('/comunicaciones/{company}', 'post')->whereNumber('company');

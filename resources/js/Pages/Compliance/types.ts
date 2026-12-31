@@ -98,6 +98,7 @@ export type DocumentVersion = Attachment & {
     comment:string|null; target_company_id:number|null; position_id:number|null; area_id:number|null; reading_days:number|null; confirmation:boolean
 }
 export type EvidenceItem = Period & {
+    iso_evidence?:boolean;
     control_url:string|null; control_name:string|null; is_mine:boolean
     company_id:number; owner_position_id:number|null; can_assign:boolean
     id:number; schedule_id:number; decision_id:number; company:string; service:string; code:string; title:string; owner:string; status:keyof typeof stateNames

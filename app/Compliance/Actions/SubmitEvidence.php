@@ -28,7 +28,7 @@ final class SubmitEvidence
             $data->file,
             $document,
             ['valid_from' => today()->toDateString(), 'valid_until' => $data->valid_until],
-            fn () => $this->confirm($actor, $id),
+            fn (object $v) => $this->confirm($actor, $id, $v->id),
         );
     }
 
@@ -46,10 +46,11 @@ final class SubmitEvidence
     }
 
     // VersionVault ya tiene abierta la transacción que confirma la versión almacenada.
-    private function confirm(User $actor, int $id): string
+    private function confirm(User $actor, int $id, int $versionId): string
     {
         $this->authorizedRequest($actor, $id, lock: true);
         DB::table('evidence_requests')->where('id', $id)->update(['status' => 'review']);
+        DB::afterCommit(fn () => app(ManageEvidenceText::class)->submitted($actor, $versionId));
 
         return 'review';
     }

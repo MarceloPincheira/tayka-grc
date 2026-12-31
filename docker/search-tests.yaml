@@ -1,0 +1,10 @@
+services:
+  test-web:
+    networks: [testing, inference]
+    environment:
+      SEMANTIC_SEARCH_ENABLED: 'true'
+      TAYKA_TEST_OCR: '1'
+  browser:
+    environment:
+      TAYKA_TEST_SEMANTIC: '1'
+      TAYKA_TEST_OCR: '1'

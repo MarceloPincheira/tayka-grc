@@ -90,7 +90,7 @@ const request=computed(()=>'/evidencias/solicitudes/'+props.item.id)
             </p>
             <section v-if="item.versions.length">
                 <h3>Última versión</h3>
-                <EvidenceVersion v-if="current" :version="current"/>
+                <EvidenceVersion :iso="item.iso_evidence" v-if="current" :version="current"/>
             </section>
             <details v-if="step && item.status!=='review'" open name="request-task" class="border-t border-line pt-4">
                 <summary>{{ step }}</summary>
@@ -138,7 +138,7 @@ const request=computed(()=>'/evidencias/solicitudes/'+props.item.id)
             </details>
             <details v-if="item.versions.length>1" class="border-t border-line pt-4">
                 <summary>Versiones anteriores ({{item.versions.length-1}})</summary>
-                <EvidenceVersion v-for="version in item.versions.slice(1)" :key="version.id" :version/>
+                <EvidenceVersion :iso="item.iso_evidence" v-for="version in item.versions.slice(1)" :key="version.id" :version/>
             </details>
             <section v-if="item.events.length">
                 <h3>Seguimiento</h3>

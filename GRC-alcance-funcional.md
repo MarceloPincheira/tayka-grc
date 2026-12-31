@@ -139,7 +139,9 @@ Aplicar los permisos por rol, acción, objeto y alcance, también en búsquedas 
 
 #### Búsqueda interna
 
-El buscador admite coincidencias aproximadas y respeta los permisos. La bitácora identifica al autor, la fecha y el resultado de los cambios, las consultas sensibles y las exportaciones.
+El buscador admite coincidencias aproximadas y respeta los permisos. En la biblioteca busca por código, título y contenido, y muestra un fragmento de la última versión que la persona puede leer. La bitácora identifica al autor, la fecha y el resultado de los cambios, las consultas sensibles y las exportaciones.
+
+La búsqueda global complementa las coincidencias directas con pasajes y títulos de significado similar. Los permisos del archivo rigen también las sugerencias, las referencias, la comparación de consultas y los recuentos.
 
 ## Riesgos y debida diligencia
 
@@ -224,6 +226,8 @@ El documento pasa por borrador, revisión, aprobación, publicación, vigencia y
 ### 23. Solicitudes y revisión de evidencias
 
 Desde la matriz de cobertura, el oficial solicita una evidencia o reúne varias del mismo responsable en una tarea. Puede programar solicitudes recurrentes. Cada período y cada evidencia conservan su plazo, su estado y sus correcciones.
+
+**Lectura de adjuntos.** Para los controles aplicables del Anexo A de ISO 27001, la plataforma extrae texto y reconoce imágenes localmente. Cada cita conserva la versión y el período de la solicitud. Un revisor autorizado puede cotejar el original y repetir la lectura. La aprobación y el estado del control siguen su flujo habitual. Cada persona puede guardar consultas privadas y comparar los resultados con la referencia inicial dentro de su acceso actual.
 
 **Vencimiento del respaldo.** Si al vencer una evidencia la filial queda sin respaldo vigente suficiente, la verificación pasa a pendiente tanto en esa filial como en el grupo. El control conserva su estado de implementación. Por ejemplo, si las cinco filiales ya lo implementaron y vence la única evidencia de México, la cobertura sigue en el 100 % y la verificación corporativa queda pendiente. El riesgo residual conserva su último valor y fecha hasta la reevaluación.
 

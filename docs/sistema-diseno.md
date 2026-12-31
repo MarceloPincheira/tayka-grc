@@ -45,6 +45,10 @@ Al enfocar la cabecera con un toque, un clic, ⌘ K o Ctrl K, muestra las búsqu
 
 Muestra secciones al escribir. A partir de dos caracteres y tras una pausa de 300 ms, incorpora hasta cinco registros autorizados. Descarta respuestas anteriores y conserva la búsqueda completa si fallan las sugerencias. Con las flechas se recorren los destinos y con Escape se vuelve al campo. Ajusta el panel al espacio visible sobre el teclado móvil.
 
+Las sugerencias y los resultados completos usan `SearchSnippet` para los documentos. Muestra el estado de la versión con texto y permite que el fragmento se ajuste al ancho disponible. Usa `mark` y negrita para las coincidencias. Renderiza cada fragmento como texto literal y mantén un único enlace por resultado hacia la versión autorizada.
+
+En una coincidencia semántica, indica **Por significado** sin resaltar palabras ausentes del texto original. En una evidencia identifica el control visible, período, página o unidad y método de lectura. Conserva el mismo destino en sugerencias y resultados. La lectura debe permitir cotejar el archivo con teclado y en pantalla estrecha. Distingue la revisión de la lectura y la aprobación de la evidencia con etiquetas explícitas. Las comparaciones privadas muestran el estado y el recuento de cada grupo en texto.
+
 ### Comparación en la guía
 
 Abre la [guía en modo oscuro](http://localhost:8080/diseno?tema=oscuro#inicio). Usa **Modo oscuro** en la cabecera para comparar la misma sección con la presentación clara. El selector admite Espacio e Intro. Los datos de los ejemplos se conservan al alternar. Puedes compartir la URL de la sección con el tema elegido.

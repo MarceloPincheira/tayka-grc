@@ -121,10 +121,12 @@ final class EvidenceRequestQuery
             ->when($decisions !== null, fn ($q) => $q->whereIntegerInRaw('r.decision_id', $decisions))
             ->leftJoinSub($visible, 'permitted', 'permitted.id', 'r.decision_id')
             ->join('controls as c', 'c.id', 'd.control_id')
+            ->join('control_editions as edition', 'edition.id', 'd.edition_id')
             ->join('companies as k', 'k.id', 'r.company_id')
             ->leftJoin('positions as p', 'p.id', 'r.owner_position_id')
             ->orderByDesc('r.id')
             ->select([
+                DB::raw("edition.framework = 'annex' and d.applicable as iso_evidence"),
                 'r.id', 'r.schedule_id', 'r.decision_id', 'r.company_id',
                 'r.owner_position_id', 'r.title', 'r.period_from', 'r.period_until',
                 'r.original_due_on', 'r.due_on', 'r.status', 'c.code', 'k.name as company', 's.service',

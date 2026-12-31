@@ -6,6 +6,7 @@ use App\Compliance\Http\Controllers\ControlMeasureController;
 use App\Compliance\Http\Controllers\DocumentController;
 use App\Compliance\Http\Controllers\DocumentTemplateController;
 use App\Compliance\Http\Controllers\EvidenceController;
+use App\Compliance\Http\Controllers\EvidenceTextController;
 use App\Compliance\Http\Controllers\ExportDocumentController;
 use App\Compliance\Http\Controllers\GroupDeclarationController;
 use App\Compliance\Http\Controllers\IsoReferenceController;
@@ -38,6 +39,12 @@ Route::prefix('controles')->group(function () {
 });
 
 Route::prefix('evidencias')->group(function () {
+    Route::prefix('versiones/{id}/lectura-archivo')->whereNumber('id')->controller(EvidenceTextController::class)->group(function () {
+        Route::get('/', 'show');
+        Route::get('/original', 'original');
+        Route::post('/reprocesar', 'reprocess')->middleware('throttle:8,1');
+        Route::post('/revisar', 'review');
+    });
     Route::get('/', [EvidenceController::class, 'index']);
     Route::post('reglas', [EvidenceController::class, 'rules']);
     Route::post('solicitudes', [EvidenceController::class, 'schedule']);

@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Laravel\Passport\ClientRepository;
 use Tests\Support\IsoExamples;
+use Tests\Support\RiskEvidence;
+use Tests\Support\SyntheticEvidence;
 
 if (PHP_SAPI !== 'cli' || getenv('APP_ENV') !== 'testing' || getenv('DB_DATABASE') !== 'tayka_test_browser' || getenv('DB_HOST') !== 'test-postgres') {
     throw new RuntimeException('Las cuentas de navegador solo se generan dentro de test-web.');
@@ -242,3 +244,23 @@ $action = DB::table('actions')->where($example)->sole()->id;
 // Simula mantenimiento fuera de una sesión antes del recorrido con P05.
 DB::table('actions')->where('id', $action)->update(['progress' => 17]);
 File::put("$directory/event-context.json", json_encode(compact('actors', 'action'), JSON_THROW_ON_ERROR));
+
+// Adjuntos generados localmente. Cada navegador dispone de su propia solicitud abierta.
+if (getenv('TAYKA_TEST_OCR') === '1') {
+    foreach (['escritorio' => 'NORTE', 'móvil' => 'SUR'] as $project => $zone) {
+        [$control] = RiskEvidence::create($companyId, $officer, "PR-OCR-$zone", "Respaldo $zone");
+        DB::table('control_editions')->where('control_id', $control)->update(['framework' => 'annex']);
+        $decision = DB::table('control_decisions')->where('control_id', $control)->sole()->id;
+        $task = DB::table('evidence_requests')->where('decision_id', $decision)->sole();
+        $id = DB::table('evidence_requests')->insertGetId([
+            'schedule_id' => $task->schedule_id, 'decision_id' => $decision, 'company_id' => $companyId,
+            'title' => "Comprobación de copias $zone", 'period_from' => today()->addDay(),
+            'period_until' => today()->addDay(), 'due_on' => today()->addDays(2), 'original_due_on' => today()->addDays(2),
+            'owner_position_id' => $task->owner_position_id,
+        ]);
+        File::put("$directory/ocr-$project.json", json_encode([
+            'id' => $id, 'zone' => $zone, 'until' => today()->addMonth()->toDateString(),
+            'pdf' => base64_encode(SyntheticEvidence::mixedPdf("RESPALDO DIARIO $zone")),
+        ], JSON_THROW_ON_ERROR));
+    }
+}

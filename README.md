@@ -236,6 +236,16 @@ Ejecuta `just` para ver las recetas disponibles en el [justfile](justfile).
 | `just build` | Compilar los cambios de Vue y CSS. Recarga el navegador al terminar. |
 | `just artisan` | Consultar o ejecutar comandos de Laravel. |
 
+Después de importar documentos, puedes ejecutar `docker compose exec web php artisan tayka:preparar-busqueda-documental` para acelerar las primeras búsquedas. La caché guarda el texto extraído cifrado hasta 24 horas. Si falta, la aplicación lo prepara al consultar. La búsqueda comprueba los permisos en cada petición.
+
+### Búsqueda local y lectura de evidencias
+
+Con las migraciones aplicadas, inicia el servicio de vectores y conecta el servidor web a la red interna mediante `docker compose up -d --build semantic web`. La compilación descarga el modelo multilingüe fijado por revisión y comprueba sus huellas. El motor en ejecución solo usa la red interna, carece de puerto publicado y mantiene vectores en memoria. Para precargar la biblioteca usa `docker compose exec web php artisan tayka:preparar-busqueda-documental --semantica`. Puedes desactivar la inferencia con `SEMANTIC_SEARCH_ENABLED=false` en el entorno de Laravel. Si el motor falla, la búsqueda global conserva las coincidencias de texto.
+
+Las cargas confirmadas de controles aplicables del Anexo A se procesan en la cola de Laravel. Mantén Horizon activo con la misma imagen y acceso al almacén privado que el servidor web. Para incorporar el histórico, sustituye ID_OFICIAL por el identificador de un oficial activo con acceso y ejecuta `docker compose exec web php artisan tayka:preparar-texto-evidencias ID_OFICIAL --batch=50`. El lote controla el tamaño de cada consulta. La orden recorre el histórico pendiente y omite lecturas vigentes. Comprueba la carga de la cola antes de ejecutarla.
+
+El extractor admite archivos de hasta 10 MiB y hasta 256 KiB de texto. Limita los PDF a 40 páginas, las imágenes a 16 megapíxeles y 8192 píxeles por lado y cada extracción a 42 segundos. Tesseract usa español y se aplica a imágenes y páginas sin texto reconocible. Un PDF con una capa de texto incompleta puede requerir revisión. Un fallo conserva la última lectura válida de la misma huella. Consulta las [pruebas del flujo](openspec/changes/evidencias-ocr-controles-iso/verificacion.md).
+
 Para actualizar la edición sin conexión después de editar los capítulos en Markdown, ejecuta `docker compose run --rm --no-deps -T node node docs/manual/lector/generar.mjs`. El [generador](docs/manual/lector/generar.mjs) utiliza las dependencias del proyecto y comprueba los enlaces entre capítulos.
 
 Consulta el [sistema de diseño](docs/sistema-diseno.md) y su [guía interactiva](http://localhost:8080/diseno), disponible en desarrollo y pruebas.

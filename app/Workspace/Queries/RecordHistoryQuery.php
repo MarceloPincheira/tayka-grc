@@ -16,6 +16,8 @@ final class RecordHistoryQuery
     /** @return array<string,mixed> */
     public function read(User $actor, string $source, int $id, int $company): array
     {
+        // Los documentos tienen su propio historial de versiones y permisos de consulta.
+        abort_if(in_array($source, ['documents', 'evidence_files'], true), 404);
         $ref = "$source:$id:$company";
         abort_unless(isset($this->search->references($actor, [$ref])[$ref]), 404);
         if ($source === 'controls') {

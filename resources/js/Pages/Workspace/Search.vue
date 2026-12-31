@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SavedEvidenceSearches from './Shared/SavedEvidenceSearches.vue'
 import { personal } from './Shared/space'
 import History from './Shared/History.vue'
 import { computed, ref, onMounted } from 'vue'
@@ -8,11 +9,12 @@ import { ArrowUpRight, SearchX } from 'lucide-vue-next'
 import TButton from '../../Design/TButton.vue'
 import PageTitle from './Shared/PageTitle.vue'
 import Pager from './Shared/Pager.vue'
+import { SearchSnippet, type SearchResult } from './Shared/SearchSnippet'
 import type { Pagination } from './types'
 
 const props = defineProps<{
     q: string
-    results: { ref:string; url: string; name: string; label: string; company: string | null }[]
+    results: (SearchResult & { ref: string })[]
     filters: { type: string | null; company: number | null }
     types: { value: string; label: string }[]
     companies: { id: number; name: string }[]
@@ -45,6 +47,7 @@ function apply(type: string | null, company: number | null) {
 
 <template>
     <PageTitle title="Búsqueda" :description="[sgsiGroup, 'Resultados para «' + q + '»'].filter(Boolean).join(' · ')" />
+    <SavedEvidenceSearches :q :company="filters.company" />
     <section v-if="destinations.length" aria-label="Ir a una sección" class="mb-4 flex flex-wrap items-center gap-3">
         <h2 class="text-sm font-semibold text-muted">Ir a</h2>
         <Link v-for="item in destinations" :key="item.href" :href="item.href"
@@ -84,22 +87,23 @@ function apply(type: string | null, company: number | null) {
         <div v-if="!results.length" class="grid justify-items-center gap-2 py-8 text-center">
             <SearchX aria-hidden="true" class="text-muted" />
             <h2 class="ds-title">{{ pagination.total ? 'No hay resultados en esta página' : destinations.length ? 'Sin registros coincidentes' : 'Sin coincidencias' }}</h2>
-            <p v-if="!pagination.total" class="text-muted">{{ filtered ? 'Cambia o limpia los filtros para ampliar la búsqueda.' : 'Prueba con una parte del nombre en el buscador de arriba.' }}</p>
+            <p v-if="!pagination.total" class="text-muted">{{ filtered ? 'Cambia o limpia los filtros para ampliar la búsqueda.' : 'Prueba con parte del nombre, un código o palabras del documento.' }}</p>
         </div>
         <p role="status">{{message}}</p>
         <article v-for="row in results" :key="row.ref" class="border-t border-line pb-2">
         <Link :href="row.url" @click="record(row.ref)"
                 class="group grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 px-2 py-3 wrap-anywhere hover:bg-soft sm:grid-cols-[7rem_minmax(0,1fr)_minmax(8rem,28%)_auto]">
-            <span class="text-xs font-medium text-muted">{{ row.label }}</span>
+            <span class="text-xs font-medium text-muted">{{ row.label }}<span v-if="row.status" class="sm:block"><span class="sm:hidden"> · </span>{{ row.status }}</span></span>
             <strong class="text-brand group-hover:underline">{{ row.name }}</strong>
             <span class="text-muted">{{ row.company }}</span>
             <ArrowUpRight class="max-sm:col-start-2 max-sm:row-span-3 max-sm:row-start-1 text-brand" :size="17" aria-hidden="true"/>
+            <SearchSnippet :unit="row.unit" :page="row.page" :period="row.period" :method="row.method" :control="row.control" :snippet="row.snippet" :semantic="row.semantic" class="col-span-2 sm:col-start-2" />
         </Link>
         <div class="flex flex-wrap gap-4 px-2 text-xs">
             <button type="button" class="font-semibold text-brand" :aria-pressed="favorites.includes(row.ref)" @click="record(row.ref,!favorites.includes(row.ref))">
                 {{favorites.includes(row.ref)?'Quitar de favoritos':'Añadir a favoritos'}}
             </button>
-            <History :reference="row.ref"/>
+            <History v-if="!row.ref.startsWith('documents:') && !row.ref.startsWith('evidence_files:')" :reference="row.ref"/>
         </div>
         </article>
         <Pager :page="{ ...pagination, data: results }" />

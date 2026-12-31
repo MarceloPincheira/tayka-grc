@@ -11,8 +11,25 @@ x-php: &php
       condition: service_healthy
 
 services:
+  semantic:
+    image: tayka-grc-semantic
+    build: ./docker/semantic
+    networks: [inference]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    cpus: 2
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8081/health', timeout=2)"]
+      interval: 20s
+      start_period: 10s
+      timeout: 3s
+      retries: 3
   web:
     <<: *php
+    networks: [default, inference]
     build: .
     ports:
       - "127.0.0.1:${APP_PORT:-8080}:8000"
@@ -130,6 +147,8 @@ services:
         condition: service_healthy
     shm_size: 1gb
 networks:
+  inference:
+    internal: true
   testing:
     internal: true
 volumes:
