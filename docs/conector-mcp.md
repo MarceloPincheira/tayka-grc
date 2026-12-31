@@ -14,6 +14,17 @@ Puedes consultar el sistema de gestión de seguridad de la información (SGSI) c
 
 La consulta solo incluye lo que coincida con las categorías autorizadas, la configuración de la instalación y los permisos de la cuenta. La baja, el vencimiento de la cuenta, la pérdida del segundo factor o la invalidación de la versión de sesión bloquean el acceso. Si necesitas conectar otra vez, inicia la autorización desde el asistente. Una nueva autorización sustituye la anterior para esa misma cuenta y ese mismo cliente.
 
+```mermaid
+flowchart TD
+    accTitle: Qué recibe el asistente en cada consulta
+    accDescr: La conexión debe seguir vigente. Solo se consultan categorías habilitadas y autorizadas. El servidor filtra los registros según los permisos actuales y entrega únicamente los campos previstos para cada categoría.
+    A["Consulta del asistente"] --> B{"¿Conexión<br/>vigente?"}
+    B -->|No| C["Bloquear<br/>la consulta"]
+    B -->|Sí| D["Filtrar por<br/>categoría"]
+    D --> E["Filtrar registros<br/>según los permisos"]
+    E --> F["Devolver solo los<br/>campos permitidos"]
+```
+
 ## Datos que pueden salir de la instalación
 
 Cada fila incluye `id` y `company_id`. Los nombres y títulos son datos de la organización y pueden ser sensibles. Revísalos antes de habilitar una categoría. Si un texto contiene instrucciones, trátalo siempre como información del registro.

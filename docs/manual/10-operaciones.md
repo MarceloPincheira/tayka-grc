@@ -85,6 +85,10 @@ Cada cuenta vota una vez por versión. Un rechazo bloquea su ejecución. Antes d
 3. En estado **ejecutado** o **revertido**, completa **Revisión posterior**. Contrasta el resultado con el objetivo, explica desviaciones y conclusión, vincula las acciones de seguimiento y pulsa **Registrar revisión**.
 4. Comprueba el estado **revisado**, pulsa **Cerrar cambio** y verifica que figure **cerrado**. El cierre exige evidencias íntegras. Si una falla, identifica el paso afectado y solicita revisar el archivo. Las acciones vinculadas mantienen su propio estado.
 
+![Según los criterios de reversión, completa la ejecución o registra la vuelta atrás. En ambos casos revisa el resultado y verifica las evidencias antes del cierre.](diagramas/cambios.svg)
+
+*Por ejemplo, si el plan exige revertir ante una interrupción del servicio, explica cómo detectaste el corte y documenta cada paso de la reversión.*
+
 ## Registrar un tratamiento y evaluar su impacto
 
 1. En **Gobierno → Privacidad → Registrar tratamiento**, selecciona empresa, nombre y cargo. Describe las categorías de titulares y escribe una categoría de datos por línea.

@@ -2,6 +2,20 @@
 
 **Antes de empezar a trabajar con datos oficiales**, compara cada archivo con la copia aprobada, guarda una referencia firmada fuera del equipo y ensaya una restauración. Una coincidencia tras la migración indica que recuperaste el mismo conjunto verificado en el origen. Para acreditar que ese conjunto era el correcto, conserva también la aprobación y los originales de procedencia conocida.
 
+```mermaid
+flowchart TD
+    accTitle: Cómo comprobar una restauración
+    accDescr: El mismo corte produce el respaldo y el manifiesto. Firma el manifiesto fuera del equipo y restaura la copia en un destino aislado. Si falla la firma o el cotejo, mantén el destino cerrado.
+    A["Corte sin escrituras"] --> B["Crear el<br/>respaldo"]
+    A --> C["Firmar el<br/>manifiesto"]
+    B --> D["Restaurar<br/>sin tráfico"]
+    C --> E["Verificar<br/>la firma"]
+    D --> F{"¿Firma y cotejo<br/>correctos?"}
+    E --> F
+    F -->|Sí| G["Revisar<br/>muestras"]
+    F -->|No| H["No abrir<br/>el destino"]
+```
+
 ## 1. Identificar el original aprobado
 
 1. Pide al responsable del SGSI el inventario aprobado y los archivos originales por un canal de confianza. Registra en un lugar protegido el código, la versión, la aprobación y la huella de cada archivo. En macOS puedes calcularla con `shasum -a 256 "archivo.pdf"`.

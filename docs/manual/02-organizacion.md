@@ -89,6 +89,10 @@ La I identifica a quién corresponde informar. Para obtener constancia de lectur
 
 Para distribuir una tarea específica, puedes crear una actividad independiente del inventario.
 
+![Nueva actividad con los cargos CFO y Finanzas marcados en la lista de consulta](imagenes/selector-cargos.png)
+
+*Cada bloque funciona como una casilla. Las etiquetas bajo la lista muestran a quiénes se consultará, incluso si filtras por otro cargo.*
+
 1. Pulsa **Nueva actividad**, elige un activo, proceso, proveedor o cliente y describe la tarea.
 2. Elige cargos distintos para quien ejecuta **R** y quien responde por el resultado **A**. Selecciona al menos un cargo en **C**. La asignación de **I** es opcional. Para procesos, revisa la propuesta de custodio en R y propietario en A. Pulsa **Guardar responsabilidades**.
 3. Si la actividad ya existe, usa **Cambiar responsables**. Activa **Incluir historial** para verificar el reparto anterior. Si otra persona ya modificó la actividad, revisa la versión vigente antes de editarla de nuevo. Al cambiar la ficha de inventario, las actividades manuales conservan sus asignaciones y versiones.

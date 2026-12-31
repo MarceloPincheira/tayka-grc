@@ -21,6 +21,17 @@ El despliegue de producción debe entregar HTTPS al servidor de la aplicación o
 
 Haz una copia de PostgreSQL, los archivos privados y la configuración. Conserva las claves por separado y registra la revisión de Git y las imágenes actuales. Detén el tráfico y las escrituras antes de cambiar de versión. Conserva los volúmenes durante toda la actualización.
 
+```mermaid
+flowchart TD
+    accTitle: Cuándo reiniciar la aplicación
+    accDescr: Tras preparar el respaldo, detener las escrituras y migrar, verifica el esquema, el historial y los accesos que hayan cambiado. Ante cualquier fallo conserva la pausa. Si todo está correcto, reinicia y comprueba los servicios.
+    A["Preparar respaldo"] --> B["Detener tráfico,<br/>escrituras y procesos"]
+    B --> C["Actualizar y migrar"]
+    C --> D{"¿Pasaron las<br/>comprobaciones?"}
+    D -->|No| E["Investigar<br/>sin reiniciar"]
+    D -->|Sí| F["Reiniciar<br/>y probar"]
+```
+
 ### 1. Detener la aplicación y aplicar la actualización
 
 Desde la raíz del proyecto, detén los tres procesos de Laravel. Con los archivos de la revisión elegida, reconstruye las imágenes, instala las dependencias bloqueadas y aplica las migraciones. Si falla un comando, detente y revisa el error antes de continuar.
