@@ -20,7 +20,7 @@ const count = computed(() => props.data.pending.length + props.data.vacancies.le
 const search = ref('')
 const term = computed(() => normalize(search.value.trim()))
 const positions = computed(() => props.data.vacancies.filter(item =>
-    normalize([item.position, item.company ?? 'Grupo · RACI corporativa'].join(' ')).includes(term.value)))
+    normalize([item.position, item.company ?? 'RACI corporativa'].join(' ')).includes(term.value)))
 const tasks = computed(() => props.data.pending.filter(item =>
     normalize([item.kind, '#' + item.id, item.name, item.owner_id && nameOf(props.data.users, item.owner_id)].join(' ')).includes(term.value)))
 const vacancy = shallowRef<Vacancy>()
@@ -76,8 +76,8 @@ async function returnToQueue() {
                 <p class="ds-description">Las responsabilidades se mantienen en el cargo. Registra una asignación vigente para cubrir la vacante.</p>
                 <ul class="divide-y divide-line wrap-anywhere">
                     <li v-for="item in positions" :key="item.company_id + '-' + item.position_id" class="flex flex-wrap items-center justify-between gap-3 py-3">
-                        <div><strong>{{ item.position }}</strong><p class="text-sm text-muted">{{ item.company ?? 'Grupo · RACI corporativa' }}</p></div>
-                        <TButton size="sm" variant="secondary" aria-haspopup="dialog" @click="assign(item, $event)">Asignar titular<span class="sr-only"> de {{ item.position }} en {{ item.company ?? 'el grupo' }}</span></TButton>
+                        <div><strong>{{ item.position }}</strong><p class="text-sm text-muted">{{ item.company ?? 'RACI corporativa' }}</p></div>
+                        <TButton size="sm" variant="secondary" aria-haspopup="dialog" @click="assign(item, $event)">Asignar titular<span class="sr-only"> de {{ item.position }} en {{ item.company ?? 'la organización' }}</span></TButton>
                     </li>
                 </ul>
             </div>

@@ -7,6 +7,7 @@ use App\Compliance\Console\Commands\WarmEvidenceText;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\ProtectTransport;
 use App\Identity\Console\Commands\CreateOfficerCommand;
+use App\Identity\Console\Commands\RectifyGroupCustodyCommand;
 use App\Support\Http\Middleware\RequestEvents;
 use App\Support\Http\Middleware\SessionActor;
 use Illuminate\Foundation\Application;
@@ -26,7 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
             require base_path('routes/mcp.php');
         },
     )
-    ->withCommands([IsoImportCommand::class, CreateOfficerCommand::class, DocumentManifestCommand::class, WarmDocumentSearch::class, WarmEvidenceText::class])
+    ->withCommands([IsoImportCommand::class, CreateOfficerCommand::class, RectifyGroupCustodyCommand::class, DocumentManifestCommand::class, WarmDocumentSearch::class, WarmEvidenceText::class])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trimStrings(except: ['markdown', fn (Request $request) => $request->is('oauth/*', 'revision-documental/*', 'evidencias/plantillas', 'evidencias/plantillas/vista')]);
         $middleware->prepend(RequestEvents::class);

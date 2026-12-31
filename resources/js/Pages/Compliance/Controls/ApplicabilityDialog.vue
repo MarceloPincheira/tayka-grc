@@ -13,18 +13,22 @@ import { pendingCompanies, scopeKey } from './applicability'
 
 const props = defineProps<{ data:Controls; mode:'scope'|'decide'; editionId?:number }>()
 const emit = defineEmits<{ close:[] }>()
-const page = usePage<{auth?: {nav:string[]; roles:string[]; sgsiGroup:string|null}}>()
+const page = usePage<{auth?: {nav:string[]; roles:string[]}}>()
 const auth = computed(() => page.props.auth)
 const creatingScope = ref(props.mode === 'scope' || !props.data.scopes.length)
 const title = computed(() => creatingScope.value ? 'Crear alcance del SGSI' :
     props.data.positions.length ? 'Registrar aplicabilidad' : 'Cargo responsable')
-const latest = computed(() => props.data.declarations[0])
-const commonScope = computed(() => !!auth.value?.sgsiGroup && matchesGroupDeclaration(props.data.companies, latest.value?.companies))
-const companyId = ref<number|''>(latest.value || auth.value?.sgsiGroup ? '' : (props.data.companies[0]?.id ?? ''))
+const activeDeclarations = computed(() => new Map(props.data.declarations
+    .filter(item => props.data.corporateName && item.group_name === props.data.corporateName)
+    .map(item => [item.id, item])))
+const latest = computed(() => activeDeclarations.value.get(props.data.declarations[0]?.id))
+const commonScope = computed(() => matchesGroupDeclaration(props.data.companies, latest.value?.companies))
+const collective = ref(!!latest.value)
+const companyId = ref<number|''>(props.data.companies.length === 1 ? props.data.companies[0].id : '')
 const options = computed(() => {
     const group = new Map<string,number>()
     for (const s of props.data.scopes) {
-        const key = scopeKey(s)
+        const key = s.declaration_id && activeDeclarations.value.has(s.declaration_id) ? scopeKey(s) : String(s.id)
         group.set(key,Math.min(group.get(key) ?? s.id,s.id))
     }
     const ids = new Set(group.values())
@@ -32,7 +36,7 @@ const options = computed(() => {
 })
 const scopeId = ref<number|''>(options.value.length === 1 ? options.value[0].id : '')
 const scope = computed(() => props.data.scopes.find(s => s.id === scopeId.value))
-const declaration = computed(() => props.data.declarations.find(item => item.id === scope.value?.declaration_id))
+const declaration = computed(() => scope.value?.declaration_id ? activeDeclarations.value.get(scope.value.declaration_id) : undefined)
 const edition = ref<number|''>(props.editionId ?? '')
 const controlId = computed(() => props.data.editions.find(item => item.id === edition.value)?.control_id)
 const companies = computed(() => {
@@ -48,8 +52,8 @@ const targets = computed(() => companies.value.filter(company => selected.value.
 const created = ref(false)
 const from = ref(props.data.today)
 function scopeName(item:Controls['scopes'][number]) {
-    const version = props.data.declarations.find(d => d.id === item.declaration_id)
-    return version ? version.group_name + ' · Versión ' + version.version : nameFor(props.data.companies,item.company_id)
+    const version = item.declaration_id ? activeDeclarations.value.get(item.declaration_id) : undefined
+    return version ? 'Empresas declaradas · Versión ' + version.version : nameFor(props.data.companies,item.company_id)
 }
 function scopeCreated() {
     if (props.mode === 'scope') return emit('close')
@@ -72,25 +76,30 @@ function scopeCreated() {
         <PostForm v-else-if="creatingScope" action="/controles/alcances" submit="Guardar alcance" @saved="scopeCreated">
             <p v-if="mode==='decide'" class="col-span-full rounded-lg bg-soft p-3 text-muted">Para registrar la aplicabilidad, crea el primer alcance del SGSI. Al guardarlo, quedará seleccionado en la decisión.</p>
             <div class="col-span-full grid gap-2">
-                <strong v-if="commonScope">{{ auth?.sgsiGroup }} · Todas las empresas</strong>
-                <p v-else-if="auth?.sgsiGroup" class="text-muted">
-                    <template v-if="latest">La declaración de alcance aún no incluye a todas las empresas de {{ auth.sgsiGroup }}.</template>
-                    <template v-else>Aún no hay una declaración de alcance para {{ auth.sgsiGroup }}. Créala para incluir al grupo o elige una empresa para este servicio.</template>
+                <p v-if="data.corporateName && !commonScope && data.frameworkAccess.view" class="text-muted">
+                    <template v-if="latest">La declaración de alcance aún no incluye a todas las empresas de {{ data.corporateName }}.</template>
+                    <template v-else>Aún no hay una declaración de alcance para {{ data.corporateName }}. Créala para incluir al grupo o elige una empresa para este servicio.</template>
                     <Link href="/controles?tab=grupo">Revisar alcance del grupo</Link>
                 </p>
-                <label v-if="!commonScope">Empresa o grupo<select v-model="companyId" name="company_id" :required="!latest">
-                    <option v-if="latest" value="">{{latest.group_name}} · Todas las sociedades declaradas · Versión {{latest.version}}</option>
-                    <option v-else-if="auth?.sgsiGroup" value="" disabled>Selecciona una empresa</option>
-                    <option v-for="c in data.companies" :key="c.id" :value="c.id">{{c.name}}</option>
-                </select></label>
-                <template v-if="latest && companyId===''">
+                <fieldset v-if="latest" class="min-w-0">
+                    <legend class="text-sm font-medium">Alcance del servicio</legend>
+                    <div class="flex flex-wrap gap-x-4">
+                        <label class="min-h-11 cursor-pointer"><input v-model="collective" type="radio" name="destination" :value="true">Todas las empresas declaradas ({{ latest.companies.length }})</label>
+                        <label class="min-h-11 cursor-pointer"><input v-model="collective" type="radio" name="destination" :value="false">Una empresa</label>
+                    </div>
+                </fieldset>
+                <template v-if="latest && collective">
                     <input type="hidden" name="declaration_id" :value="latest.id">
                     <p v-if="commonScope" class="text-muted">Declaración v{{ latest.version }} · Cada empresa conservará sus propias evaluaciones y evidencias.</p>
                     <p v-else class="text-muted">El servicio se aplicará a {{latest.companies.map(c=>c.name).join(', ')}}. El seguimiento del servicio es independiente de la certificación.</p>
                 </template>
-                <p v-else-if="companyId!==''" class="text-muted">El servicio se seguirá en la sociedad seleccionada.
-                    <Link v-if="!latest && !auth?.sgsiGroup" href="/controles?tab=grupo">Definir primero el alcance del grupo</Link>
-                </p>
+                <template v-else>
+                    <label>Empresa<select v-model="companyId" name="company_id" required>
+                        <option value="" disabled>Selecciona una empresa</option>
+                        <option v-for="c in data.companies" :key="c.id" :value="c.id">{{c.name}}</option>
+                    </select></label>
+                    <p v-if="companyId!==''" class="text-muted">El servicio se seguirá en la sociedad seleccionada.</p>
+                </template>
             </div>
             <TextInput name="service" label="Servicio" class="col-span-full"/>
             <label>Desde<input v-model="from" type="date" required name="period_from"></label>
@@ -105,7 +114,7 @@ function scopeCreated() {
         <p v-else-if="!data.editions.length" class="text-muted">Primero añade una edición de control en Marcos y alcances.</p>
         <template v-else-if="!data.positions.length">
             <PostForm v-if="auth?.roles.includes('oficial')" action="/organizacion/catalogos" submit="Guardar cargo">
-                <p class="col-span-full text-muted">Para continuar, registra el primer cargo responsable del grupo. Podrás asignarle un titular en Organización.</p>
+                <p class="col-span-full text-muted">Para continuar, registra el primer cargo responsable. Podrás asignarle un titular en Organización.</p>
                 <input type="hidden" name="type" value="positions">
                 <TextInput name="name" label="Nombre del cargo" hint="Por ejemplo, OSI o CTO"/>
             </PostForm>

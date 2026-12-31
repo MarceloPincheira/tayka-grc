@@ -55,9 +55,9 @@ const order = useTableSort<(typeof entries.value)[number]>(() => entries.value, 
 </script>
 
 <template>
-    <section class="ds-panel grid min-w-0 gap-5" aria-label="Catálogos del grupo">
+    <section class="ds-panel grid min-w-0 gap-5" aria-label="Catálogos de la organización">
         <header class="flex flex-wrap items-center justify-between gap-3">
-            <h2 class="ds-title">Catálogos del grupo</h2>
+            <h2 class="ds-title">Catálogos de la organización</h2>
             <TButton aria-haspopup="dialog" @click="editor = { kind: current }"><template #icon><Plus /></template>{{ meta.create }}</TButton>
         </header>
         <div class="flex min-w-0 flex-wrap items-end justify-between gap-4">

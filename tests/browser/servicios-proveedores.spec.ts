@@ -58,6 +58,7 @@ test('gestiona un servicio compartido y diferencia la identidad comercial de la 
     await loginOfficer(page)
     await page.goto('/organizacion?tab=empresas')
     await page.getByRole('button', { name: 'Configurar SGSI' }).click()
+    await dialog.getByRole('checkbox', { name: 'Usar un grupo empresarial' }).check()
     await dialog.getByLabel('Nombre del grupo').fill('Grupo ' + code)
     await dialog.getByRole('button', { name: 'Cancelar' }).click()
     await expect(dialog).toBeHidden()

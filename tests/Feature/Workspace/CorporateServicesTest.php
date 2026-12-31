@@ -82,20 +82,21 @@ it('ofrece el acceso a la declaración en Empresas solo con gestión global de c
 });
 
 it('mantiene el nombre actual del grupo independiente de sociedades y declaraciones', function () {
+    $this->put('/organizacion/grupo', ['name' => 'Grupo inicial', 'revision' => 0])->assertValid();
     $this->post('/controles/declaraciones', [
         'group_name' => 'Grupo inicial', 'statement' => 'Servicios de infraestructura', 'company_ids' => [$this->base['north']],
     ])->assertValid();
-    $this->put('/organizacion/grupo', ['name' => ' Grupo Cobalto ', 'revision' => 0, 'user_id' => $this->reader->id])
+    $this->put('/organizacion/grupo', ['name' => ' Grupo Cobalto ', 'revision' => 1, 'user_id' => $this->reader->id])
         ->assertRedirect()->assertValid();
     $this->get('/organizacion')->assertInertia(fn (Page $p) => $p->where('corporateGroup.name', 'Grupo Cobalto')
-        ->where('corporateGroup.revision', 1));
+        ->where('corporateGroup.revision', 2));
     $this->get('/controles')->assertInertia(fn (Page $p) => $p->where('corporateName', 'Grupo Cobalto')
         ->has('declarations', 1)->where('declarations.0.group_name', 'Grupo inicial')->has('declarations.0.companies', 1));
-    $this->putJson('/organizacion/grupo', ['name' => 'Otro nombre', 'revision' => 0])->assertInvalid('revision');
-    $this->putJson('/organizacion/grupo', ['name' => '  ', 'revision' => 1])->assertInvalid('name');
-    $this->actingAs($this->reader)->put('/organizacion/grupo', ['name' => 'Otro nombre', 'revision' => 1])->assertForbidden();
+    $this->putJson('/organizacion/grupo', ['name' => 'Otro nombre', 'revision' => 1])->assertInvalid('revision');
+    $this->putJson('/organizacion/grupo', ['name' => '  ', 'revision' => 2])->assertInvalid('name');
+    $this->actingAs($this->reader)->put('/organizacion/grupo', ['name' => 'Otro nombre', 'revision' => 2])->assertForbidden();
     $this->assertDatabaseCount('companies', 3);
-    expect(DB::table('audit_events')->where('event', 'organization.group.updated')->sole()->user_id)->toBe($this->officer->id);
+    expect(DB::table('audit_events')->where('event', 'organization.group.updated')->latest('id')->value('user_id'))->toBe($this->officer->id);
 });
 
 it('admite nombres comerciales compartidos y conserva la identidad anterior sin inventar una razón social', function () {

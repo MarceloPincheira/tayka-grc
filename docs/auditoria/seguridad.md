@@ -209,3 +209,13 @@ La [guía de verificación](integridad-eventos.md) describe qué se registra, c�
 | [OWASP A09 de 2025](https://owasp.org/Top10/2025/A09_2025-Security_Logging_and_Alerting_Failures/) y [registro seguro](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html) | [Solicitudes](../../tests/Feature/SystemEvents/RequestEventsTest.php) comprueba accesos, errores e identidad descartada. [Consulta](../../tests/Feature/SystemEvents/ConsultationTest.php) comprueba restricciones y ocultación de detalles. | Integrar la revisión de señales y los fallos de persistencia en el monitoreo externo. |
 | [MITRE ATT&CK T1565.001](https://attack.mitre.org/techniques/T1565/001/) | [Integridad](../../tests/Feature/SystemEvents/IntegrityTest.php) simula un cambio directo, alteración del historial y pérdida de sus últimas entradas. | Separar propietarios, custodiar el comprobante más reciente y supervisar cambios de esquema desde fuera de la base. |
 | [CIS Control 8](https://www.cisecurity.org/controls/audit-log-management) | [Recorrido](../../tests/browser/ciclo-eventos.spec.ts) con cuentas separadas y [restauración](../../bin/verify-recovery) con comprobante independiente del respaldo. | Definir frecuencia de revisión, custodia, retención y ensayos con volumen real. |
+
+## Identidad corporativa y custodia
+
+La validación local cubre el directorio, obligaciones, declaraciones y acceso a versiones de evidencia. Se utilizan escenarios sintéticos en contenedores aislados.
+
+| Referencias | Control y evidencia | Pendiente |
+| --- | --- | --- |
+| OWASP A01 y A06 · MITRE ATT&CK T1078 · CIS 6 y 16 | [Identidad](../../tests/Feature/Identity/CorporateGroupTest.php), [declaraciones](../../tests/Feature/Compliance/GroupDeclarationTest.php) y [matriz legal](../../tests/Feature/Compliance/LegalCompaniesTest.php) cubren permiso, revisión, ausencia de grupo y selección limitada a sociedades autorizadas. | Revisar las concesiones efectivas por empresa en cada instalación. |
+| OWASP A01 y A04 · MITRE ATT&CK T1213 · CIS 3 y 6 | [Consultas privadas](../../tests/Feature/Workspace/SavedEvidenceSearchTest.php) y [evidencias](../../tests/Feature/Workspace/EvidenceSearchTest.php) verifican el propietario, la revocación del acceso y las comparaciones. | Contrastar la política de conservación y custodia documental con la del operador. |
+| OWASP A08 y A09 · MITRE ATT&CK T1565.001 · CIS 8 y 11 | [Rectificación](../../tests/Feature/Identity/RectifyGroupCustodyTest.php) cubre simulación, referencias con cascada, permisos, retirada interrumpida y comprobación de eventos. El archivo queda fuera del directorio. | Restringir el acceso administrativo a consola y respaldos. Las fichas con actividad requieren evaluación individual. |

@@ -86,11 +86,11 @@ const code=(id:number)=>controls.value.find(item=>item.control_id===id)?.code
                 <TButton v-if="data.frameworkAccess.scope" variant="secondary" @click="emit('scope')">Crear alcance</TButton>
                 <TButton v-if="data.manage" @click="emit('decide')">Registrar aplicabilidad</TButton>
             </div>
-            <p v-if="data.frameworkAccess.scope" class="text-muted">La declaración identifica las sociedades del alcance propuesto. Consulta el certificado vigente en Alcance del grupo. Aquí puedes registrar un servicio para el conjunto declarado o para una sociedad concreta.</p>
+            <p v-if="data.frameworkAccess.scope && data.corporateName" class="text-muted">La declaración identifica las sociedades del alcance propuesto. Consulta el certificado vigente en Alcance del grupo. Aquí puedes registrar un servicio para el conjunto declarado o para una sociedad concreta.</p>
             <p v-if="!data.scopes.length" class="empty">Sin alcances registrados para tus empresas.</p>
             <details v-for="scope in data.scopes" name="scope-info" :key="scope.id" class="border-t border-line pt-4">
                 <summary>{{nameFor(data.companies,scope.company_id)}} · {{scope.service}} · {{scope.period_from}} al {{scope.period_until}}</summary>
-                <p v-if="scope.declaration_id" class="text-sm text-muted">Alcance del grupo · Versión {{data.declarations.find(d=>d.id===scope.declaration_id)?.version}}</p>
+                <p v-if="scope.declaration_id" class="text-sm text-muted">Declaración de alcance · Versión {{data.declarations.find(d=>d.id===scope.declaration_id)?.version}}</p>
                 <dl class="grid gap-4 sm:grid-cols-3">
                     <div><dt class="ds-label">Procesos</dt><dd>{{scope.processes}}</dd></div>
                     <div><dt class="ds-label">Partes interesadas</dt><dd>{{scope.stakeholders}}</dd></div>

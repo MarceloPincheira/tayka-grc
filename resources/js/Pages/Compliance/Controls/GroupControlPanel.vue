@@ -61,7 +61,7 @@ const previousMeasures = computed(() => {
                 <p class="mt-1 font-semibold">{{ row.implemented_count }} de {{ row.company_count }} {{ row.company_count === 1 ? 'empresa' : 'empresas' }}</p>
             </div>
             <div>
-                <p class="ds-label">Respaldo del grupo</p>
+                <p class="ds-label">Respaldo de las empresas</p>
                 <TStatus class="mt-1" :tone="row.verified ? 'success' : 'warning'">{{ row.verified ? (missing.length ? 'Verificado en alcances registrados' : 'Verificado') : 'Verificación pendiente' }}</TStatus>
             </div>
         </div>

@@ -10,7 +10,8 @@ beforeEach(function () {
     $this->reader = User::factory()->create();
     $this->company = DB::table('companies')->insertGetId(['name' => 'Norte', 'country' => 'CL']);
     $this->other = DB::table('companies')->insertGetId(['name' => 'Sur', 'country' => 'PE']);
-    $this->actingAs($this->officer)->post('/controles/declaraciones', [
+    $this->actingAs($this->officer)->put('/organizacion/grupo', ['name' => 'Grupo Uno', 'revision' => 0])->assertValid();
+    $this->post('/controles/declaraciones', [
         'group_name' => 'Grupo Uno', 'statement' => 'Servicios digitales', 'company_ids' => [$this->company, $this->other],
     ])->assertRedirect()->assertValid();
     $this->base = ['declaration_id' => DB::table('sgsi_declarations')->soleValue('id'), 'service' => 'Portal',
@@ -68,6 +69,19 @@ describe('Excepciones por empresa en aplicabilidad', function () {
             'applicable' => true, 'justification' => 'Gestión local',
         ];
     });
+
+    it('conserva el servicio por empresa al desactivar o cambiar la identidad corporativa', function (bool $removed) {
+        if ($removed) {
+            $this->put('/organizacion/grupo', ['enabled' => false, 'revision' => 1])->assertValid();
+        } else {
+            $this->put('/organizacion/grupo', ['name' => 'Nueva identidad', 'revision' => 1])->assertValid();
+        }
+        $this->postJson('/controles/alcances', ['service' => 'Consulta'] + $this->base)->assertInvalid('declaration_id');
+        $this->postJson('/controles/decisiones', $this->request)->assertInvalid('scope_id');
+        $this->post('/controles/decisiones', ['declaration_id' => null] + $this->request)->assertValid();
+        expect(DB::table('control_decisions')->soleValue('scope_id'))->toBe($this->request['scope_id']);
+        $this->assertDatabaseCount('control_scopes', 2);
+    })->with([true, false]);
 
     it('decide solo para la segunda empresa y permite completar la primera después sin duplicar ni ampliar la decisión', function () {
         $otherScope = DB::table('control_scopes')->where('company_id', $this->other)->soleValue('id');

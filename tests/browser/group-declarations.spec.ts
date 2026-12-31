@@ -28,6 +28,18 @@ test('revisa el alcance del grupo y protege la cobertura durante una ampliación
         await expect(page.getByText(name, { exact: true })).toBeVisible()
     }
 
+    async function configureGroup(enabled: boolean) {
+        await page.goto('/organizacion?tab=empresas')
+        await page.getByRole('button', { name: 'Configurar SGSI' }).click()
+        await dialog.getByRole('checkbox', { name: 'Usar un grupo empresarial' }).setChecked(enabled)
+        if (enabled) {
+            await groupName.fill(group)
+            await dialog.getByRole('radio', { name: 'Elegir la empresa en cada documento' }).check()
+        }
+        await dialog.getByRole('button', { name: 'Guardar configuración' }).click()
+        await expect(dialog).toBeHidden()
+    }
+
     async function recordCertificate(reference: string) {
         await certification.getByRole('button', { name: 'Registrar certificado' }).click()
         await dialog.getByLabel('Referencia del certificado').fill(reference)
@@ -43,6 +55,7 @@ test('revisa el alcance del grupo y protege la cobertura durante una ampliación
 
     await loginOfficer(page)
     await registerCompany(first)
+    await configureGroup(true)
     await page.goto('/controles')
     await page.getByRole('button', { name: 'Alcance del grupo' }).click()
     await expect(page).toHaveURL('/controles?tab=grupo')
@@ -51,7 +64,8 @@ test('revisa el alcance del grupo y protege la cobertura durante una ampliación
     if (await dialog.getByRole('heading', { name: 'Crear declaración de alcance' }).isVisible()) {
         await expect(company(first)).toBeChecked()
     }
-    await groupName.fill(group)
+    await expect(groupName).toHaveCount(0)
+    await expect(dialog).toContainText(group)
     await dialog.getByLabel('Alcance del SGSI').fill(statement)
     if (info.project.name === 'móvil') {
         // Ambos proyectos comparten grupo. Comprobar cancelación en móvil y confirmar en escritorio.
@@ -65,8 +79,9 @@ test('revisa el alcance del grupo y protege la cobertura durante una ampliación
         expect(await dialog.locator('.ds-dialog-body').evaluate(body => body.scrollWidth - body.clientWidth)).toBeLessThanOrEqual(1)
         await dialog.getByRole('button', { name: 'Cerrar', exact: true }).click()
         await expect(dialog).toBeHidden()
-        await expect(declaration).not.toContainText(group)
+        await expect(declared.getByText(first, { exact: false })).toHaveCount(0)
         expect(posts).toEqual([])
+        await configureGroup(false)
         return
     }
     await dialog.getByRole('button', { name: 'Quitar selección' }).click()
@@ -82,30 +97,26 @@ test('revisa el alcance del grupo y protege la cobertura durante una ampliación
     await expect(covered.getByRole('listitem')).toHaveText([first + ' · CL'])
 
     await registerCompany(second)
-    await page.getByRole('button', { name: 'Configurar SGSI' }).click()
-    const corporateName = await groupName.inputValue()
-    await dialog.getByRole('button', { name: 'Cancelar' }).click()
-    await expect(dialog).toBeHidden()
-    const nextGroup = corporateName || group
     await page.goto('/controles?tab=grupo')
     await declaration.getByText('Ver sociedades sin incluir').click()
     await expect(declaration.getByText(second + ' · CL', { exact: true })).toBeVisible()
     await declaration.getByRole('button', { name: 'Nueva versión' }).click()
-    await expect(groupName).toHaveValue(nextGroup)
+    await expect(groupName).toHaveCount(0)
+    await expect(dialog).toContainText(group)
     await expect(dialog.getByLabel('Alcance del SGSI')).toHaveValue(statement)
     await expect(company(first)).toBeChecked()
     await expect(company(second)).not.toBeChecked()
     await company(second).check()
     await submit.click()
     await expect(declared.getByRole('listitem')).toHaveText([first + ' · CL', second + ' · CL'])
-    await expect(declaration.getByRole('heading', { name: nextGroup, exact: true })).toBeVisible()
+    await expect(declaration.getByRole('heading', { name: group, exact: true })).toBeVisible()
     await expect(certification).toContainText(group)
     await expect(covered.getByRole('listitem')).toHaveText([first + ' · CL'])
     await request.click()
     await expect(certification).toContainText('Solicitud registrada')
     await expect(covered.getByRole('listitem')).toHaveText([first + ' · CL'])
     await recordCertificate('Ampliado-' + code)
-    await expect(certification).toContainText(nextGroup)
+    await expect(certification).toContainText(group)
     await expect(covered.getByRole('listitem')).toHaveText([first + ' · CL', second + ' · CL'])
     const history = page.getByRole('region', { name: 'Historial de alcance' })
     const previous = history.locator('details').filter({ hasText: 'Inicial-' + code })
@@ -116,7 +127,15 @@ test('revisa el alcance del grupo y protege la cobertura durante una ampliación
     const service = 'Pagos grupales ' + code
     await page.getByRole('button', { name: 'Marcos y alcances' }).click()
     await page.getByRole('button', { name: 'Crear alcance', exact: true }).click()
-    await expect(dialog.locator('select[name=company_id] option:checked')).toContainText(nextGroup)
+    const collective = dialog.getByRole('radio', { name: /Todas las empresas declaradas/ })
+    await expect(collective).toBeChecked()
+    await expect(dialog.locator('select[name=company_id]')).toHaveCount(0)
+    await dialog.getByRole('radio', { name: 'Una empresa' }).check()
+    const options = dialog.locator('select[name=company_id] option')
+    await expect(options.filter({ hasText: first })).toHaveCount(1)
+    await expect(options.filter({ hasText: group })).toHaveCount(0)
+    await expect(dialog.locator('input[name=declaration_id]')).toHaveCount(0)
+    await collective.check()
     await expect(dialog).toContainText(first + ', ' + second)
     const field = (name: string) => dialog.locator('[name="' + name + '"]')
     await field('service').fill(service)
@@ -197,4 +216,16 @@ test('revisa el alcance del grupo y protege la cobertura durante una ampliación
     await expect(dialog).toBeHidden()
     await expect(laws).toHaveCount(1)
     await expect(laws).toContainText(second)
+    await configureGroup(false)
+    await page.goto('/controles?tab=grupo')
+    await expect(history).toBeVisible()
+    await expect(history).toContainText('Ampliado-' + code)
+    await expect(declaration).toHaveCount(0)
+    await expect(certification).toHaveCount(0)
+    await page.getByRole('button', { name: 'Aplicabilidad', exact: true }).click()
+    await page.getByRole('button', { name: 'Registrar aplicabilidad', exact: true }).click()
+    const remaining = field('scope_id').locator('option').filter({ hasText: service })
+    await expect(remaining).toHaveCount(2)
+    await expect(remaining.filter({ hasText: first })).toHaveCount(1)
+    await expect(remaining.filter({ hasText: second })).toHaveCount(1)
 })

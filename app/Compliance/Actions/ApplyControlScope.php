@@ -9,6 +9,7 @@ use App\Compliance\Models\ControlEdition;
 use App\Compliance\Models\ControlScope;
 use App\Compliance\Models\GroupDeclaration;
 use App\Compliance\Models\GroupDeclarationCompany;
+use App\Identity\Models\CorporateGroup;
 use App\Identity\Models\Position;
 use App\Models\User;
 use App\Support\Services\Audit;
@@ -50,7 +51,7 @@ final class ApplyControlScope
         // La selección y la publicación de una nueva versión deben serializarse.
         DB::statement('LOCK TABLE sgsi_declarations IN SHARE MODE');
         $latest = GroupDeclaration::query()->latest('version')->first();
-        if (! $latest || $latest->getKey() !== $scope->declaration_id) {
+        if (! $latest || $latest->getKey() !== $scope->declaration_id || $latest->group_name !== CorporateGroup::lockedName()) {
             throw ValidationException::withMessages([
                 'declaration_id' => 'Actualiza la vista y revisa la última versión del alcance del grupo.',
             ]);
@@ -123,14 +124,19 @@ final class ApplyControlScope
     /** @return Collection<int, ControlScope> */
     private function lockTargets(ControlScope $scope, DecisionData $decision): Collection
     {
-        if ($decision->declaration_id !== $scope->declaration_id) {
+        // Si la declaración solo es histórica, el servicio sigue disponible por empresa.
+        $declaration = $scope->declaration_id;
+        if ($declaration !== null && GroupDeclaration::query()->whereKey($declaration)->value('group_name') !== CorporateGroup::lockedName()) {
+            $declaration = null;
+        }
+        if ($decision->declaration_id !== $declaration) {
             throw ValidationException::withMessages([
                 'scope_id' => 'Confirma la versión y las sociedades incluidas en el alcance.',
             ]);
         }
 
         $targets = ControlScope::query()->orderBy('id')->lockForUpdate();
-        if ($scope->declaration_id === null) {
+        if ($declaration === null) {
             if ($decision->company_ids !== null) {
                 throw ValidationException::withMessages(['company_ids' => 'Este alcance corresponde a una sola empresa.']);
             }
@@ -140,9 +146,9 @@ final class ApplyControlScope
         }
 
         $scopes = $targets->get(['id', 'company_id']);
-        $expected = $scope->declaration_id === null
+        $expected = $declaration === null
             ? [$scope->company_id]
-            : GroupDeclarationCompany::query()->where('declaration_id', $scope->declaration_id)
+            : GroupDeclarationCompany::query()->where('declaration_id', $declaration)
                 ->orderBy('company_id')->pluck('company_id')->all();
 
         if ($scopes->isEmpty() || $scopes->pluck('company_id')->sort()->values()->all() !== $expected) {

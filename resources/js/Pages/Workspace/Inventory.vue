@@ -238,10 +238,10 @@ function available(field:string){
 const prerequisite = computed(() => {
     if (editing.value) return ''
     if (tab.value === 'contracts' && !props.rows.suppliers.length) {
-        return props.global ? 'Crea un proveedor en Proveedores antes de registrar el contrato.' : 'Solicita el alta de un proveedor al responsable del inventario del grupo.'
+        return props.global ? 'Crea un proveedor en Proveedores antes de registrar el contrato.' : 'Solicita el alta de un proveedor al responsable del inventario.'
     }
     if (tab.value === 'integrations') {
-        if (!props.rows.clients.length) return props.global ? 'Crea un cliente en Clientes antes de registrar la integración.' : 'Solicita el alta de un cliente al responsable del inventario del grupo.'
+        if (!props.rows.clients.length) return props.global ? 'Crea un cliente en Clientes antes de registrar la integración.' : 'Solicita el alta de un cliente al responsable del inventario.'
         if (form.fields.company_id && !available('service_id').length) return 'La empresa elegida no tiene servicios disponibles para vincular.'
     }
     return ''

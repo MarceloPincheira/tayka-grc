@@ -45,7 +45,7 @@ final class OrganizationController
     {
         $actor = $this->administrator($request);
         $action->renameGroup($actor, CorporateGroupData::validateAndCreate(
-            $request->only('name', 'revision', 'shared_sgsi', 'registration_company_id')
+            $request->only('enabled', 'name', 'revision', 'shared_sgsi', 'registration_company_id')
         ));
 
         return back()->with('success', 'Configuración del grupo actualizada.');

@@ -26,7 +26,7 @@ export type Audit = {
 export type RequestContext = { profile?: Profile, previous?: Grant }
 export type Preview = { new: string[], repeated: string[], conditional: string[], blocked: string[] }
 
-export const scopeNames: Record<string,string> = { G: 'Grupo', E: 'Empresa', R: 'Registro' }
+export const scopeNames: Record<string,string> = { G: 'Todas las empresas', E: 'Empresa', R: 'Registro' }
 export function scopesText(scopes: string) {
     return [...scopes].map(s => scopeNames[s]).filter(Boolean).join(' · ') || 'Sin alcance'
 }

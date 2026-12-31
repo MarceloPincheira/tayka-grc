@@ -15,11 +15,13 @@ beforeEach(function () {
         'valid_until' => today()->addYear()->toDateString(), 'status' => 'pending'];
 });
 
-it('propone las sociedades declaradas incluso sin decisiones y guarda por empresa', function () {
-    DB::table('companies')->insert(['name' => 'Otra unidad', 'country' => 'AR']);
+it('propone todas las empresas aunque la declaración sea parcial y la custodia sea individual', function () {
+    $third = DB::table('companies')->insertGetId(['name' => 'Grupo de Talleres Serranos SA', 'country' => 'AR']);
+    $this->put('/organizacion/grupo', ['name' => 'Talleres de prueba', 'revision' => 0, 'shared_sgsi' => false])->assertValid();
     $this->post('/controles/declaraciones', ['group_name' => 'Talleres de prueba', 'statement' => 'Servicios digitales', 'company_ids' => [$this->company, $this->other]])->assertValid();
     $view = $this->get('/controles?tab=legal')->assertOk();
-    expect($view->inertiaProps('legalDefaults'))->toEqualCanonicalizing([$this->company, $this->other]);
+    expect($view->inertiaProps('legalDefaults'))->toEqualCanonicalizing([$this->company, $this->other, $third])
+        ->and(array_column($view->inertiaProps('companies'), 'id'))->toEqualCanonicalizing([$this->company, $this->other, $third]);
     $this->post($this->entry, $this->base + ['company_ids' => [(string) $this->other, (string) $this->company]])->assertValid()->assertRedirect();
     $rows = DB::table('legal_obligations')->get();
     expect($rows)->toHaveCount(2)->and($rows->pluck('batch_id')->unique()->filter())->toHaveCount(1)
@@ -115,4 +117,18 @@ it('preselecciona todas las empresas del SGSI compartido aunque se filtre una y 
     rbacGrant($editor, 'legal.update', $this->company);
     rbacGrant($editor, 'legal.view', $this->other);
     expect($this->actingAs($editor)->get($url)->inertiaProps('legalDefaults'))->toBe([$this->company]);
+});
+
+it('una declaración histórica sin grupo activo no preselecciona varias empresas', function () {
+    $id = DB::table('sgsi_declarations')->insertGetId([
+        'version' => 1, 'group_name' => 'Alianza histórica', 'statement' => 'Servicios pasados',
+        'created_by' => $this->officer->id, 'created_at' => now(),
+    ]);
+    DB::table('sgsi_declaration_companies')->insertUsing(
+        ['declaration_id', 'company_id', 'name', 'country'],
+        DB::table('companies')->selectRaw('?::bigint, id, name, country', [$id])
+    );
+    $data = $this->get('/controles?tab=legal')->assertOk()->inertiaProps();
+    expect($data['corporateName'])->toBeNull()->and($data['declarations'])->toHaveCount(1)
+        ->and($data['legalDefaults'])->toBeEmpty()->and($data['legalEditable'])->toHaveCount(2);
 });

@@ -14,6 +14,17 @@ final class SavedEvidenceSearches
 {
     public function __construct(private EvidenceSearchQuery $evidence) {}
 
+    /** @return list<array{id:int, q:string, company:?int, created:string}> */
+    public function listing(User $actor): array
+    {
+        $searches = SavedEvidenceSearch::owned($actor)->latest('id')
+            ->get(['id', 'criteria', 'created_at'])
+            ->map(fn (SavedEvidenceSearch $item) => $item->summary());
+        Audit::record('evidence_search.listed', 'saved_evidence_search', 'list');
+
+        return $searches->values()->all();
+    }
+
     public function save(User $actor, SearchData $criteria): SavedEvidenceSearch
     {
         $semantic = SemanticRanking::forQuery($criteria->q) !== null;

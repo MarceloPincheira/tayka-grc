@@ -3,9 +3,9 @@ import { coverageLabel, coverageName } from '../../resources/js/Pages/Compliance
 
 describe('cobertura consolidada', () => {
     it('nombra el grupo o la empresa sin depender del número de columnas', () => {
-        expect(coverageName([{ name: 'Grupo de ejemplo' }], [{ name: 'Norte' }, { name: 'Sur' }])).toBe('Grupo de ejemplo')
-        expect(coverageName([], [{ name: 'Empresa única' }])).toBe('Empresa única')
-        expect(coverageName([], [{ name: 'Norte' }, { name: 'Sur' }])).toBe('Grupo')
+        expect(coverageName('Grupo de ejemplo', [{ name: 'Norte' }, { name: 'Sur' }])).toBe('Grupo de ejemplo')
+        expect(coverageName(null, [{ name: 'Empresa única' }])).toBe('Empresa única')
+        expect(coverageName(null, [{ name: 'Norte' }, { name: 'Sur' }])).toBe('Empresas')
     })
     it('distingue el cumplimiento y la verificación pendiente', () => {
         expect(coverageLabel(null, false)).toBe('No aplica')

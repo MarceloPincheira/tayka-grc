@@ -12,14 +12,15 @@ import { matches, type Company, type GroupDeclaration, type FrameworkAccess } fr
 
 const props = defineProps<{ access: FrameworkAccess, companies: Company[], declarations: GroupDeclaration[], corporateName?: string | null }>()
 const page = usePage<{ today: string, auth: { nav: string[] } }>()
-const latest = computed(() => props.declarations[0])
+const previous = computed(() => props.declarations[0])
+const latest = computed(() => previous.value?.group_name === props.corporateName ? previous.value : undefined)
 const certificate = computed(() => props.declarations.find(item => item.current))
 const excluded = computed(() => {
     const included = new Set(latest.value?.companies.map(company => company.id))
     return props.companies.filter(company => !included.has(company.id))
 })
 const heading = ref<HTMLElement>()
-const editor = shallowRef<{ previous?: GroupDeclaration }>()
+const editor = shallowRef<{ previous?: GroupDeclaration, name: string }>()
 const issuing = shallowRef<GroupDeclaration>()
 const selected = ref<number[]>([])
 const statement = ref('')
@@ -28,8 +29,9 @@ const issuedOn = ref('')
 const url = '/controles/declaraciones'
 
 function edit() {
+    if (!props.corporateName) return
     // La versión de partida se conserva si otra persona publica cambios mientras se edita.
-    editor.value = { previous: latest.value }
+    editor.value = { previous: previous.value, name: props.corporateName }
     search.value = ''
     statement.value = latest.value?.statement ?? ''
     selected.value = (latest.value?.companies ?? props.companies).map(company => company.id)
@@ -49,18 +51,18 @@ async function saved() {
 
 <template>
     <div class="grid gap-5 wrap-anywhere">
-        <div class="grid items-start gap-5 xl:grid-cols-2">
+        <div v-if="corporateName" class="grid items-start gap-5 xl:grid-cols-2">
             <section class="ds-panel grid gap-4" aria-labelledby="group-declaration">
                 <header class="flex flex-wrap items-center justify-between gap-3">
                     <h2 id="group-declaration" ref="heading" tabindex="-1">Declaración de alcance</h2>
-                    <TButton v-if="access.declaration && companies.length" :variant="latest ? 'secondary' : 'primary'" @click="edit">
-                        <template #icon><Plus /></template>{{ latest ? 'Nueva versión' : 'Crear declaración' }}
+                    <TButton v-if="access.declaration && companies.length" :variant="previous ? 'secondary' : 'primary'" @click="edit">
+                        <template #icon><Plus /></template>{{ previous ? 'Nueva versión' : 'Crear declaración' }}
                     </TButton>
                 </header>
+                <h3>{{ corporateName }}</h3>
                 <template v-if="latest">
                     <div>
                         <p class="ds-label">Versión {{ latest.version }} · {{ date(latest.created_at) }}</p>
-                        <h3 class="mt-1">{{ latest.group_name }}</h3>
                         <p class="mt-2 whitespace-pre-line">{{ latest.statement }}</p>
                     </div>
                     <div>
@@ -80,7 +82,8 @@ async function saved() {
                         </details>
                     </div>
                 </template>
-                <p v-else-if="companies.length" class="ds-description">Define las actividades del SGSI y las sociedades que abarca. El grupo puede estar formado por una sola sociedad.</p>
+                <p v-else-if="previous" class="ds-description">El nombre del grupo cambió. Publica una nueva versión para usar el alcance conjunto. Las anteriores siguen disponibles en el historial.</p>
+                <p v-else-if="companies.length" class="ds-description">Define las actividades del SGSI y las empresas que abarca.</p>
                 <div v-else class="grid gap-2">
                     <p>Registra al menos una sociedad para declarar el alcance del grupo.</p>
                     <Link v-if="page.props.auth.nav.includes('/organizacion')" href="/organizacion?tab=empresas">Registrar empresa en Organización</Link>
@@ -95,7 +98,7 @@ async function saved() {
                 </header>
                 <template v-if="certificate">
                     <div>
-                        <p class="ds-label">Versión {{ certificate.version }} · {{ certificate.group_name }}</p>
+                        <p class="ds-label">Versión {{ certificate.version }} · Emitido para {{ certificate.group_name }}</p>
                         <h3 class="mt-1">{{ certificate.certificate_reference }}</h3>
                         <p>{{ certificate.certifier }}</p>
                         <p v-if="certificate.certified_on && certificate.valid_until" class="ds-description">
@@ -143,11 +146,12 @@ async function saved() {
             </details>
         </section>
 
-        <WorkDialog v-if="access.declaration && editor" :title="editor.previous ? 'Nueva versión del alcance' : 'Crear declaración de alcance'" @close="editor = undefined">
+        <WorkDialog v-if="corporateName && access.declaration && editor" :title="editor.previous ? 'Nueva versión del alcance' : 'Crear declaración de alcance'" @close="editor = undefined">
             <PostForm :action="url" submit="Guardar declaración" :disabled="!selected.length" @saved="saved">
                 <input type="hidden" name="previous_id" :value="editor.previous?.id ?? ''">
                 <p v-if="editor.previous" class="col-span-full text-muted">La versión {{ editor.previous.version }} se conservará en el historial. Deberás solicitar la certificación de la nueva versión.</p>
-                <TextInput class="col-span-full" name="group_name" label="Nombre del grupo" :value="corporateName ?? editor.previous?.group_name" />
+                <input type="hidden" name="group_name" :value="editor.name">
+                <p class="col-span-full">Grupo empresarial · <strong>{{ editor.name }}</strong></p>
                 <label class="col-span-full">Alcance del SGSI
                     <textarea v-model="statement" rows="4" name="statement" required maxlength="4000" />
                 </label>
@@ -170,7 +174,7 @@ async function saved() {
                 </fieldset>
             </PostForm>
         </WorkDialog>
-        <WorkDialog v-if="access.certify && issuing" title="Registrar certificado" @close="issuing = undefined">
+        <WorkDialog v-if="corporateName && access.certify && issuing" title="Registrar certificado" @close="issuing = undefined">
             <PostForm :action="url + '/' + issuing.id + '/certificar'" submit="Guardar certificado" @saved="saved">
                 <p class="col-span-full text-muted">Registra los datos del certificado externo de {{ issuing.group_name }} para la versión {{ issuing.version }} de la declaración.</p>
                 <TextInput name="certificate_reference" label="Referencia del certificado" />

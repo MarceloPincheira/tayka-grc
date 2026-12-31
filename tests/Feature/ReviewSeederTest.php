@@ -56,6 +56,7 @@ it('carga escenarios relacionados y permite al oficial recorrer los módulos', f
     $this->seed(ReviewSeeder::class);
     $company = DB::table('companies')->where('name', '[Ejemplo] Nexo Norte')->sole()->id;
     $this->assertDatabaseCount('sgsi_declarations', 1);
+    $this->assertDatabaseHas('corporate_groups', ['id' => 1, 'name' => DB::table('sgsi_declarations')->sole()->group_name]);
     $this->assertDatabaseHas('sgsi_declarations', ['requested_at' => null, 'certified_on' => null, 'certificate_reference' => null]);
     $this->assertDatabaseCount('sgsi_declaration_companies', 2);
     $this->assertDatabaseCount('control_decisions', 10);
@@ -149,4 +150,12 @@ it('revierte los datos y solo retira los archivos que creó si falla el último 
     $this->assertDatabaseCount('audit_events', 0);
     expect(Storage::disk('private')->allFiles())->toBe(['previo'])
         ->and(Storage::disk('private')->get('previo'))->toBe('Conservar');
+});
+
+it('la carga de ejemplos respeta la identidad existente sin crear un segundo grupo', function () {
+    DB::table('corporate_groups')->insert(['id' => 1, 'name' => 'Consorcio de prueba', 'revision' => 5]);
+    $this->seed(ReviewSeeder::class);
+    $this->assertDatabaseHas('corporate_groups', ['id' => 1, 'name' => 'Consorcio de prueba', 'revision' => 5]);
+    $this->assertDatabaseCount('sgsi_declarations', 0);
+    $this->assertDatabaseCount('control_scopes', 2);
 });

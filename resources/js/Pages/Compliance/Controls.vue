@@ -34,6 +34,7 @@ const isoTab=tabs.length
 const groupTab=isoTab+1
 const page=usePage<{ auth: { sgsiGroup: string | null } }>()
 const sgsiGroup=computed(()=>page.props.auth.sgsiGroup)
+const showDeclarations=computed(()=>props.frameworkAccess.view && !!(props.corporateName || props.declarations.length))
 const requested=new URL(page.url,'https://tayka.local').searchParams
 const defaultView = initialCatalogView({
     matrix: !!props.matrix.length, legal: !!props.legalCompanies.length || !!props.legalCells.length, frameworks: props.frameworkAccess.view,
@@ -43,7 +44,7 @@ const requestedTab = requested.get('tab') || (props.frameworkAccess.view && requ
 const benchmarkOpen=ref(props.benchmarkAccess.view && requestedTab==='benchmarks')
 const viewIndex = tabs.findIndex(view => view.id === requestedTab)
 const tab = ref(benchmarkOpen.value ? marcosTab : viewIndex >= 0 ? viewIndex :
-    props.frameworkAccess.view && requestedTab==='grupo' ? groupTab :
+    showDeclarations.value && requestedTab==='grupo' ? groupTab :
     props.frameworkAccess.view && requestedTab==='iso' ? isoTab : 0)
 function openTab(index:number) {
     missingDestination.value=false
@@ -92,12 +93,8 @@ const legalWrite=computed(()=>legalDestinations.value.length > 0)
 const obligations=computed(()=>filterObligations(props.obligations,legalCells.value,search.value,{
     date:legalDate.value, validity:legalValidity.value,
 }))
-const groupName=computed(()=>props.corporateName ?? props.declarations[0]?.group_name ?? (props.matrix.some(row=>row.company_count>1) ? 'Grupo' : coverageName([],props.companies)))
-const groupCompanies=computed(()=>{
-    const members=props.declarations[0]?.companies
-    return members?.length ? props.companies.filter(company=>members.some(member=>member.id===company.id)) : props.companies
-})
-const missingCompanies=(row:Row)=>groupCompanies.value.filter(company=>!row.cells.some(cell=>cell.company_id===company.id)).length
+const groupName=computed(()=>coverageName(props.corporateName,props.companies))
+const missingCompanies=(row:Row)=>props.companies.filter(company=>!row.cells.some(cell=>cell.company_id===company.id)).length
 const groupControl=ref<number>(0)
 const returningEntry=ref<number>(0)
 function openEntry(id:number) { returningEntry.value=id; selected.value=id }
@@ -177,16 +174,16 @@ function apply(clear=false) {
         <header class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h1>Controles</h1>
-                <p class="ds-description">{{ sgsiGroup ? sgsiGroup + ' · Seguimiento por servicio y período.' : 'Seguimiento por empresa, servicio y período.' }}</p>
+                <p class="ds-description">{{ corporateName ? corporateName + ' · Seguimiento por servicio y período.' : 'Seguimiento por empresa, servicio y período.' }}</p>
                 <p v-if="partial" class="mt-1 text-sm text-muted">
-                    Alcance parcial · Solo puedes abrir las aplicaciones autorizadas. Los totales corresponden al grupo.
+                    Alcance parcial · Solo puedes abrir las aplicaciones autorizadas. Los totales incluyen todos los alcances.
                 </p>
                 <p v-else-if="filters.company_id || filters.scope_id" class="mt-1 text-sm text-muted">
-                    El detalle muestra tu selección. La verificación del grupo exige respaldo en todas las sociedades aplicables.
+                    El detalle muestra tu selección. La verificación exige respaldo en todas las sociedades aplicables.
                 </p>
             </div>
             <div v-if="frameworkAccess.view" class="flex flex-wrap gap-2" role="group" aria-label="Alcance y referencias">
-                <TButton :variant="tab===groupTab?'primary':'secondary'" :aria-pressed="tab===groupTab" :disabled="loading" @click="openTab(groupTab)"><template #icon><Building2/></template>Alcance del grupo</TButton>
+                <TButton v-if="showDeclarations" :variant="tab===groupTab?'primary':'secondary'" :aria-pressed="tab===groupTab" :disabled="loading" @click="openTab(groupTab)"><template #icon><Building2/></template>{{ corporateName ? 'Alcance del grupo' : 'Historial de alcance' }}</TButton>
                 <TButton :variant="tab===isoTab?'primary':'secondary'" :aria-pressed="tab===isoTab" :disabled="loading" @click="openTab(isoTab)"><template #icon><BookOpen/></template>Catálogo ISO</TButton>
             </div>
         </header>
@@ -290,11 +287,11 @@ function apply(clear=false) {
                 </div>
             </fieldset>
         </section>
-        <GroupDeclarations v-else-if="frameworkAccess.view && tab===groupTab" :access="frameworkAccess" :companies :declarations :corporate-name="corporateName"/>
+        <GroupDeclarations v-else-if="showDeclarations && tab===groupTab" :access="frameworkAccess" :companies :declarations :corporate-name="corporateName"/>
         <Catalog v-else :data="props" :benchmark-open="benchmarkOpen" :iso="tab===isoTab"
             @scope="registration={mode:'scope'}" @decide="registration={mode:'decide',editionId:$event}"/>
         <ApplicabilityDialog v-if="registration && (registration.mode==='scope' ? frameworkAccess.scope : manage)" v-bind="registration" :data="props" @close="registration=undefined"/>
-        <GroupControlPanel v-if="groupRow && !cell" :row="groupRow" :measures="measures" :group-name="groupName" :companies="groupCompanies" :restore-id="returningEntry" @close="closeGroup" @open="openEntry"/>
+        <GroupControlPanel v-if="groupRow && !cell" :row="groupRow" :measures="measures" :group-name="groupName" :companies :restore-id="returningEntry" @close="closeGroup" @open="openEntry"/>
         <ControlPanel v-if="cell" :key="cell.id" :cell :data="props" @close="closeEntry"/>
     </div>
 </template>

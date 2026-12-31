@@ -175,7 +175,7 @@ function apply() {
                 :busy="transfer.processing" :errors="transfer.errors" @close="complete" @save="transfer.post(url + '/trasladar', { preserveScroll: true, onSuccess: complete })">
                 <SelectEntry v-model="transfer.company_id" label="Nueva empresa contratante" :options="companies.filter(c => c.id !== current)" />
                 <p class="text-muted">
-                    Se mantienen las asignaciones en todas las empresas del grupo.
+                    Se mantienen las asignaciones en todas las empresas.
                     <template v-if="user">La persona conserva su cuenta, sus roles y sus permisos vigentes. El oficial deberá revisar los accesos.</template>
                 </p>
             </IdentityDialog>
@@ -183,7 +183,7 @@ function apply() {
                 :submit="action === 'baja' ? 'Confirmar baja global' : 'Confirmar restablecimiento'" danger
                 :busy="decision.processing" :errors="decision.errors" @close="complete" @save="apply">
                 <p class="rounded-lg bg-warning-soft p-3 text-warning">
-                    {{ action === 'baja' ? 'La baja se aplica a todo el grupo. Cerrará las sesiones y revocará todos los permisos y suplencias.' : 'Se cerrarán las sesiones y se invalidarán el segundo factor y los códigos de recuperación. Al entrar con su contraseña actual, la persona deberá cambiarla y volver a configurar TOTP.' }}
+                    {{ action === 'baja' ? 'La baja se aplica a todas las empresas. Cerrará las sesiones y revocará todos los permisos y suplencias.' : 'Se cerrarán las sesiones y se invalidarán el segundo factor y los códigos de recuperación. Al entrar con su contraseña actual, la persona deberá cambiarla y volver a configurar TOTP.' }}
                 </p>
                 <TField v-model="decision.reason" label="Motivo" required minlength="5" maxlength="1000" />
             </IdentityDialog>

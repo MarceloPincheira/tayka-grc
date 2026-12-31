@@ -70,7 +70,7 @@ function closeAssignment() {
             :submit="previous ? 'Confirmar cambio' : 'Guardar asignación'" :busy="form.processing" :errors="form.errors"
             :disabled="!available.length || !data.companies.length" @save="save" @close="closeEditor">
             <div>
-                <p v-if="vacancy && !vacancy.company_id" class="ds-description">Para esta responsabilidad del grupo, elige la empresa donde la persona ejercerá el cargo.</p>
+                <p v-if="vacancy && !vacancy.company_id" class="ds-description">Para esta responsabilidad compartida, elige la empresa donde la persona ejercerá el cargo.</p>
                 <p v-else class="ds-description">La empresa indica dónde se ejerce el cargo. Puede ser distinta de la empresa contratante.</p>
                 <p class="mt-1 text-sm text-muted">Asignar un cargo no concede permisos. Revisa las autorizaciones de la cuenta en Accesos.</p>
             </div>

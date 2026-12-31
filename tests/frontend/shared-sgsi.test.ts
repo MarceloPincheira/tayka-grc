@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest'
-import { defaultRegistrar, matchesGroupDeclaration } from '../../resources/js/sharedSgsi'
+import { groupSettings, defaultRegistrar, matchesGroupDeclaration } from '../../resources/js/sharedSgsi'
 
 const one = { id: 10 }
 const two = { id: 20 }
@@ -17,4 +17,11 @@ it('solo usa como alcance común una declaración completa de las empresas regis
     expect(matchesGroupDeclaration([one], [two])).toBe(false)
     expect(matchesGroupDeclaration([one], [one, two])).toBe(false)
     expect(matchesGroupDeclaration([one, two], [two, one])).toBe(true)
+})
+
+it('solo envía el nombre y la custodia activos aunque el formulario conserve sus valores al cambiar de opción', () => {
+    const data = { enabled: true, name: 'Grupo Río', revision: 5, shared_sgsi: true, registration_company_id: 20 }
+    expect(groupSettings(data)).toEqual(data)
+    expect(groupSettings({ ...data, shared_sgsi: false })).toEqual({ ...data, shared_sgsi: false, registration_company_id: null })
+    expect(groupSettings({ ...data, enabled: false })).toEqual({ enabled: false, revision: 5 })
 })

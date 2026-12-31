@@ -23,9 +23,9 @@ Si cuatro de cinco empresas aplicables implementaron el control, el avance del g
 
 Necesitas al menos una empresa registrada en **Organización**. Si solo vas a evaluar un servicio de una empresa, puedes crear directamente su alcance cuando esté disponible la selección individual.
 
-1. Para trabajar con el grupo, abre **Alcance del grupo → Crear declaración**. Revisa el nombre sugerido, describe las actividades del SGSI, marca las sociedades incluidas y pulsa **Guardar declaración**.
+1. Para trabajar con el grupo, abre **Alcance del grupo → Crear declaración**. La declaración usa el único nombre definido en **Organización → Empresas**. Describe las actividades del SGSI, marca las sociedades incluidas y pulsa **Guardar declaración**.
 2. Si buscas certificar ese conjunto, pulsa **Registrar solicitud de certificación**. Envía la solicitud al organismo por el canal externo acordado. Cuando recibas el certificado, usa **Registrar certificado**, completa la referencia, el organismo y las fechas, y pulsa **Guardar certificado**.
-3. En **Marcos y alcances → Crear alcance**, comprueba qué sociedades recibirán el servicio. Indica el nombre del servicio, las fechas, los procesos, las partes interesadas y sus necesidades.
+3. En **Marcos y alcances → Crear alcance**, selecciona todas las empresas declaradas o elige una empresa. Si trabajas sin grupo, selecciona la empresa que recibirá el servicio. Indica el nombre del servicio, las fechas, los procesos, las partes interesadas y sus necesidades.
 4. Si utilizas CIS Controls, completa tanto la edición como el grupo de implementación **IG1**, **IG2** o **IG3**. Pulsa **Guardar alcance**.
 
 Despliega el servicio en **Alcances del SGSI por servicio** y verifica las fechas. Si cambia la composición del grupo, usa **Nueva versión**. La declaración nueva conserva el historial. El certificado anterior mantiene su cobertura hasta que venza o se certifique la nueva versión. Para incorporar otra empresa a un servicio existente, registra su alcance y su decisión de aplicabilidad.
@@ -61,7 +61,7 @@ Si falta la opción, comprueba los permisos y el respaldo de origen. Debe estar 
 ## Registrar una obligación en la matriz legal
 
 1. En **Matriz legal → Agregar obligación**, escribe la norma, el artículo, la obligación y sus fechas de vigencia. Puedes hacerlo antes de registrar controles.
-2. Revisa **Empresas a las que aplica**. Si hay un grupo, verás sus empresas autorizadas marcadas. Si solo existe una declaración de alcance, se proponen las de la última versión. Puedes usar **Todas las empresas** o marcar y desmarcar filas. Mantén al menos una empresa.
+2. Revisa **Empresas a las que aplica**. Si hay un grupo, verás sus empresas autorizadas marcadas. Sin grupo se propone la única empresa disponible o se pide una selección cuando hay varias. Las declaraciones de servicio y la custodia documental son independientes de esta selección. Puedes usar **Todas las empresas** o marcar y desmarcar filas. Mantén al menos una empresa.
 3. Selecciona el cargo responsable y pulsa **Guardar obligación**. Con varias empresas, cada una empieza pendiente y tendrá su propia fila. Con una sola, puedes indicar el estado y elegir una evidencia aprobada y vigente de esa empresa.
 4. Para cambiar el estado, el cargo o la evidencia de una empresa, abre **Editar** en su fila. Puedes mantener el respaldo, reemplazarlo o elegir **Dejar sin evidencia**. Las demás conservan sus respaldos y estados. Un vínculo previo con un control sigue disponible en el detalle.
 

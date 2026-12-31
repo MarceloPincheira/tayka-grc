@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import {
     assignmentOptions, assignmentPayload, compatibleScopes, configurable, dependencies,
-    emptyRequest, permissionDiff, previewGroups, recordType, type Operations, type Profile,
+    emptyRequest, permissionDiff, previewGroups, recordType, scopesText, type Operations, type Profile,
 } from '../../resources/js/Pages/Identity/Access/access'
 
 const common = { area: 'Documentos', resource: 'Evidencias', type: 'Configurable', scopes: 'GER', condition: '', requires: [] } as const
@@ -71,4 +71,8 @@ it('distingue diferencias de versiones y conserva todas las condiciones de la si
     expect(permissionDiff(['a','b'], ['b','c'])).toEqual({ added: ['c'], removed: ['a'] })
     expect(previewGroups({ new: ['a'], repeated: ['b'], conditional: ['a','b'], blocked: ['z'] })
         .map(group => group.permissions)).toEqual([['a'],['b'],['a','b'],['z']])
+})
+
+it('identifica el permiso global por su alcance sin presentar el grupo como empresa', () => {
+    expect(scopesText('GER')).toBe('Todas las empresas · Empresa · Registro')
 })

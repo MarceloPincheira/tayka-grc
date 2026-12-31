@@ -157,7 +157,7 @@ defineProps<
                     <span v-if="grant.snapshot.resource_id"> · {{ grant.snapshot.scope_type }} #{{ grant.snapshot.resource_id }}</span>
                 </h3>
                 <p>
-                    Empresa {{ grant.snapshot.company_id ?? 'Grupo' }} · {{ grant.snapshot.starts_at }} –
+                    {{ grant.snapshot.company_id ? 'Empresa ' + grant.snapshot.company_id : 'Todas las empresas' }} · {{ grant.snapshot.starts_at }} –
                     {{ grant.snapshot.ends_at ?? 'Sin término' }}
                 </p>
                 <details v-if="grant.snapshot.permissions?.length">

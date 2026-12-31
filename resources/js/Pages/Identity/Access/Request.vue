@@ -107,7 +107,7 @@ async function anticipate() {
                 <option v-if="!bootstrap" value="profile">Perfil publicado</option>
                 <option v-if="!bootstrap" value="permission">Permiso individual</option>
                 <option v-if="!bootstrap" value="auditor">P06 · Auditor</option>
-                <optgroup label="Roles de grupo">
+                <optgroup label="Roles globales">
                     <option v-for="key in roles" :key :value="key">{{ key === 'oficial' ? 'P01 · OSI' : roleNames[key] }}</option>
                 </optgroup>
             </select>
@@ -119,7 +119,7 @@ async function anticipate() {
                     <option value="remove">Retirar rol</option>
                 </select>
             </label>
-            <p class="text-muted">El rol se aplica al grupo completo sin fecha de término.</p>
+            <p class="text-muted">El rol se aplica a todas las empresas sin fecha de término.</p>
         </template>
         <template v-else-if="form.resource">
             <template v-if="form.resource === 'profile'">
@@ -184,7 +184,7 @@ async function anticipate() {
         </template>
         <label v-if="!bootstrap && (role || form.scope_kind === 'G')" class="flex gap-3 rounded-lg bg-warning-soft p-3">
             <input v-model="form.group_confirmed" type="checkbox" required class="mt-0.5 size-4 shrink-0 accent-brand">
-            Confirmo que el cambio abarca todas las empresas actuales y futuras del grupo.
+            Confirmo que el cambio abarca todas las empresas actuales y futuras.
         </label>
         <p v-if="!bootstrap && (form.resource === 'oficial' || subject?.roles.includes('oficial'))" class="text-sm text-muted">
             La solicitud se someterá al comité. El beneficiario queda excluido de la decisión.

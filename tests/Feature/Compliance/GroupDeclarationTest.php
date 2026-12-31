@@ -15,6 +15,36 @@ beforeEach(function () {
     $this->company = DB::table('companies')->insertGetId(['name' => 'Tayka Chile', 'country' => 'CL']);
     $this->base = ['previous_id' => null, 'group_name' => 'Grupo Tayka', 'statement' => 'Procesamiento de pagos', 'company_ids' => [$this->company]];
     $this->actingAs($this->officer);
+    $this->put('/organizacion/grupo', ['name' => 'Grupo Tayka', 'revision' => 0])->assertValid();
+});
+
+it('obtiene el nombre del grupo desde Organización y rechaza otro nombre sin cambiar el historial', function () {
+    $url = '/controles/declaraciones';
+    $this->postJson($url, ['group_name' => 'Segundo nombre'] + $this->base)->assertInvalid('group_name');
+    $data = $this->base;
+    unset($data['group_name']);
+    $this->post($url, $data)->assertValid();
+    $id = DB::table('sgsi_declarations')->soleValue('id');
+    $this->post("$url/$id/solicitar")->assertValid();
+    $this->post("$url/$id/certificar", groupCertificate())->assertValid();
+    $this->put('/organizacion/grupo', ['name' => 'Grupo Renovado', 'revision' => 1])->assertValid();
+    $this->postJson($url, ['previous_id' => $id] + $this->base)->assertInvalid('group_name');
+    $this->post($url, ['previous_id' => $id] + $data)->assertValid();
+    [$new, $signed] = GroupDeclarationQuery::history($this->officer);
+    expect($new['group_name'])->toBe('Grupo Renovado')
+        ->and($signed)->toMatchArray(['group_name' => 'Grupo Tayka', 'current' => true] + groupCertificate());
+});
+
+it('sin grupo configurado conserva el historial e impide publicar, solicitar o certificar', function () {
+    $url = '/controles/declaraciones';
+    $this->post($url, $this->base)->assertValid();
+    $id = DB::table('sgsi_declarations')->soleValue('id');
+    $this->put('/organizacion/grupo', ['enabled' => false, 'revision' => 1])->assertValid();
+    $this->postJson($url, ['previous_id' => $id, 'statement' => 'Otra actividad'] + $this->base)->assertInvalid('group_name');
+    $this->postJson("$url/$id/solicitar")->assertInvalid('group_name');
+    $this->postJson("$url/$id/certificar", groupCertificate())->assertInvalid('group_name');
+    expect(GroupDeclarationQuery::history($this->officer))->toHaveCount(1);
+    $this->assertDatabaseHas('sgsi_declarations', ['id' => $id, 'requested_at' => null, 'certified_on' => null]);
 });
 
 /** @return array{certificate_reference: string, certifier: string, certified_on: string, valid_until: string} */

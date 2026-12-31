@@ -11,6 +11,7 @@ use App\Compliance\Http\Controllers\ControlMeasureController;
 use App\Compliance\Http\Controllers\DocumentController;
 use App\Compliance\Http\Controllers\DocumentTemplateController;
 use App\Compliance\Http\Controllers\EvidenceController;
+use App\Compliance\Http\Controllers\EvidenceTextController;
 use App\Compliance\Http\Controllers\ExportDocumentController;
 use App\Compliance\Http\Controllers\GroupDeclarationController;
 use App\Compliance\Http\Controllers\IsoReferenceController;
@@ -21,6 +22,7 @@ use App\Compliance\Policies\DocumentTemplatePolicy;
 use App\Compliance\Policies\EvidencePolicy;
 use App\Compliance\Policies\IsoReferencePolicy;
 use App\Compliance\Queries\Coverage;
+use App\Compliance\Queries\EvidenceTextQuery;
 use App\Diligence\Http\Controllers\DiligenceController;
 use App\Diligence\Http\Controllers\PackageController;
 use App\Diligence\Models\Questionnaire;
@@ -61,8 +63,10 @@ use App\Workspace\Http\Controllers\IndicatorController;
 use App\Workspace\Http\Controllers\InventoryController;
 use App\Workspace\Http\Controllers\OperationsController;
 use App\Workspace\Http\Controllers\PersonalSpaceController;
+use App\Workspace\Http\Controllers\SavedEvidenceSearchController;
 use App\Workspace\Http\Controllers\SearchController;
 use App\Workspace\Http\Controllers\WorkspaceController;
+use App\Workspace\Models\SavedEvidenceSearch;
 use App\Workspace\Policies\InventoryPolicy;
 use App\Workspace\Policies\OperationsPolicy;
 use App\Workspace\Queries\Scope;
@@ -81,6 +85,8 @@ return [
     DocumentController::class => DocumentPolicy::class,
     DocumentTemplateController::class => DocumentTemplatePolicy::class,
     EvidenceController::class => EvidencePolicy::class,
+    EvidenceTextController::class => EvidenceTextQuery::class,
+    'ProcessEvidenceText' => '->forUser(',
     ExportDocumentController::class => DocumentPolicy::class,
     GroupDeclarationController::class => Coverage::class,
     IsoReferenceController::class => IsoReferencePolicy::class,
@@ -115,6 +121,7 @@ return [
     InventoryController::class => InventoryPolicy::class,
     OperationsController::class => OperationsPolicy::class,
     PersonalSpaceController::class => Scope::class,
+    SavedEvidenceSearchController::class => SavedEvidenceSearch::class,
     SearchController::class => Scope::class,
     WorkspaceController::class => Scope::class,
 ];

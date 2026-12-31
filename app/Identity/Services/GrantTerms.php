@@ -37,7 +37,7 @@ final class GrantTerms
         if ($role) {
             self::ensure(! $data->scope_kind && ! $data->company_id && ! $data->resource_id && ! $data->scope_type && ! $data->slack_url && ! $ends && ! $data->starts_at && ! $data->indefinite,
                 'resource', 'Los roles son globales, sin filtros ni vigencia temporal.');
-            self::ensure($data->group_confirmed, 'group_confirmed', 'Confirma el alcance de todo el grupo.');
+            self::ensure($data->group_confirmed, 'group_confirmed', 'Confirma el alcance para todas las empresas.');
             self::ensure($user->hasRole($data->resource) === ($data->action === 'remove'), 'resource', 'La cuenta ya se encuentra en el estado solicitado.');
             self::ensure($data->resource !== 'oficial' || $data->action !== 'remove' || PrivilegePolicy::hasOfficer($user->id), 'resource', 'Habilita un relevo antes de retirar al último OSI.');
             $terms = new self($starts, null, $data->resource === 'oficial' ? Catalog::profiles()['P01']['permissions'] : [], $data->resource === 'oficial' ? 'P01 · OSI' : $data->resource);
@@ -90,7 +90,7 @@ final class GrantTerms
         self::ensure($data->scope_kind !== null && in_array($data->scope_kind, str_split(ProfileDefinition::scopes($codes)), true), 'scope_kind', 'Elige un alcance compatible con todas las operaciones.');
         self::ensure(($data->scope_kind !== 'G') === ($data->company_id !== null), 'company_id', 'Indica la empresa para un alcance por empresa o registro.');
         if ($data->scope_kind === 'G') {
-            self::ensure($data->group_confirmed, 'group_confirmed', 'Confirma el acceso a las empresas presentes y futuras del grupo.');
+            self::ensure($data->group_confirmed, 'group_confirmed', 'Confirma el acceso a las empresas presentes y futuras.');
         }
         if ($data->scope_kind === 'R') {
             self::ensure($data->scope_type === Catalog::root($codes[0]) && $data->resource_id && self::recordExists($data), 'resource_id', 'El registro debe existir y corresponder al tipo y la empresa seleccionados.');

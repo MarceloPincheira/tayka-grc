@@ -168,7 +168,7 @@ const revisado = ref(false)
 
 #### Selección de empresas y controles
 
-Usa [CompanySelection](../resources/js/Design/CompanySelection.vue) para seleccionar varias empresas mediante casillas con leyenda, recuento y opción global de tres estados. La fila completa activa la casilla. La marca, el texto y el foco distinguen la selección incluso sin percepción del color. En pantallas estrechas se usa una columna. Si el grupo ya está definido, propone sus miembros autorizados en el alta. Al editar, recupera los destinos guardados y evita que un filtro retire asignaciones.
+Usa [CompanySelection](../resources/js/Design/CompanySelection.vue) para seleccionar varias empresas mediante casillas con leyenda, recuento y opción global de tres estados. La fila completa activa la casilla. La marca, el texto y el foco distinguen la selección incluso sin percepción del color. En pantallas estrechas se usa una columna. Si el grupo está definido, propone sus empresas autorizadas en el alta. Reserva **Todas las empresas** para la acción colectiva. Los destinos, el recuento y los avisos se calculan exclusivamente con empresas. El nombre del grupo pertenece a la cabecera de contexto. Sin grupo pide una selección explícita si hay varias opciones. Al editar, recupera los destinos guardados y evita que un filtro retire asignaciones.
 
 En [ControlTargets](../resources/js/Pages/Compliance/Shared/ControlTargets.vue), cada control aparece una vez. **Elegir empresas** despliega las excepciones y conserva el servicio y período cuando hay más de un destino. Mantén visibles los límites y las asociaciones obligatorias. Una operación de empresa, como registrar una obligación legal, usa directamente las casillas de empresas.
 

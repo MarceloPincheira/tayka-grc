@@ -8,10 +8,10 @@ final class GroupDeclarationData extends Data
 {
     /** @param list<int|numeric-string> $company_ids */
     public function __construct(
-        public string $group_name,
         public string $statement,
         public array $company_ids,
         public ?int $previous_id = null,
+        public ?string $group_name = null,
     ) {}
 
     /** @return array<string, string> */
@@ -19,7 +19,7 @@ final class GroupDeclarationData extends Data
     {
         return [
             'previous_id' => 'nullable|integer|min:1',
-            'group_name' => 'required|string|max:255',
+            'group_name' => 'sometimes|required|string|max:255',
             'statement' => 'required|string|max:4000',
             'company_ids' => 'required|array|list|min:1',
             'company_ids.*' => 'required|integer|min:1|distinct',

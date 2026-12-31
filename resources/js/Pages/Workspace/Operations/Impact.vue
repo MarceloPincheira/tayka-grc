@@ -20,7 +20,7 @@ const results = computed(() => impact(selected.value, props.edges, Object.keys(p
         <p v-if="current.expired" class="text-muted">Versión de respaldo vencida el {{ current.expired }}</p>
         <p v-if="current.verified !== undefined" class="text-muted">
             Empresa · {{ current.verified ? 'Verificada' : 'Verificación pendiente' }} ·
-            Grupo · {{ current.group == null ? 'Alcance parcial' : current.group ? 'Verificado' : 'Verificación pendiente' }}
+            Consolidado · {{ current.group == null ? 'Alcance parcial' : current.group ? 'Verificado' : 'Verificación pendiente' }}
         </p>
         <p v-if="!results.length" class="text-muted">Sin relaciones visibles para este registro.</p>
         <article v-for="result in results" :key="result.id" class="grid gap-1 border-t border-line py-3">

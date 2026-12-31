@@ -131,7 +131,7 @@ const labels:Record<string,string>={incidents:'Incidentes',findings:'Hallazgos',
         <div v-if="auth.nav.includes('/organizacion')" class="ds-panel">
             <Network class="mb-4 text-brand"/>
             <h2 class="ds-title">Organización y accesos</h2>
-            <p class="ds-description">Registra las empresas y las personas del grupo antes de asignar cuentas y responsabilidades.</p>
+            <p class="ds-description">Registra las empresas y las personas antes de asignar cuentas y responsabilidades.</p>
             <Link href="/organizacion" class="mt-5 inline-flex items-center gap-2 font-semibold text-brand">Abrir organización <ArrowUpRight :size="16"/></Link>
         </div>
         <div class="ds-panel">
@@ -144,7 +144,7 @@ const labels:Record<string,string>={incidents:'Incidentes',findings:'Hallazgos',
         <form id="filtros-panel" @submit.prevent="applyFilters"
             class="ds-panel grid-cols-1 items-end gap-3 md:grid-cols-3 2xl:grid-cols-4" :class="filtersOpen ? 'grid' : 'hidden'">
             <label class="ds-label grid min-w-0 gap-2">País<select class="ds-input" v-model="form.country" @change="form.company='';form.scope=''"><option value="">Todos</option><option v-for="c in new Set(companies.map(c=>c.country))" :key="c">{{ c }}</option></select></label>
-            <label v-if="!auth.sgsiGroup || form.company" class="ds-label grid min-w-0 grow gap-2">Empresa<select class="ds-input min-w-0" v-model="form.company" @change="form.scope=''"><option value="">{{auth.sgsiGroup || 'Grupo'}}</option><option v-for="c in allowedCompanies" :key="c.id" :value="c.id">{{ c.name }}</option></select></label>
+            <label v-if="!auth.sgsiGroup || form.company" class="ds-label grid min-w-0 grow gap-2">Empresa<select class="ds-input min-w-0" v-model="form.company" @change="form.scope=''"><option value="">Todas las empresas</option><option v-for="c in allowedCompanies" :key="c.id" :value="c.id">{{ c.name }}</option></select></label>
             <label class="ds-label grid min-w-0 grow gap-2">Alcance<select class="ds-input min-w-0" v-model="activeScope"><option value="">Todos</option><option v-for="[id,scope] in scopeOptions" :key="id" :value="id">{{ scope.name }}</option></select></label>
             <label class="ds-label grid min-w-0 gap-2">Desde<input type="date" v-model="form.from" class="ds-input"/></label>
             <label class="ds-label grid min-w-0 gap-2">Hasta<input type="date" :min="form.from" v-model="form.until" class="ds-input"/></label>

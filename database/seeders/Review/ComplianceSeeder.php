@@ -4,6 +4,7 @@ namespace Database\Seeders\Review;
 
 use App\Compliance\Models\Control;
 use App\Compliance\Models\GroupDeclaration;
+use App\Identity\Models\CorporateGroup;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -85,13 +86,16 @@ final class ComplianceSeeder extends Seeder
 
     private function declaration(ReviewContext $c, CarbonImmutable $today): ?int
     {
-        // La versión inicial es única. Si el grupo ya tiene una, los dos alcances serán locales.
+        // Solo una instalación vacía recibe la identidad y la declaración del ejemplo.
         DB::statement('LOCK TABLE sgsi_declarations IN SHARE ROW EXCLUSIVE MODE');
-        if (GroupDeclaration::query()->exists()) {
+        if (GroupDeclaration::query()->exists() || CorporateGroup::query()->exists()
+            || DB::table('companies')->whereNotIn('id', $c->companies)->exists()) {
             return null;
         }
+        $name = '[Ejemplo] Grupo Nexo';
+        CorporateGroup::query()->forceCreate(['id' => CorporateGroup::GROUP, 'name' => $name, 'revision' => 1]);
         $id = GroupDeclaration::query()->insertGetId([
-            'version' => 1, 'group_name' => '[Ejemplo] Grupo Nexo',
+            'version' => 1, 'group_name' => $name,
             'statement' => '[Ejemplo] Gestión de accesos y continuidad del portal de operaciones en las dos sociedades de práctica.',
             'created_by' => $c->author, 'created_at' => $today->subDays(31),
         ]);

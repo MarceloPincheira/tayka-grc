@@ -1,7 +1,7 @@
 import type { Cell, Row } from '../types'
 
-export function coverageName(declarations: { name: string }[], companies: { name: string }[]): string {
-    return declarations[0]?.name || (companies.length === 1 ? companies[0].name : 'Grupo')
+export function coverageName(corporateName: string | null | undefined, companies: { name: string }[]): string {
+    return corporateName ?? (companies.length === 1 ? companies[0].name : 'Empresas')
 }
 
 export function coverageLabel(coverage: number | null, verified: boolean): string {

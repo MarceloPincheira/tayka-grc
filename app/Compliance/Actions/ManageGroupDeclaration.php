@@ -6,6 +6,7 @@ use App\Compliance\Data\GroupCertificateData;
 use App\Compliance\Data\GroupDeclarationData;
 use App\Compliance\Models\GroupDeclaration;
 use App\Compliance\Models\GroupDeclarationCompany;
+use App\Identity\Models\CorporateGroup;
 use App\Models\User;
 use App\Support\Services\Audit;
 use Illuminate\Support\Facades\DB;
@@ -17,20 +18,21 @@ final class ManageGroupDeclaration
     {
         DB::transaction(function () use ($actor, $data) {
             $base = $this->lockLatest($actor, 'declaration', $data->previous_id);
+            $name = $this->requireGroup($data->group_name);
             $companies = DB::table('companies')->whereIntegerInRaw('id', $data->company_ids)
                 ->orderBy('id')->sharedLock()->get(['id as company_id', 'name', 'country']);
             if ($companies->count() !== count($data->company_ids)) {
                 throw ValidationException::withMessages(['company_ids' => 'Selecciona sociedades existentes y sin repetir.']);
             }
             $snapshots = $companies->map(fn ($company) => (array) $company)->all();
-            if ($base && $base->group_name === $data->group_name && $base->statement === $data->statement
+            if ($base && $base->group_name === $name && $base->statement === $data->statement
                 && ($base->valid_until === null || $base->valid_until >= today()->toDateString())
                 && $base->companies->map(fn ($company) => $company->only('company_id', 'name', 'country'))->all() === $snapshots) {
                 throw ValidationException::withMessages(['statement' => 'Esta declaración coincide con la última versión.']);
             }
             $version = ($base->version ?? 0) + 1;
             $id = GroupDeclaration::query()->insertGetId([
-                'version' => $version, 'previous_id' => $base?->id, 'group_name' => $data->group_name,
+                'version' => $version, 'previous_id' => $base?->id, 'group_name' => $name,
                 'statement' => $data->statement, 'created_by' => $actor->id, 'created_at' => now(),
             ]);
             GroupDeclarationCompany::query()->insert(array_map(fn ($company) => ['declaration_id' => $id] + $company, $snapshots));
@@ -44,6 +46,7 @@ final class ManageGroupDeclaration
     {
         DB::transaction(function () use ($actor, $id) {
             $declaration = $this->lockLatest($actor, 'request', $id);
+            $this->requireGroup($declaration->group_name);
             if ($declaration->requested_at !== null) {
                 throw ValidationException::withMessages(['requested_at' => 'Ya se registró una solicitud para esta versión.']);
             }
@@ -56,6 +59,7 @@ final class ManageGroupDeclaration
     {
         DB::transaction(function () use ($actor, $id, $data) {
             $declaration = $this->lockLatest($actor, 'certify', $id);
+            $this->requireGroup($declaration->group_name);
             if ($declaration->requested_at === null) {
                 throw ValidationException::withMessages(['requested_at' => 'Registra primero la solicitud de certificación de esta versión.']);
             }
@@ -71,6 +75,16 @@ final class ManageGroupDeclaration
             GroupDeclaration::whereKey($id)->update($data->toArray() + ['recorded_by' => $actor->id, 'recorded_at' => now()]);
             Audit::record('sgsi.certification.recorded', 'sgsi_declaration', $id, ['version' => $declaration->version] + $data->toArray());
         });
+    }
+
+    private function requireGroup(?string $expected): string
+    {
+        $name = CorporateGroup::lockedName();
+        if ($name === null || ($expected !== null && $expected !== $name)) {
+            throw ValidationException::withMessages(['group_name' => 'Revisa el grupo en Organización y actualiza la declaración.']);
+        }
+
+        return $name;
     }
 
     /** @return ($expectedId is null ? null : GroupDeclaration) */

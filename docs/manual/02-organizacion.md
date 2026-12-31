@@ -14,8 +14,8 @@ Para incorporar a alguien, crea su ficha, asígnale el trabajo que desempeñará
 Necesitas administrar la organización. Prepara las razones sociales y acuerda quién custodiará los documentos comunes.
 
 1. En **Organización → Empresas**, usa **Buscar empresa**. Si falta una sociedad, pulsa **Registrar empresa**, completa **Razón social** y **País** y pulsa **Guardar empresa**.
-2. Abre **Configurar SGSI** y escribe el **Nombre del grupo**. Si hay una sola sociedad, puedes usar su nombre.
-3. Elige **Sí, trabajar como grupo** y selecciona la empresa que administrará los documentos nuevos. Sus permisos y reglas de revisión se aplicarán a esas altas. Si necesitas elegir la sociedad en cada alta documental, selecciona **No, trabajar por empresa**.
+2. Si existe un grupo, abre **Configurar SGSI**, marca **Usar un grupo empresarial** y escribe el **Nombre del grupo**. Este nombre se reserva para el conjunto. Si trabajas sin grupo, deja la casilla desmarcada y pasa al último paso.
+3. Elige **Una empresa custodia los documentos del grupo** y selecciona la empresa que administrará los documentos nuevos. Sus permisos y reglas de revisión se aplicarán a esas altas. Si necesitas elegir la sociedad en cada alta documental, selecciona **Elegir la empresa en cada documento**.
 4. Pulsa **Guardar configuración**. Comprueba el nombre y la empresa administradora. Los documentos anteriores conservan su sociedad y cada persona sigue viendo solo los registros autorizados.
 
 ## Declarar el alcance y registrar un servicio compartido
@@ -126,8 +126,8 @@ Para modificar un perfil personalizado publicado, usa **Nueva versión**. Las co
 *El rechazo cierra la solicitud. Tras la aprobación, comprueba si falta verificar la concesión o esperar a que empiece su vigencia.*
 
 1. En **Organización → Accesos → Solicitudes**, pulsa **Solicitar acceso**. Elige una cuenta activa y el **Tipo de acceso**. Para un perfil, selecciona la versión publicada. Para un permiso individual, busca la operación y comprueba que sus requisitos estén concedidos durante todo el período.
-2. Elige el **Alcance** más limitado que sirva para la tarea. **Empresa** cubre una sociedad. **Registro** exige la empresa y el número de la ficha correspondiente. Para dos sociedades puedes preparar dos solicitudes independientes. **Grupo** exige confirmar que abarca todas las empresas actuales y futuras.
-3. Indica el inicio en UTC y una fecha de término posterior, o marca **Sin fecha de término** cuando esté disponible. Los roles de grupo son indefinidos. Para **P06 · Auditor** selecciona **Registro**, empresa y auditoría e indica ambas fechas dentro del período permitido. Elige una cuenta compatible con la consulta exclusiva de auditoría.
+2. Elige el **Alcance** más limitado que sirva para la tarea. **Empresa** cubre una sociedad. **Registro** exige la empresa y el número de la ficha correspondiente. Para dos sociedades puedes preparar dos solicitudes independientes. **Todas las empresas** exige confirmar que abarca las actuales y futuras.
+3. Indica el inicio en UTC y una fecha de término posterior, o marca **Sin fecha de término** cuando esté disponible. Los roles globales son indefinidos. Para **P06 · Auditor** selecciona **Registro**, empresa y auditoría e indica ambas fechas dentro del período permitido. Elige una cuenta compatible con la consulta exclusiva de auditoría.
 4. Explica el **Motivo**. Para perfiles y permisos, pulsa **Vista previa**. Revisa qué permisos serían nuevos, cuáles se repiten y qué condiciones o bloqueos existen. La consulta conserva los accesos actuales. Pulsa **Registrar solicitud** cuando estés conforme.
 5. Filtra por cuenta y revisa el alcance. Elige **Aprobar** o **Rechazar** y pulsa **Confirmar decisión**. Tras el arranque, los cambios de P01 o de los privilegios de un OSI pasan al comité. El beneficiario queda excluido de la aprobación, verificación y votación. Antes de retirar al último OSI, habilita un relevo.
 6. Si incluiste un enlace de Slack, la aprobación deja la solicitud **Pendiente de verificación**. Comprueba la concesión efectiva, pulsa **Verificar concesión** y documenta el fundamento.

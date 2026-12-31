@@ -77,13 +77,14 @@ if (process.env.SGSI_GROUP_TEST === '1') {
             await page.goto('/organizacion?tab=empresas')
             await page.getByRole('button', { name: 'Configurar SGSI' }).click()
             if (identity) {
+                await dialog.getByRole('checkbox', { name: 'Usar un grupo empresarial' }).check()
                 await dialog.getByLabel('Nombre del grupo').fill(identity)
-                await dialog.getByRole('radio', { name: 'Sí, trabajar como grupo' }).check()
+                await dialog.getByRole('radio', { name: 'Una empresa custodia los documentos del grupo' }).check()
                 const registrar = dialog.getByRole('combobox', { name: '¿Qué empresa administrará los nuevos documentos del grupo?', exact: true })
                 await registrar.selectOption({ label: originalCompany ? 'Lectura Sur' : 'Lectura Norte' })
                 originalCompany ||= await registrar.inputValue()
             } else {
-                await dialog.getByRole('radio', { name: 'No, trabajar por empresa' }).check()
+                await dialog.getByRole('radio', { name: 'Elegir la empresa en cada documento' }).check()
             }
             await dialog.getByRole('button', { name: 'Guardar configuración' }).click()
             await expect(dialog).toBeHidden()

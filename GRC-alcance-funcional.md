@@ -125,7 +125,7 @@ Mantener áreas, cargos, funciones y asignaciones con fechas. Al cambiar el titu
 
 ### 13. Alcance del SGSI
 
-El SGSI abarca a todo el grupo. Los estándares que adopte el grupo establecen una base común para todas las filiales. El grupo determina la aplicabilidad de los controles y registra los procesos, las partes interesadas, las necesidades y las exclusiones justificadas por empresa, servicio y período.
+Cada instalación admite un único grupo empresarial opcional. Cuando existe, abarca todas las empresas del directorio y se configura una sola vez. Solo las sociedades pueden recibir obligaciones, custodiar documentos y figurar como destinos de empresa. Sin grupo se trabaja directamente con las empresas. La organización determina la aplicabilidad de los controles y registra los procesos, las partes interesadas, las necesidades y las exclusiones justificadas por empresa, servicio y período.
 
 Cada control, riesgo y acción tiene un identificador único dentro del grupo. La matriz permite consultar la implementación, las evidencias y las brechas por filial sin duplicar los registros corporativos.
 

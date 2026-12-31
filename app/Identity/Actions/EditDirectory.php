@@ -26,11 +26,17 @@ final class EditDirectory
     {
         DB::transaction(function () use ($actor, $data) {
             abort_unless($this->policy->administer($actor), 403);
+            CorporateGroup::lockDirectory();
             $before = CorporateGroup::current();
+            if ($data->name !== null && Company::query()->pluck('name')->contains(
+                fn (string $company) => CorporateGroup::matchesCompany($data->name, $company)
+            )) {
+                throw ValidationException::withMessages(['name' => 'El nombre del grupo coincide con una empresa registrada. Elige otro nombre.']);
+            }
             $next = [
                 'name' => $data->name,
                 'revision' => $data->revision + 1,
-                'registration_company_id' => match ($data->shared_sgsi) {
+                'registration_company_id' => ! $data->enabled ? null : match ($data->shared_sgsi) {
                     true => $data->registration_company_id,
                     false => null,
                     null => $before['registration_company_id'],
@@ -63,6 +69,7 @@ final class EditDirectory
     {
         DB::transaction(function () use ($actor, $data) {
             abort_unless($this->policy->administer($actor), 403);
+            $this->checkCompanyName($data->name);
             $fields = $data->only('name', 'country')->toArray();
             $id = Company::create($fields)->id;
             Audit::record('company.created', 'company', $id, $fields);
@@ -94,6 +101,7 @@ final class EditDirectory
     {
         DB::transaction(function () use ($actor, $id, $data) {
             abort_unless($this->policy->administer($actor), 403);
+            $this->checkCompanyName($data->name);
             $company = Company::lockForUpdate()->findOrFail($id);
             $this->checkRevision((object) $company->getRawOriginal(), $data->revision);
             $before = ['name' => $company->name, 'country' => $company->country];
@@ -128,6 +136,15 @@ final class EditDirectory
             DB::table('people')->where('id', $id)->update($changes + ['updated_at' => now()]);
             Audit::record('person.updated', 'person', $id, ['fields' => array_keys($changes)]);
         });
+    }
+
+    private function checkCompanyName(string $name): void
+    {
+        CorporateGroup::lockDirectory();
+        $group = CorporateGroup::current()['name'];
+        if ($group !== null && CorporateGroup::matchesCompany($group, $name)) {
+            throw ValidationException::withMessages(['name' => 'Ese nombre identifica al grupo. Escribe la razón social de la empresa.']);
+        }
     }
 
     private function checkRevision(stdClass $entry, string $revision): void
