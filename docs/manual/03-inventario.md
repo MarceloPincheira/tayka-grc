@@ -1,6 +1,6 @@
 # 03 · Inventario y dependencias
 
-Usa **Activos y riesgos → Inventario** para registrar lo que quieres proteger y los procesos que dependen de ello. En **Terceros** encontrarás proveedores, clientes, contratos e integraciones. Para crear o editar necesitas gestionar el inventario de la empresa. Las identidades compartidas de proveedores y clientes y las codificaciones requieren gestión del inventario de todo el grupo.
+Usa **Activos y riesgos → Inventario** para registrar lo que quieres proteger y los procesos que dependen de ello. En **Terceros** encontrarás proveedores, clientes, contratos e integraciones. Para crear o editar necesitas gestionar el inventario de la empresa. Las identidades compartidas de proveedores y clientes y las codificaciones requieren permisos de gestión del inventario de toda la organización.
 
 ## Preparar los tipos y códigos de activo
 
@@ -12,7 +12,7 @@ Si una codificación ya está en uso, su nombre y prefijo quedan protegidos. Par
 
 ## Registrar información, sistemas y procesos
 
-Prepara la empresa y elige cargos distintos para propietario y custodio en cada ficha. Si el catálogo está vacío, consulta [Organización y accesos](02-organizacion.md).
+Comprueba que la empresa y los cargos estén registrados. Si asignas propietario y custodio, elige cargos distintos. Si faltan cargos, consulta [cómo asignarlos](02-organizacion.md#asignar-un-cargo-y-cambiar-de-titular).
 
 ![Listado de activos con buscador, códigos, cargos y opciones de edición](imagenes/inventario.png)
 
@@ -85,10 +85,10 @@ Registrar el uso de un servicio deja pendiente la creación del contrato. El tex
 2. Despliega **Vistas guardadas**. Comprueba **Orden** y **Mostrar empresa**, escribe el **Nombre de la vista** y pulsa **Guardar vista**.
 3. Abre la vista por su nombre y verifica filtros y orden. Para reemplazarlos usa **Editar con filtros actuales → Actualizar vista**. **Eliminar** quita la vista personal y conserva los registros. Si el alcance dejó de estar disponible, elige una empresa autorizada.
 
----
-
-[← Organización y accesos](02-organizacion.md) · [Índice del manual](README.md) · [Controles y aplicabilidad →](04-controles.md)
-
 ## Delegar el inventario
 
 En **Accesos**, el OSI puede duplicar o crear un perfil y elegir los permisos de consulta y edición del tipo que gestiona el responsable. Selecciona la empresa al asignarlo. Para encargar una sola ficha, comprueba que el perfil admita registro y especifica su tipo. Una autorización sobre un activo no incluye un servicio con el mismo número. Revisa por separado la reasignación de custodia y los vínculos.
+
+---
+
+[← Organización y accesos](02-organizacion.md) · [Índice del manual](README.md) · [Controles y aplicabilidad →](04-controles.md)

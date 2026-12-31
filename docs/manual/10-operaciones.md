@@ -4,7 +4,7 @@ En **Organización → Capacitación** puedes preparar un curso o completar una 
 
 ## Comprobar el acceso antes de empezar
 
-1. Para crear un registro, solicita al OSI el permiso de alta del módulo y su requisito de consulta sobre la empresa o el grupo. Para trabajar sobre una ficha existente, el OSI puede limitar la asignación a ese registro.
+1. Para crear un registro, solicita al oficial de seguridad (OSI) los permisos de consulta y alta del módulo para el alcance que necesitas. Para trabajar sobre una ficha existente, el OSI puede limitar la asignación a ese registro.
 2. Si falta una opción, revisa alcance y vigencia en **Mis accesos** o **Organización → Accesos**. El OSI puede conceder permisos individuales o [crear un perfil](02-organizacion.md#crear-un-perfil-y-mantener-sus-versiones). Cada permiso se comprueba al ejecutar la tarea o descargar un respaldo.
 3. Prepara los respaldos de asistencia, evaluación externa, cambios y privacidad en PDF, JPG, PNG o TXT de hasta 3 MB.
 

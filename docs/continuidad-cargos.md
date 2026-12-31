@@ -28,7 +28,11 @@ En [Organización → Responsabilidades → Matriz RACI](http://localhost:8080/o
 
 **R** ejecuta la actividad, **A** responde por el resultado, **C** recibe la consulta e **I** recibe la información. El guion indica que ese cargo no interviene. «Cargo pendiente» indica que falta confirmar un cargo para un rol de la actividad.
 
-Usa **Nueva actividad** para crear una fila. El lápiz permite cambiar el reparto de una actividad vigente. **Incluir historial** muestra los periodos en UTC y las versiones anteriores de solo lectura. Los nombres de registros personales antiguos se conservan en el historial sin inferir cargos. En pantallas estrechas desplaza la tabla con el dedo o usa las flechas del teclado cuando tenga el foco.
+- En una fila de **Inventario**, **Cambiar responsables** actualiza la ficha de origen. Las actividades manuales conservan su reparto.
+- Usa **Nueva actividad** para registrar una tarea específica. En una fila manual, **Cambiar responsables** modifica esa actividad.
+- En **I · Se informa**, elige **Todos los demás cargos** si también quieres incluir cargos futuros. Puedes retirarlos de la distribución en **Excepto estos cargos**. Para mantener una lista cerrada, selecciona los cargos concretos. Los cargos con R, A o C quedan fuera de I. Guardar la matriz no envía avisos.
+
+Consulta el [procedimiento de asignación y revisión de vacantes](manual/02-organizacion.md#distribuir-responsabilidades-y-resolver-vacantes). **Incluir historial** muestra los periodos en UTC y las versiones anteriores de solo lectura. Los nombres de registros personales antiguos se conservan en el historial sin inferir cargos. En pantallas estrechas desplaza la tabla con el dedo o usa las flechas del teclado cuando tenga el foco.
 
 ## Qué se asigna
 

@@ -1,5 +1,7 @@
 # Revisión documental, auditoría y dirección
 
+Para preparar la reunión, sigue los pasos para [conservar un corte y emitir el informe](manual/09-gobierno.md#conservar-un-corte-y-emitir-el-informe). Después puedes [comprobar y cerrar los compromisos](manual/09-gobierno.md#cerrar-un-compromiso-de-dirección).
+
 Los criterios están en [revisión documental](../openspec/changes/roadmap-sgsi/specs/revision-documental/spec.md), [preparación de auditoría](../openspec/changes/roadmap-sgsi/specs/preparacion-auditoria/spec.md) y [revisión por la dirección](../openspec/changes/roadmap-sgsi/specs/revision-direccion/spec.md). Las dos vistas funcionan sin asistencia automática.
 
 ## Revisar una versión
@@ -70,8 +72,10 @@ Para repetir las comprobaciones usa la base de pruebas aislada configurada por e
 
 ```sh
 docker compose run --rm -T web vendor/bin/pest tests/Feature/Review tests/Unit/ControllerArchitectureTest.php
-docker compose run --rm -T node node_modules/.bin/vitest run tests/frontend/review.test.ts
-docker compose run --rm -T node node_modules/.bin/vue-tsc --noEmit
+docker compose run --rm -T node node --run test -- tests/frontend/review.test.ts
+docker compose run --rm -T node node --run check
 docker compose run --rm -T web vendor/bin/phpstan analyse --memory-limit=1G app/Review tests/Feature/Review
-docker compose run --rm -T browser node_modules/.bin/playwright test tests/browser/review.spec.ts
+just build
+docker compose up -d --wait --force-recreate test-web
+docker compose run --rm -T browser node --run e2e -- tests/browser/review.spec.ts --workers=1
 ```

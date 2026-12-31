@@ -1,12 +1,12 @@
-# Grupo, alcance del SGSI y servicios de proveedores
+# Alcance del SGSI y servicios de proveedores
 
-En Tayka GRC hay una organización y un SGSI por instalación. La certificación se registra a nombre del grupo, incluso cuando lo compone una única sociedad.
+Cada instalación gestiona un SGSI. La declaración de alcance identifica qué servicios y sociedades abarca. Para comprobar qué incluye una certificación, consulta la versión de la declaración que se usó al emitirla.
 
-El [recorrido de incorporación y evaluación](incorporacion-y-evaluacion-sgsi.md) muestra cómo se utiliza este perímetro en Controles, Biblioteca y Riesgos.
+Para [registrar una empresa o configurar el grupo](manual/02-organizacion.md#registrar-sociedades-y-configurar-el-grupo), abre **Organización → Empresas**. El [recorrido de incorporación y evaluación](incorporacion-y-evaluacion-sgsi.md) muestra cómo se utiliza este perímetro en Controles, Biblioteca y Riesgos.
 
 | Registro | Qué determina |
 | --- | --- |
-| Nombre del grupo | La identidad corporativa actual que se muestra en la cobertura de controles. |
+| Nombre del grupo | La identidad corporativa que se muestra en la cobertura de controles cuando se configura el grupo. |
 | Empresas del grupo | Las sociedades del directorio, identificadas por razón social y país. |
 | Declaración de alcance | El nombre del grupo, el texto del alcance y las sociedades incluidas en cada versión. |
 | Certificado vigente | La última emisión externa registrada y dentro de sus fechas de validez. La lista de sociedades corresponde a la versión certificada. |

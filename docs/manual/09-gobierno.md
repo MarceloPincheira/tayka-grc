@@ -17,7 +17,7 @@ En **Resumen** puedes investigar una cifra. En **Gobierno** puedes medir su evol
 | Sin inherente | Solo hay residual | Revisa la evaluación de origen |
 | Verificación pendiente | Algún control del residual carece de respaldo verificado al corte | Abre la solicitud o revisa la vigencia del respaldo |
 
-La última marca puede coexistir con otras. Evita sumar todas las etiquetas como si fueran escenarios diferentes. En [Riesgos y acciones](06-riesgos.md) se explica cómo interpretar colores, puntajes y simulaciones.
+La última marca puede coexistir con otras. Evita sumar todas las etiquetas como si fueran escenarios diferentes. En [Riesgos y acciones](06-riesgos.md#interpretar-las-matrices-y-localizar-escenarios) se explica cómo interpretar colores, puntajes y simulaciones.
 
 ## Crear un indicador y comprobar su umbral
 
@@ -54,7 +54,7 @@ Necesitas permiso de gestión del panel en la empresa. Para calcular incidentes 
 
 Un diagnóstico se actualiza al consultar el sistema. Un corte permite volver a las cifras y referencias que se conservaron durante una revisión. Si necesitas acreditar el avance de acciones en una fecha, conserva el corte en ese momento. La fecha del diagnóstico se aplica según la vigencia y el historial disponibles.
 
-1. Ve a **Gobierno → Revisión de dirección**. Busca por auditoría, país o sociedad y pulsa **Abrir auditoría**. Si falta el expediente, consulta cómo [registrar una auditoría](07-incidentes.md).
+1. Ve a **Gobierno → Revisión de dirección**. Busca por auditoría, país o sociedad y pulsa **Abrir auditoría**. Si falta el expediente, consulta cómo [registrar una auditoría](07-incidentes.md#preparar-una-auditoría-y-limitar-la-lectura-externa).
 2. Elige **Fecha de corte**, **Marco** y **Alcance**. Pulsa **Actualizar diagnóstico**. Revisa las brechas y abre las referencias de los controles o las evidencias.
 3. Cuando las cifras y el alcance sean los correctos, pulsa **Conservar corte**. Comprueba el responsable, la fecha y el instante de captura.
 4. Para explicar la evolución, elige un corte y usa **Comparar con**. Si cambia el método, la escala o el alcance, revisa las diferencias por separado. Pasar de tres a cuatro sociedades cubiertas sobre cinco supone pasar del 60 al 80 %, una mejora de 20 puntos porcentuales.
@@ -101,10 +101,10 @@ Abre **Gobierno → Bitácora → Eventos del sistema**. La consulta requiere pe
 4. Usa **Ver historial del objeto** para comprobar si hubo cambios posteriores. Una intervención sin contexto de aplicación puede proceder de mantenimiento o de una carga autorizada. Contrasta el rol de conexión y la hora con la ventana de trabajo.
 5. Conserva el número del evento, la correlación y los identificadores del registro. Si hay una discrepancia, solicita la comprobación del historial y preserva la evidencia antes de corregir los datos.
 
----
-
-[← Debida diligencia](08-terceros.md) · [Índice del manual](README.md) · [Capacitación, cambios y privacidad →](10-operaciones.md)
-
 ## Consultar como Dirección
 
 Con **Dirección (P02)** entra a **Resumen** y abre **Indicadores**. Comprueba la empresa seleccionada. La ficha de origen y cada detalle conservan sus propios permisos. Para crear un indicador, cambiarlo o registrar una medición pide al OSI la operación correspondiente. La revisión por dirección tiene una autorización propia, adicional a la consulta de auditorías.
+
+---
+
+[← Debida diligencia](08-terceros.md) · [Índice del manual](README.md) · [Capacitación, cambios y privacidad →](10-operaciones.md)

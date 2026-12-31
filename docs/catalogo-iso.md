@@ -2,7 +2,9 @@
 
 ## Qué se instaló
 
-El catálogo local se obtuvo de los dos PDF autorizados por el propietario. En esta instalación hay 123 fichas.
+En una instalación nueva, la [carga inicial](../database/seeders/DatabaseSeeder.php) solo importa el catálogo si se configuró un lote autorizado en `TAYKA_ISO_SEED_PATH`. Si aún no tienes fichas, consulta la [instalación local](#instalación-local-reproducible) o la [importación desde Controles](#importar-desde-controles).
+
+La importación de referencia con los dos PDF autorizados generó 123 fichas. Los 93 vínculos a la guía amplían las fichas del Anexo A.
 
 | Fuente y páginas físicas en el PDF | Fichas | Uso |
 | --- | ---: | --- |
@@ -29,13 +31,12 @@ El OSI puede delegar la consulta e importación de marcos a un perfil corporativ
 
 ## Instalación local reproducible
 
-Usa los originales autorizados fuera del repositorio. Se necesita el servicio `web` en ejecución, Python 3.10 o posterior con un entorno virtual y Bash. Desde la raíz del proyecto, sustituye las dos rutas por las de esos originales.
+Usa los originales autorizados fuera del repositorio. Se necesita la [instalación actualizada](../README.md#actualizar-una-instalación-existente) con `web` en ejecución, Python 3.10 o posterior con un entorno virtual y Bash. Desde la raíz del proyecto, sustituye las dos rutas por las de esos originales.
 
 ```sh
 python3 -m venv "$HOME/.venvs/tayka-iso"
 export PYTHON="$HOME/.venvs/tayka-iso/bin/python"
 "$PYTHON" -m pip install -r bin/iso/requirements.txt
-docker compose exec -T web php artisan migrate --path=database/migrations/2026_01_02_030002_iso_references.php
 bin/import-iso --check "/ruta/27001.pdf" "/ruta/27002.pdf"
 bin/import-iso --apply "/ruta/27001.pdf" "/ruta/27002.pdf"
 bin/import-iso --check "/ruta/27001.pdf" "/ruta/27002.pdf"

@@ -74,3 +74,7 @@ La integración SHALL conservar los requisitos de producción y desarrollo y com
 #### Scenario: Primer acceso siguiendo la documentación pública
 - **WHEN** se consulta el README
 - **THEN** la portada presenta la gestión de riesgos, los controles y las evidencias. Los pasos de configuración explican cómo registrar una empresa o gestionar varias como grupo. La guía incluye los comandos de arranque, prueba y recuperación disponibles en la revisión
+
+#### Scenario: Consulta de una guía desde el README
+- **WHEN** se recorre la documentación local enlazada desde el README
+- **THEN** los enlaces apuntan a archivos, imágenes y secciones existentes en la misma revisión. Las guías diferencian la configuración inicial de los datos de ejemplo y el manual HTML incorpora los cambios de los capítulos.

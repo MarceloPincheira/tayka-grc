@@ -40,8 +40,8 @@ Durante la auditoría, quien tenga permiso de cierre puede abrir **Cerrar audito
 
 ## Asignar y utilizar la lectura interna
 
-1. Como **OSI (P01)** abre **Organización → Accesos → Perfiles** y selecciona **Auditor (P06)**. Identifica a la persona, empresa y auditoría, y registra el motivo y las fechas. La autorización comienza a la hora indicada y termina justo antes de la hora final. Para incluir todo el último día, indica las 00:00 UTC del día siguiente.
-2. Confirma la solicitud de acceso. Si hay un rol, suplencia, encargo de evidencia o permiso de escritura incompatible durante ese período, resuelve el cruce antes de asignar la lectura.
+1. Como **OSI (P01)** abre **Organización → Accesos → Solicitudes → Solicitar acceso**. Elige la cuenta, selecciona **P06 · Auditor** y usa el alcance **Registro**. Identifica la empresa y la auditoría, y registra el motivo y las fechas. La autorización comienza a la hora indicada y termina justo antes de la hora final. Para incluir todo el último día, indica las 00:00 UTC del día siguiente.
+2. Si hay un rol, suplencia, encargo de evidencia o permiso de escritura incompatible durante ese período, resuelve el cruce. Sigue los pasos para [solicitar y aprobar el acceso](02-organizacion.md#solicitar-decidir-y-revocar-accesos) y comprueba que la asignación esté vigente.
 3. En la ficha de la auditoría, pulsa **Compartir con auditores** en los hallazgos que deban conocer las personas designadas. Para ocultarlos, pulsa **Retirar de la vista de auditores**. Las evidencias y la procedencia se conservan en la ficha interna.
 4. Para liberar respaldos, abre **Gobierno → Revisión de dirección → Abrir auditoría**. En **Expedientes autorizados**, elige al auditor, marca las versiones verificadas y pulsa **Autorizar selección y generar expediente**. Cada expediente se vincula a esa cuenta y al encargo vigente.
 5. Como **Auditor (P06)** consulta los hallazgos compartidos en **Auditorías** y el índice de los respaldos autorizados en **Ver expedientes autorizados**. P06 carece de descarga de originales. Comunica tus observaciones al OSI, que registra la procedencia y da seguimiento con su propia cuenta.
