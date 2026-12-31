@@ -41,7 +41,8 @@ const rows = computed(() => {
             const risks = current.cells.get(id) ?? []
             const band = riskBaseBand(current.method, current.scale, y, x)
             const coordinates = byAsset.value ? 'Amenaza ' + y + ', vulnerabilidad ' + x : 'Probabilidad ' + y + ', impacto ' + x
-            const label = coordinates + ' · ' + risks.length + (risks.length === 1 ? ' riesgo' : ' riesgos') + (band ? ' · ' + band.label + ' · Base ' + y * x : '')
+            const visibleCount = (band ? band.mark + ' ' : '') + risks.length
+            const label = coordinates + ' · ' + visibleCount + (risks.length === 1 ? ' riesgo' : ' riesgos') + (band ? ' · ' + band.label + ' · Base ' + y * x : '')
             return { id, count: risks.length, label, band }
         }),
     }))

@@ -1,0 +1,32 @@
+# Spec Delta
+
+## Purpose
+
+Garantizar que cada entrega verificada incluya los controles de historial, las pruebas completas y las comprobaciones operativas en instalaciones temporales.
+
+## ADDED Requirements
+
+### Requirement: Escaneo estricto y reproducible
+El pipeline SHALL escanear todo el historial y admitir exclusivamente huellas exactas de hallazgos verificados sin secretos reales.
+
+#### Scenario: Reconoce un dato de prueba y una suma de verificación
+- **WHEN** se escanea el historial completo con Gitleaks
+- **THEN** las dos líneas verificadas dejan de interrumpir la ejecución y un hallazgo nuevo de la misma regla sigue provocando un fallo
+
+### Requirement: Pruebas completas de entrega
+La integración SHALL ejecutar análisis estático, formato, integridad de fuente, Pest, tipos, Vitest, conector, compilación, Playwright, accesibilidad, modos del SGSI, ejemplos de UX, carga, recuperación, auditorías de dependencias y escaneo de imágenes.
+
+#### Scenario: Ejecución de cada rama
+- **WHEN** se publica una revisión de dev o main
+- **THEN** todas las comprobaciones se ejecutan para el commit publicado y los fallos se propagan sin omitir pruebas para obtener un resultado favorable
+
+#### Scenario: Configuración global de prueba
+- **WHEN** se ejecutan los escenarios que modifican el SGSI o dependen de ejemplos precargados
+- **THEN** cada conjunto trabaja en una instalación temporal separada de la base habitual con un trabajador y se retiran sus recursos al terminar
+
+### Requirement: Etiquetas visibles y accesibles en las matrices
+El panel SHALL incluir el texto visible de cada celda en su nombre accesible, con las coordenadas, cantidad y nivel de riesgo.
+
+#### Scenario: Revisión con datos de ejemplo
+- **WHEN** una persona consulta una matriz de riesgos del panel en escritorio o móvil
+- **THEN** la inicial del nivel y la cifra visible se pueden identificar por voz, incluso cuando la celda está vacía, y la auditoría de accesibilidad comprueba la coincidencia

@@ -1,0 +1,20 @@
+# Design
+
+## Context
+
+El checkout de CI incluye el historial de las referencias remotas. Gitleaks encuentra tanto el dato de una prueba de alta rechazada como la suma pública de un recurso de otra rama. Los permisos, claves y datos reales quedan fuera de los informes.
+
+## Goals / Non-Goals
+
+Ejecutar todas las suites aplicables a cada revisión, incluidos los escenarios que modifican la configuración global. No modificar el alcance funcional ni alterar el historial.
+
+## Decisions
+
+- Limitar cada excepción a revisión, ruta, regla y línea. Repetir el escaneo sin red y conservar la detección para revisiones futuras.
+- Ejecutar grupos y ejemplos de UX en proyectos nuevos de Compose con un único worker, PostgreSQL temporal e identidades separadas. Mantener la suite ordinaria y sus comprobaciones de accesibilidad.
+- Reutilizar los comandos locales de carga y restauración, admitir tiempo suficiente y mantener la propagación de errores hasta GitHub Actions.
+- Validar cada SHA remoto y sus pasos antes de dar por terminada la integración.
+
+## Risks / Trade-offs
+
+El aislamiento y las suites adicionales aumentan la duración. Un fallo de una comprobación debe detener la entrega y quedar visible. Las excepciones históricas pierden efecto al cambiar la revisión.

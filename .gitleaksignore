@@ -20,3 +20,7 @@ fcc815c8ea117a75cf47c3222793feb670fe27e3d0d62fe4f58c22c7a969accf:tests/Feature/N
 c62f629ecb7316a71dcfe110a49bc411ee1a5e6d09a8d715d7c18d0488c6c451:tests/Feature/Identity/AuthenticationTest.php:generic-api-key:88
 3e63c631349f0139da5e81e1bf6b8fe7963cf04ac73813565b5906fec9319dd8:tests/Feature/Diligence/QuestionnaireTest.php:generic-api-key:386
 7fe5ecb3dbdc68aa73da4e119dff5df1ab33f89f94d7e226e93b0753b17442f7:tests/Feature/Mcp/AuthorizationTest.php:generic-api-key:74
+# Contraseña sintética en la prueba de rechazo de roles al crear una cuenta de soporte.
+c7ffc950c209984624f4e04f508b63fde8f360d3fcc929a2d14da9831d4c2bc6:tests/Feature/Identity/PermissionProfilesTest.php:generic-api-key:205
+# Suma SHA-256 pública del tokenizador. El escaneo incluye el historial de las otras ramas.
+60fdd81c076e96516c88946b7e43a83ea01616b8e10a9b43690bd0940dd580a0:docker/semantic/Dockerfile:generic-api-key:12

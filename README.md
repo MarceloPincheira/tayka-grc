@@ -254,13 +254,14 @@ Con los servicios activos, ejecuta `just verify` para verificar el conjunto comp
 | `just test` | Pruebas de servidor con Pest en la base separada `tayka_test`. |
 | `just frontend-test` | Tipos de TypeScript, pruebas de interfaz con Vitest y transporte del conector local con Node. |
 | `just browser-test` | Recorridos de Playwright en escritorio y móvil sobre la última compilación. |
-| `just verify` | Larastan, integridad del código, Pint, Pest, TypeScript, Vitest, compilación, Playwright y restauración aislada. |
+| `just verify` | Larastan, integridad del código, Pint, Pest, TypeScript, Vitest, conector, compilación, Playwright con accesibilidad, escenarios del SGSI, revisión de UX, carga y restauración aislada. |
 
 El [hook de pre-commit](.githooks/pre-commit) y la CI ejecutan Larastan sobre el índice de Git con la [misma configuración de nivel 6](phpstan.neon.dist). Prepara los cambios que quieras analizar antes de ejecutar la verificación completa. Playwright utiliza una red aislada con `test-web` y PostgreSQL de pruebas en memoria.
 
 <details>
 <summary>Revisión visual, accesibilidad y carga</summary>
 
+- `sh bin/review-ux --grupos` verifica los cambios de modo del SGSI en una instalación temporal, en serie y con los dos tamaños de pantalla.
 - `sh bin/review-ux` genera [capturas y comprobaciones de accesibilidad](docs/auditoria/experiencia.md#repetir-la-revisión) en un entorno desechable.
 - `sh bin/review-ux --flujos` recorre [altas, decisiones y cierres](docs/auditoria/flujos-escritorio.md).
 - `sh bin/verify-load` repite el [ensayo de concurrencia](docs/auditoria/carga.md) con las imágenes ya construidas.

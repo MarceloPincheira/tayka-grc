@@ -11,4 +11,7 @@ docker compose run --rm -T node node --test tests/connector/local.test.mjs
 docker compose run --rm -T node node --run build
 docker compose up -d --wait --force-recreate test-web
 docker compose run --rm -T -e WORKSPACE_A11Y=1 browser node --run e2e -- --workers=3
+sh bin/review-ux --grupos
+sh bin/review-ux
+sh bin/verify-load
 sh bin/verify-recovery
