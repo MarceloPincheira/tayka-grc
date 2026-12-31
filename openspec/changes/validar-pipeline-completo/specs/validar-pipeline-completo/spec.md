@@ -67,3 +67,10 @@ El servidor de pruebas SHALL atender las solicitudes simultáneas de los tres tr
 #### Scenario: Apertura de obligaciones en una base nueva
 - **WHEN** el navegador recibe una obligación sintética y su referencia visible en la matriz legal
 - **THEN** abre el detalle autorizado y descarta el identificador ausente aunque ninguna prueba anterior haya creado controles
+
+### Requirement: Coincidencias semánticas duplicadas
+Cuando la rama contiene el servicio de inferencia, este SHALL calcular una única puntuación por candidato distinto dentro de cada petición.
+
+#### Scenario: Un texto ocupa dos posiciones en el mismo lote
+- **WHEN** una consulta incluye dos apariciones del mismo texto, incluso con otros textos entre ellas
+- **THEN** ambas posiciones obtienen exactamente el mismo número en cualquier arquitectura, se respeta el orden original y la caché solo conserva vectores de los candidatos

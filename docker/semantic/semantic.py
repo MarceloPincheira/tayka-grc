@@ -77,7 +77,10 @@ class Engine:
                 if len(self.cache) > self.capacity:
                     self.cache.popitem(last=False)
 
-        return np.clip(np.stack([vectors[key] for key in keys]) @ question, -1, 1).tolist()
+        # Puntuar una vez por texto evita diferencias de redondeo entre filas idénticas.
+        scores = np.clip(np.stack(list(vectors.values())) @ question, -1, 1).tolist()
+        by_key = dict(zip(vectors, scores, strict=True))
+        return [by_key[key] for key in keys]
 
 
 def valid_text(value, limit):

@@ -6,8 +6,10 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from http.client import HTTPConnection
 from threading import Thread
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from wsgiref.simple_server import make_server
+
+import numpy as np
 
 from semantic import Engine, ScoringApp, SentenceEncoder
 
@@ -55,6 +57,15 @@ class SemanticTests(unittest.TestCase):
         self.assertEqual(encoded.count("Baja"), 2)
         self.assertEqual(len(engine.cache), 2)
         self.assertTrue(all(isinstance(key, bytes) and len(key) == 32 for key in engine.cache))
+
+    def test_scores_distinct_candidates_once_and_restores_input_order(self):
+        vectors = {"consulta": [1, 0], "otro": [0, 1], "coincide": [1, 0]}
+        engine = Engine(lambda texts: np.array([vectors[text] for text in texts], dtype=np.float32))
+        engine.score("consulta", ["otro"])
+        with patch("semantic.np.stack", wraps=np.stack) as stack:
+            scores = engine.score("consulta", ["coincide", "otro", "coincide", "otro"])
+        self.assertEqual(scores, [1, 0, 1, 0])
+        self.assertEqual(len(stack.call_args.args[0]), 2)
 
     def request(self, payload, path="/score"):
         data = json.dumps(payload).encode() if not isinstance(payload, bytes) else payload
