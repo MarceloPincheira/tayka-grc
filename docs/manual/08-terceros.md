@@ -33,6 +33,10 @@ En **Terceros → Debida diligencia** (`/terceros`) puedes responder un cuestion
 2. Escribe un término por línea para ocultarlo en el índice y las copias de texto UTF-8. **Los PDF, imágenes y archivos de Office requieren revisión aparte.** Excluye los que contengan datos que deban ocultarse o prepara una copia revisada y aprobada. Pulsa **Guardar perfil**.
 3. Abre **Preparar paquete ZIP**. Confirma perfil, destinatario y persona encargada del envío. Los adjuntos admiten hasta 25 MiB en conjunto. Pulsa **Autorizar y generar ZIP**. El paquete queda en **Envío pendiente**.
 
+![El oficial autoriza el ZIP. La persona designada lo revisa, lo entrega por el canal acordado y registra el envío con su fecha y hora en UTC.](diagramas/entrega.svg)
+
+*El estado cambia a **Envío confirmado** cuando la persona designada registra la entrega.*
+
 ## Entregar el archivo y dejar constancia
 
 1. Si eres la persona designada, pulsa **Descargar ZIP** con tu cuenta. Revisa `indice.json`, los adjuntos, las versiones y las ocultaciones. Si la descarga está bloqueada, pide al oficial que revise permisos y vigencia de los respaldos.

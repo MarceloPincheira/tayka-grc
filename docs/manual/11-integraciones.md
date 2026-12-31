@@ -41,6 +41,10 @@ Si hay errores, pulsa **Descargar rechazos**, revisa el motivo de cada fila y vu
 2. Pulsa **Revertir carga**, explica el motivo y pulsa **Confirmar reversión**.
 3. Comprueba **Reversión registrada**. Cada acción queda **Revertida** o **Protegida**. Revisa las protegidas por cambios posteriores, dependencias o permisos. La carga queda cerrada.
 
+![Tras confirmar una reversión desde el historial, comprueba qué acciones se revirtieron y cuáles quedaron protegidas por cambios posteriores, dependencias o permisos.](diagramas/reversion-excel.svg)
+
+*Si alguien actualizó una acción después de aplicar la carga, comprueba que figure como **Protegida**.*
+
 ## Importar resultados de CIS Benchmarks
 
 Necesitas permisos de administración de controles para toda la organización. En la empresa, necesitas gestionar el intercambio y consultar el inventario.

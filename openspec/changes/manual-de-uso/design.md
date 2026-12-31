@@ -31,3 +31,11 @@ Se cotejaron el alcance funcional, la arquitectura, la navegación, las pantalla
 | CIS Control 16 | El lector usa archivos locales, escape de texto y enlaces propios. La comprobación sin red no detectó llamadas externas ni errores de consola. | La prueba automatizada cubre Chromium. Queda por contrastar la navegación con lector de pantalla y otros motores. |
 
 El cambio documenta el funcionamiento existente. Los recorridos del lector son pruebas de regresión posteriores a la redacción. No se modificaron permisos, esquemas ni operaciones del servidor. La validación de seguridad de la aplicación se mantiene en el cambio de desarrollo completo.
+
+## Renovación de las imágenes
+
+Se sustituyeron las 36 capturas del manual y se añadieron tres para mostrar las sugerencias de búsqueda, los ajustes de accesibilidad y el selector de cargos. Para renovarlas, prepara la revisión que vas a publicar con la base aislada de las pruebas de interfaz y los datos ficticios de `ReviewSeeder`. Usa los escenarios de `tests/browser/ux-risk-methods.spec.ts` para las dos fichas de riesgo. Revisa las capturas de Playwright a 1440 × 960 antes de copiarlas al manual. Excluye sesiones personales, credenciales y datos de clientes.
+
+El lector reúne 39 capturas y nueve diagramas SVG. Las guías de relevo de cargos, eficacia, custodia documental, operación y conexión del asistente incluyen además cinco diagramas Mermaid con descripciones. El README y las guías reutilizan los recursos del manual.
+
+Se regeneró el lector con `docs/manual/lector/generar.mjs`. Se comprobaron los enlaces internos y los 11 capítulos en Chromium sin red a 320, 390, 940 y 1366 píxeles. Se verificaron la carga y el texto alternativo de las 48 imágenes, la ampliación, el ancho de lectura, la búsqueda y el acceso por teclado. Queda pendiente contrastar la lectura en dispositivos físicos.

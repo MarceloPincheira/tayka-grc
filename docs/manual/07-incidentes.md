@@ -23,6 +23,10 @@ Necesitas permiso de gestión de incidentes y acceso al servicio de la empresa e
 3. Abre **Riesgos afectados** para consultar los escenarios vinculados. Si queda una mejora pendiente, usa **Crear acción** en **Tratamiento y seguimiento** o vincula el incidente desde una acción existente. Comprueba su responsable y plazo en **Acciones**.
 4. Cuando hayas verificado la recuperación, registra el resultado, selecciona **Cerrado** y guarda. Revisa por separado las acciones pendientes. Para actualizar un incidente cerrado, abre **Editar seguimiento del incidente** en su ficha.
 
+![Mientras siga la respuesta, mantén el incidente en proceso. Una vez verificada la recuperación, registra el resultado y cierra el incidente.](diagramas/incidentes.svg)
+
+*En el ejemplo de las reservas, comprueba que puedes crear una reserva antes de registrar la recuperación.*
+
 ## Preparar una auditoría y limitar la lectura externa
 
 1. Entra en **Cumplimiento → Auditorías** (`/auditorias`) y pulsa **Registrar auditoría**. Indica nombre, empresa, **Inicio** y **Fin**. La fecha final puede coincidir con el inicio o ser posterior.

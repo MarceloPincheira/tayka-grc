@@ -8,6 +8,8 @@ La revisión detectó dos barreras principales. Al perder la percepción del col
 - Dentro de la aplicación, abre **Apariencia → Accesibilidad** junto a la campana. También puedes ir a **Mi perfil → Datos y foto → Apariencia → Accesibilidad**.
 - Con teclado, usa Tab para desplazarte, Intro para abrir el botón y Espacio para marcar o desmarcar cada casilla. Escape cierra el diálogo o menú y devuelve el foco al botón de apertura.
 
+![Menú Apariencia con las opciones Mayor contraste, Texto ampliado y Reducir movimiento](manual/imagenes/accesibilidad.png)
+
 | Ajuste | Efecto inmediato |
 | --- | --- |
 | **Mayor contraste** | Refuerza el contraste de textos y campos en ambos temas. Amplía el contorno de foco a 3 px y subraya los enlaces del contenido principal. |

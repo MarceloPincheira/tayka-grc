@@ -17,6 +17,18 @@ Al guardar el cargo se actualiza la selección. Quitar una función conserva la 
 3. Revisa **Organización → Responsabilidades → Reasignar responsabilidades**. El oficial puede ver los cargos en uso sin titular vigente, agrupados por empresa. Para la RACI de clientes y proveedores se comprueba el ámbito corporativo. La misma vista identifica responsabilidades anteriores que requieren revisión.
 4. Revisa los permisos de ambas cuentas. La asignación mantiene las responsabilidades institucionales y las concesiones de acceso se controlan por separado. Si el cargo tiene varios titulares, comprueba que todos deban recibir los pendientes.
 
+```mermaid
+flowchart TD
+    accTitle: Qué cambia al relevar a un titular
+    accDescr: Las actuaciones pasadas conservan a su autor. Desde el inicio del relevo el nuevo titular asume las tareas del cargo. Los permisos de cada cuenta se revisan por separado.
+    A["Relevo del titular"] --> B["Historial"]
+    A --> C["Pendientes"]
+    B --> D["Se conserva<br/>la autoría"]
+    C --> E["Pasan al<br/>nuevo titular"]
+    D --> F["Revisar los permisos<br/>de ambas cuentas"]
+    E --> F
+```
+
 ## Leer y modificar la matriz RACI
 
 En [Organización → Responsabilidades → Matriz RACI](http://localhost:8080/organizacion?tab=raci), cada fila identifica la actividad y su elemento de inventario. Los activos muestran también la empresa. Las columnas corresponden a los cargos que participan en las filas visibles. Una celda puede reunir varias letras.

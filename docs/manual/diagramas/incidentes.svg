@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="373" viewBox="0 0 760 373" role="img" aria-labelledby="title desc">
+  <title id="title">¿Se verificó la recuperación del servicio?</title>
+  <desc id="desc">Si hay tareas de respuesta pendientes, conserva el incidente en proceso. Cuando compruebes la recuperación, documenta el resultado y cierra el incidente. Las acciones de mejora se siguen por separado.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0 6.5 3.5 0 7 1.5 3.5Z" fill="#486370"/>
+    </marker>
+  </defs>
+  <rect width="760" height="373" rx="18" fill="#f5f8fa"/>
+  <g font-family="Arial, sans-serif" fill="#10303d">
+    <g transform="translate(26 21) scale(1.34)"><path d="M12 2l9 4v5c0 5-4 9-9 11-5-2-9-6-9-11V6zM12 8v5M12 17h.01" fill="none" stroke="#006c60" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></g>
+    <text x="73" y="46" font-size="27" font-weight="700">¿Se verificó la recuperación del servicio?</text>
+    <path d="M380 65V79" fill="none" stroke="#486370" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M380 79H204Q196 79 196 87V108" fill="none" stroke="#486370" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+    <path d="M380 79H556Q564 79 564 87V108" fill="none" stroke="#486370" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+    <rect x="24" y="114" width="344" height="167" rx="14" fill="#fff0d9"/>
+    <rect x="392" y="114" width="344" height="167" rx="14" fill="#def6ed"/>
+    <rect x="159" y="130" width="74" height="34" rx="17" fill="#964000"/>
+    <text x="196" y="154" font-size="20" fill="white" font-weight="700" text-anchor="middle">No</text>
+    <rect x="527" y="130" width="74" height="34" rx="17" fill="#006c60"/>
+    <text x="564" y="154" font-size="20" fill="white" font-weight="700" text-anchor="middle">Sí</text>
+    <text x="196" y="201" font-size="26" fill="#964000" font-weight="700" text-anchor="middle">En proceso</text>
+    <text x="564" y="201" font-size="26" fill="#006c60" font-weight="700" text-anchor="middle">Cerrado</text>
+    <text x="196" y="235" font-size="22" text-anchor="middle">Actualiza las medidas</text>
+    <text x="196" y="261" font-size="22" text-anchor="middle">y añade evidencias.</text>
+    <text x="564" y="235" font-size="22" text-anchor="middle">Registra el resultado</text>
+    <text x="564" y="261" font-size="22" text-anchor="middle">y guarda el cierre.</text>
+    <rect x="24" y="301" width="712" height="50" rx="12" fill="#10303d"/>
+    <text x="380" y="333" font-size="21" fill="white" font-weight="700" text-anchor="middle">Las mejoras pendientes se siguen por separado en Acciones.</text>
+  </g>
+</svg>

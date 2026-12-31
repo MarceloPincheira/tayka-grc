@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="399" viewBox="0 0 760 399" role="img" aria-labelledby="title desc">
+  <title id="title">Cómo se revierte una carga de acciones</title>
+  <desc id="desc">En el historial, elige la carga, explica el motivo y confirma la reversión. Comprueba el resultado por acción. Una acción revertida deshace los cambios del lote. Una acción protegida conserva su estado.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0 6.5 3.5 0 7 1.5 3.5Z" fill="#486370"/>
+    </marker>
+  </defs>
+  <rect width="760" height="399" rx="18" fill="#f5f8fa"/>
+  <g font-family="Arial, sans-serif" fill="#10303d">
+    <g transform="translate(26 21) scale(1.34)"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 9v12" fill="none" stroke="#006c60" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></g>
+    <text x="73" y="46" font-size="27" font-weight="700">Cómo se revierte una carga de acciones</text>
+    <rect x="24" y="76" width="201" height="90" rx="14" fill="#ffffff" stroke="#a5b8c1" stroke-width="2"/>
+    <rect x="279" y="76" width="201" height="90" rx="14" fill="#ffffff" stroke="#a5b8c1" stroke-width="2"/>
+    <rect x="534" y="76" width="202" height="90" rx="14" fill="#ffffff" stroke="#a5b8c1" stroke-width="2"/>
+    <path d="M226 121H273" fill="none" stroke="#486370" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+    <path d="M481 121H528" fill="none" stroke="#486370" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+    <text x="124" y="115" font-size="23" fill="#006c60" font-weight="700" text-anchor="middle">Historial</text>
+    <text x="124" y="142" font-size="22" text-anchor="middle">Elegir la carga</text>
+    <text x="379" y="115" font-size="23" fill="#006c60" font-weight="700" text-anchor="middle">Motivo</text>
+    <text x="379" y="142" font-size="22" text-anchor="middle">Explicar por qué</text>
+    <text x="635" y="115" font-size="23" fill="#006c60" font-weight="700" text-anchor="middle">Reversión</text>
+    <text x="635" y="142" font-size="22" text-anchor="middle">Confirmar</text>
+    <text x="24" y="212" font-size="24" font-weight="700">Resultado de cada acción</text>
+    <rect x="24" y="232" width="712" height="56" rx="12" fill="#def6ed"/>
+    <rect x="24" y="300" width="712" height="77" rx="12" fill="#fff0d9"/>
+    <g transform="translate(41 247) scale(1.1)"><path d="M4 12l5 5L20 6" fill="none" stroke="#006c60" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></g>
+    <g transform="translate(41 325) scale(1.1)"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 15v2" fill="none" stroke="#964000" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></g>
+    <text x="82" y="268" font-size="22" fill="#006c60" font-weight="700">Revertida</text>
+    <text x="82" y="346" font-size="22" fill="#964000" font-weight="700">Protegida</text>
+    <text x="218" y="268" font-size="22">Se deshacen los cambios de la carga.</text>
+    <text x="218" y="333" font-size="22">Se conserva por cambios posteriores,</text>
+    <text x="218" y="360" font-size="22">dependencias o permisos.</text>
+  </g>
+</svg>

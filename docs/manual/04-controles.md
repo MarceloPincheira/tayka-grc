@@ -109,7 +109,7 @@ Para varias pruebas, usa **Importar Excel**. Copia los encabezados indicados en 
 
 ![Análisis GAP con niveles de madurez por control y comparación de brechas](imagenes/analisis.png)
 
-*En el radar cada eje agrupa los alcances de un control. Al desplegar la revisión de privilegios en la tabla ves dos brechas distintas, de 2 y 1 puntos.*
+*La revisión de privilegios tiene nivel actual 4 y objetivo 5. Pulsa Ver alcances para comprobar cómo se distribuye la brecha entre los servicios evaluados.*
 
 ## Trabajar como responsable de controles
 

@@ -25,6 +25,8 @@ Pulsa **⌘K** en Mac o **Ctrl+K** para ir al buscador de la cabecera. El atajo 
 2. Escribe al menos dos caracteres. El menú muestra secciones y coincidencias que puedes consultar. Toca una opción o usa las flechas y **Enter** para abrirla.
 3. Para consultar la lista completa, elige **Ver todos los resultados** o pulsa **Enter** desde el campo. **Esc** cierra las sugerencias.
 
+![Resultados de «portal» en el buscador global con servicios, controles y una auditoría](manual/imagenes/busqueda-global.png)
+
 Los filtros de empresa y tipo se aplican a todos los resultados autorizados. Cada página contiene hasta 100 coincidencias. Puedes cambiar de página y recargar la dirección sin perder los filtros. El acceso al registro se valida de nuevo al abrirlo.
 
 ## Seguir un respaldo

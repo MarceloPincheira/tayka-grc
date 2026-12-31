@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="414" viewBox="0 0 760 414" role="img" aria-labelledby="title desc">
+  <title id="title">¿Se cumplen los criterios de reversión?</title>
+  <desc id="desc">Si el cambio aprobado puede seguir, se completan los pasos de ejecución. Si se activa la reversión, se registra el motivo y se documentan sus pasos. Ambas rutas exigen revisión posterior y evidencias íntegras antes del cierre.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0 6.5 3.5 0 7 1.5 3.5Z" fill="#486370"/>
+    </marker>
+  </defs>
+  <rect width="760" height="414" rx="18" fill="#f5f8fa"/>
+  <g font-family="Arial, sans-serif" fill="#10303d">
+    <g transform="translate(26 21) scale(1.34)"><path d="M3 7h13a5 5 0 0 1 5 5M3 7l4-4M3 7l4 4M21 17H8a5 5 0 0 1-5-5M21 17l-4-4M21 17l-4 4" fill="none" stroke="#006c60" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></g>
+    <text x="73" y="46" font-size="27" font-weight="700">¿Se cumplen los criterios de reversión?</text>
+    <rect x="24" y="74" width="343" height="149" rx="14" fill="#def6ed"/>
+    <rect x="393" y="74" width="343" height="149" rx="14" fill="#fff0d9"/>
+    <rect x="44" y="94" width="64" height="34" rx="17" fill="#006c60"/>
+    <text x="76" y="118" font-size="20" fill="white" font-weight="700" text-anchor="middle">No</text>
+    <path d="M122 111H157" fill="none" stroke="#486370" stroke-width="2.5" marker-end="url(#arrow)"/>
+    <text x="170" y="119" font-size="24" fill="#006c60" font-weight="700">Ejecutado</text>
+    <text x="44" y="163" font-size="22">Completa el plan y adjunta</text>
+    <text x="44" y="191" font-size="22">evidencia de cada paso.</text>
+    <rect x="413" y="94" width="64" height="34" rx="17" fill="#964000"/>
+    <text x="445" y="118" font-size="20" fill="white" font-weight="700" text-anchor="middle">Sí</text>
+    <path d="M491 111H526" fill="none" stroke="#486370" stroke-width="2.5" marker-end="url(#arrow)"/>
+    <text x="539" y="119" font-size="24" fill="#964000" font-weight="700">Revertido</text>
+    <text x="413" y="163" font-size="22">Documenta el motivo y cada</text>
+    <text x="413" y="191" font-size="22">paso para volver atrás.</text>
+    <path d="M195 223V239Q195 248 204 248H556Q565 248 565 239V223" fill="none" stroke="#486370" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    <path d="M380 248V270" fill="none" stroke="#486370" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+    <rect x="24" y="276" width="712" height="57" rx="12" fill="#10303d"/>
+    <text x="380" y="313" font-size="24" fill="white" font-weight="700" text-anchor="middle">Revisión posterior del resultado frente al objetivo</text>
+    <text x="380" y="378" font-size="22" text-anchor="middle">Cierra el cambio tras revisar el resultado y verificar las evidencias.</text>
+  </g>
+</svg>

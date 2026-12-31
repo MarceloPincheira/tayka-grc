@@ -79,6 +79,10 @@ Registrar el uso de un servicio deja pendiente la creación del contrato. El tex
 3. Comprueba la ruta resultante. Usa **Editar vínculo** para corregir el motivo de una dependencia editable.
 4. Abre **Mapa de impacto entre módulos**. Pulsa **Explorar desde aquí** en una coincidencia y usa **Abrir ficha** o **Volver al origen**. Si faltan resultados, revisa las relaciones registradas y tus permisos antes de descartar una afectación.
 
+![Desde el portal de reservas se puede seguir el riesgo de pérdida de datos hasta el control de copias de seguridad y la acción de probar la restauración.](diagramas/impacto.svg)
+
+*En este ejemplo, usa **Explorar desde aquí** en el riesgo para revisar tanto el control como la acción.*
+
 ## Guardar y repetir una consulta
 
 1. En activos, procesos, servicios, contratos o integraciones, aplica la búsqueda y el filtro de empresa disponible. Pulsa una cabecera para ordenar y vuelve a pulsarla para invertir el sentido.

@@ -21,6 +21,10 @@ Abre **Mi perfil** desde el pie de la barra lateral. La cabecera muestra **Rol e
 - También puedes abrir **Accesibilidad** antes de iniciar sesión o desde **Apariencia** junto a la campana. Los [ajustes de accesibilidad](../accesibilidad.md#cambiar-la-presentación) se guardan en el navegador y pueden seguir activos al cambiar de cuenta en un equipo compartido.
 - En **Seguridad** puedes cambiar la contraseña o vincular otro autenticador. Conserva el anterior hasta confirmar el nuevo y guarda los nuevos códigos. Al terminar en un equipo compartido, pulsa **Cerrar sesión**.
 
+![Menú Apariencia con las opciones Mayor contraste, Texto ampliado y Reducir movimiento](imagenes/accesibilidad.png)
+
+*Puedes combinar los tres ajustes. La marca junto a Sistema indica que el tema sigue la configuración del dispositivo.*
+
 ## Reconocer el panel y el alcance
 
 1. En **Resumen**, elige tu **Perspectiva del panel** si tienes varias. La perspectiva prioriza el trabajo de tu rol y conserva los permisos de tu cuenta.
@@ -55,6 +59,10 @@ Imagina que recibes un aviso para revisar una prueba de restauración. Puedes le
 2. Con el campo vacío, **Búsquedas recientes** muestra hasta cinco consultas de esta pestaña. Selecciona una para repetirla o pulsa **Borrar** para vaciar la lista.
 3. Escribe al menos dos caracteres. Las sugerencias se actualizan mientras escribes. Elige una sección o un registro para abrirlo. Con el teclado usa las flechas arriba y abajo, **Enter** para abrir y **Escape** para cerrar la lista.
 4. Para consultar la lista completa, pulsa **Ver todos los resultados** o **Enter** desde el campo de búsqueda. Si buscas un control, prueba con su código. Los códigos exactos aparecen primero. Si aparecen los filtros **Tipo de registro** y **Empresa**, revisa su selección antes de pedir acceso.
+
+![Resultados de «portal» en el buscador global con servicios, controles y una auditoría](imagenes/busqueda-global.png)
+
+*Si dos resultados se llaman igual, lee el tipo de registro y la empresa debajo del título antes de abrirlo.*
 
 - **Encontrar un documento.** Busca por título, código (por ejemplo, `DOC-12`) o palabras del contenido. Puedes omitir tildes y cambiar el orden de las palabras. Prueba «recuperación ante desastres» para encontrar también menciones a DRP y planes de continuidad (BCP). Selecciona **Documento** en **Tipo de registro** para limitar la lista. Abre el resultado para ver la versión a la que tienes acceso en **Documentos** o **Mis lecturas**.
 - **Contenido disponible.** La búsqueda incluye Markdown, Word (.docx), PDF con texto y la última transcripción válida. Las imágenes de documentos escaneados requieren una transcripción para buscar por contenido.

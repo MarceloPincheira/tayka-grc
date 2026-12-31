@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="350" viewBox="0 0 760 350" role="img" aria-labelledby="title desc">
+  <title id="title">Del servicio al control y a la acción</title>
+  <desc id="desc">El portal de reservas está vinculado al riesgo de pérdida de datos. Desde ese riesgo se puede abrir el control de copias de seguridad o la acción para probar la restauración.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0 6.5 3.5 0 7 1.5 3.5Z" fill="#486370"/>
+    </marker>
+  </defs>
+  <rect width="760" height="350" rx="18" fill="#f5f8fa"/>
+  <g font-family="Arial, sans-serif" fill="#10303d">
+    <g transform="translate(26 21) scale(1.34)"><path d="M2 8h6v8H2zM16 2h6v6h-6zM16 16h6v6h-6zM8 12h4M16 5h-4v14h4" fill="none" stroke="#006c60" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></g>
+    <text x="73" y="46" font-size="27" font-weight="700">Del servicio al control y a la acción</text>
+    <path d="M201 184H241" fill="none" stroke="#486370" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+    <path d="M423 184H444Q452 184 452 176V128Q452 120 460 120H481" fill="none" stroke="#486370" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+    <path d="M452 176V240Q452 248 460 248H481" fill="none" stroke="#486370" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+    <rect x="24" y="115" width="176" height="138" rx="14" fill="#10303d"/>
+    <text x="112" y="152" font-size="23" fill="#92f2dc" font-weight="700" text-anchor="middle">Servicio</text>
+    <text x="112" y="193" font-size="23" fill="white" text-anchor="middle">Portal de</text>
+    <text x="112" y="220" font-size="23" fill="white" text-anchor="middle">reservas</text>
+    <rect x="247" y="115" width="176" height="138" rx="14" fill="#ffffff" stroke="#a5b8c1" stroke-width="2"/>
+    <text x="335" y="152" font-size="23" fill="#006c60" font-weight="700" text-anchor="middle">Riesgo</text>
+    <text x="335" y="193" font-size="23" text-anchor="middle">Pérdida de</text>
+    <text x="335" y="220" font-size="23" text-anchor="middle">datos</text>
+    <rect x="487" y="71" width="249" height="98" rx="14" fill="#def6ed"/>
+    <text x="611" y="109" font-size="23" fill="#006c60" font-weight="700" text-anchor="middle">Control</text>
+    <text x="611" y="142" font-size="22" text-anchor="middle">Copias de seguridad</text>
+    <rect x="487" y="199" width="249" height="98" rx="14" fill="#fff0d9"/>
+    <text x="611" y="237" font-size="23" fill="#964000" font-weight="700" text-anchor="middle">Acción</text>
+    <text x="611" y="270" font-size="22" text-anchor="middle">Probar la restauración</text>
+    <text x="24" y="326" font-size="21" fill="#486370">Ejemplo de una ruta visible en el mapa de impacto.</text>
+  </g>
+</svg>

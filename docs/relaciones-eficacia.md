@@ -18,6 +18,18 @@ Una prueba aprobada puede contener pasos fallidos. La aprobación acredita la re
 2. Registra la ejecución de la medida. La acción queda al 99 % hasta la comprobación independiente. El avance ordinario de Acciones también protege este cierre.
 3. Otra persona autorizada consigna el criterio, el resultado y el respaldo. La verificación favorable cierra la corrección. Si la medida falla o se acredita una reincidencia, se reabre manteniendo la traza anterior.
 
+```mermaid
+flowchart TD
+    accTitle: Cuándo se cierra una acción correctiva
+    accDescr: Al registrar la ejecución, la acción alcanza el 99 %. Una persona independiente comprueba su eficacia. Si la medida falla se reabre al 0 %. Si funciona se cierra al 100 %.
+    A["Investigar la causa"] --> B["Ejecutar la medida<br/>99 %"]
+    B --> C["Verificación<br/>independiente"]
+    C --> D{"¿Fue eficaz?"}
+    D -->|Sí| E["Cerrar<br/>100 %"]
+    D -->|No| F["Reabrir<br/>0 %"]
+    F --> B
+```
+
 ## Revisiones
 
 En **Mi trabajo** aparecen los avisos operativos pendientes con acceso directo. Las excepciones se revisan desde la ficha del riesgo o del control compensatorio asociado. La reevaluación se encuentra bajo el servicio del proveedor, el escalamiento en la acción vencida y las campañas de revisión en **Organización → Accesos**.
