@@ -6649,29 +6649,29 @@
         },
         {
             "name": "spatie/laravel-typescript-transformer",
-            "version": "3.3.0",
+            "version": "3.4.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/spatie/laravel-typescript-transformer.git",
-                "reference": "1978273b6407adf78f7f55833423a81ace6ba03c"
+                "reference": "19c59748825c66e2b352147778e35c5347a431e8"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/spatie/laravel-typescript-transformer/zipball/1978273b6407adf78f7f55833423a81ace6ba03c",
-                "reference": "1978273b6407adf78f7f55833423a81ace6ba03c",
+                "url": "https://api.github.com/repos/spatie/laravel-typescript-transformer/zipball/19c59748825c66e2b352147778e35c5347a431e8",
+                "reference": "19c59748825c66e2b352147778e35c5347a431e8",
                 "shasum": ""
             },
             "require": {
-                "illuminate/contracts": "^11.0|^12.0|^13.0",
+                "illuminate/contracts": "^12.29|^13.0",
                 "php": "^8.2",
-                "spatie/typescript-transformer": "^3.0"
+                "spatie/typescript-transformer": "^3.0@stable"
             },
             "require-dev": {
                 "friendsofphp/php-cs-fixer": "^3.0",
-                "orchestra/testbench": "^9.0|^10.0|^11.0",
-                "pestphp/pest": "^3.0|^4.2",
-                "pestphp/pest-plugin-arch": "^3.0|^4.0",
-                "pestphp/pest-plugin-laravel": "^3.0|^4.0",
+                "orchestra/testbench": "^10.0|^11.0",
+                "pestphp/pest": "^3.0|^4.2|^5.0",
+                "pestphp/pest-plugin-arch": "^3.0|^4.0|^5.0",
+                "pestphp/pest-plugin-laravel": "^3.0|^4.0|^5.0",
                 "phpstan/extension-installer": "^1.1",
                 "phpstan/phpstan": "^2.0",
                 "phpstan/phpstan-deprecation-rules": "^2.0",
@@ -6711,7 +6711,7 @@
             ],
             "support": {
                 "issues": "https://github.com/spatie/laravel-typescript-transformer/issues",
-                "source": "https://github.com/spatie/laravel-typescript-transformer/tree/3.3.0"
+                "source": "https://github.com/spatie/laravel-typescript-transformer/tree/3.4.0"
             },
             "funding": [
                 {
@@ -6723,8 +6723,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-06-19T12:19:54+00:00",
-            "published-time": "2026-06-19T12:24:45+00:00"
+            "time": "2026-12-21T08:11:32+00:00",
+            "published-time": "2026-12-21T08:12:44+00:00"
         },
         {
             "name": "spatie/php-structure-discoverer",
