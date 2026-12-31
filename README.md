@@ -256,7 +256,7 @@ Con los servicios activos, ejecuta `just verify` para verificar el conjunto comp
 | `just browser-test` | Recorridos de Playwright en escritorio y móvil sobre la última compilación. |
 | `just verify` | Larastan, integridad del código, Pint, Pest, TypeScript, Vitest, conector, compilación, Playwright con accesibilidad, escenarios del SGSI, revisión de UX, carga y restauración aislada. |
 
-El [hook de pre-commit](.githooks/pre-commit) y la CI ejecutan Larastan sobre el índice de Git con la [misma configuración de nivel 6](phpstan.neon.dist). Prepara los cambios que quieras analizar antes de ejecutar la verificación completa. Playwright utiliza una red aislada con `test-web` y PostgreSQL de pruebas en memoria.
+El [hook de pre-commit](.githooks/pre-commit) y la CI ejecutan Larastan sobre el índice de Git con la [misma configuración de nivel 6](phpstan.neon.dist). Prepara los cambios que quieras analizar antes de ejecutar la verificación completa. En `just verify`, Playwright distribuye la suite general en tres partes con `sh bin/verify-browser`. Cada parte usa una red privada, un servidor, credenciales propias y PostgreSQL en memoria. El comando requiere la compilación de interfaz previa.
 
 <details>
 <summary>Revisión visual, accesibilidad y carga</summary>

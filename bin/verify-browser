@@ -1,0 +1,49 @@
+#!/bin/sh
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+mkdir -p storage/framework/testing
+scratch=$(mktemp -d "$PWD/storage/framework/testing/browser.XXXXXXXX")
+project=$(basename "$scratch" | tr '[:upper:].' '[:lower:]-')
+parts=3
+
+# Cada proyecto tiene su propio PostgreSQL en memoria y su volumen de documentos.
+# Separar también los códigos de acceso que comparten test-web y su navegador.
+cat > "$scratch/compose.yaml" <<'YAML'
+services:
+  test-web:
+    volumes:
+      - identities:/app/storage/framework/testing/browser-identities
+  browser:
+    volumes:
+      - identities:/app/storage/framework/testing/browser-identities
+volumes:
+  identities:
+YAML
+stack() {
+    docker compose -p "$project-$part" -f compose.yaml -f "$scratch/compose.yaml" --profile tools "$@"
+}
+cleanup() {
+    for part in $(seq 1 "$parts"); do
+        stack down --volumes --timeout 3
+    done
+    rm -f "$scratch/compose.yaml"
+    rmdir "$scratch"
+}
+trap cleanup EXIT
+trap 'exit 1' INT TERM
+run_part() {
+    stack up -d --wait test-web || { stack logs test-web; return 1; }
+    stack run --rm -T -e WORKSPACE_A11Y=1 browser node --run e2e -- \
+        --shard="$part/$parts" --workers=1 --reporter=list --output="test-results/parte-$part"
+}
+
+pids=""
+for part in $(seq 1 "$parts"); do
+    run_part &
+    pids="$pids $!"
+done
+result=0
+for pid in $pids; do
+    wait "$pid" || result=1
+done
+exit "$result"
