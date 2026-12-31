@@ -48,3 +48,7 @@ El servidor de pruebas SHALL atender las solicitudes simultáneas de los tres tr
 #### Scenario: Inicios de sesión y bitácora en paralelo
 - **WHEN** tres trabajadores verifican perfiles y escrituras a la vez
 - **THEN** cada parte de Playwright usa un servidor, PostgreSQL y credenciales independientes, las tres partes cubren la suite completa sin reintentos y el fallo de cualquier parte se propaga al pipeline
+
+#### Scenario: Apertura de obligaciones en una base nueva
+- **WHEN** el navegador recibe una obligación sintética y su referencia visible en la matriz legal
+- **THEN** abre el detalle autorizado y descarta el identificador ausente aunque ninguna prueba anterior haya creado controles
