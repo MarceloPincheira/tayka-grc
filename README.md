@@ -1,8 +1,6 @@
 # Tayka GRC
 
-**Puedes registrar una sola empresa o agregar varias y gestionarlas como grupo.**
-
-Tayka GRC reúne el gobierno, los riesgos y el cumplimiento de una organización en un único sistema de gestión de seguridad de la información (SGSI). Desde el panel puedes abrir un riesgo, revisar los controles que lo mitigan y comprobar qué evidencia aportó cada empresa.
+Tayka GRC es una plataforma de gobierno, gestión de riesgos y cumplimiento. Desde el panel puedes abrir un riesgo, revisar las evidencias de los controles que lo mitigan y ver quién debe resolver cada hallazgo.
 
 **[Manual de uso](docs/manual/README.md)** · [Primer arranque](#primer-arranque-local) · [Guías](#guías-de-uso) · [Arquitectura](#arquitectura-del-sistema) · [Componentes](#diagrama-de-componentes) · [Seguridad](#seguridad-y-operación) · [Desarrollo](#comandos-de-desarrollo) · [Pruebas](#comprobaciones-locales)
 
@@ -10,27 +8,19 @@ Tayka GRC reúne el gobierno, los riesgos y el cumplimiento de una organización
 
 *Desde [Resumen](docs/manual/09-gobierno.md#interpretar-el-panel-ejecutivo) puedes elegir la perspectiva del panel y abrir los registros que explican cada cifra.*
 
-## Cómo se consolida el SGSI
-
-En **Organización → Empresas**, registra cada razón social una sola vez. Puedes trabajar directamente con las empresas o activar **Usar un grupo empresarial** en **Configurar SGSI**. El grupo es opcional y reúne a todas las empresas del directorio bajo un nombre común. Configúralo una sola vez, sin registrarlo como una empresa adicional.
-
-El panel consolida los registros que tienes permiso para ver. Puedes designar una empresa para custodiar los documentos nuevos o elegirla en cada alta. En la [matriz legal](docs/manual/04-controles.md#registrar-una-obligación-en-la-matriz-legal) puedes registrar una obligación para varias sociedades y seguir por empresa su estado, responsable y evidencia. Al incorporar una sociedad, revisa qué obligaciones le corresponden.
-
-Para incluir una nueva sociedad en el [alcance declarado del grupo](docs/alcance-grupo.md#ampliar-la-certificación), guarda una nueva versión de la declaración. Cada certificado conserva las sociedades y el período cubiertos por esa emisión.
-
-**Implementación y verificación se evalúan por separado.** Dos empresas pueden haber implementado el mismo control de continuidad. Si solo una ha presentado una prueba de restauración aprobada y vigente, la verificación conjunta sigue pendiente. La ficha del control muestra dónde falta respaldo y a quién corresponde aportarlo.
+## Qué puedes hacer en Tayka GRC
 
 | Para responder esta pregunta | Empieza en | Qué puedes consultar |
 | --- | --- | --- |
 | ¿Qué requiere atención hoy? | **Resumen** | Matriz de riesgos, brechas de madurez, indicadores y plazos pendientes. |
 | ¿Qué respalda el cumplimiento? | **Controles** | Aplicabilidad, obligaciones legales, pruebas de medidas, evidencias y versiones documentales. |
 | ¿Qué se vería afectado por un incidente? | **Inventario** | Dependencias entre activos, procesos, servicios, proveedores e integraciones de clientes. |
-| ¿Quién debe actuar? | **Acciones** y **Matriz RACI** | Hallazgo de origen, plazo, cargo responsable y titular vigente en cada empresa. |
+| ¿Quién debe actuar? | **Acciones** y **Matriz RACI** | Hallazgo de origen, plazo, cargo responsable y titular vigente. |
 
-| [Cobertura por sociedad](docs/manual/04-controles.md#encontrar-un-control-y-comprobar-su-cobertura) | [Riesgo inherente y residual](docs/manual/06-riesgos.md#interpretar-las-matrices-y-localizar-escenarios) |
+| [Verificación de controles](docs/manual/04-controles.md#encontrar-un-control-y-comprobar-su-cobertura) | [Riesgo inherente y residual](docs/manual/06-riesgos.md#interpretar-las-matrices-y-localizar-escenarios) |
 | --- | --- |
-| [![Ficha de un control con la implementación y verificación por sociedad](docs/manual/imagenes/control-grupo.png)](docs/manual/imagenes/control-grupo.png) | [![Matrices de riesgo inherente y residual y escenarios registrados](docs/manual/imagenes/riesgos.png)](docs/manual/imagenes/riesgos.png) |
-| Comprueba qué empresa debe aportar o revisar un respaldo. | Compara las dos matrices y abre los escenarios de una celda. |
+| [![Ficha de un control con su estado de implementación y las evidencias de verificación](docs/manual/imagenes/control-grupo.png)](docs/manual/imagenes/control-grupo.png) | [![Matrices de riesgo inherente y residual y escenarios registrados](docs/manual/imagenes/riesgos.png)](docs/manual/imagenes/riesgos.png) |
+| Identifica qué controles ya se implementaron y cuáles aún requieren evidencia. | Compara las dos matrices y abre los escenarios de una celda. |
 
 ## Primer arranque local
 
@@ -64,7 +54,8 @@ Esta rama añade la [búsqueda por significado](#búsqueda-local-y-lectura-de-ev
 
 2. Escribe la contraseña cuando la consola la solicite. Usa al menos 14 caracteres y un máximo de 72 bytes. El [comando de alta](app/Identity/Console/Commands/CreateOfficerCommand.php) registra la operación en la bitácora.
 3. [Inicia sesión](http://localhost:8080/login), [vincula el autenticador](docs/manual/01-primeros-pasos.md#iniciar-sesión-por-primera-vez) y guarda los códigos de recuperación en un lugar privado.
-4. Para configurar tu SGSI, [registra las sociedades](docs/manual/02-organizacion.md#registrar-sociedades-y-configurar-el-grupo), las personas y los cargos. Después [define el alcance de un servicio](docs/manual/02-organizacion.md#declarar-el-alcance-y-registrar-un-servicio-compartido). Si vas a probar el sistema con datos ficticios, puedes empezar por los ejemplos de la siguiente sección.
+4. En [Organización → Empresas](docs/manual/02-organizacion.md#registrar-sociedades-y-configurar-el-grupo) puedes registrar una empresa o agregar varias y gestionarlas como grupo.
+5. Registra a las personas y sus cargos. Luego [define el alcance de un servicio](docs/manual/02-organizacion.md#declarar-el-alcance-y-registrar-un-servicio-compartido) en tu sistema de gestión de seguridad de la información (SGSI).
 
 Mientras haya un OSI habilitado, los [cambios de oficial](docs/operacion.md#relevo-y-baja-del-oficial-de-seguridad) se tramitan desde **Accesos**. Si prefieres designar al primer OSI desde la interfaz, usa `just artisan tayka:bootstrap correo@example.org` como alternativa al paso 1, con la instalación aún sin cuentas.
 
@@ -72,7 +63,7 @@ Mientras haya un OSI habilitado, los [cambios de oficial](docs/operacion.md#rele
 
 El arranque crea los roles necesarios sin cargar ejemplos. Ejecuta `just examples` solo en **una instalación de pruebas** con almacenamiento privado local y un único OSI activo. La [carga de datos ficticios](docs/datos-revision.md) añade dos sociedades y afecta a indicadores, historial y avisos. Si el directorio estaba vacío y aún no había grupo ni declaraciones, también crea el grupo de ejemplo y su primera declaración.
 
-En **Cumplimiento → Controles → Estado de controles**, busca `NX-ACC` y abre **Ver detalle** para comparar la revisión de privilegios de las dos sociedades. Luego busca `NX-REC` para identificar cuál tiene pendiente la verificación de continuidad.
+En **Cumplimiento → Controles → Estado de controles**, busca `NX-ACC` y abre **Ver detalle** para revisar los privilegios de acceso. Luego busca `NX-REC` para identificar qué evidencia de continuidad falta por verificar.
 
 <details>
 <summary>Preparar el catálogo ISO del SGSI</summary>
