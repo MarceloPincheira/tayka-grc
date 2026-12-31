@@ -64,7 +64,7 @@ const order = useTableSort(() => visible.value, {
                     <td data-label="Implementación">
                         <p class="font-semibold">{{ status === 'excluded' || status === 'progress' ? coverageLabel(row.coverage, row.verified) : 'Implementado' }}</p>
                         <p v-if="row.company_count > 1" class="mt-1 text-xs text-muted">
-                            {{ row.implemented_count }} de {{ row.company_count }} empresas · {{ row.coverage }} %
+                            {{ row.implemented_count }} de {{ row.company_count }} empresas<template v-if="row.coverage !== null"> · <span class="whitespace-nowrap">{{ row.coverage }} %</span></template>
                         </p>
                         <p v-if="missing" class="mt-1 text-xs text-muted">{{ missing }} sin decisión visible</p>
                     </td>

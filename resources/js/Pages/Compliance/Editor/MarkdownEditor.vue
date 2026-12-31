@@ -140,7 +140,7 @@ async function importFile() {
 
         <p v-if="tooComplex && code" role="status" class="text-muted">Por el tamaño o la complejidad del contenido, edita el texto original.</p>
         <div class="grid grid-cols-1 gap-4" :class="{ 'md:grid-cols-2': code || comparing }">
-            <div v-show="!code" class="rounded-lg border border-slate-300 focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20">
+            <div v-show="!code" class="rounded-lg border border-control">
                 <div v-if="editor" class="flex flex-wrap items-center gap-1 rounded-t-lg border-b border-line bg-soft p-1.5"
                     role="group" aria-label="Formato de texto" @mousedown="keepSelection">
                     <TButton variant="ghost" size="sm" aria-label="Deshacer" title="Deshacer" :disabled="!editor.can().undo()" @click="editor.chain().focus().undo().run()">
@@ -185,7 +185,7 @@ async function importFile() {
                         <p class="max-w-sm self-center text-xs leading-5 text-muted">También puedes pegar varias filas y columnas desde una hoja de cálculo. La primera fila será el encabezado.</p>
                     </div>
                 </div>
-                <EditorContent :editor class="document-editor" />
+                <EditorContent :editor class="document-editor ds-focus-group rounded-b-lg" />
                 <input v-if="!code" type="hidden" name="markdown" :value="body">
             </div>
             <div v-if="code">
@@ -240,7 +240,7 @@ async function importFile() {
 @reference "../../../../css/app.css";
 [aria-pressed="true"] { @apply bg-teal-100 text-ink; }
 .document-editor :deep(.ProseMirror) {
-    @apply h-[clamp(16rem,38dvh,32rem)] overflow-auto rounded-b-lg px-5 py-4 text-sm leading-6 wrap-anywhere whitespace-pre-wrap outline-hidden sm:px-8;
+    @apply h-[clamp(16rem,38dvh,32rem)] overflow-auto rounded-b-lg px-5 py-4 text-sm leading-6 wrap-anywhere whitespace-pre-wrap sm:px-8;
 }
 .document-editor :deep(.ProseMirror > * + *) { @apply mt-3; }
 .document-editor :deep(.ProseMirror > p:only-child:has(> br:only-child)::before) {

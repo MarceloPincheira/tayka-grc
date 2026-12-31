@@ -19,6 +19,15 @@ it('exige una sesión vigente con segundo factor antes de consultar o modificar 
     $this->assertDatabaseHas('users', ['id' => $user->id, 'name' => $user->name, 'session_version' => 0]);
 });
 
+it('comparte solo los roles de la cuenta autenticada aunque se indique otra identidad', function () {
+    $actor = User::factory()->create()->assignRole(['tecnico', 'comite']);
+    $other = User::factory()->create()->assignRole('oficial');
+    $this->actingAs($actor)->get("/perfil?user_id=$other->id&role=oficial")->assertInertia(fn (Page $page) => $page
+        ->where('auth.id', $actor->id)
+        ->where('auth.roles', fn ($roles) => $roles->sort()->values()->all() === ['comite', 'tecnico'])
+        ->missing('profile.roles'));
+});
+
 it('actualiza solo el nombre visible de la cuenta y conserva el correo y la ficha de Organización', function () {
     $person = DB::table('people')->insertGetId(['name' => 'Nombre en directorio']);
     $user = User::factory()->create(['name' => 'Nombre anterior', 'person_id' => $person]);

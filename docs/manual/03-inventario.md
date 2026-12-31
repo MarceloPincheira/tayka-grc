@@ -12,7 +12,7 @@ Si una codificación ya está en uso, su nombre y prefijo quedan protegidos. Par
 
 ## Registrar información, sistemas y procesos
 
-Prepara la empresa y los cargos de propietario y custodio. Si el catálogo está vacío, consulta [Organización y accesos](02-organizacion.md).
+Prepara la empresa y elige cargos distintos para propietario y custodio en cada ficha. Si el catálogo está vacío, consulta [Organización y accesos](02-organizacion.md).
 
 ![Listado de activos con buscador, códigos, cargos y opciones de edición](imagenes/inventario.png)
 
@@ -21,7 +21,7 @@ Prepara la empresa y los cargos de propietario y custodio. Si el catálogo está
 1. En **Activos → Nuevo registro**, elige **Empresa**, escribe el **Nombre** y asigna **Propietario (cargo)** y **Custodio (cargo)**. El propietario responde por el activo y el custodio se ocupa de su cuidado operativo.
 2. Selecciona **Tipo**, **Sensibilidad** y **Criticidad**. Pulsa **Guardar registro** y busca el código generado.
 3. Separa la información del sistema que la procesa. Por ejemplo, registra «Listado de pedidos» como **Información** y «Portal de pedidos» como **Sistema**. Más adelante podrás documentar el vínculo entre ambos.
-4. En **Inventario → Procesos → Nuevo registro**, indica empresa, nombre, propietario y custodio. Pulsa **Guardar registro** y revisa ambos cargos en la fila. La matriz RACI los propondrá al crear una actividad del proceso.
+4. En **Inventario → Procesos → Nuevo registro**, indica empresa, nombre y propietario. El custodio es opcional. Pulsa **Guardar registro** y revisa ambos cargos en la fila. La matriz RACI los propondrá al crear una actividad del proceso.
 
 Si ves personas entre los activos, sus filas provienen de las asignaciones vigentes por empresa. Abre el nombre para consultar la ficha cuando tengas acceso. Corrige sus cargos en **Organización → Asignaciones**.
 
@@ -30,12 +30,14 @@ Si ves personas entre los activos, sus filas provienen de las asignaciones vigen
 1. Pulsa **Editar** en la fila. Verifica el registro y cambia los campos disponibles. Al cambiar el tipo de activo, revisa el código propuesto.
 2. Si necesitas interrumpir la edición de un activo, espera el aviso **Borrador personal guardado**. Al volver a **Editar**, pulsa **Restaurar borrador** o **Descartar borrador**. Si otra persona actualizó la ficha, revisa la versión actual antes de repetir la corrección.
 3. Para publicar la corrección pulsa **Guardar cambios**. Vuelve a abrir la ficha. En activos, procesos y servicios, consulta **Historial** para comprobar la actuación.
-4. Para sustituir un cargo, usa **Cambiar propietario (cargo)**, **Cambiar custodio (cargo)** o **Cambiar responsable (cargo)** según la ficha. Elige **Nuevo cargo** y pulsa **Confirmar reasignación**. El cambio queda aplicado aunque después canceles la edición de los demás datos.
+4. Para sustituir un cargo, usa **Cambiar propietario (cargo)**, **Cambiar custodio (cargo)** o **Cambiar responsable (cargo)** según la ficha. Elige **Nuevo cargo** y pulsa **Confirmar reasignación**. Para retirar al custodio de un proceso, selecciona **Sin asignar** y confirma. El cambio queda aplicado aunque después canceles la edición de los demás datos.
+
+Desde la [matriz RACI](02-organizacion.md#distribuir-responsabilidades-y-resolver-vacantes) puedes cambiar ambos cargos a la vez, elegir varios consultados (C) e informados (I) o informar a todos los demás cargos con excepciones. Si el nuevo propietario o custodio ya figura en la lista específica de informados, retíralo de I y cambia su responsabilidad en la misma edición de la matriz.
 
 ## Cambiar el propietario de varios activos
 
 1. Filtra primero el listado de **Activos**. Cambiar la búsqueda o la empresa borra la selección.
-2. Marca hasta 100 activos editables, selecciona el nuevo cargo propietario y pulsa **Previsualizar lote**. Compara el número, nombre y propietario anterior de cada fila con el nuevo cargo.
+2. Marca hasta 100 activos editables, selecciona el nuevo cargo propietario y pulsa **Previsualizar lote**. Compara el número, nombre y propietario anterior de cada fila con el nuevo cargo. Si el nuevo propietario es custodio de algún activo, revisa la selección antes de aplicar el lote.
 3. Pulsa **Confirmar reasignación** dentro de los 15 minutos siguientes. Revisa el resultado por número de activo. Si se omitió alguno, comprueba si cambió la ficha, el permiso o la compatibilidad del cargo. Previsualiza otro lote solo con los pendientes.
 
 ## Registrar un proveedor y sus empresas usuarias
@@ -45,7 +47,7 @@ Si ves personas entre los activos, sus filas provienen de las asignaciones vigen
 *Una misma prestación puede tener responsables, fechas y evaluaciones diferentes en cada empresa usuaria.*
 
 1. En **Terceros → Proveedores**, busca por razón social o marca. Si ya existe, abre la ficha y usa **Editar identidad → Guardar identidad**. La corrección se aplica a todas las empresas que la comparten.
-2. Para una ficha nueva, pulsa **Nuevo registro**, completa **Razón social**, **Nombre de fantasía** o ambos y pulsa **Guardar registro**. Revisa las coincidencias por número de ficha. Si se repite el nombre de origen, comprueba el registro inicial.
+2. Para una ficha nueva, pulsa **Nuevo registro**, completa **Razón social**, **Nombre de fantasía** o ambos. En **Cargos del proveedor** puedes elegir **Propietario (cargo)** y **Custodio (cargo)**. Son opcionales y se pueden modificar o retirar en **Editar identidad**. Estos cargos se reflejan en la matriz RACI y cada servicio o contrato conserva su responsable. Pulsa **Guardar registro**. Revisa las coincidencias por número de ficha. Si se repite el nombre de origen, comprueba el registro inicial.
 3. Abre la ficha y pulsa **Registrar servicio**. Describe el **Servicio provisto**, marca las **Empresas usuarias** y elige **Responsable (cargo)**. Indica la contratante si la conoces, aunque sea otra sociedad. Completa fechas, criticidad y evaluación disponibles y pulsa **Guardar servicio**.
 4. Comprueba una relación por usuaria. En **Editar o cerrar** puedes ajustar una sola relación. Para cerrarla, indica en **Término** el último día de uso y guarda. Evita superponer períodos del mismo servicio, proveedor y usuaria.
 5. Para reevaluar, abre **Reevaluación del servicio** en la relación correspondiente. Registra criterios, resultado, próxima revisión y respaldo vigente. Pulsa **Guardar reevaluación** y comprueba el calendario de esa empresa.

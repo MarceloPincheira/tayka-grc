@@ -3,11 +3,15 @@
 namespace App\Workspace\Actions;
 
 use App\Identity\Models\Position;
+use App\Identity\Policies\AccessPolicy;
+use App\Identity\Services\PositionSeparation;
+use App\Identity\Services\RaciDistribution;
 use App\Models\User;
 use App\Support\Services\Audit;
 use App\Workspace\Data\InventoryDependencyData;
 use App\Workspace\Data\InventoryEditData;
 use App\Workspace\Data\InventoryEvidenceData;
+use App\Workspace\Data\InventoryRaciData;
 use App\Workspace\Data\InventoryReassignmentData;
 use App\Workspace\Data\InventoryRecordData;
 use App\Workspace\Data\InventoryTerminationData;
@@ -22,6 +26,8 @@ use Illuminate\Validation\ValidationException;
 
 final class InventoryRegistration
 {
+    public function __construct(private AccessPolicy $access, private ManageSupplier $suppliers) {}
+
     public function store(User $actor, InventoryRecordData $item): int
     {
         return DB::transaction(function () use ($actor, $item) {
@@ -31,12 +37,13 @@ final class InventoryRegistration
             }
             $data = $item->recordFields();
             $positions = array_filter(
-                array_intersect_key($data, InventoryPolicy::positionFields($item->type)),
+                Arr::only($data, ['owner_position_id', 'custodian_position_id']),
                 fn ($position) => $position !== null,
             );
             foreach ($positions as $field => $position) {
                 Position::require($position, $field);
             }
+            PositionSeparation::ensure($positions['owner_position_id'] ?? null, $positions['custodian_position_id'] ?? null, 'custodian_position_id');
 
             if ($item->document_version_id) {
                 InventoryPolicy::requireVersion($actor, (int) $item->company_id, $item->document_version_id);
@@ -95,25 +102,91 @@ final class InventoryRegistration
 
     public function reassign(User $actor, string $type, int $id, InventoryReassignmentData $data): void
     {
-        DB::transaction(function () use ($actor, $type, $id, $data) {
+        $this->applyReassignments($actor, $type, $id, [$data]);
+    }
+
+    public function reassignPair(User $actor, int $assetId, InventoryReassignmentData $owner, InventoryReassignmentData $custodian): void
+    {
+        $this->applyReassignments($actor, 'assets', $assetId, [$owner, $custodian]);
+    }
+
+    public function editRaci(User $actor, int $id, InventoryRaciData $data): void
+    {
+        abort_unless($this->access->isOrganizationOfficer($actor), 403);
+        abort_unless(in_array($data->type, InventoryRaciData::TYPES, true), 404);
+        PositionSeparation::ensure($data->owner_position_id, $data->custodian_position_id, 'custodian_position_id');
+        if ($data->type === 'suppliers') {
+            $this->suppliers->identify($actor, $id, $data);
+
+            return;
+        }
+        $this->applyReassignments($actor, $data->type, $id, $data);
+    }
+
+    /** @param non-empty-list<InventoryReassignmentData>|InventoryRaciData $assignments */
+    private function applyReassignments(User $actor, string $type, int $id, array|InventoryRaciData $assignments): void
+    {
+        DB::transaction(function () use ($actor, $type, $id, $assignments) {
             $record = InventoryPolicy::editable($actor, $type, $id);
             $fields = InventoryPolicy::positionFields($type);
-            if (! array_key_exists($data->field, $fields)) {
-                throw ValidationException::withMessages(['field' => 'La responsabilidad indicada no corresponde a esta ficha.']);
+            $changes = [];
+            $distribution = null;
+            if ($assignments instanceof InventoryRaciData) {
+                $fields += array_fill_keys(InventoryRaciData::EXTRA_FIELDS, null);
+                $changes = $assignments->informationRuleChange($record);
+                $distribution = $assignments->distributionChange($record);
+                if ($distribution !== null) {
+                    $changes += RaciDistribution::primary($distribution['after']);
+                }
+                $assignments = $assignments->changes($record);
+                if (! $assignments && ! $changes) {
+                    return;
+                }
             }
-            if ($record->{$data->field} !== $data->previous_id || $data->previous_id === $data->new_id) {
-                throw ValidationException::withMessages(['previous_id' => 'La responsabilidad cambió. Revisa la ficha antes de volver a intentarlo.']);
+            foreach ($assignments as $data) {
+                if (! array_key_exists($data->field, $fields) || array_key_exists($data->field, $changes)) {
+                    throw ValidationException::withMessages(['field' => 'La responsabilidad indicada no corresponde a esta ficha.']);
+                }
+                if ($record->{$data->field} !== $data->previous_id || $data->previous_id === $data->new_id) {
+                    throw ValidationException::withMessages(['previous_id' => 'La responsabilidad cambió. Revisa la ficha antes de volver a intentarlo.']);
+                }
+                if ($data->new_id !== null) {
+                    Position::require($data->new_id, 'new_id');
+                } elseif (! in_array($data->field, InventoryRaciData::EXTRA_FIELDS, true)
+                    && ! ($type === 'processes' && $data->field === 'custodian_position_id')) {
+                    throw ValidationException::withMessages(['new_id' => 'Esta responsabilidad requiere un cargo.']);
+                }
+                $changes[$data->field] = $data->new_id;
+                $legacy = $fields[$data->field];
+                if ($legacy !== null) {
+                    $changes[$legacy] = null;
+                }
             }
-            Position::require($data->new_id, 'new_id');
-            $legacy = $fields[$data->field];
-            $changes = [$data->field => $data->new_id, 'updated_at' => now()];
-            if ($legacy !== null) {
-                $changes[$legacy] = null;
+            // Comprobar el reparto completo antes de escribirlo en una sola operación.
+            $result = $changes + (array) $record;
+            PositionSeparation::ensure($result['owner_position_id'], $result['custodian_position_id'] ?? null, 'new_id');
+            if (! array_key_exists('informed_position_id', $changes)) {
+                RaciDistribution::ensureReassignment($type, $record, $changes, 'new_id');
             }
-            DB::table($type)->where('id', $id)->update($changes);
-            Audit::record('inventory.reassigned', $type, $id, $data->toArray() + [
-                'company_id' => $record->company_id, 'legacy_assignment_removed' => $legacy !== null && $record->{$legacy} !== null,
-            ]);
+            DB::table($type)->where('id', $id)->update($changes + ['updated_at' => now()]);
+            if ($distribution !== null) {
+                RaciDistribution::sync($type, $id, $distribution['after']);
+                Audit::record('inventory.reassigned', $type, $id, [
+                    'company_id' => $record->company_id, 'field' => 'distribution',
+                ] + $distribution);
+            }
+            if (isset($changes['inform_all_others'])) {
+                Audit::record('inventory.reassigned', $type, $id, [
+                    'company_id' => $record->company_id, 'field' => 'inform_all_others',
+                    'before' => $record->inform_all_others, 'after' => $changes['inform_all_others'],
+                ]);
+            }
+            foreach ($assignments as $data) {
+                $legacy = $fields[$data->field];
+                Audit::record('inventory.reassigned', $type, $id, $data->toArray() + [
+                    'company_id' => $record->company_id, 'legacy_assignment_removed' => $legacy !== null && $record->{$legacy} !== null,
+                ]);
+            }
         });
     }
 

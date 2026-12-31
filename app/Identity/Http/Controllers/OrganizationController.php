@@ -22,6 +22,8 @@ use App\Identity\Policies\AccessPolicy;
 use App\Identity\Queries\OrganizationQuery;
 use App\Models\User;
 use App\Support\Services\Audit;
+use App\Workspace\Actions\InventoryRegistration;
+use App\Workspace\Data\InventoryRaciData;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -183,6 +185,21 @@ final class OrganizationController
         Responsibilities::raci(RaciData::validateAndCreate($request->all()));
 
         return back()->with('success', 'Responsabilidades registradas en la matriz.');
+    }
+
+    public function editInventoryRaci(Request $request, string $type, int $id, InventoryRegistration $inventory): RedirectResponse
+    {
+        $actor = $this->officer($request);
+        $data = InventoryRaciData::validateAndCreate(['type' => $type] + $request->only(
+            'owner_position_id', 'custodian_position_id', 'previous_owner_position_id', 'previous_custodian_position_id',
+            'consulted_position_id', 'informed_position_id', 'previous_consulted_position_id', 'previous_informed_position_id',
+            'inform_all_others', 'previous_inform_all_others',
+            'consulted_position_ids', 'informed_position_ids', 'excluded_position_ids',
+            'previous_consulted_position_ids', 'previous_informed_position_ids', 'previous_excluded_position_ids',
+        ));
+        $inventory->editRaci($actor, $id, $data);
+
+        return back()->with('success', 'Responsables actualizados en el inventario.');
     }
 
     private function administrator(Request $request): User

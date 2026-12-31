@@ -2,6 +2,7 @@
 import { computed, useId } from 'vue'
 import { Check, Circle, Diamond } from 'lucide-vue-next'
 import TStatus from './TStatus.vue'
+import TRiskBandLegend from './TRiskBandLegend.vue'
 import { axis, difference, level, levels, sameCell, score, validPoint, type RiskPoint } from './riskMatrix'
 
 const props = defineProps<{
@@ -38,7 +39,7 @@ const rows = computed(() => ticks('likelihood').reverse().map(likelihood => ({
             score(point) + ' de ' + props.scale ** 2 + (band ? ', ' + band.label : ''),
             ...markers.map(item => item.label),
         ].join('. ')
-        return { point, description, style: band?.style, id: groupId + '-' + likelihood + '-' + impact }
+        return { point, description, band, id: groupId + '-' + likelihood + '-' + impact }
     }),
 })))
 
@@ -81,10 +82,11 @@ function move(event: KeyboardEvent, { likelihood, impact, scale }: RiskPoint) {
                                            :name="groupId" :aria-label="cell.description" class="peer absolute inset-0 z-10 size-full cursor-pointer opacity-0"
                                            @change="emit('select', cell.point)" @keydown="move($event, cell.point)" />
                                     <span v-else class="sr-only">{{ cell.description }}</span>
-                                    <span aria-hidden="true" :class="[cell.style ?? 'bg-soft text-ink', sameCell(cell.point, projected) && 'inset-ring-2 inset-ring-ink',
+                                    <span aria-hidden="true" :class="[cell.band?.style ?? 'bg-soft text-ink', sameCell(cell.point, projected) && 'inset-ring-2 inset-ring-ink',
                                               scale === 5 && '@md:h-14 @md:text-base']"
                                           class="relative grid h-11 place-items-center rounded-lg font-semibold peer-hover:inset-ring-1 peer-hover:inset-ring-ink/50 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-brand">
                                         {{ score(cell.point) }}
+                                        <span v-if="cell.band" :data-band="cell.band.mark" class="absolute bottom-0.5 left-1 text-xs leading-none font-bold">{{ cell.band.mark }}</span>
                                         <Diamond v-if="sameCell(cell.point, inherent)" :size="8" class="absolute top-1 left-1 fill-ink text-ink" />
                                         <Circle v-if="sameCell(cell.point, residual)" :size="8" class="absolute top-1 right-1 fill-ink text-ink" />
                                         <Check v-if="sameCell(cell.point, projected)" :size="12" :stroke-width="3" class="absolute right-1 bottom-0.5 text-ink" />
@@ -131,13 +133,7 @@ function move(event: KeyboardEvent, { likelihood, impact, scale }: RiskPoint) {
         </div>
         <div v-if="scale === 5" class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-line pt-4">
             <h3 class="font-sans text-[13px] font-semibold tracking-normal">Escala ilustrativa</h3>
-            <ul class="flex flex-wrap gap-x-4 gap-y-2 text-xs">
-                <li v-for="band in levels" :key="band.label" class="flex items-center gap-1.5">
-                    <span class="size-3.5 rounded-sm" :class="band.style" aria-hidden="true"></span>
-                    <span class="font-medium">{{ band.label }}</span>
-                    <span class="text-muted tabular-nums">{{ band.range }}</span>
-                </li>
-            </ul>
+            <TRiskBandLegend :bands="levels" />
         </div>
     </div>
 </template>

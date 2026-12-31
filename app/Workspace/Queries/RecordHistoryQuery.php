@@ -65,7 +65,10 @@ final class RecordHistoryQuery
         $owner = null;
         foreach ($events as $event) {
             $change = json_decode($event->changes, true);
-            $assignment = $event->event === 'inventory.reassigned';
+            $raci = $event->event === 'inventory.reassigned' && in_array($change['field'] ?? null, [
+                'consulted_position_id', 'informed_position_id', 'inform_all_others', 'distribution',
+            ], true);
+            $assignment = $event->event === 'inventory.reassigned' && ! $raci;
             $custody = $assignment && ($change['field'] ?? null) === 'custodian_position_id';
             $previous = $assignment ? ($change['previous_id'] ?? null) : ($change['previous_owner_position_id'] ?? null);
             $position = $assignment ? ($change['new_id'] ?? null) : ($change['owner_position_id'] ?? null);
@@ -81,7 +84,7 @@ final class RecordHistoryQuery
                 'id' => $event->id, 'event' => $event->event, 'created_at' => $event->created_at,
                 'actor' => $event->actor, 'actor_positions' => json_decode($event->positions ?? '[]', true),
                 'previous_owner' => $previous, 'owner' => $custody ? $position : $owner,
-                'effect' => $assessment->effect ?? $this->effect($event->event, $change),
+                'effect' => $raci ? 'Responsabilidades RACI' : ($assessment->effect ?? $this->effect($event->event, $change)),
                 'versions' => is_string($versions) ? json_decode($versions, true) : $versions,
             ];
         }

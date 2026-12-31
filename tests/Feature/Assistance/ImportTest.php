@@ -81,6 +81,124 @@ it('respeta rangos, plantillas y fórmulas, confirma parcialmente y protege una 
     $this->post('/incorporacion/2/mapear', ['source' => 2, 'template' => 1])->assertSessionHasErrors('ranges');
 });
 
+it('marca en la vista previa los cargos iguales de un activo nuevo y de un proceso con custodio anterior', function () {
+    $custodian = DB::table('positions')->insertGetId(['name' => 'Custodia de prueba']);
+    $process = DB::table('processes')->insertGetId(['name' => 'Proceso existente', 'company_id' => $this->company,
+        'owner_position_id' => $this->position, 'custodian_position_id' => $custodian]);
+    $assets = ['name', 'kind', 'sensitivity', 'criticality', 'owner_position_id', 'custodian_position_id'];
+    $processes = ['target_id', 'name', 'owner_position_id'];
+    $book = intakeBook([
+        'Activos' => [$assets, ['Activo nuevo', 'Sistema', 'Confidencial', 'Alta', $this->position, $this->position]],
+        'Procesos' => [$processes, [$process, 'Cambio de propietario', $custodian]],
+    ]);
+    $this->post('/incorporacion', ['company' => $this->company, 'files' => [$book]])->assertRedirect();
+    $this->post('/incorporacion/1/mapear', ['source' => 1, 'ranges' => [
+        ['module' => 'assets', 'sheet' => 'Activos', 'header' => 1, 'range' => 'A1:F2', 'columns' => array_combine(range('A', 'F'), $assets)],
+        ['module' => 'processes', 'sheet' => 'Procesos', 'header' => 1, 'range' => 'A1:C2', 'columns' => array_combine(range('A', 'C'), $processes)],
+    ]])->assertValid()->assertRedirect();
+    $plan = $this->get('/incorporacion/1')->inertiaProps('plan');
+    expect($plan['rows'])->toHaveCount(2);
+    foreach ($plan['rows'] as $index => $row) {
+        expect($row['state'])->toBe('pending')->and($row['error'])->toContain('cargos distintos');
+        $this->post('/incorporacion/1/aplicar', ['revision' => $plan['revision'], 'rows' => [$index]])->assertStatus(409);
+    }
+    $this->assertDatabaseCount('assets', 0);
+    $this->assertDatabaseHas('processes', ['id' => $process, 'owner_position_id' => $this->position, 'name' => 'Proceso existente']);
+});
+
+it('detecta en la incorporación una I específica principal o adicional sin aplicar los otros cambios', function () {
+    $informed = DB::table('positions')->insertGetId(['name' => 'Información de prueba']);
+    $other = DB::table('positions')->insertGetId(['name' => 'Difusión de prueba']);
+    $base = ['company_id' => $this->company, 'owner_position_id' => $this->position, 'informed_position_id' => $informed];
+    $asset = DB::table('assets')->insertGetId(['name' => 'Activo de prueba'] + $base);
+    $process = DB::table('processes')->insertGetId(['name' => 'Proceso de prueba'] + $base);
+    DB::table('raci_position_links')->insert(['asset_id' => $asset, 'role' => 'I', 'position_id' => $other]);
+    $assets = ['target_id', 'name', 'kind', 'sensitivity', 'criticality', 'owner_position_id', 'custodian_position_id'];
+    $processes = ['target_id', 'name', 'owner_position_id'];
+    $book = intakeBook([
+        'Activos' => [$assets, [$asset, 'Cambio de activo', 'Sistema', 'Confidencial', 'Alta', $this->position, $other]],
+        'Procesos' => [$processes, [$process, 'Cambio de proceso', $informed]],
+    ]);
+    $this->post('/incorporacion', ['company' => $this->company, 'files' => [$book]])->assertRedirect();
+    $this->post('/incorporacion/1/mapear', ['source' => 1, 'ranges' => [
+        ['module' => 'assets', 'sheet' => 'Activos', 'header' => 1, 'range' => 'A1:G2', 'columns' => array_combine(range('A', 'G'), $assets)],
+        ['module' => 'processes', 'sheet' => 'Procesos', 'header' => 1, 'range' => 'A1:C2', 'columns' => array_combine(range('A', 'C'), $processes)],
+    ]])->assertValid()->assertRedirect();
+    $plan = $this->get('/incorporacion/1')->inertiaProps('plan');
+    expect($plan['rows'])->toHaveCount(2);
+    foreach ($plan['rows'] as $index => $row) {
+        expect($row['state'])->toBe('pending')->and($row['error'])->toContain('matriz RACI');
+        $this->post('/incorporacion/1/aplicar', ['revision' => $plan['revision'], 'rows' => [$index]])->assertStatus(409);
+    }
+    $this->assertDatabaseCount('intake_effects', 0)
+        ->assertDatabaseHas('assets', ['id' => $asset, 'name' => 'Activo de prueba', 'custodian_position_id' => null] + $base)
+        ->assertDatabaseHas('processes', ['id' => $process, 'name' => 'Proceso de prueba'] + $base);
+});
+
+it('impide que la reversión de la incorporación vuelva a solapar propietario e I específica', function () {
+    $owner = DB::table('positions')->insertGetId(['name' => 'Nueva propiedad']);
+    $process = DB::table('processes')->insertGetId(['name' => 'Proceso de prueba', 'company_id' => $this->company,
+        'owner_position_id' => $this->position, 'informed_position_id' => $this->position]);
+    $fields = ['target_id', 'name', 'owner_position_id'];
+    $book = intakeBook(['Datos' => [$fields, [$process, 'Proceso de prueba', $owner]]]);
+    $this->post('/incorporacion', ['company' => $this->company, 'files' => [$book]])->assertRedirect();
+    $this->post('/incorporacion/1/mapear', ['source' => 1, 'ranges' => [
+        ['module' => 'processes', 'sheet' => 'Datos', 'header' => 1, 'range' => 'A1:C2', 'columns' => array_combine(range('A', 'C'), $fields)],
+    ]])->assertValid()->assertRedirect();
+    $plan = fn () => $this->get('/incorporacion/1')->inertiaProps('plan');
+    $this->post('/incorporacion/1/aplicar', ['revision' => $plan()['revision'], 'rows' => [0]])->assertValid()->assertRedirect();
+    $this->post('/incorporacion/1/revertir', ['revision' => $plan()['revision'], 'rows' => [0]])->assertValid()->assertRedirect();
+    $row = $plan()['rows'][0];
+    expect($row['state'])->toBe('conflict')->and($row['error'])->toContain('matriz RACI');
+    $this->assertDatabaseHas('processes', ['id' => $process, 'owner_position_id' => $owner, 'informed_position_id' => $this->position]);
+});
+
+it('intercambia ambos cargos de un activo en una sola actualización sin coincidencias transitorias', function () {
+    $custodian = DB::table('positions')->insertGetId(['name' => 'Custodia de prueba']);
+    $entry = ['name' => 'Equipo de ensayo', 'kind' => 'Sistema', 'sensitivity' => 'Confidencial', 'criticality' => 'Alta'];
+    $initial = ['owner_position_id' => $this->position, 'custodian_position_id' => $custodian];
+    $asset = DB::table('assets')->insertGetId($entry + $initial + ['company_id' => $this->company]);
+    $assignment = ['owner_position_id' => $custodian, 'custodian_position_id' => $this->position];
+    $data = ['target_id' => $asset] + $entry + $assignment;
+    $book = intakeBook(['Datos' => [array_keys($data), array_values($data)]]);
+    $this->post('/incorporacion', ['company' => $this->company, 'files' => [$book]])->assertRedirect();
+    $this->post('/incorporacion/1/mapear', ['source' => 1, 'ranges' => [
+        ['module' => 'assets', 'sheet' => 'Datos', 'header' => 1, 'range' => 'A1:G2', 'columns' => array_combine(range('A', 'G'), array_keys($data))],
+    ]])->assertValid()->assertRedirect();
+    $plan = $this->get('/incorporacion/1')->inertiaProps('plan');
+    expect($plan['rows'][0]['state'])->toBe('update');
+    $this->post('/incorporacion/1/aplicar', ['revision' => $plan['revision'], 'rows' => [0]])->assertValid()->assertRedirect();
+    $this->assertDatabaseHas('assets', ['id' => $asset] + $assignment);
+    $this->assertDatabaseCount('intake_effects', 1);
+    $events = DB::table('audit_events')->where(['event' => 'inventory.reassigned', 'object_type' => 'assets', 'object_id' => (string) $asset])
+        ->pluck('changes')->map(fn ($changes) => json_decode($changes, true))->keyBy('field');
+    foreach ($assignment as $field => $next) {
+        expect($events[$field])->toMatchArray(['previous_id' => $initial[$field], 'new_id' => $next]);
+    }
+    $plan = $this->get('/incorporacion/1')->inertiaProps('plan');
+    $this->post('/incorporacion/1/revertir', ['revision' => $plan['revision'], 'rows' => [0]])->assertValid()->assertRedirect();
+    $this->assertDatabaseHas('assets', ['id' => $asset] + $initial);
+});
+
+it('permite corregir una coincidencia anterior pero no restaurarla al revertir el lote', function () {
+    $owner = DB::table('positions')->insertGetId(['name' => 'Propiedad de prueba']);
+    $process = DB::table('processes')->insertGetId(['name' => 'Proceso anterior', 'company_id' => $this->company,
+        'owner_position_id' => $this->position, 'custodian_position_id' => $this->position]);
+    $fields = ['target_id', 'name', 'owner_position_id'];
+    $book = intakeBook(['Datos' => [$fields, [$process, 'Proceso anterior', $owner]]]);
+    $this->post('/incorporacion', ['company' => $this->company, 'files' => [$book]])->assertRedirect();
+    $this->post('/incorporacion/1/mapear', ['source' => 1, 'ranges' => [
+        ['module' => 'processes', 'sheet' => 'Datos', 'header' => 1, 'range' => 'A1:C2', 'columns' => array_combine(range('A', 'C'), $fields)],
+    ]])->assertValid()->assertRedirect();
+    $plan = fn () => $this->get('/incorporacion/1')->inertiaProps('plan');
+    $this->post('/incorporacion/1/aplicar', ['revision' => $plan()['revision'], 'rows' => [0]])->assertValid()->assertRedirect();
+    $this->assertDatabaseHas('processes', ['id' => $process, 'owner_position_id' => $owner]);
+    $this->post('/incorporacion/1/revertir', ['revision' => $plan()['revision'], 'rows' => [0]])->assertValid()->assertRedirect();
+    $row = $plan()['rows'][0];
+    expect($row['state'])->toBe('conflict')->and($row['error'])->toContain('cargos distintos');
+    $this->assertDatabaseHas('processes', ['id' => $process, 'owner_position_id' => $owner, 'custodian_position_id' => $this->position]);
+});
+
 it('distingue la importación de controles del mantenimiento manual y revalida al aplicar', function () {
     $operator = User::factory()->create();
     $grant = fn (string $code) => DB::table('privilege_requests')->insertGetId([
@@ -113,13 +231,14 @@ it('distingue la importación de controles del mantenimiento manual y revalida a
 });
 
 it('registra ocho destinos con cargo y referencias autorizadas, conserva procedencia y reconoce una recarga', function () {
+    $custodian = DB::table('positions')->insertGetId(['name' => 'Custodia de prueba']);
     $asset = DB::table('assets')->insertGetId(['company_id' => $this->company, 'name' => 'Activo de origen']);
     $control = DB::table('controls')->insertGetId(['code' => 'A-1', 'name' => 'Medida de ensayo']);
     $edition = DB::table('control_editions')->insertGetId(['control_id' => $control, 'framework' => 'annex', 'edition' => '2025']);
     $scope = DB::table('control_scopes')->insertGetId(['company_id' => $this->company, 'service' => 'Operación', 'period_from' => '2026-01-01', 'period_until' => '2026-12-31', 'processes' => 'A', 'stakeholders' => 'B', 'needs' => 'C']);
     $decision = DB::table('control_decisions')->insertGetId(['scope_id' => $scope, 'control_id' => $control, 'edition_id' => $edition, 'applicable' => true, 'justification' => 'Prueba', 'created_at' => now(), 'author_id' => $this->officer->id]);
     $data = [
-        'assets' => ['name' => 'Activo A', 'kind' => 'Sistema', 'sensitivity' => 'Confidencial', 'criticality' => 'Alta', 'owner_position_id' => $this->position, 'custodian_position_id' => $this->position],
+        'assets' => ['name' => 'Activo A', 'kind' => 'Sistema', 'sensitivity' => 'Confidencial', 'criticality' => 'Alta', 'owner_position_id' => $this->position, 'custodian_position_id' => $custodian],
         'suppliers' => ['name' => 'Proveedor de prueba'],
         'clients' => ['name' => 'Entidad simulada'],
         'controls' => ['code' => 'A-2', 'name' => 'Nueva medida', 'framework' => 'annex', 'edition' => '2026'],

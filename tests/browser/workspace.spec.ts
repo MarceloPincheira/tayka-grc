@@ -1,3 +1,4 @@
+import { choose, specific } from './raci'
 import { openDestination } from './navigation'
 import { expect, test, type Locator } from '@playwright/test'
 import { reviewPage } from './reviewPage'
@@ -9,7 +10,7 @@ async function expectResponsibilities(matrix: Locator, row: Locator, roles: Reco
         const header = matrix.getByRole('columnheader', { name: position, exact: true })
         await expect(header).toBeVisible()
         const column = await header.evaluate((cell: HTMLTableCellElement) => cell.cellIndex + 1)
-        const badges = row.locator(`td:nth-child(${column}) span[title]`)
+        const badges = row.locator(`td:nth-child(${column}) span[role=img]`)
         await expect(badges).toHaveText(letters)
     }
 }
@@ -72,6 +73,11 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
 
     await page.goto('/organizacion?tab=raci')
     const matrix = page.getByRole('table', { name: 'Matriz RACI' })
+    const automatic = matrix.getByRole('row').filter({ hasText: asset }).filter({ hasText: 'Inventario' })
+    await expect(automatic).toHaveCount(1)
+    await expect(automatic).toContainText(company)
+    await expect(automatic.getByRole('button', { name: /Cambiar responsables/ })).toBeVisible()
+    await expectResponsibilities(matrix, automatic, { CFO: ['A'], CTO: ['R'] })
     const activity = 'Revisión ' + code
     const rows = matrix.getByRole('row').filter({ hasText: activity })
     const editor = page.getByRole('dialog')
@@ -79,17 +85,20 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
     await page.getByRole('button', { name: 'Nueva actividad' }).click()
     await editor.getByLabel('Elemento').selectOption({ label: asset + ' · ' + company })
     await editor.getByRole('textbox', { name: 'Actividad' }).fill(activity)
-    for (const [name, label] of [['R · Ejecuta', 'OSI'], ['A · Responde', 'CFO'], ['C · Se consulta', 'CTO'], ['I · Se informa', 'CFO']]) {
+    for (const [name, label] of [['R · Ejecuta', 'OSI'], ['A · Responde', 'CFO']]) {
         const role = editor.getByRole('combobox', { name })
         await expect(role).not.toContainText('Titular de pruebas')
         await role.selectOption({ label })
     }
+    await choose(editor, 'C · Se consulta', 'CTO')
+    await specific(editor, 'Legal', 'Finanzas')
     await save.click()
     await expect(editor).toBeHidden()
     await expect(rows.getByRole('rowheader')).toContainText(activity)
     await expect(rows).toContainText(asset)
-    const original = { OSI: ['R'], CFO: ['A', 'I'], CTO: ['C'] }
+    const original = { OSI: ['R'], CFO: ['A'], CTO: ['C'], Legal: ['I'], Finanzas: ['I'] }
     await expectResponsibilities(matrix, rows, original)
+    await expect(automatic.getByRole('cell', { name: 'Sin rol' }).first()).toBeAttached()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1)
 
     const region = page.getByRole('region', { name: 'Responsabilidades por cargo' })
@@ -123,16 +132,48 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
     await expect(editor.getByLabel('Inventario')).toBeDisabled()
     await expect(editor.getByLabel('Elemento')).toBeDisabled()
     await expect(editor.getByRole('textbox', { name: 'Actividad' })).not.toBeEditable()
-    const informed = editor.getByRole('combobox', { name: 'I · Se informa' })
-    await expect(informed.locator('option:checked')).toHaveText('CFO')
-    await informed.selectOption({ label: 'CTO' })
+    const specificMode = editor.getByRole('radio', { name: 'Cargos específicos' })
+    await expect(specificMode).toBeChecked()
+    await expect(save).toBeDisabled()
+    await editor.getByRole('button', { name: 'Quitar a Legal' }).click()
+    await choose(editor, 'Cargos a los que se informa', 'Operaciones')
     await save.click()
     await expect(editor).toBeHidden()
     await expect(rows).toHaveCount(1)
-    const revised = { OSI: ['R'], CFO: ['A'], CTO: ['C', 'I'] }
+    const revised = { OSI: ['R'], CFO: ['A'], CTO: ['C'], Finanzas: ['I'], Operaciones: ['I'] }
     await expectResponsibilities(matrix, rows, revised)
+    await expectResponsibilities(matrix, automatic, { CFO: ['A'], CTO: ['R'] })
 
     const filter = page.getByLabel('Buscar por actividad, elemento o cargo')
+    await filter.fill(asset)
+    await automatic.getByRole('button', { name: /Cambiar responsables/ }).click()
+    await expect(editor).toContainText(asset)
+    await expect(editor.getByRole('combobox')).toHaveCount(2)
+    const custodian = editor.getByLabel('R · Custodio')
+    const accountable = editor.getByLabel('A · Propietario')
+    await expect(editor.getByRole('button', { name: 'C · Se consulta' })).toBeVisible()
+    await expect(editor.getByRole('radio', { name: 'Sin asignar' })).toBeChecked()
+    await expect(custodian.locator('option:checked')).toHaveText('CTO')
+    await expect(accountable.locator('option:checked')).toHaveText('CFO')
+    await expect(save).toBeDisabled()
+    await custodian.selectOption({ label: 'CFO' })
+    await expect(save).toBeDisabled()
+    await expect(editor.getByRole('alert')).toContainText('cargos distintos')
+    await accountable.selectOption({ label: 'CTO' })
+    await choose(editor, 'C · Se consulta', 'OSI', 'Legal')
+    await editor.getByRole('radio', { name: 'Todos los demás cargos' }).check()
+    await choose(editor, 'Excepto estos cargos', 'Practicante')
+    await save.click()
+    await expect(editor).toBeHidden()
+    await expect(filter).toHaveValue(asset)
+    await expect(automatic).toHaveCount(1)
+    await expectResponsibilities(matrix, automatic, { CFO: ['R'], CTO: ['A'], OSI: ['C'], Legal: ['C'], Finanzas: ['I'] })
+    await automatic.getByRole('button', { name: 'Excluir a Soporte', exact: true }).click()
+    await editor.getByRole('button', { name: 'Excluir cargo' }).click()
+    await expect(editor).toBeHidden()
+    await expect(automatic.getByRole('cell').filter({ hasText: 'Excluido' })).toHaveCount(2)
+    await expect(filter).toHaveValue(asset)
+    await expectResponsibilities(matrix, rows, revised)
     await filter.fill('Sin coincidencia ' + code)
     await expect(rows).toHaveCount(0)
     for (const term of ['CFO', asset, activity]) {
@@ -173,6 +214,12 @@ test('registra un sistema, consulta su impacto y verifica las vistas del oficial
     await page.getByRole('button', { name: 'Matriz RACI', exact: true }).click()
     await expect(filter).toHaveValue(activity)
     await expect(rows).toHaveCount(1)
+
+    await page.goto('/inventario')
+    await find.fill(asset)
+    await record.locator(':scope > summary').click()
+    await expect(ownerDetail).toContainText('CTO')
+    await expect(record.locator('dl > div').filter({ hasText: 'Custodio (cargo)' })).toContainText('CFO')
 
     await page.goto('/')
     await expect(page.getByRole('button', { name: /Riesgos/ })).toBeInViewport()

@@ -126,7 +126,9 @@ final class ManageIntake
                     abort_if($checksum && ! hash_equals($checked[$sourceId], $checksum), 409);
                 }
                 if ($undo) {
-                    $rows[$index]['state'] = $this->reverse($actor, $batch, $row['effect']) ? 'reverted' : 'conflict';
+                    $error = $this->reverse($actor, $batch, $row['effect']);
+                    $rows[$index]['state'] = $error === null ? 'reverted' : 'conflict';
+                    $rows[$index]['error'] = $error;
                 } else {
                     $module = $row['module'];
                     $before = $row['target'] ? $this->snapshot($batch, $module, $row['target']) : null;
@@ -170,7 +172,8 @@ final class ManageIntake
         return ['record' => (array) $record] + compact('links', 'dependencies', 'references');
     }
 
-    private function reverse(User $actor, IntakeBatch $batch, int $effect): bool
+    /** @return string|null Motivo del conflicto o null si se revirtió la fila. */
+    private function reverse(User $actor, IntakeBatch $batch, int $effect): ?string
     {
         $entry = DB::table('intake_effects')->where('batch_id', $batch->id)->whereNull('undone_at')->lockForUpdate()->find($effect);
         abort_unless(is_object($entry), 409);
@@ -182,16 +185,22 @@ final class ManageIntake
         }
         $current = $this->snapshot($batch, $module, $id);
         if ($current !== $stored['after']) {
-            return false;
+            return 'La ficha o sus vínculos cambiaron después de la incorporación.';
+        }
+        if ($stored['before']) {
+            $error = $this->records->positionError($module, $stored['before']['record'], $current['record']);
+            if ($error !== null) {
+                return $error;
+            }
         }
         if (DB::table('operational_events')->where(['source' => $module, 'source_id' => $id])->exists()) {
-            return false;
+            return 'Hay eventos operativos vinculados a esta ficha.';
         }
         if ($module === 'risks' && (DB::table('committee_topics')->where(['origin_type' => 'risk', 'origin_id' => $id])->exists() || DB::table('action_origins')->where(['origin_type' => 'risk', 'origin_id' => $id])->exists())) {
-            return false;
+            return 'El riesgo tiene temas de comité o acciones vinculadas.';
         }
         try {
-            return DB::transaction(function () use ($entry, $module, $id, $current, $stored) {
+            DB::transaction(function () use ($entry, $module, $id, $current, $stored) {
                 $before = $stored['before'];
                 if ($module === 'risks') {
                     $added = array_diff($current['links'], $before['links'] ?? []);
@@ -208,15 +217,15 @@ final class ManageIntake
                     $target->update($before['record']);
                 }
                 DB::table('intake_effects')->where('id', $entry->id)->update(['undone_at' => now()]);
-
-                return true;
             });
         } catch (QueryException $error) {
             if (! str_starts_with((string) $error->getCode(), '23')) {
                 throw $error;
             }
 
-            return false;
+            return 'La reversión entra en conflicto con otros registros.';
         }
+
+        return null;
     }
 }

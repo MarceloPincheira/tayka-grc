@@ -56,7 +56,7 @@ onMounted(()=>dialog.value?.showModal())
         <div v-if="$slots.header" class="max-h-[30dvh] shrink-0 overflow-y-auto overscroll-contain">
             <slot name="header" :cancel/>
         </div>
-        <div ref="body" :class="{ 'grow': panel,
+        <div ref="body" :class="{ 'grow max-sm:overflow-x-hidden': panel,
             'flex-1 px-2 sm:px-5 [container-type:size] [--reader-height:100cqh] [&_[data-document-preview]]:overscroll-auto': maximized }"
             class="ds-dialog-body has-[.sticky]:scroll-pb-24 has-[.sticky]:pb-0" tabindex="0" role="region" :aria-labelledby="id">
             <slot :cancel/>

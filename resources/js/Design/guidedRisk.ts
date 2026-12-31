@@ -1,4 +1,4 @@
-import { axis, level, levels, sameCell, validPoint, type RiskPoint } from './riskMatrix'
+import { axis, level, levels, sameCell, validPoint, withBandMark, type RiskPoint } from './riskMatrix'
 
 export type GuidedMethod = 'asset' | 'process'
 export type RiskFactors = Partial<Record<
@@ -25,14 +25,14 @@ export const riskBands = {
         { label: 'Medio', range: '> 4 a 18', upper: 18, style: medium },
         { label: 'Alto', range: '> 18 a 48', upper: 48, style: high },
         { label: 'Crítico', range: '> 48 a 80', upper: 80, style: critical },
-    ],
+    ].map(withBandMark),
     process: [
         { label: 'Bajo', range: '0 a < 3', upper: 3, style: low },
         { label: 'Moderado', range: '3 a < 5', upper: 5, style: medium },
         { label: 'Alto', range: '5 a < 10', upper: 10, style: high },
         { label: 'Crítico', range: '10 a < 15', upper: 15, style: critical },
         { label: 'Extremo', range: '15–25', upper: 25, style: 'bg-rose-900 text-on-inverse' },
-    ],
+    ].map(withBandMark),
 }
 
 export function riskBand(method: GuidedMethod, score: number) {
@@ -45,7 +45,7 @@ const assetBaseBands = [
     { label: 'Medio', range: '5–8', upper: 8, style: medium },
     { label: 'Alto', range: '9–12', upper: 12, style: high },
     { label: 'Crítico', range: '13–16', upper: 16, style: critical },
-]
+].map(withBandMark)
 
 export function riskBaseBands(method: GuidedMethod | 'simple', scale: number) {
     if (method === 'asset') return assetBaseBands

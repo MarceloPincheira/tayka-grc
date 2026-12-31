@@ -1,0 +1,98 @@
+import { expect, test, type Page } from '@playwright/test'
+import { loginOfficer } from './auth'
+import { reviewPage } from './reviewPage'
+
+test.use({ hasTouch: true })
+const field = (page: Page) => page.getByRole('searchbox', { name: 'Buscar en Tayka GRC' })
+const panel = (page: Page) => page.getByRole('navigation', { name: 'Secciones sugeridas' })
+
+test('el foco abre recientes, busca registros y vuelve a consultar sin salir del perfil', async ({ page }, info) => {
+    await loginOfficer(page)
+    await page.goto('/perfil')
+    const search = field(page)
+    const menu = panel(page)
+    const mobile = info.project.name === 'móvil'
+    if (mobile) {
+        await page.setViewportSize({ width: 320, height: 360 })
+        await search.tap()
+    } else {
+        await expect(page.getByRole('search').locator('kbd')).toHaveText(/(Ctrl|⌘) K/)
+        await page.keyboard.press('Control+k')
+    }
+    await expect(menu.getByText('Búsquedas recientes', { exact: true })).toBeVisible({ timeout: 1500 })
+    await expect(search).toBeFocused()
+    await expect(menu).toBeInViewport({ ratio: 1 })
+    await search.fill('Archivo regional')
+    const result = menu.getByRole('link', { name: /Archivo regional Norte/ })
+    await expect(result).toBeVisible()
+    await expect(page).toHaveURL('/perfil')
+    await expect(menu).toBeInViewport({ ratio: 1 })
+    await reviewPage(page)
+    if (process.env.WORKSPACE_SNAPSHOTS) await page.screenshot({ path: info.outputPath('busqueda.png') })
+    await result.click()
+    await expect(page).toHaveURL(/inventario\?impact=assets/)
+    await page.goto('/perfil')
+    await search.tap()
+    const recent = menu.getByRole('button', { name: 'Archivo regional', exact: true })
+    await expect(recent).toBeVisible()
+    await recent.click()
+    await expect(search).toHaveValue('Archivo regional')
+    await expect(search).toBeFocused()
+    await expect(result).toBeVisible()
+    await search.press('Escape')
+    await expect(menu).toBeHidden()
+    await expect(search).toBeFocused()
+    await search.fill('Archivo regional')
+    await search.press('Enter')
+    await expect(page.getByRole('heading', { name: 'Búsqueda', exact: true })).toBeVisible()
+    await page.goto('/perfil')
+    await search.tap()
+    await expect(recent).toHaveCount(1)
+    await menu.getByRole('button', { name: 'Borrar búsquedas recientes' }).click()
+    await expect(recent).toHaveCount(0)
+    await expect(search).toBeFocused()
+    await page.reload()
+    await search.tap()
+    await expect(menu).toBeVisible()
+    await expect(recent).toHaveCount(0)
+})
+
+test('espera una pausa, descarta respuestas obsoletas y ofrece la búsqueda completa si hay un error', async ({ page }) => {
+    await loginOfficer(page)
+    await page.goto('/perfil')
+    const sent: string[] = []
+    let release!: () => void
+    const hold = new Promise<void>(resolve => { release = resolve })
+    await page.route('**/buscar/sugerencias', async route => {
+        const request = route.request()
+        expect(request.method()).toBe('POST')
+        const { q } = request.postDataJSON()
+        sent.push(q)
+        if (q === 'anterior') await hold
+        if (q === 'error') return route.fulfill({ status: 503, json: {} })
+        const row = { label: 'Activo', name: 'Resultado ' + q, company: 'Unidad de prueba', url: '/inventario?impact=assets:1' }
+        await route.fulfill({ json: { results: q === 'vacio' ? [] : [row] } })
+    })
+    const search = field(page)
+    const menu = panel(page)
+    await search.fill('a')
+    await expect(menu).toBeVisible({ timeout: 1500 })
+    await search.fill('ante')
+    await search.fill('anterior')
+    await expect.poll(() => sent).toEqual(['anterior'])
+    await search.fill('actual')
+    await expect(menu.getByText('Resultado actual')).toBeVisible()
+    release()
+    await search.fill('vacio')
+    await expect(menu.getByText('Resultado actual')).toHaveCount(0)
+    await expect(menu).toContainText('Sin coincidencias')
+    await expect(menu.getByText('Resultado anterior')).toHaveCount(0)
+    await search.fill('error')
+    await expect(menu).toContainText('No se pudieron cargar')
+    await expect(menu.getByRole('button', { name: 'Ver todos los resultados' })).toBeEnabled()
+    await search.clear()
+    await expect(menu.getByText('Búsquedas recientes', { exact: true })).toBeVisible()
+    await expect(menu.getByRole('button')).toHaveCount(0)
+    await page.touchscreen.tap(5, 280) // Margen visible incluso cuando el panel cubre el título.
+    await expect(menu).toBeHidden()
+})

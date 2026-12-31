@@ -54,11 +54,44 @@ El inicio cuenta y el instante de término queda fuera de la vigencia. Revisa lo
 
 ![Matriz RACI con las actividades por fila y los cargos por columna](imagenes/organizacion-raci.png)
 
-*Una misma columna puede reunir varias letras para una actividad.*
+*En cada fila, R identifica al cargo que ejecuta y A al que responde por el resultado.*
 
-1. Abre **Organización → Responsabilidades → Matriz RACI**. Pulsa **Nueva actividad**, elige un activo, proceso, proveedor o cliente y describe la tarea.
-2. Selecciona quién ejecuta **R**, quién responde por el resultado **A**, a quién consultas **C** y a quién informas **I**. Para procesos, revisa la propuesta de custodio en R y propietario en A. Pulsa **Guardar responsabilidades**.
-3. Si la actividad ya existe, usa **Cambiar responsables**. Activa **Incluir historial** para verificar el reparto anterior.
+### Corregir los cargos del inventario
+
+En **Organización → Responsabilidades → Matriz RACI**, el OSI ve una fila **Inventario** por activo, proceso y proveedor, incluso si faltan cargos. Cada proveedor figura una sola vez, con independencia del número de empresas usuarias, servicios y contratos.
+
+1. Busca por nombre, empresa o cargo. También puedes filtrar por **Tipo de elemento**. Marca **Solo por revisar** para localizar fichas y actividades vigentes donde el mismo cargo tiene R y A. Las asignaciones antiguas se conservan hasta que las corrijas.
+2. En la fila **Inventario**, pulsa **Cambiar responsables**. Comprueba el tipo, el número y el nombre de la ficha. Selecciona **R · Custodio** y **A · Propietario**. Elige cargos distintos. Puedes intercambiarlos antes de guardar.
+3. En activos se requieren R y A. En procesos puedes dejar el custodio **Sin asignar**. En proveedores ambos son opcionales. La matriz señala si falta el custodio o el propietario.
+4. En **C · Se consulta**, busca uno o varios cargos. Pulsa la casilla, el nombre o el espacio libre del bloque para marcar o desmarcar cada cargo. Puedes hacer lo mismo en las listas de informados y excepciones. Con el teclado, usa **Espacio** para cambiar la selección y **Escape** para cerrar la lista. También puedes retirar un cargo con la cruz junto a su nombre. En las fichas de inventario puedes dejar C e I sin asignar. Elige el alcance de **I · Se informa** según se explica a continuación.
+5. Pulsa **Guardar responsabilidades**. Verás las letras en las columnas de los cargos elegidos. R y A también se actualizan en Inventario. Las actividades manuales conservan su propio reparto. Si corriges una coincidencia con **Solo por revisar** activo, la fila desaparece del filtro. Desmárcalo para comprobar las letras en sus nuevas columnas.
+6. Si alguien modificó los cargos mientras editabas, cierra el diálogo, actualiza la matriz y comprueba la distribución actual antes de repetir el cambio.
+
+### Informar a todos los demás cargos
+
+Cada activo, proceso, proveedor o actividad tiene su propio reparto. En **Cambiar responsables** o **Nueva actividad**, elige una opción en **I · Se informa**.
+
+| Opción | Qué hacer | Si se crea un cargo |
+| --- | --- | --- |
+| **Sin asignar** | Deja la fila sin destinatarios. | El cargo queda sin I. |
+| **Cargos específicos** | En **Cargos a los que se informa**, busca y marca uno o más cargos. | La lista conserva solo los cargos elegidos. |
+| **Todos los demás cargos** | En **Excepto estos cargos**, marca a quienes deban quedar fuera. | El cargo nuevo se incorpora automáticamente. |
+
+1. Comprueba los nombres y el total antes de pulsar **Guardar responsabilidades**. Los cargos con R, A o C quedan fuera del reparto de I. Puedes guardar la regla general aunque hoy la lista esté vacía.
+2. Para excluir a alguien directamente de una distribución general, pulsa su **I** en la matriz. Revisa el cargo y cuántos quedarán. Confirma con **Excluir cargo** o pulsa **Cancelar** para mantener la lista.
+3. Comprueba que su celda diga **Excluido**. Para reincorporarlo, abre **Cambiar responsables**, retíralo de **Excepto estos cargos** y guarda. La excepción afecta solo a esa fila.
+
+Por ejemplo, en una organización con ocho cargos, asignas uno a R, otro a A y dos a C. Si excluyes a un cargo más, quedan tres con I. Al incorporar un noveno cargo, pasan a ser cuatro. Las versiones cerradas de actividades conservan el reparto del momento de cierre.
+
+La I identifica a quién corresponde informar. Para obtener constancia de lectura de una política, elige **Requerir confirmación** en **Confirmación de lectura** al [publicar el documento](05-documentos.md). Guardar la matriz por sí solo no envía avisos ni acredita la lectura.
+
+### Asignar una actividad manual
+
+Para distribuir una tarea específica, puedes crear una actividad independiente del inventario.
+
+1. Pulsa **Nueva actividad**, elige un activo, proceso, proveedor o cliente y describe la tarea.
+2. Elige cargos distintos para quien ejecuta **R** y quien responde por el resultado **A**. Selecciona al menos un cargo en **C**. La asignación de **I** es opcional. Para procesos, revisa la propuesta de custodio en R y propietario en A. Pulsa **Guardar responsabilidades**.
+3. Si la actividad ya existe, usa **Cambiar responsables**. Activa **Incluir historial** para verificar el reparto anterior. Si otra persona ya modificó la actividad, revisa la versión vigente antes de editarla de nuevo. Al cambiar la ficha de inventario, las actividades manuales conservan sus asignaciones y versiones.
 4. En **Reasignar responsabilidades**, resuelve **Cargos sin titular** con **Asignar titular**. En **Responsabilidades por reasignar**, abre el registro de origen o pulsa **Ir a la matriz** y confirma el cargo. Vuelve a comprobar los pendientes.
 
 ## Elegir el perfil adecuado

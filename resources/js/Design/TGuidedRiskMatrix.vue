@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { Check, Circle, Diamond, Pencil } from 'lucide-vue-next'
 import TStatus from './TStatus.vue'
+import TRiskBandLegend from './TRiskBandLegend.vue'
 import TGuidedRiskGrid from './TGuidedRiskGrid.vue'
 import {
     controlFactor, formatRisk, guidedDifference, riskBand, riskBands,
@@ -98,13 +99,7 @@ const comparisons = computed(() => ([
         </div>
         <div class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-line pt-4">
             <p class="text-[13px] font-semibold">Bandas orientativas</p>
-            <ul class="flex flex-wrap gap-x-4 gap-y-2 text-xs">
-                <li v-for="band in riskBands[method]" :key="band.label" class="flex items-center gap-1.5">
-                    <span class="size-3.5 rounded-sm" :class="band.style" aria-hidden="true"></span>
-                    <span class="font-medium">{{ band.label }}</span>
-                    <span class="text-muted tabular-nums">{{ band.range }}</span>
-                </li>
-            </ul>
+            <TRiskBandLegend :bands="riskBands[method]" />
         </div>
     </div>
 </template>

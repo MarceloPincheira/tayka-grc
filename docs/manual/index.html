@@ -493,11 +493,58 @@
 <section>
 <h2 id="cap-02-distribuir-responsabilidades-y-resolver-vacantes" tabindex="-1">Distribuir responsabilidades y resolver vacantes</h2>
 <p><a class="ampliar" href="imagenes/organizacion-raci.png" aria-label="Ampliar imagen. Matriz RACI con las actividades por fila y los cargos por columna"><img src="imagenes/organizacion-raci.png" width="1440" height="900" alt="Matriz RACI con las actividades por fila y los cargos por columna"></a></p>
-<p><em>Una misma columna puede reunir varias letras para una actividad.</em></p>
+<p><em>En cada fila, R identifica al cargo que ejecuta y A al que responde por el resultado.</em></p>
+<h3>Corregir los cargos del inventario</h3>
+<p>En <strong>Organización → Responsabilidades → Matriz RACI</strong>, el OSI ve una fila <strong>Inventario</strong> por activo, proceso y proveedor, incluso si faltan cargos. Cada proveedor figura una sola vez, con independencia del número de empresas usuarias, servicios y contratos.</p>
 <ol>
-<li>Abre <strong>Organización → Responsabilidades → Matriz RACI</strong>. Pulsa <strong>Nueva actividad</strong>, elige un activo, proceso, proveedor o cliente y describe la tarea.</li>
-<li>Selecciona quién ejecuta <strong>R</strong>, quién responde por el resultado <strong>A</strong>, a quién consultas <strong>C</strong> y a quién informas <strong>I</strong>. Para procesos, revisa la propuesta de custodio en R y propietario en A. Pulsa <strong>Guardar responsabilidades</strong>.</li>
-<li>Si la actividad ya existe, usa <strong>Cambiar responsables</strong>. Activa <strong>Incluir historial</strong> para verificar el reparto anterior.</li>
+<li>Busca por nombre, empresa o cargo. También puedes filtrar por <strong>Tipo de elemento</strong>. Marca <strong>Solo por revisar</strong> para localizar fichas y actividades vigentes donde el mismo cargo tiene R y A. Las asignaciones antiguas se conservan hasta que las corrijas.</li>
+<li>En la fila <strong>Inventario</strong>, pulsa <strong>Cambiar responsables</strong>. Comprueba el tipo, el número y el nombre de la ficha. Selecciona <strong>R · Custodio</strong> y <strong>A · Propietario</strong>. Elige cargos distintos. Puedes intercambiarlos antes de guardar.</li>
+<li>En activos se requieren R y A. En procesos puedes dejar el custodio <strong>Sin asignar</strong>. En proveedores ambos son opcionales. La matriz señala si falta el custodio o el propietario.</li>
+<li>En <strong>C · Se consulta</strong>, busca uno o varios cargos. Pulsa la casilla, el nombre o el espacio libre del bloque para marcar o desmarcar cada cargo. Puedes hacer lo mismo en las listas de informados y excepciones. Con el teclado, usa <strong>Espacio</strong> para cambiar la selección y <strong>Escape</strong> para cerrar la lista. También puedes retirar un cargo con la cruz junto a su nombre. En las fichas de inventario puedes dejar C e I sin asignar. Elige el alcance de <strong>I · Se informa</strong> según se explica a continuación.</li>
+<li>Pulsa <strong>Guardar responsabilidades</strong>. Verás las letras en las columnas de los cargos elegidos. R y A también se actualizan en Inventario. Las actividades manuales conservan su propio reparto. Si corriges una coincidencia con <strong>Solo por revisar</strong> activo, la fila desaparece del filtro. Desmárcalo para comprobar las letras en sus nuevas columnas.</li>
+<li>Si alguien modificó los cargos mientras editabas, cierra el diálogo, actualiza la matriz y comprueba la distribución actual antes de repetir el cambio.</li>
+</ol>
+<h3>Informar a todos los demás cargos</h3>
+<p>Cada activo, proceso, proveedor o actividad tiene su propio reparto. En <strong>Cambiar responsables</strong> o <strong>Nueva actividad</strong>, elige una opción en <strong>I · Se informa</strong>.</p>
+<div class="tabla" role="region" aria-label="Tabla desplazable" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Opción</th>
+<th scope="col">Qué hacer</th>
+<th scope="col">Si se crea un cargo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Sin asignar</strong></td>
+<td>Deja la fila sin destinatarios.</td>
+<td>El cargo queda sin I.</td>
+</tr>
+<tr>
+<td><strong>Cargos específicos</strong></td>
+<td>En <strong>Cargos a los que se informa</strong>, busca y marca uno o más cargos.</td>
+<td>La lista conserva solo los cargos elegidos.</td>
+</tr>
+<tr>
+<td><strong>Todos los demás cargos</strong></td>
+<td>En <strong>Excepto estos cargos</strong>, marca a quienes deban quedar fuera.</td>
+<td>El cargo nuevo se incorpora automáticamente.</td>
+</tr>
+</tbody>
+</table></div>
+<ol>
+<li>Comprueba los nombres y el total antes de pulsar <strong>Guardar responsabilidades</strong>. Los cargos con R, A o C quedan fuera del reparto de I. Puedes guardar la regla general aunque hoy la lista esté vacía.</li>
+<li>Para excluir a alguien directamente de una distribución general, pulsa su <strong>I</strong> en la matriz. Revisa el cargo y cuántos quedarán. Confirma con <strong>Excluir cargo</strong> o pulsa <strong>Cancelar</strong> para mantener la lista.</li>
+<li>Comprueba que su celda diga <strong>Excluido</strong>. Para reincorporarlo, abre <strong>Cambiar responsables</strong>, retíralo de <strong>Excepto estos cargos</strong> y guarda. La excepción afecta solo a esa fila.</li>
+</ol>
+<p>Por ejemplo, en una organización con ocho cargos, asignas uno a R, otro a A y dos a C. Si excluyes a un cargo más, quedan tres con I. Al incorporar un noveno cargo, pasan a ser cuatro. Las versiones cerradas de actividades conservan el reparto del momento de cierre.</p>
+<p>La I identifica a quién corresponde informar. Para obtener constancia de lectura de una política, elige <strong>Requerir confirmación</strong> en <strong>Confirmación de lectura</strong> al <a href="#cap-05">publicar el documento</a>. Guardar la matriz por sí solo no envía avisos ni acredita la lectura.</p>
+<h3>Asignar una actividad manual</h3>
+<p>Para distribuir una tarea específica, puedes crear una actividad independiente del inventario.</p>
+<ol>
+<li>Pulsa <strong>Nueva actividad</strong>, elige un activo, proceso, proveedor o cliente y describe la tarea.</li>
+<li>Elige cargos distintos para quien ejecuta <strong>R</strong> y quien responde por el resultado <strong>A</strong>. Selecciona al menos un cargo en <strong>C</strong>. La asignación de <strong>I</strong> es opcional. Para procesos, revisa la propuesta de custodio en R y propietario en A. Pulsa <strong>Guardar responsabilidades</strong>.</li>
+<li>Si la actividad ya existe, usa <strong>Cambiar responsables</strong>. Activa <strong>Incluir historial</strong> para verificar el reparto anterior. Si otra persona ya modificó la actividad, revisa la versión vigente antes de editarla de nuevo. Al cambiar la ficha de inventario, las actividades manuales conservan sus asignaciones y versiones.</li>
 <li>En <strong>Reasignar responsabilidades</strong>, resuelve <strong>Cargos sin titular</strong> con <strong>Asignar titular</strong>. En <strong>Responsabilidades por reasignar</strong>, abre el registro de origen o pulsa <strong>Ir a la matriz</strong> y confirma el cargo. Vuelve a comprobar los pendientes.</li>
 </ol>
 </section>
@@ -623,14 +670,14 @@
 </section>
 <section>
 <h2 id="cap-03-registrar-información-sistemas-y-procesos" tabindex="-1">Registrar información, sistemas y procesos</h2>
-<p>Prepara la empresa y los cargos de propietario y custodio. Si el catálogo está vacío, consulta <a href="#cap-02">Organización y accesos</a>.</p>
+<p>Prepara la empresa y elige cargos distintos para propietario y custodio en cada ficha. Si el catálogo está vacío, consulta <a href="#cap-02">Organización y accesos</a>.</p>
 <p><a class="ampliar" href="imagenes/inventario.png" aria-label="Ampliar imagen. Listado de activos con buscador, códigos, cargos y opciones de edición"><img src="imagenes/inventario.png" width="1440" height="900" alt="Listado de activos con buscador, códigos, cargos y opciones de edición"></a></p>
 <p><em>Busca por código para distinguir fichas con nombres parecidos y comprueba la empresa antes de editar.</em></p>
 <ol>
 <li>En <strong>Activos → Nuevo registro</strong>, elige <strong>Empresa</strong>, escribe el <strong>Nombre</strong> y asigna <strong>Propietario (cargo)</strong> y <strong>Custodio (cargo)</strong>. El propietario responde por el activo y el custodio se ocupa de su cuidado operativo.</li>
 <li>Selecciona <strong>Tipo</strong>, <strong>Sensibilidad</strong> y <strong>Criticidad</strong>. Pulsa <strong>Guardar registro</strong> y busca el código generado.</li>
 <li>Separa la información del sistema que la procesa. Por ejemplo, registra «Listado de pedidos» como <strong>Información</strong> y «Portal de pedidos» como <strong>Sistema</strong>. Más adelante podrás documentar el vínculo entre ambos.</li>
-<li>En <strong>Inventario → Procesos → Nuevo registro</strong>, indica empresa, nombre, propietario y custodio. Pulsa <strong>Guardar registro</strong> y revisa ambos cargos en la fila. La matriz RACI los propondrá al crear una actividad del proceso.</li>
+<li>En <strong>Inventario → Procesos → Nuevo registro</strong>, indica empresa, nombre y propietario. El custodio es opcional. Pulsa <strong>Guardar registro</strong> y revisa ambos cargos en la fila. La matriz RACI los propondrá al crear una actividad del proceso.</li>
 </ol>
 <p>Si ves personas entre los activos, sus filas provienen de las asignaciones vigentes por empresa. Abre el nombre para consultar la ficha cuando tengas acceso. Corrige sus cargos en <strong>Organización → Asignaciones</strong>.</p>
 </section>
@@ -640,14 +687,15 @@
 <li>Pulsa <strong>Editar</strong> en la fila. Verifica el registro y cambia los campos disponibles. Al cambiar el tipo de activo, revisa el código propuesto.</li>
 <li>Si necesitas interrumpir la edición de un activo, espera el aviso <strong>Borrador personal guardado</strong>. Al volver a <strong>Editar</strong>, pulsa <strong>Restaurar borrador</strong> o <strong>Descartar borrador</strong>. Si otra persona actualizó la ficha, revisa la versión actual antes de repetir la corrección.</li>
 <li>Para publicar la corrección pulsa <strong>Guardar cambios</strong>. Vuelve a abrir la ficha. En activos, procesos y servicios, consulta <strong>Historial</strong> para comprobar la actuación.</li>
-<li>Para sustituir un cargo, usa <strong>Cambiar propietario (cargo)</strong>, <strong>Cambiar custodio (cargo)</strong> o <strong>Cambiar responsable (cargo)</strong> según la ficha. Elige <strong>Nuevo cargo</strong> y pulsa <strong>Confirmar reasignación</strong>. El cambio queda aplicado aunque después canceles la edición de los demás datos.</li>
+<li>Para sustituir un cargo, usa <strong>Cambiar propietario (cargo)</strong>, <strong>Cambiar custodio (cargo)</strong> o <strong>Cambiar responsable (cargo)</strong> según la ficha. Elige <strong>Nuevo cargo</strong> y pulsa <strong>Confirmar reasignación</strong>. Para retirar al custodio de un proceso, selecciona <strong>Sin asignar</strong> y confirma. El cambio queda aplicado aunque después canceles la edición de los demás datos.</li>
 </ol>
+<p>Desde la <a href="#cap-02-distribuir-responsabilidades-y-resolver-vacantes">matriz RACI</a> puedes cambiar ambos cargos a la vez, elegir varios consultados (C) e informados (I) o informar a todos los demás cargos con excepciones. Si el nuevo propietario o custodio ya figura en la lista específica de informados, retíralo de I y cambia su responsabilidad en la misma edición de la matriz.</p>
 </section>
 <section>
 <h2 id="cap-03-cambiar-el-propietario-de-varios-activos" tabindex="-1">Cambiar el propietario de varios activos</h2>
 <ol>
 <li>Filtra primero el listado de <strong>Activos</strong>. Cambiar la búsqueda o la empresa borra la selección.</li>
-<li>Marca hasta 100 activos editables, selecciona el nuevo cargo propietario y pulsa <strong>Previsualizar lote</strong>. Compara el número, nombre y propietario anterior de cada fila con el nuevo cargo.</li>
+<li>Marca hasta 100 activos editables, selecciona el nuevo cargo propietario y pulsa <strong>Previsualizar lote</strong>. Compara el número, nombre y propietario anterior de cada fila con el nuevo cargo. Si el nuevo propietario es custodio de algún activo, revisa la selección antes de aplicar el lote.</li>
 <li>Pulsa <strong>Confirmar reasignación</strong> dentro de los 15 minutos siguientes. Revisa el resultado por número de activo. Si se omitió alguno, comprueba si cambió la ficha, el permiso o la compatibilidad del cargo. Previsualiza otro lote solo con los pendientes.</li>
 </ol>
 </section>
@@ -657,7 +705,7 @@
 <p><em>Una misma prestación puede tener responsables, fechas y evaluaciones diferentes en cada empresa usuaria.</em></p>
 <ol>
 <li>En <strong>Terceros → Proveedores</strong>, busca por razón social o marca. Si ya existe, abre la ficha y usa <strong>Editar identidad → Guardar identidad</strong>. La corrección se aplica a todas las empresas que la comparten.</li>
-<li>Para una ficha nueva, pulsa <strong>Nuevo registro</strong>, completa <strong>Razón social</strong>, <strong>Nombre de fantasía</strong> o ambos y pulsa <strong>Guardar registro</strong>. Revisa las coincidencias por número de ficha. Si se repite el nombre de origen, comprueba el registro inicial.</li>
+<li>Para una ficha nueva, pulsa <strong>Nuevo registro</strong>, completa <strong>Razón social</strong>, <strong>Nombre de fantasía</strong> o ambos. En <strong>Cargos del proveedor</strong> puedes elegir <strong>Propietario (cargo)</strong> y <strong>Custodio (cargo)</strong>. Son opcionales y se pueden modificar o retirar en <strong>Editar identidad</strong>. Estos cargos se reflejan en la matriz RACI y cada servicio o contrato conserva su responsable. Pulsa <strong>Guardar registro</strong>. Revisa las coincidencias por número de ficha. Si se repite el nombre de origen, comprueba el registro inicial.</li>
 <li>Abre la ficha y pulsa <strong>Registrar servicio</strong>. Describe el <strong>Servicio provisto</strong>, marca las <strong>Empresas usuarias</strong> y elige <strong>Responsable (cargo)</strong>. Indica la contratante si la conoces, aunque sea otra sociedad. Completa fechas, criticidad y evaluación disponibles y pulsa <strong>Guardar servicio</strong>.</li>
 <li>Comprueba una relación por usuaria. En <strong>Editar o cerrar</strong> puedes ajustar una sola relación. Para cerrarla, indica en <strong>Término</strong> el último día de uso y guarda. Evita superponer períodos del mismo servicio, proveedor y usuaria.</li>
 <li>Para reevaluar, abre <strong>Reevaluación del servicio</strong> en la relación correspondiente. Registra criterios, resultado, próxima revisión y respaldo vigente. Pulsa <strong>Guardar reevaluación</strong> y comprueba el calendario de esa empresa.</li>

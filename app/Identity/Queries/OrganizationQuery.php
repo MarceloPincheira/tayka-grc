@@ -9,6 +9,7 @@ use App\Identity\Models\CorporateGroup;
 use App\Identity\Models\GroupLogo;
 use App\Identity\Policies\AccessPolicy;
 use App\Identity\Services\DirectoryRevision;
+use App\Identity\Services\RaciDistribution;
 use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -72,7 +73,7 @@ final class OrganizationQuery
             'positionFunctions' => $functional ? DB::table('position_functions')
                 ->orderBy('position_id')->orderBy('function_id')->get(['position_id', 'function_id']) : [],
             'assignments' => $functional ? DB::table('assignments')->latest('id')->get() : [],
-            'raci' => $functional ? DB::table('raci')->latest('id')->get() : [],
+            'raci' => $functional ? $this->activities() : [],
             'resources' => $functional ? $this->raciResources() : [],
             'pending' => $functional ? $this->pending->get($users->where('active', false)->pluck('id')) : [],
             'vacancies' => $functional ? PositionVacancies::get() : [],
@@ -96,16 +97,29 @@ final class OrganizationQuery
         return $catalogs;
     }
 
+    /** @return DirectoryRows */
+    private function activities(): Collection
+    {
+        $rows = DB::table('raci')->latest('id')->get();
+        RaciDistribution::attach('raci', $rows);
+        foreach ($rows as $row) {
+            if ($row->informed_snapshot !== null) {
+                $row->informed_snapshot = json_decode($row->informed_snapshot, true, flags: JSON_THROW_ON_ERROR);
+            }
+        }
+
+        return $rows;
+    }
+
     /** @return array<string, DirectoryRows> */
     private function raciResources(): array
     {
         $resources = [];
         foreach (RaciData::TYPES as $table) {
             $fields = match ($table) {
-                'assets' => ['id', 'name', 'company_id'],
-                'processes' => ['id', 'name', 'company_id', 'owner_position_id', 'custodian_position_id'],
+                'assets', 'processes' => ['id', 'name', 'company_id', 'owner_position_id', 'custodian_position_id', 'consulted_position_id', 'informed_position_id', 'inform_all_others'],
                 'suppliers' => [
-                    'id',
+                    'id', 'owner_position_id', 'custodian_position_id', 'consulted_position_id', 'informed_position_id', 'inform_all_others',
                     DB::raw("coalesce(
                         nullif(concat_ws(' · ', trade_name, nullif(legal_name, trade_name)), ''),
                         name
@@ -114,6 +128,9 @@ final class OrganizationQuery
                 default => ['id', 'name'],
             };
             $resources[$table] = DB::table($table)->orderBy('name')->orderBy('id')->get($fields);
+            if ($table !== 'clients') {
+                RaciDistribution::attach($table, $resources[$table]);
+            }
         }
 
         return $resources;

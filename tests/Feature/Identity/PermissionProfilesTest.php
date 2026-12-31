@@ -235,7 +235,7 @@ it('pide revisión al titular cuando cambia la matriz RACI', function () {
     DB::table('assignments')->insert(['company_id' => $company, 'person_id' => $person, 'position_id' => $position, 'starts_at' => now(),
         'area_id' => DB::table('areas')->insertGetId(['name' => 'Operaciones']), 'function_id' => DB::table('functions')->insertGetId(['name' => 'Revisión'])]);
     $this->post('/organizacion/raci', ['type' => 'suppliers', 'resource_id' => DB::table('suppliers')->insertGetId(['name' => 'Proveedor']),
-        'activity' => 'Recibir equipo', 'responsible_position_id' => $position, 'accountable_position_id' => $position,
+        'activity' => 'Recibir equipo', 'responsible_position_id' => $position, 'accountable_position_id' => DB::table('positions')->insertGetId(['name' => 'Dirección de prueba']),
         'consulted_position_id' => $position, 'informed_position_id' => $position])->assertRedirect()->assertValid();
     expect($this->candidate->refresh()->review_due_since)->not->toBeNull();
 });

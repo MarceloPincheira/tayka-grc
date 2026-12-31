@@ -37,17 +37,18 @@ const swatches = { ink: 'Tinta', brand: 'Verde', mint: 'Menta', sun: 'Sol', cora
             <p class="mt-3 max-w-[26rem] text-[15px] leading-6 text-on-inverse/95">Fundamentos, componentes y patrones para construir las interfaces de Tayka GRC.</p>
         </section>
         <div class="grid gap-5 md:grid-cols-2 xl:gap-6">
-            <section class="ds-panel">
+            <section class="ds-panel @container">
                 <h2><a href="#colores" class="ds-title flex items-center gap-2.5 hover:text-brand"><Palette :size="20" class="text-brand"/>Paleta de colores<ArrowUpRight class="ml-auto text-muted" :size="18"/></a></h2>
-                <div class="mt-5 grid grid-cols-5 gap-1.5 sm:gap-3">
-                    <button v-for="(name,key) in swatches" :key="key" class="group min-w-0 text-left" :aria-label="'Copiar '+colors[key]" @click="copy(colors[key])">
+                <div class="mt-5 grid grid-cols-2 gap-3 @xs:grid-cols-3 @sm:grid-cols-5">
+                    <button v-for="(name,key) in swatches" :key="key" class="group min-w-0 text-left wrap-anywhere" @click="copy(colors[key])">
+                        <span class="sr-only">Copiar </span>
                         <span class="grid h-20 place-items-center rounded-lg" :style="{backgroundColor: colors[key]}">
                             <span class="grid size-8 place-items-center rounded-lg bg-white transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" :class="copied === colors[key] ? 'opacity-100' : 'opacity-0'">
                                 <Check v-if="copied === colors[key]" :size="16"/><Copy v-else :size="16"/>
                             </span>
                         </span>
-                        <span class="mt-3 block text-[11px] font-semibold sm:text-[13px]">{{ name }}</span>
-                        <span class="block text-[9px] text-muted sm:text-[11px] xl:text-xs">{{ colors[key] }}</span>
+                        <span class="mt-3 block text-sm font-semibold">{{ name }}</span>
+                        <span class="block text-xs text-muted">{{ colors[key] }}</span>
                     </button>
                 </div>
                 <span role="status" :class="failed ? 'mt-2 block text-xs text-muted' : 'sr-only'">{{ failed ? 'Copia manualmente ' + failed : copied ? 'Copiado ' + copied : '' }}</span>

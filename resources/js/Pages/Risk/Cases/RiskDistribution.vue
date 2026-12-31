@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { Link } from '@inertiajs/vue3'
 import TDistributionMatrix from '../../../Design/TDistributionMatrix.vue'
+import TRiskBandLegend from '../../../Design/TRiskBandLegend.vue'
 import { formatRisk, riskBaseBand, riskBaseBands } from '../../../Design/guidedRisk'
 import WorkDialog from '../../Compliance/Shared/WorkDialog.vue'
 import { methods, type Entry } from '../models'
@@ -58,7 +59,7 @@ const count = (size: number) => size + (size === 1 ? ' riesgo' : ' riesgos')
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="ds-title">Distribución de riesgos</h2>
-                <p class="ds-description">De arriba abajo, cada celda muestra la base, el número de riesgos y el promedio de sus puntajes.</p>
+                <p class="ds-description">Cada celda muestra la base, el número de riesgos y el promedio de sus puntajes. <template v-if="bands.length">La letra identifica la banda de la base.</template></p>
                 <p v-if="!bands.length" class="mt-1 text-xs text-muted">Escala simple sin bandas de color. Solo la escala simple de 5 × 5 tiene bandas definidas.</p>
             </div>
             <label class="grid gap-1.5 font-semibold">Método y escala
@@ -96,8 +97,11 @@ const count = (size: number) => size + (size === 1 ? ' riesgo' : ' riesgos')
                                     ? ' · Base ' + row * column + ' · ' + cell.items.length + ' · Prom. ' + cell.average
                                     : ' · 0 riesgos · Base ' + row * column) + (band ? ' · ' + band.label : '')"
                                 :aria-description="cell ? count(cell.items.length) + ' · Puntaje promedio ' + cell.average : undefined"
-                                :class="[band?.style ?? 'bg-soft text-ink', cell && 'cursor-pointer hover:brightness-95 focus-visible:outline-2 focus-visible:outline-brand']"
-                                class="grid aspect-video min-h-[4.5rem] w-full min-w-0 place-content-center gap-0.5 rounded-lg @[4.25rem]/cell:min-h-12"
+                                :data-band="band?.mark"
+                                :class="[band?.style ?? 'bg-soft text-ink', cell && 'cursor-pointer hover:brightness-95 focus-visible:outline-2 focus-visible:outline-brand',
+                                    band ? 'min-h-[5.5rem] @[4.25rem]/cell:min-h-16 before:text-xs before:leading-none before:font-bold before:content-[attr(data-band)]'
+                                         : 'min-h-[4.5rem] @[4.25rem]/cell:min-h-12']"
+                                class="grid aspect-video w-full min-w-0 place-content-center gap-0.5 rounded-lg"
                                 @click="cell && (detail = { title: phase.title + ' · ' + description(row, column), items: cell.items })">
                                 <span class="text-[11px] leading-none"><span class="block @[4.25rem]/cell:inline">Base </span>{{ row * column + ' ' }}</span>
                                 <strong class="text-lg leading-none">{{ (cell?.items.length ?? 0) + ' ' }}</strong>
@@ -111,12 +115,7 @@ const count = (size: number) => size + (size === 1 ? ' riesgo' : ' riesgos')
         <p v-else role="status" class="mt-4 rounded-lg bg-soft p-4 text-muted">Sin evaluaciones en esta escala.</p>
         <div v-if="bands.length" class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
             <p class="text-xs text-muted">Color según la base de cada celda</p>
-            <ul class="flex flex-wrap gap-x-3 gap-y-2 text-xs">
-                <li v-for="band in bands" :key="band.label" class="flex items-center gap-1.5">
-                    <span class="size-3.5 rounded-sm" :class="band.style" aria-hidden="true" />
-                    {{ band.label }} <span class="text-muted">{{ band.range }}</span>
-                </li>
-            </ul>
+            <TRiskBandLegend :bands />
         </div>
         <WorkDialog v-if="detail" :title="detail.title" @close="detail = null">
             <ul class="divide-y divide-line">

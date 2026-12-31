@@ -70,7 +70,7 @@ final class InventoryQuery
                 ->orderByDesc('id')->get(['id', 'company_id', ...$fields]);
         }
         $rows['suppliers'] = self::suppliers($user, $ids)->orderByRaw('coalesce(trade_name, legal_name, name), id')
-            ->get(['id', 'name', 'legal_name', 'trade_name', 'revision']);
+            ->get(['id', 'name', 'legal_name', 'trade_name', 'owner_position_id', 'custodian_position_id', 'revision']);
         $clientFields = ['id', 'name'];
         if ($clientProfiles && $user->allows('manage', 'inventory', null, null, 'clients.update')) {
             $clientFields = [...$clientFields, ...InventoryPolicy::CLIENT_PROFILE_FIELDS];

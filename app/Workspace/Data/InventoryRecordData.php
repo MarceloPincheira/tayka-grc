@@ -93,7 +93,10 @@ final class InventoryRecordData extends Data
                 'contact_email' => 'nullable|string|email|max:254',
                 'contact_phone' => 'nullable|string|max:40',
             ],
-            'suppliers' => $name + ['legal_name' => 'nullable|string|max:180', 'trade_name' => 'nullable|string|max:180'],
+            'suppliers' => $name + [
+                'legal_name' => 'nullable|string|max:180', 'trade_name' => 'nullable|string|max:180',
+                ...SupplierIdentityData::POSITION_RULES,
+            ],
             'contracts' => $base + $service + ['supplier_id' => 'required|integer|min:1', 'service' => $text,
                 'criticality' => $text, 'evaluation' => 'required|string|max:4000', 'starts_on' => 'required|date_format:Y-m-d',
                 'ends_on' => 'nullable|date_format:Y-m-d|after_or_equal:starts_on', 'document_version_id' => 'nullable|integer|min:1'],

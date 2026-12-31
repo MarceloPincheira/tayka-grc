@@ -21,6 +21,8 @@ test('consulta el control consolidado y después una sociedad', async ({ page },
     await page.getByRole('group', { name: 'Filtrar por estado de control' }).getByRole('button', { name: /Todos/ }).click()
     const pending = table.getByRole('row').filter({ hasText: 'NX-REC' })
     await expect(pending).toContainText('100 %')
+    await expect(pending.locator('[data-label="Implementación"]').getByText('100 %', { exact: true }))
+        .toHaveCSS('white-space', 'nowrap')
     await expect(pending).toContainText('Verificación pendiente')
     const control = table.getByRole('button', { name: /Ver detalle de NX-ACC/ })
     await expect(control).toBeVisible()

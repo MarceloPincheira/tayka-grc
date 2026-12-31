@@ -5,7 +5,7 @@ const names = [
     'muted', 'line', 'soft', 'white', 'success', 'success-soft', 'warning',
     'warning-soft', 'danger', 'danger-soft', 'info', 'info-soft',
 ]
-const themeNames = [...names, 'on-brand', 'selected', 'track', 'inverse', 'on-inverse']
+const themeNames = [...names, 'control', 'on-brand', 'selected', 'track', 'inverse', 'on-inverse']
 
 function readColors(keys: string[]): Record<string, string> {
     const theme = getComputedStyle(document.documentElement)

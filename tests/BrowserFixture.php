@@ -150,8 +150,18 @@ if (! $holder->person_id) {
     $holder->forceFill(['person_id' => DB::table('people')->insertGetId(['name' => 'Titular de pruebas'])])->save();
 }
 
-foreach (['OSI', 'CFO', 'CTO'] as $position) {
+foreach (['OSI', 'CFO', 'CTO', 'Legal', 'Finanzas', 'Operaciones', 'Soporte', 'Practicante'] as $position) {
     DB::table('positions')->insertOrIgnore(['name' => $position]);
+}
+
+// Fichas anteriores a la separación de cargos. Cada recorrido corrige la suya.
+$legacyPosition = DB::table('positions')->where('name', 'OSI')->sole()->id;
+foreach (['escritorio', 'móvil'] as $screen) {
+    DB::table('processes')->insertOrIgnore([
+        'company_id' => DB::table('companies')->where('name', 'Lectura Norte')->sole()->id,
+        'name' => 'Revisión heredada de proceso '.$screen,
+        'owner_position_id' => $legacyPosition, 'custodian_position_id' => $legacyPosition,
+    ]);
 }
 
 // Referencias sintéticas para probar la paginación sin distribuir las fuentes locales.

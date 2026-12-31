@@ -37,6 +37,14 @@ function palette(css: string): Record<string, string> {
 describe('Paleta de Tayka GRC', () => {
     const colors = palette(readFileSync(new URL('../../resources/css/app.css', import.meta.url), 'utf8'))
 
+    it.each(['app', 'design-theme'])('distingue los límites de control del fondo en %s', file => {
+        const theme = palette(readFileSync(new URL('../../resources/css/' + file + '.css', import.meta.url), 'utf8'))
+        expect(theme.control).toBeDefined()
+        for (const bg of ['white', 'soft', 'selected']) {
+            expect(textContrast(theme.control, theme[bg]).ratio).toBeGreaterThanOrEqual(3)
+        }
+    })
+
     it.each([
         ['ink', 'white'],
         ['ink', 'soft'],

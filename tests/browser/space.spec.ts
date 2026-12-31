@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { loginOfficer } from './auth'
+import { specific } from './raci'
 test('cambia la perspectiva y conserva la vista de activos en el espacio personal', async ({ page }) => {
     await loginOfficer(page)
     await page.goto('/')
@@ -52,9 +53,8 @@ test('recupera un cambio privado y previsualiza el nuevo propietario antes de re
     await page.getByRole('button', { name: 'Nuevo registro' }).click()
     await dialog.getByLabel('Nombre').fill(key)
     await dialog.getByLabel('Empresa').selectOption({ label: 'Lectura Norte' })
-    for (const field of ['Propietario (cargo)', 'Custodio (cargo)']) {
-        await dialog.getByLabel(field).selectOption({ label: 'OSI' })
-    }
+    await dialog.getByLabel('Propietario (cargo)').selectOption({ label: 'OSI' })
+    await dialog.getByLabel('Custodio (cargo)').selectOption({ label: 'CTO' })
     await dialog.getByLabel('Tipo').selectOption('Sistema')
     await dialog.getByLabel('Sensibilidad').selectOption('Interna')
     await dialog.getByLabel('Criticidad').selectOption('Media')
@@ -72,7 +72,19 @@ test('recupera un cambio privado y previsualiza el nuevo propietario antes de re
     await expect(dialog.getByLabel('Criticidad')).toHaveValue('Alta')
     await dialog.getByRole('button', { name: 'Guardar cambios' }).click()
     await expect(dialog).toBeHidden()
+    await page.goto('/organizacion?tab=raci')
+    await page.getByRole('row').filter({ hasText: key }).getByRole('button', { name: /Cambiar responsables/ }).click()
+    await specific(dialog, 'Legal', 'Soporte')
+    await dialog.getByRole('button', { name: 'Guardar responsabilidades' }).click()
+    await expect(dialog).toBeHidden()
+    await page.goto('/inventario?tab=assets')
     await row.getByRole('checkbox', { name: 'Seleccionar ' + key }).check()
+    await page.getByLabel(/Nuevo propietario de/).selectOption({ label: 'Soporte' })
+    await page.getByRole('button', { name: 'Previsualizar lote' }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'matriz RACI' })).toBeVisible()
+    await page.getByLabel(/Nuevo propietario de/).selectOption({ label: 'CTO' })
+    await expect(page.getByRole('alert').filter({ hasText: 'cargos distintos' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Previsualizar lote' })).toBeDisabled()
     await page.getByLabel(/Nuevo propietario de/).selectOption({ label: 'CFO' })
     await page.getByRole('button', { name: 'Previsualizar lote' }).click()
     await expect(page.getByRole('listitem').filter({ hasText: key })).toContainText('CFO')

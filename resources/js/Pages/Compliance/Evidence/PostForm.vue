@@ -9,7 +9,7 @@ const failed=ref(false)
 
 <template>
     <Form :action method="post" :options="{preserveScroll:true}" disable-while-processing
-        :class="inline ? 'flex flex-wrap items-center gap-3' : 'grid gap-5 sm:grid-cols-2'"
+        :class="inline ? 'flex flex-wrap items-center gap-3' : 'grid grid-cols-1 gap-5 sm:grid-cols-2'"
         v-slot="{processing,errors,recentlySuccessful,progress}" @success="emit('saved')"
         @start="failed=false" @network-error="failed=true" @http-exception="failed=true">
         <slot :errors />

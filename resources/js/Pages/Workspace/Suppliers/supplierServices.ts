@@ -1,10 +1,15 @@
 import { searchText } from '../types'
 
+export const supplierPositions = ['owner_position_id', 'custodian_position_id'] as const
+export const supplierFields = ['legal_name', 'trade_name', ...supplierPositions]
+
 export type Supplier = {
     id: number
     name: string
     legal_name?: string | null
     trade_name?: string | null
+    owner_position_id?: number | null
+    custodian_position_id?: number | null
     revision?: number
 }
 
@@ -32,8 +37,9 @@ export function supplierOption(supplier: Supplier) {
     return supplier.legal_name && label !== supplier.legal_name ? label + ' · ' + supplier.legal_name : label
 }
 
-export function supplierMatches(supplier: Supplier, query: string) {
-    return searchText([supplier.name, supplier.legal_name, supplier.trade_name, '#' + supplier.id].join(' ')).includes(searchText(query))
+export function supplierMatches(supplier: Supplier, query: string, positions?: ReadonlyMap<number, string>) {
+    const names = supplierPositions.map(key => positions?.get(Number(supplier[key])))
+    return searchText([supplier.name, supplier.legal_name, supplier.trade_name, '#' + supplier.id, ...names].join(' ')).includes(searchText(query))
 }
 
 function legalNameKey(name: string) {

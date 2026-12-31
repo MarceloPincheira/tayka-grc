@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3'
 import { ShieldCheck } from 'lucide-vue-next'
+import AccessibilityDialog from '../../../Design/AccessibilityDialog.vue'
 
 defineProps<{ title: string, description: string }>()
 function ridge(n:number){
@@ -25,7 +26,8 @@ function ridge(n:number){
  <p class="relative z-10 flex items-center gap-2 text-on-inverse/85 text-xs"><ShieldCheck :size="17"/> Sistema de gestión de seguridad de la información</p>
  </section>
  <section class="flex items-center justify-center px-7 py-12">
- <div class="w-full max-w-[400px]">
+ <div class="min-w-0 w-full max-w-[400px]">
+ <div class="mb-3 flex justify-end"><AccessibilityDialog show-label /></div>
  <div class="flex lg:hidden gap-3 items-center text-2xl font-bold mb-14"><img src="/tayka.svg" alt="" width="36">Tayka GRC</div>
  <h1 class="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">{{ title }}</h1>
  <p class="mt-3 text-[15px] leading-relaxed text-muted">{{ description }}</p>

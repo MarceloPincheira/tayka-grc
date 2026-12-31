@@ -8,6 +8,16 @@ describe('ficha común de proveedores', () => {
         expect(supplierMatches(supplier, 'Otro')).toBe(false)
     })
 
+    it('busca por propietario y custodio de la ficha entre los cargos visibles', () => {
+        const supplier = { id: 42, name: 'Servicios de prueba', owner_position_id: 7, custodian_position_id: 9 }
+        const positions = new Map([[7, 'Gestión comercial'], [9, 'Operaciones'], [11, 'Finanzas']])
+        expect(supplierMatches(supplier, 'gestion comercial', positions)).toBe(true)
+        expect(supplierMatches(supplier, 'OPERACIONES', positions)).toBe(true)
+        expect(supplierMatches(supplier, 'finanzas', positions)).toBe(false)
+        expect(supplierMatches({ ...supplier, owner_position_id: null }, 'gestion', positions)).toBe(false)
+        expect(supplierMatches(supplier, 'operaciones', new Map())).toBe(false)
+    })
+
     it('avisa de otras razones sociales visibles aunque varíen mayúsculas y espacios', () => {
         const suppliers = [
             { id: 15, name: 'Origen A', legal_name: 'Talleres   Ámbar SpA' },

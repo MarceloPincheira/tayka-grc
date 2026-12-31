@@ -58,6 +58,8 @@ namespace Pest\PendingCalls;
  * @property array<string,mixed> $change
  * @property array<string,mixed> $activity
  * @property int $custodianPosition
+ * @property array{previous_owner_position_id:int,previous_custodian_position_id:int} $previousPositions
+ * @property array{previous_owner_position_id:null,previous_custodian_position_id:null} $emptyPositions
  * @property int $company
  * @property array<string,mixed> $action
  * @property array<string,mixed> $audit

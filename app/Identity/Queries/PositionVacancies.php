@@ -15,9 +15,11 @@ final class PositionVacancies
      */
     public static function get(): Collection
     {
-        $roles = DB::table('assets')->select('company_id', 'custodian_position_id as position_id')
-            ->unionAll(DB::table('processes')->select('company_id', 'custodian_position_id'));
-        foreach (['assets', 'services', 'processes', 'risks', 'contracts', 'supplier_services', 'actions', 'evidence_requests'] as $table) {
+        $positions = 'unnest(array[owner_position_id, custodian_position_id, consulted_position_id, informed_position_id]) as position_id';
+        $roles = DB::table('assets')->selectRaw('company_id, '.$positions)
+            ->unionAll(DB::table('processes')->selectRaw('company_id, '.$positions))
+            ->unionAll(DB::table('suppliers')->selectRaw('null::bigint as company_id, '.$positions));
+        foreach (['services', 'risks', 'contracts', 'supplier_services', 'actions', 'evidence_requests'] as $table) {
             $roles->unionAll(DB::table($table)->select('company_id', 'owner_position_id')
                 ->when($table === 'actions', fn ($q) => $q->where('progress', '<', 100))
                 ->when(in_array($table, ['contracts', 'supplier_services'], true), fn ($q) => $q->where(fn ($c) => $c->whereNull('ends_on')->orWhere('ends_on', '>=', today())))
@@ -48,6 +50,15 @@ final class PositionVacancies
             ->leftJoin('assets as asset', fn ($join) => $join->on('asset.id', 'r.resource_id')->where('r.type', 'assets'))
             ->leftJoin('processes as process', fn ($join) => $join->on('process.id', 'r.resource_id')->where('r.type', 'processes'))
             ->selectRaw('coalesce(asset.company_id, process.company_id) as company_id, unnest(array[r.responsible_position_id,r.accountable_position_id,r.consulted_position_id,r.informed_position_id])'));
+
+        // Las excepciones y los cargos informados por la regla general no son asignaciones.
+        $roles->unionAll(DB::table('raci_position_links as l')->whereIn('l.role', ['C', 'I'])
+            ->leftJoin('raci as r', 'r.id', 'l.raci_id')->whereNull('r.ends_at')
+            ->leftJoin('assets as a', fn ($join) => $join->on('a.id', 'l.asset_id')
+                ->orOn(fn ($on) => $on->on('a.id', 'r.resource_id')->where('r.type', 'assets')))
+            ->leftJoin('processes as p', fn ($join) => $join->on('p.id', 'l.process_id')
+                ->orOn(fn ($on) => $on->on('p.id', 'r.resource_id')->where('r.type', 'processes')))
+            ->selectRaw('coalesce(a.company_id, p.company_id) as company_id, l.position_id'));
 
         return DB::query()->fromSub($roles, 'used')->join('positions as pos', 'pos.id', 'used.position_id')
             ->leftJoin('companies as c', 'c.id', 'used.company_id')

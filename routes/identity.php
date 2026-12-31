@@ -11,6 +11,7 @@ use App\Identity\Http\Controllers\ProfilePhotoController;
 use App\Identity\Http\Middleware\Challenge;
 use App\Identity\Http\Middleware\EnsureAccess;
 use App\Identity\Models\CatalogEntry;
+use App\Workspace\Data\InventoryRaciData;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
 use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
@@ -67,6 +68,7 @@ Route::middleware(['auth', EnsureAccess::class])->group(function () {
         Route::post('/asignaciones', 'assign');
         Route::post('/asignaciones/{assignment}/finalizar', 'finishAssignment')->whereNumber('assignment');
         Route::post('/raci', 'raci');
+        Route::patch('/raci/inventario/{type}/{id}', 'editInventoryRaci')->whereIn('type', InventoryRaciData::TYPES)->whereNumber('id');
     });
     Route::prefix('accesos/perfiles')->whereNumber('id')->controller(PermissionProfileController::class)->group(function () {
         Route::post('/', 'save');

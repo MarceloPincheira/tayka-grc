@@ -38,11 +38,16 @@ const emit = defineEmits<{ click: [event: MouseEvent] }>()
         :disabled="disabled || loading"
         :aria-busy="loading || undefined"
         class="ds-action inline-flex items-center justify-center rounded-lg border font-semibold leading-5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-reduce:transition-none"
-        :class="[variants[variant], sizes[size], loading ? 'cursor-wait opacity-90' : 'disabled:cursor-not-allowed disabled:opacity-50']"
+        :class="[variants[variant], sizes[size], loading && !$slots.icon && 'relative',
+            loading ? 'cursor-wait opacity-90' : 'disabled:cursor-not-allowed disabled:opacity-50']"
         @click="emit('click', $event)"
     >
-        <LoaderCircle v-if="loading" aria-hidden="true" class="shrink-0 motion-safe:animate-spin" />
-        <span v-else-if="$slots.icon" aria-hidden="true" class="inline-flex shrink-0"><slot name="icon" /></span>
+        <span v-if="$slots.icon" aria-hidden="true" class="inline-flex shrink-0">
+            <LoaderCircle v-if="loading" class="motion-safe:animate-spin" />
+            <slot v-else name="icon" />
+        </span>
+        <span v-else-if="loading" aria-hidden="true"
+            class="absolute bottom-0.5 left-1/2 w-4 -translate-x-1/2 border-b-[3px] border-dotted border-current motion-safe:animate-pulse" />
         <slot />
     </Button>
 </template>

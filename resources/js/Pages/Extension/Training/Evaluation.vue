@@ -48,9 +48,9 @@ function submit() {
             <fieldset v-for="(question, i) in course.quiz" :key="i" class="grid min-w-0 gap-2">
                 <legend class="mb-2 font-semibold">{{ i + 1 }}. {{ question.prompt }}</legend>
                 <label v-for="(option, j) in question.options" :key="j"
-                    class="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm focus-within:outline-2 focus-within:outline-brand"
+                    class="ds-focus-group flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm"
                     :class="form.answers[i] === j ? 'border-brand bg-selected font-medium' : 'border-line hover:bg-soft'">
-                    <input v-model="form.answers[i]" type="radio" required class="size-4 shrink-0 accent-brand"
+                    <input v-model="form.answers[i]" type="radio" required class="ds-focus-target size-4 shrink-0 accent-brand"
                         :name="'answers[' + i + ']'" :value="j" :disabled="form.processing" />
                     {{ option }}
                 </label>

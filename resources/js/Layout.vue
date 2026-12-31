@@ -130,7 +130,7 @@ onBeforeUnmount(() => {
     class="fixed inset-y-0 left-0 z-30 m-0 h-dvh max-h-none max-w-[95vw] bg-inverse p-0 text-on-inverse backdrop:bg-inverse/50">
 <aside class="flex h-full flex-col text-[#c1d5db] [&_:focus-visible]:outline-mint">
 <div class="flex items-center" :class="compact ? 'justify-center' : 'justify-between pr-2'">
-<button v-if="!wide" ref="closeButton" type="button" class="order-last grid size-10 shrink-0 place-items-center rounded-lg hover:bg-on-inverse/10" aria-label="Cerrar menú" @click="closeMenu"><X :size="20"/></button>
+<button v-if="!wide" ref="closeButton" type="button" class="ds-touch-target order-last grid size-10 shrink-0 place-items-center rounded-lg hover:bg-on-inverse/10" aria-label="Cerrar menú" @click="closeMenu"><X :size="20"/></button>
 <Link href="/" @success="enterPage" aria-label="Tayka GRC" :class="{ 'pl-5': !compact }"
       class="flex items-center gap-2 text-on-inverse font-display tracking-tight font-bold text-[21px] py-4 [@media(min-width:64rem)_and_(max-height:879px)]:py-2.5">
     <img src="/tayka.svg" class="size-8" alt="">
@@ -156,8 +156,7 @@ onBeforeUnmount(() => {
             <Link v-for="item in group.items" :key="item.href" :href="scopeHref(item.href,scopeFrom(page.url))" @success="enterPage"
                 :aria-current="activeLink===item.href ? 'page' : undefined"
                 class="group relative my-0.5 flex items-center gap-3 rounded-lg py-2.5 font-medium hover:bg-on-inverse/10 lg:py-(--nav-item-padding)"
-                :class="[compact ? 'justify-center focus-visible:-outline-offset-2' : 'px-3', { 'bg-nav-active text-on-inverse':activeLink===item.href }]">
-                <span v-if="compact && activeLink === item.href" class="absolute left-1 h-4 w-0.5 rounded-full bg-mint"></span>
+                :class="[compact ? 'justify-center focus-visible:-outline-offset-2' : 'px-3', { 'bg-nav-active text-on-inverse before:absolute before:left-1 before:h-4 before:border-l-[3px] before:border-mint':activeLink===item.href }]">
                 <component v-if="!group.label || compact" :is="item.icon" :size="compact ? 19 : 17" aria-hidden="true" />
                 <span :class="compact ? 'pointer-events-none fixed top-(--label-y) left-20 z-40 -translate-y-1/2 rounded-lg bg-inverse px-3 py-1.5 text-on-inverse opacity-0 shadow-lg group-hover:opacity-(--label-opacity) group-focus-visible:opacity-(--label-opacity)' : undefined">{{ item.label }}</span>
                 <span v-if="item.href==='/bandeja' && auth.unread" :class="compact ? 'absolute top-0.5 right-2 size-2 rounded-full bg-sun' : 'ml-auto text-xs text-on-inverse/90'">
@@ -170,7 +169,7 @@ onBeforeUnmount(() => {
 <div class="flex items-center gap-1 border-t border-on-inverse/10 p-3 [@media(min-width:64rem)_and_(max-height:879px)]:py-1" :class="{ 'flex-col': compact }">
     <Link href="/perfil" title="Mi perfil" :aria-current="currentPath === '/perfil' ? 'page' : undefined"
         :aria-label="compact ? 'Mi perfil' : undefined" :class="compact ? 'p-1.5' : 'p-2'"
-        class="flex min-w-0 grow items-center gap-2.5 rounded-lg hover:bg-on-inverse/10 aria-[current=page]:bg-nav-active" @success="enterPage">
+        class="relative flex min-w-0 grow items-center gap-2.5 rounded-lg hover:bg-on-inverse/10 aria-[current=page]:bg-nav-active aria-[current=page]:before:absolute aria-[current=page]:before:left-0.5 aria-[current=page]:before:h-4 aria-[current=page]:before:border-l-[3px] aria-[current=page]:before:border-mint" @success="enterPage">
         <span class="sr-only">Mi perfil</span>
         <img v-if="auth.photo" :src="auth.photo" alt="" class="size-9 shrink-0 rounded-full object-cover">
         <span v-else class="grid size-9 shrink-0 place-items-center rounded-full bg-teal-100 font-semibold uppercase text-teal-900">{{auth.name[0]}}</span>
@@ -180,11 +179,11 @@ onBeforeUnmount(() => {
         </span>
         <Settings v-if="!compact" :size="16" class="shrink-0" aria-hidden="true" />
     </Link>
-    <button class="grid size-10 shrink-0 place-items-center rounded-lg hover:bg-on-inverse/10" @click="router.post('/logout')" aria-label="Cerrar sesión" title="Cerrar sesión"><LogOut :size="18"/></button>
+    <button class="ds-touch-target grid size-10 shrink-0 place-items-center rounded-lg hover:bg-on-inverse/10" @click="router.post('/logout')" aria-label="Cerrar sesión" title="Cerrar sesión"><LogOut :size="18"/></button>
 </div>
 </aside>
 </component>
-<header class="relative h-17 bg-white border-b border-slate-200 flex items-center px-3 sm:px-5 lg:px-9 gap-1.5 sm:gap-3 lg:gap-4">
+<header class="ds-toolbar relative h-17 bg-white border-b border-slate-200 flex items-center px-1 min-[375px]:px-3 sm:px-5 lg:px-9 gap-1 min-[375px]:gap-1.5 sm:gap-3 lg:gap-4">
 <TButton v-if="wide" variant="ghost" class="size-10 shrink-0 px-0!" :title="toggleLabel" :aria-label="toggleLabel"
          aria-controls="menu-principal" :aria-expanded="!compact" @click="toggleSidebar">
     <template #icon><component :is="compact ? PanelLeftOpen : PanelLeftClose" class="size-5!" /></template>

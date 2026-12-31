@@ -1,5 +1,36 @@
 import { describe, expect, it } from 'vitest'
-import { editDraft, inventoryHeading } from '../../resources/js/Pages/Workspace/Inventory/inventoryEditor'
+import { conflictingAssets, editDraft, inventoryHeading, positionConflict } from '../../resources/js/Pages/Workspace/Inventory/inventoryEditor'
+
+describe('separación de propietario y custodio', () => {
+    it('compara cargos por identificador sin exigir los que faltan', () => {
+        expect(positionConflict('8', 8)).toBe(true)
+        expect(positionConflict(8, '9')).toBe(false)
+        expect(positionConflict('', '')).toBe(false)
+        expect(positionConflict(null, undefined)).toBe(false)
+        expect(positionConflict(8, null)).toBe(false)
+    })
+
+    it('deja corregir otros datos de una ficha antigua o retirar un cargo, pero bloquea una nueva coincidencia', () => {
+        const original = { owner_position_id: '8', custodian_position_id: '8' }
+        expect(positionConflict(8, 8, original)).toBe(false)
+        expect(positionConflict('', 8, original)).toBe(false)
+        expect(positionConflict(8, 9, original)).toBe(false)
+        expect(positionConflict(9, 9, original)).toBe(true)
+        expect(positionConflict(8, 8, { ...original, owner_position_id: '7' })).toBe(true)
+    })
+
+    it('detecta solo los activos seleccionados cuyo custodio coincide con el propietario del lote', () => {
+        const assets = [
+            { id: 1, custodian_position_id: 3 },
+            { id: 2, custodian_position_id: '3' },
+            { id: 4, custodian_position_id: null },
+            { id: 5, custodian_position_id: 7 },
+        ]
+        expect(conflictingAssets(assets, [2, 4, 5], 3)).toEqual([2])
+        expect(conflictingAssets(assets, [1, 2, 4], 7)).toEqual([])
+        expect(conflictingAssets(assets, [4], undefined)).toEqual([])
+    })
+})
 
 describe('edición contextual del inventario', () => {
     const record = {
@@ -30,7 +61,18 @@ describe('edición contextual del inventario', () => {
         expect(editDraft('integrations', record)).toEqual({
             api: 'Consulta', environment: 'Pruebas', permissions: 'Lectura', data: 'Claves', operations: 'Listar',
         })
-        expect(editDraft('suppliers', record)).toEqual({})
+        expect(editDraft('suppliers', record)).toEqual({
+            legal_name: '', trade_name: '', owner_position_id: '1', custodian_position_id: '2',
+        })
+    })
+
+    it('abre la ficha de proveedor con los cargos ausentes en blanco y sin copiar el nombre de origen', () => {
+        expect(editDraft('suppliers', { name: 'Nombre anterior' })).toEqual({
+            legal_name: '', trade_name: '', owner_position_id: '', custodian_position_id: '',
+        })
+        expect(editDraft('suppliers', { trade_name: 'Marca de prueba', owner_position_id: 3, custodian_position_id: null })).toEqual({
+            legal_name: '', trade_name: 'Marca de prueba', owner_position_id: '3', custodian_position_id: '',
+        })
     })
 
     it('permite corregir sin mutar la fila y sin completar datos desconocidos', () => {

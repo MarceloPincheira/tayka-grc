@@ -6,11 +6,11 @@
     .compliance h1 { @apply font-display text-[2rem] leading-10 font-extrabold; }
     .compliance h2 { @apply font-display text-xl leading-7 font-bold; }
     .compliance h3 { @apply font-display text-base font-bold; }
-    .compliance label { @apply grid min-w-0 content-start gap-1.5 font-medium; }
+    .compliance label { @apply grid min-w-0 grid-cols-1 content-start gap-1.5 font-medium; }
     .compliance label[for] { @apply block; }
     .compliance label:has(>input[type=checkbox]) { @apply flex items-start gap-2 py-1; }
     .compliance :is(input[type=date],input[type=number],select,textarea,input[type=file]) {
-        @apply min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base font-normal text-ink focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-hidden sm:text-sm;
+        @apply min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base font-normal text-ink focus:border-brand sm:text-sm;
     }
     .compliance input[type=file] { @apply file:mr-3 file:rounded file:bg-soft file:px-2 file:py-1 file:text-brand; }
     .compliance input[type=checkbox] { @apply mt-0.5 size-4 shrink-0 accent-brand; }

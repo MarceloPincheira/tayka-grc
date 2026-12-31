@@ -19,7 +19,7 @@ const props = defineProps<{
     manageable: number[]
     positions: Entry[]
     staffed: Record<number, number[]>
-    global: boolean
+    canEdit: boolean
     today: string
 }>()
 defineEmits<{ edit: [] }>()
@@ -58,14 +58,16 @@ const status = (service: SupplierService) => serviceStatus(service, props.today)
 <template>
     <div class="grid gap-4 px-3 pb-5">
         <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-soft p-4">
-            <dl class="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
+            <dl class="grid min-w-0 grow basis-full gap-3 wrap-anywhere sm:basis-0 sm:grid-cols-2">
                 <div><dt class="ds-label">Razón social</dt><dd>{{ supplier.legal_name || 'Por confirmar' }}</dd></div>
                 <div><dt class="ds-label">Nombre de fantasía</dt><dd>{{ supplier.trade_name || 'Por confirmar' }}</dd></div>
+                <div><dt class="ds-label">Propietario (cargo)</dt><dd>{{ lookup(positions, supplier.owner_position_id ?? '') }}</dd></div>
+                <div><dt class="ds-label">Custodio (cargo)</dt><dd>{{ lookup(positions, supplier.custodian_position_id ?? '') }}</dd></div>
                 <div v-if="supplier.name !== supplier.legal_name && supplier.name !== supplier.trade_name">
                     <dt class="ds-label">Nombre de origen</dt><dd>{{ supplier.name }}</dd>
                 </div>
             </dl>
-            <TButton v-if="global" size="sm" variant="secondary" aria-haspopup="dialog" @click="$emit('edit')">Editar identidad</TButton>
+            <TButton v-if="canEdit" size="sm" variant="secondary" aria-haspopup="dialog" @click="$emit('edit')">Editar identidad</TButton>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="font-semibold">Servicios por empresa usuaria</h3>

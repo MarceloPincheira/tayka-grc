@@ -42,26 +42,28 @@ onUnmounted(() => window.removeEventListener('keydown', shortcutKey))
 </script>
 
 <template>
-    <button aria-label="Buscar en la guía" aria-haspopup="dialog" aria-keyshortcuts="Meta+k Control+k" @click="open"
-        class="flex h-10 items-center gap-2.5 rounded-lg border border-transparent px-2.5 text-[13px] text-muted hover:border-brand sm:w-52 sm:border-line sm:bg-soft xl:w-60 2xl:w-64">
+    <button aria-haspopup="dialog" aria-keyshortcuts="Meta+k Control+k" @click="open"
+        class="flex h-10 items-center gap-2.5 rounded-lg border border-control px-2.5 text-[13px] text-muted hover:border-brand sm:w-52 sm:bg-soft xl:w-60 2xl:w-64">
         <Search :size="17" aria-hidden="true" />
-        <span class="hidden sm:block">Buscar en la guía</span>
-        <kbd class="ml-auto hidden rounded border border-line bg-white px-1.5 py-0.5 font-sans text-xs sm:block">{{ shortcut }}</kbd>
+        <span class="sr-only sm:not-sr-only">Buscar en la guía</span>
+        <kbd aria-hidden="true" class="ml-auto hidden rounded border border-line bg-white px-1.5 py-0.5 font-sans text-xs sm:block">{{ shortcut }}</kbd>
     </button>
     <dialog ref="dialog" aria-label="Buscar en la guía" class="ds-dialog mx-auto mt-[12dvh] max-h-[76dvh] w-[min(34rem,100%_-_2rem)] rounded-2xl bg-white text-ink shadow-xl backdrop:bg-inverse/45">
         <div class="ds-dialog-header border-b border-line px-4 py-3">
-            <Search :size="20" class="text-muted" aria-hidden="true"/>
-            <input ref="input" v-model="query" type="search" aria-label="Buscar sección" placeholder="Buscar sección o componente"
-                   class="min-w-0 grow py-2 text-base focus:outline-none"
-                   aria-controls="options" :aria-activedescendant="results[position]?.id && 'option-' + results[position].id"
-                   @input="position = 0" @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)" @keydown.enter.prevent="select(position)"/>
+            <label class="ds-search-row flex min-w-0 grow items-center gap-2">
+                <Search :size="20" class="shrink-0 text-muted" aria-hidden="true"/>
+                <input ref="input" v-model="query" type="search" aria-label="Buscar sección" placeholder="Buscar sección o componente"
+                       class="min-w-0 grow py-2 text-base"
+                       aria-controls="options" :aria-activedescendant="results[position]?.id && 'option-' + results[position].id"
+                       @input="position = 0" @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)" @keydown.enter.prevent="select(position)"/>
+            </label>
             <button aria-label="Cerrar búsqueda" class="p-2 text-muted" @click="dialog?.close()"><X :size="18"/></button>
         </div>
         <div class="ds-dialog-body max-h-[52dvh] p-2">
             <div id="options" role="listbox" aria-label="Secciones">
                 <div v-for="(item, index) in results" :id="'option-' + item.id" :key="item.id"
                      role="option" :aria-selected="index === position" @click="select(index)" @mousemove="position = index"
-                     class="flex cursor-pointer items-center gap-3 rounded-lg p-3 font-medium aria-selected:bg-teal-50 aria-selected:text-brand-hover">
+                     class="flex cursor-pointer items-center gap-3 rounded-lg p-3 font-medium wrap-anywhere aria-selected:bg-selected aria-selected:text-brand-hover aria-selected:outline-2 aria-selected:-outline-offset-2 aria-selected:outline-brand">
                     <component :is="item.icon" :size="18" aria-hidden="true" />{{ item.name }}
                     <CornerDownLeft v-if="index === position" :size="15" class="ml-auto" aria-hidden="true"/>
                 </div>

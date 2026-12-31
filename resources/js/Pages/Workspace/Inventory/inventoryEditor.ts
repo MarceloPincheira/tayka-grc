@@ -1,4 +1,13 @@
-import { supplierLabel, type Supplier } from '../Suppliers/supplierServices'
+import { supplierFields, supplierLabel, type Supplier } from '../Suppliers/supplierServices'
+import { positionConflict, type PositionId } from '../../../positionConflict'
+
+export { positionConflict }
+
+export function conflictingAssets(assets: { id: number, custodian_position_id?: PositionId }[], ids: number[], owner: PositionId) {
+    const selected = new Set(ids)
+    return assets.filter(asset => selected.has(asset.id) && positionConflict(owner, asset.custodian_position_id))
+        .map(asset => asset.id)
+}
 
 export function inventoryHeading(type: string, row: Supplier & { service?: string; api?: string }) {
     if (type === 'contracts') return row.service ?? ''
@@ -32,6 +41,7 @@ const editable: Record<string, string[]> = {
     assets: ['name', 'kind', 'sensitivity', 'criticality'],
     services: ['name'],
     processes: ['name'],
+    suppliers: supplierFields,
     clients: clientFields.map(field => field.key),
     contracts: ['service', 'criticality', 'evaluation'],
     integrations: ['api', 'environment', 'data', 'operations', 'permissions'],

@@ -54,6 +54,10 @@ for (const [tab, label] of [['assets', 'Activo'], ['suppliers', 'Proveedor'], ['
             for (const role of ['Propietario (cargo)', 'Custodio (cargo)']) {
                 await dialog.getByLabel(role).selectOption({ label: 'OSI' })
             }
+            await expect(dialog.getByRole('alert')).toContainText('cargos distintos')
+            await expect(dialog.getByRole('button', { name: 'Guardar registro' })).toBeDisabled()
+            await dialog.getByLabel('Custodio (cargo)').selectOption({ label: 'CFO' })
+            await expect(dialog.getByRole('alert')).toHaveCount(0)
             await dialog.getByLabel('Tipo').selectOption('Sistema')
             await expect(dialog.getByText(/SIS-/)).toBeVisible()
             await dialog.getByLabel('Sensibilidad').selectOption('Interna')
@@ -70,6 +74,12 @@ for (const [tab, label] of [['assets', 'Activo'], ['suppliers', 'Proveedor'], ['
         await dialog.getByLabel(field).fill(updated)
         if (tab === 'assets') {
             await expect(dialog.getByLabel('Sensibilidad')).toHaveValue('Interna')
+            await dialog.getByRole('button', { name: /Cambiar propietario/ }).click()
+            const change = page.getByRole('dialog', { name: /Cambiar propietario/ })
+            await change.getByLabel('Nuevo cargo').selectOption({ label: 'CFO' })
+            await expect(change.getByRole('alert')).toContainText('cargos distintos')
+            await expect(change.getByRole('button', { name: 'Confirmar reasignación' })).toBeDisabled()
+            await change.getByRole('button', { name: 'Cancelar' }).click()
             await dialog.getByLabel('Tipo').selectOption('Información')
             await expect(dialog.getByText(/INF-\d{4,}/)).toBeVisible()
             await dialog.getByLabel('Criticidad').selectOption('Alta')

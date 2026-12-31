@@ -133,7 +133,7 @@ function keepSelection(event: MouseEvent) {
 </script>
 
 <template>
-    <div class="rich-editor min-w-0" :class="{ 'rounded-lg border border-line focus-within:border-brand': !readOnly }">
+    <div class="rich-editor min-w-0" :class="{ 'rounded-lg border border-control': !readOnly }">
         <div v-if="editor && !readOnly" class="rich-tools flex flex-wrap items-center gap-1 rounded-t-lg border-b border-line bg-soft p-2 font-sans text-sm text-ink"
              role="group" aria-label="Formato del documento" @mousedown="keepSelection">
             <RichToolbar :editor :nested :in-cell="!!cell" :literal />
@@ -182,7 +182,7 @@ function keepSelection(event: MouseEvent) {
             <p v-if="loading" class="w-full p-2 text-muted" role="status">Preparando imagen…</p>
             <p v-if="message" class="w-full p-2 text-danger" role="alert">{{ message }}</p>
         </div>
-        <EditorContent :editor class="rich-body min-w-0" :class="{ editable: !readOnly }"/>
+        <EditorContent :editor class="rich-body min-w-0" :class="{ 'editable ds-focus-group rounded-b-lg': !readOnly }"/>
     </div>
 </template>
 
@@ -195,7 +195,7 @@ function keepSelection(event: MouseEvent) {
 .rich-tools :deep(input[type=number]) { @apply w-20; }
 .rich-tools :deep(input[type=text]) { @apply w-full min-w-0; }
 .rich-tools :deep(label) { @apply grid gap-1 text-xs font-medium text-muted; }
-.rich-body :deep(.ProseMirror) { @apply leading-normal wrap-anywhere whitespace-pre-wrap outline-hidden; }
+.rich-body :deep(.ProseMirror) { @apply leading-normal wrap-anywhere whitespace-pre-wrap; }
 .editable :deep(.ProseMirror) { @apply min-h-52 max-h-[60dvh] overflow-auto rounded-b-lg bg-[#fff] p-4 text-[#102f3c] sm:px-6; }
 .rich-body :deep(.ProseMirror > * + *) { @apply mt-3; }
 .rich-body :deep(:is(h1,h2,h3)) { font-family: inherit; color: var(--doc-accent,#08796b); line-height: 1.25; font-weight: 700; }

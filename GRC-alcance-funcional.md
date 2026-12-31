@@ -113,7 +113,7 @@ Comparar en un radar por control el nivel actual y el objetivo en una escala de 
 
 ### 10. Matriz RACI
 
-Relacionar activos, procesos, proveedores y clientes con sus actividades. Registrar el cargo propietario y custodio de cada proceso. Al crear una actividad de un proceso, sugerir al custodio para R y al propietario para A. Distinguir quién ejecuta, quién responde por el resultado, a quién se consulta y a quién se informa.
+Relacionar activos, procesos, proveedores y clientes con sus actividades. Incluir automáticamente cada activo, proceso y proveedor, aun sin cargos. Permitir que el OSI edite desde la matriz el custodio (R) y el propietario (A) de la ficha original y reflejar los cambios en ambas vistas. Admitir varios consultados (C), opcionales en las fichas y con al menos uno en actividades manuales. En cada fila, permitir dejar I sin asignar, informar a cargos específicos o incluir a todos los demás con excepciones. Excluir de I a quienes ya tienen R, A o C. Permitir comprobar nombres y total, confirmar una exclusión directamente desde la celda I general y revertirla desde el editor. La distribución identifica a quién informar sin enviar avisos ni acreditar la lectura. Recalcular la distribución de las filas vigentes y conservar la de cada actividad al cerrar su versión. Mantener independientes los responsables de servicios y contratos. Impedir que un mismo cargo asuma R y A en una fila y señalar las coincidencias previas para su revisión. Al crear una actividad de un proceso, sugerir al custodio para R y al propietario para A. Distinguir quién ejecuta, quién responde por el resultado, a quién se consulta y a quién se informa.
 
 ### 11. Guardias y escalamiento
 

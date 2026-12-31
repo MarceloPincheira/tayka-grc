@@ -2,6 +2,7 @@
 @import "@fontsource-variable/manrope/index.css";
 @import "tailwindcss";
 @import "./design-theme.css";
+@import "./accessibility.css";
 @source "../js";
 
 @theme static {
@@ -21,6 +22,7 @@
     --color-sun: #f5c065;
     --color-coral: #ec785f;
     --color-muted: #526775;
+    --color-control: #657d8b;
     --color-line: #e1e7ec;
     --color-soft: #f6f8fa;
     --color-white: #ffffff;
@@ -40,7 +42,7 @@
     body { @apply bg-soft text-sm text-ink antialiased; }
     h1,h2,h3 { @apply font-display tracking-tight; }
     button:not(:disabled),summary { @apply cursor-pointer; }
-    :focus-visible { @apply outline-2 outline-offset-4 outline-brand; }
+    :focus-visible { @apply outline-2 outline-offset-2 outline-brand; }
     html:has(dialog[open]) { overflow: hidden; }
 }
 
@@ -89,7 +91,20 @@
         @apply shrink-0;
     }
     .ds-dialog-body {
-        @apply min-h-0 min-w-0 scroll-py-2 overflow-y-auto overscroll-contain px-5 pt-2 pb-5 sm:px-7 sm:pb-7;
+        @apply min-h-0 min-w-0 scroll-py-2 overflow-y-auto overscroll-y-contain overscroll-x-none px-5 pt-2 pb-5 sm:px-7 sm:pb-7;
+    }
+    /* Los selectores nativos deben caber en la columna, incluido el relleno. */
+    input:is([type=date], [type=datetime-local], [type=time], [type=file]) {
+        @apply box-border min-w-0 max-w-full;
+    }
+    @supports (-webkit-touch-callout: none) {
+        input:is([type=date], [type=datetime-local], [type=time]) {
+            -webkit-appearance: none;
+        }
+        input::-webkit-date-and-time-value {
+            min-width: 0;
+            text-align: start;
+        }
     }
     @media (max-height: 30rem) {
         .ds-dialog-header { @apply py-2; }
@@ -100,5 +115,23 @@
     .ds-title { @apply font-display text-lg leading-7 font-bold tracking-tight text-ink; }
     .ds-description { @apply mt-1 text-sm leading-relaxed text-muted; }
     .ds-label { @apply text-xs font-semibold text-muted; }
-    .ds-input { @apply h-11 rounded-lg border border-slate-300 bg-white px-3 text-base text-ink placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-hidden sm:text-sm; }
+    .ds-input { @apply h-11 rounded-lg border border-slate-300 bg-white px-3 text-base text-ink placeholder:text-muted focus:border-brand sm:text-sm; }
+}
+
+/* El campo conserva el tamaño del formulario o de la barra de edición. */
+select:where(:not([multiple]):not([size]), :not([multiple])[size="1"]) {
+    @apply min-w-0 cursor-pointer appearance-none text-ellipsis disabled:cursor-not-allowed;
+    padding-inline-end: 2.25rem;
+    --chevron: transparent 37%, currentColor 45% 55%, transparent 63%;
+    background-image: linear-gradient(45deg, var(--chevron)), linear-gradient(-45deg, var(--chevron));
+    background-position: right 1rem center, right .6875rem center;
+    background-size: .375rem .375rem;
+    background-repeat: no-repeat;
+}
+select[aria-expanded="true"] {
+    @apply border-brand;
+    background-image: linear-gradient(-45deg, var(--chevron)), linear-gradient(45deg, var(--chevron));
+}
+@media (forced-colors: active) {
+    select:not([multiple]) { appearance: auto; }
 }

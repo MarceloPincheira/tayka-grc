@@ -122,11 +122,11 @@ test('actualiza la muestra y la descarga de colores al cambiar de tema', async (
         expect(file.suggestedFilename()).toBe(filename)
         return JSON.parse(await readFile(await file.path(), 'utf8'))
     }
-    await expect(page.getByRole('button', { name: /^Copiar #4DD9C1,/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Copiar brand Verde Tayka GRC #4DD9C1', exact: true })).toBeVisible()
     const dark = await download('tayka-grc-tokens-oscuro.json')
     expect(dark).toMatchObject({ theme: 'dark', colors: { brand: '#4DD9C1', track: '#0D1B26' } })
     await toggle(page).click()
-    await expect(page.getByRole('button', { name: /^Copiar #08796B,/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Copiar brand Verde Tayka GRC #08796B', exact: true })).toBeVisible()
     const light = await download('tayka-grc-tokens.json')
     expect(light).toMatchObject({ colors: { brand: '#08796B' }, typography: dark.typography, spacing: dark.spacing })
     expect(light).not.toHaveProperty('theme')

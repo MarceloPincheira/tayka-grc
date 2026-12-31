@@ -45,6 +45,12 @@ export type Options = { company: number | null; search: string | null; sort: str
 export type View = { id: number; module: string; name: string; options: Options; blocked: boolean }
 export type Space = { records: Shortcut[]; views: View[] }
 
+export class SpaceValidationError extends Error {
+    constructor(readonly errors: Record<string, string[]>) {
+        super('422')
+    }
+}
+
 export async function personal<T = Space>(path = '', payload?: unknown, method = payload ? 'POST' : 'GET'): Promise<T> {
     const token = document.cookie
         .split('; ')
@@ -59,6 +65,10 @@ export async function personal<T = Space>(path = '', payload?: unknown, method =
         },
         body: payload ? JSON.stringify(payload) : undefined,
     })
+    if (response.status === 422) {
+        const body = await response.json().catch(() => null)
+        if (body?.errors) throw new SpaceValidationError(body.errors)
+    }
     if (!response.ok) throw new Error(String(response.status))
     return response.json()
 }

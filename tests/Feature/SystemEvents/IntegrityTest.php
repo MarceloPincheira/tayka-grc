@@ -132,3 +132,31 @@ it('reserva la función de escritura a las conexiones habilitadas', function () 
     SQL);
     expect($public)->toBe(0);
 });
+
+it('registra los cuatro cambios de cargo de inventario sin revelar el nombre de la ficha', function (string $type) {
+    $owner = DB::table('positions')->insertGetId(['name' => 'Dirección de prueba']);
+    $custodian = DB::table('positions')->insertGetId(['name' => 'Operación de prueba']);
+    $scope = $type === 'suppliers' ? [] : ['company_id' => DB::table('companies')->insertGetId(['name' => 'Filial de prueba', 'country' => 'CL'])];
+    $id = DB::table($type)->insertGetId(['name' => 'Entidad de ejercicio',
+        'owner_position_id' => $owner, 'custodian_position_id' => $custodian] + $scope);
+    DB::table($type)->where('id', $id)->update(['owner_position_id' => $custodian,
+        'custodian_position_id' => $owner, 'consulted_position_id' => $owner, 'informed_position_id' => $custodian,
+        'name' => 'Nombre reservado']);
+    $event = DB::table('system_events')->where(['object_type' => $type, 'object_id' => (string) $id,
+        'event' => 'data.update'])->sole();
+    $changes = json_decode($event->details, true, flags: JSON_THROW_ON_ERROR)['changes'];
+    expect($changes['owner_position_id'])->toEqual(['before' => $owner, 'after' => $custodian])
+        ->and($changes['custodian_position_id'])->toEqual(['before' => $custodian, 'after' => $owner])
+        ->and($changes['consulted_position_id'])->toEqual(['before' => null, 'after' => $owner])
+        ->and($changes['informed_position_id'])->toEqual(['before' => null, 'after' => $custodian])
+        ->and($changes['name'])->toBe(['redacted' => true]);
+})->with(['assets', 'processes', 'suppliers']);
+
+it('registra el cambio de regla de información incluso sin un cargo I individual', function (string $type) {
+    $scope = $type === 'suppliers' ? [] : ['company_id' => DB::table('companies')->insertGetId(['name' => 'Filial de prueba', 'country' => 'CL'])];
+    $id = DB::table($type)->insertGetId(['name' => 'Elemento de ensayo'] + $scope);
+    DB::table($type)->where('id', $id)->update(['inform_all_others' => true]);
+    $event = DB::table('system_events')->where(['object_type' => $type, 'object_id' => (string) $id, 'event' => 'data.update'])->sole();
+    $changes = json_decode($event->details, true, flags: JSON_THROW_ON_ERROR)['changes'];
+    expect($changes['inform_all_others'])->toEqual(['before' => false, 'after' => true]);
+})->with(['assets', 'processes', 'suppliers']);

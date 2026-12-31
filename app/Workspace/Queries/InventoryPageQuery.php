@@ -53,7 +53,7 @@ final class InventoryPageQuery
 
         $supplierServices = SupplierService::listing($allowed->merge($capabilities['suppliers.view'] ?? []));
         $positionIds = null;
-        if ($manageable->isEmpty() && ! array_filter(array_keys($capabilities), fn ($code) => ! str_ends_with($code, '.view'))) {
+        if (! $global && $manageable->isEmpty() && ! array_filter(array_keys($capabilities), fn ($code) => ! str_ends_with($code, '.view'))) {
             $positionIds = collect($nodes)->pluck('owner_position_id')
                 ->merge($supplierServices->pluck('owner_position_id'))
                 ->merge(collect($nodes)->pluck('custodian_position_id'))

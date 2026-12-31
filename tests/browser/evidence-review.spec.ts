@@ -121,3 +121,75 @@ test('prioriza los atrasos y filtra por empresa, control, cargo y período sin p
     await entries.filter({ hasText: 'Ver detalle' }).first().click()
     await expect(detail.getByRole('link', { name: 'Abrir control' })).toHaveCount(0)
 })
+
+test.describe('Solicitud en pantalla táctil', () => {
+    test.use({ hasTouch: true })
+
+    test('adjuntar y hacer seguimiento sin desplazar el panel a los lados', async ({ page }, testInfo) => {
+        const large = testInfo.project.name === 'móvil'
+        await page.setViewportSize({ width: large ? 320 : 390, height: 690 })
+        if (large) await page.addInitScript(() => localStorage.setItem('tayka-grc.accessibility.v1', JSON.stringify({ text: true })))
+        await page.emulateMedia({ colorScheme: 'dark' })
+        const rows = Array.from({ length: 100 }, (_, i) => ({
+            ...request(i + 1, 1, 'open'), can_submit: true, is_mine: true, can_assign: true,
+            service: 'Plataforma de verificación de registros y seguimiento de pruebas',
+            control_url: '/controles?tab=cobertura&decision_id=' + (i + 1),
+        }))
+        await openRequests(page, rows)
+        await page.getByRole('button', { name: /Ver detalle de solicitud/ }).nth(5).tap()
+        const dialog = page.getByRole('dialog')
+        const reader = dialog.getByRole('region').first()
+        const nav = dialog.getByRole('group', { name: 'Recorrer solicitudes' })
+        const position = nav.locator('p')
+        await expect(position).toContainText('6 de 100')
+        await page.evaluate(() => document.fonts.ready)
+        const upload = dialog.locator('input[type=file]')
+        await upload.setInputFiles({ name: 'documento'.repeat(15) + '.txt', mimeType: 'text/plain', buffer: Buffer.from('Contenido de ejemplo') })
+        const date = dialog.getByLabel('Válida hasta')
+        await expect(date).toHaveAttribute('type', 'date')
+        await expect(date).toHaveAttribute('required', '')
+        await date.fill('2099-01-01')
+        const checkWidth = async () => {
+            const metrics = await reader.evaluate(el => {
+                const style = getComputedStyle(el)
+                const rect = el.getBoundingClientRect()
+                const left = rect.left + parseFloat(style.paddingLeft)
+                const right = rect.left + el.clientWidth - parseFloat(style.paddingRight)
+                const outside = Array.from(el.querySelectorAll<HTMLElement>('input, textarea, select, summary, button, article > div'))
+                    .filter(field => field.getClientRects().length)
+                    .filter(field => {
+                        const r = field.getBoundingClientRect()
+                        return r.left < left - 1 || r.right > right + 1
+                    }).map(field => field.getAttribute('name') ?? field.tagName)
+                el.scrollLeft = 60
+                return { overflow: el.scrollWidth - el.clientWidth, left: el.scrollLeft, outside, bounce: style.overscrollBehaviorX }
+            })
+            expect.soft(metrics).toEqual({ overflow: 0, left: 0, outside: [], bounce: 'none' })
+        }
+        await checkWidth()
+        const counter = await position.evaluate(el => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))
+        expect.soft(counter).toBeLessThan(1.1)
+        const send = dialog.getByRole('button', { name: 'Presentar evidencia' })
+        await send.scrollIntoViewIfNeeded()
+        await expect(send).toBeInViewport()
+        await expect(nav).toBeInViewport()
+        if (process.env.WORKSPACE_SNAPSHOTS) {
+            await page.screenshot({ path: testInfo.outputPath('solicitud.png'), animations: 'disabled' })
+        }
+        for (const control of [send, nav.getByText('Siguiente'), dialog.getByRole('button', { name: 'Cerrar', exact: true })]) {
+            const box = await control.boundingBox()
+            expect.soft(box!.height).toBeGreaterThanOrEqual(48)
+            expect.soft(box!.width).toBeGreaterThanOrEqual(48)
+        }
+        await dialog.getByText('Registrar seguimiento o solicitar una prórroga').tap()
+        await expect(dialog.getByLabel('Fecha propuesta')).toBeVisible()
+        await checkWidth()
+        await page.setViewportSize({ width: 430, height: 750 })
+        await checkWidth()
+        page.once('dialog', question => question.accept())
+        await nav.getByText('Siguiente').tap()
+        await expect(position).toContainText('7 de 100')
+        await expect(date).toHaveValue('')
+        await checkWidth()
+    })
+})
