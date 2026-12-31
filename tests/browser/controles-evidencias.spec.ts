@@ -2,6 +2,40 @@ import { expect, test } from '@playwright/test'
 import { loginOfficer } from './auth'
 import { openDestination } from './navigation'
 
+test('elige un control con el teclado y permite excluir empresas y períodos sin repetirlo', async ({ page }) => {
+    await loginOfficer(page)
+    await page.route('**/evidencias', async route => {
+        const response = await route.fetch()
+        const json = await response.json()
+        const base = { control_id: 15, control_label: 'A.7 · Revisión de accesos', company_id: 1,
+            scope_label: 'Filial Uno · Nómina', period_from: '2026-01-01', period_until: '2099-12-31' }
+        json.props.decisions = [
+            { ...base, id: 31, scope_id: 1 },
+            { ...base, id: 32, scope_id: 2, period_from: '2027-01-01' },
+            { ...base, id: 33, scope_id: 3, company_id: 2, scope_label: 'Filial Dos · Archivo' },
+        ].map(row => ({ ...row, label: row.scope_label + ' · A.7' }))
+        await route.fulfill({ response, json })
+    }, { times: 1 })
+    await openDestination(page, 'Cumplimiento', 'Evidencias')
+    await page.getByRole('button', { name: 'Solicitar evidencia', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Solicitar evidencia' })
+    const control = dialog.getByRole('checkbox', { name: 'A.7 · Revisión de accesos', exact: true })
+    const destinations = () => dialog.locator('input[name="decision_ids[]"]').evaluateAll(inputs => inputs.map(el => (el as HTMLInputElement).value))
+    await control.press('Space')
+    await expect.poll(destinations).toEqual(['31', '32', '33'])
+    await dialog.getByRole('button', { name: /Elegir empresas de A.7/ }).press('Enter')
+    const company = dialog.getByRole('checkbox', { name: 'Filial Uno', exact: true })
+    await company.press('Space')
+    await expect.poll(destinations).toEqual(['33'])
+    await expect(control).toBeChecked({ indeterminate: true })
+    await dialog.getByRole('checkbox', { name: /Nómina.*01\/01\/2027/ }).press('Space')
+    await expect.poll(destinations).toEqual(['33', '32'])
+    await expect(company).toBeChecked({ indeterminate: true })
+    await expect(dialog.locator('input[name="period_from"]')).toHaveAttribute('min', '2027-01-01')
+    await expect(dialog.getByText('A.7 · Revisión de accesos', { exact: true })).toHaveCount(1)
+    expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+})
+
 test('un destino de control no disponible conserva el estado de controles sin abrir otra ficha', async ({ page }) => {
     await loginOfficer(page)
     await page.goto('/controles?tab=cobertura&decision_id=999999999')

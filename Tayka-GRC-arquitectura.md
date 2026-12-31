@@ -249,7 +249,7 @@ GitHub Actions coordinará las verificaciones del repositorio. La revisión de s
 | Continuidad | Retención, frecuencia de respaldo, tiempos de recuperación y prueba de restauración conjunta de base de datos y objetos. |
 | Operación | Capacidad de workers, reintentos y alertas por cola. Procedimiento de custodia y caducidad de la recuperación de emergencia. |
 | Desarrollo | Fijar versiones compatibles, plasmar las convenciones acordadas en `AGENTS.md` y configurar el pipeline. |
-| Alcance funcional | Detallar campos de la declaración de aplicabilidad y la matriz legal, decidir qué funciones históricas incorporar al perfil de cada cargo y resolver el voto del candidato a suplente cuando se presente el caso. |
+| Alcance funcional | Definir si los cambios de composición del grupo deben iniciar una revisión de obligaciones previas, decidir qué funciones históricas incorporar al perfil de cada cargo y resolver el voto del candidato a suplente cuando se presente el caso. |
 
 **Función 29.** El [conector de consultas](docs/conector-mcp.md) usa Laravel MCP sobre HTTP y Laravel Passport con clientes confidenciales preinscritos, código de autorización y PKCE S256. Fortify protege la sesión de consentimiento. Cada petición de ChatGPT o Claude requiere un token Bearer y una conexión vigente para el mismo usuario, cliente y recurso. Los permisos se resuelven en las políticas del dominio. La integración viene desactivada y Tayka GRC funciona sin los asistentes. Quedan pendientes la política de tratamiento de datos por proveedor, el seguimiento de costos y la revisión previa a cualquier envío de contenido o incorporación de evidencias.
 

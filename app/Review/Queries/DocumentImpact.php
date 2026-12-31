@@ -13,10 +13,22 @@ final class DocumentImpact
     public static function references(User $actor, object $v): array
     {
         $links = [];
-        $versions = DocumentPolicy::versions()->where('v.document_id', $v->document_id)->where('v.number', '<=', $v->number)->get()
+        $versions = DocumentPolicy::versions()->where('v.document_id', $v->document_id)->where('v.number', '<=', $v->number)
+            ->whereColumn('v.company_id', 'doc.company_id')->get()
             ->filter(fn ($item) => DocumentPolicy::download($actor, $item))->pluck('id');
+        $laws = DB::table('legal_obligations')->whereNull('withdrawn_at');
+        $sources = (clone $laws)->whereIn('version_id', $versions);
+        if ($actor->hasRole('oficial')) {
+            $direct = (clone $sources)->whereNull('decision_id')
+                ->join('document_versions as v', 'v.id', 'version_id')
+                ->whereColumn('legal_obligations.company_id', 'v.company_id')
+                ->get(['legal_obligations.id', 'regulation', 'article', 'version_id']);
+            foreach ($direct as $law) {
+                $links["legal.$law->id.$law->version_id"] = ['label' => "$law->regulation · $law->article", 'url' => "/controles?tab=legal&item=$law->id", 'version' => $law->version_id];
+            }
+        }
         $uses = DB::table('control_assessments')->whereIn('document_version_id', $versions)->select('decision_id', 'document_version_id as source')
-            ->union(DB::table('legal_obligations')->whereIn('version_id', $versions)->select('decision_id', 'version_id as source'))->get();
+            ->union($sources->whereNotNull('decision_id')->select('decision_id', 'version_id as source'))->get();
         foreach ($uses as $use) {
             $control = Coverage::decisions()->where('d.id', $use->decision_id)->first();
             if (! $control || ! Coverage::visibleTo($actor, $control->control_id, $control->company_id)) {
@@ -29,7 +41,7 @@ final class DocumentImpact
                     $links["risk.$risk->id.$version"] = ['label' => "Riesgo · $risk->name", 'url' => "/riesgos?id=$risk->id", 'version' => $version];
                 }
             }
-            foreach (DB::table('legal_obligations')->where('decision_id', $control->id)->get() as $law) {
+            foreach ((clone $laws)->where('decision_id', $control->id)->get() as $law) {
                 if ($actor->hasRole('oficial')) {
                     $links["legal.$law->id.$version"] = ['label' => "$law->regulation · $law->article", 'url' => "/controles?tab=legal&scope_id=$control->scope_id&control_id=$control->control_id&item=$law->id", 'version' => $version];
                 }

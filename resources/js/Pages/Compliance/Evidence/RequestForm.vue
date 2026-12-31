@@ -7,9 +7,11 @@ import PositionField from '../../../Design/PositionField.vue'
 import WorkDialog from '../Shared/WorkDialog.vue'
 import PostForm from './PostForm.vue'
 import TextInput from '../Shared/TextInput.vue'
+import ControlTargets from '../Shared/ControlTargets.vue'
+import { groupControlTargets } from '../Shared/controlTargets'
 import { versionDate } from '../Documents/libraryContent'
 import { requestScopes } from './requestBatches'
-import { matches, sharedPeriod, type Evidence } from '../types'
+import { sharedPeriod, type Evidence } from '../types'
 
 const props = defineProps<Pick<Evidence,'positions'|'staffed'|'decisions'> & { initial?:number; requireInitial?:boolean }>()
 defineEmits<{ close:[]; saved:[] }>()
@@ -20,7 +22,7 @@ const until = ref('')
 const dirty = ref(false)
 const interval = ref(0)
 const scopes = computed(() => requestScopes(props.decisions, props.initial, props.requireInitial))
-const choices = computed(() => new Set(scopes.value.filter(item => matches(item.control_label + ' ' + item.label, search.value)).map(item=>item.id)))
+const choices = computed(() => groupControlTargets(scopes.value, search.value))
 const period = computed(() => sharedPeriod(scopes.value.filter(scope => selected.value.includes(scope.id))))
 function markChanged(event: Event) {
     if (event.target instanceof HTMLElement && event.target.hasAttribute('name')) dirty.value = true
@@ -41,21 +43,11 @@ function markChanged(event: Event) {
                 </TField>
                 <p class="text-sm text-muted" role="status">
                     {{ selected.length ? 'Seleccionados · '+selected.length+' de 100 como máximo' : 'Selecciona al menos un control para crear la solicitud.' }}
-                    <span v-if="search"> · {{ choices.size ? choices.size+' coincidencias' : 'Sin coincidencias. Cambia la búsqueda.' }}</span>
+                    <span v-if="search"> · {{ choices.length ? 'Solo se marcan los alcances que coinciden con la búsqueda.' : 'Sin coincidencias. Cambia la búsqueda.' }}</span>
                 </p>
-                <div v-show="choices.size" class="max-h-48 overflow-y-auto rounded-lg border border-line p-3">
-                    <label v-for="d in scopes" v-show="choices.has(d.id)" :key="d.id">
-                        <input v-if="d.required" type="hidden" name="decision_ids[]" :value="d.id">
-                        <input v-model="selected" type="checkbox" name="decision_ids[]" :value="d.id"
-                            :disabled="d.required || (selected.length>=100 && !selected.includes(d.id))">
-                        <span class="min-w-0">
-                            {{ d.control_label }}
-                            <span v-if="d.scopeDetail" class="block text-sm text-muted">
-                                {{ d.scopeDetail }}<template v-if="d.showPeriod"> · {{ versionDate(d.period_from) }} al {{ versionDate(d.period_until) }}</template>
-                            </span>
-                        </span>
-                    </label>
-                </div>
+                <ControlTargets v-show="choices.length" v-model="selected" :groups="choices" :limit="100"
+                    class="max-h-60 overflow-y-auto rounded-lg border border-line p-2" @update:model-value="dirty = true"/>
+                <input v-for="id in selected" :key="id" type="hidden" name="decision_ids[]" :value="id">
             </fieldset>
             <p v-if="period && !period.overlaps" role="alert" class="col-span-full text-danger">Los alcances no comparten fechas. Quita un alcance o crea solicitudes separadas.</p>
             <p v-else-if="period" role="status" class="col-span-full text-muted">El período solicitado debe estar entre el {{ versionDate(period.start) }} y el {{ versionDate(period.end) }}.</p>

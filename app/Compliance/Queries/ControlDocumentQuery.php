@@ -50,17 +50,36 @@ final class ControlDocumentQuery
     }
 
     /**
+     * @param  list<int>  $companyIds
      * @param  list<int>  $decisionIds
      * @return Collection<int, stdClass>
      */
-    public static function obligations(User $actor, array $decisionIds): Collection
+    public static function obligations(User $actor, array $decisionIds, array $companyIds, ControlFiltersData $filters): Collection
     {
-        $obligations = DB::table('legal_obligations as obligation')
+        $scope = $filters->toArray();
+        $visible = DB::table('legal_obligations as obligation')
+            ->whereNull('obligation.withdrawn_at');
+        $obligations = (clone $visible)
             ->leftJoin('positions', 'positions.id', 'obligation.owner_position_id')
-            ->whereIn('obligation.decision_id', $decisionIds)
+            ->leftJoin('control_decisions as d', 'd.id', 'obligation.decision_id')
+            ->leftJoin('control_scopes as s', 's.id', 'd.scope_id')
+            ->join('companies as c', 'c.id', '=', DB::raw('coalesce(obligation.company_id, s.company_id)'))
+            ->where(function ($query) use ($decisionIds, $companyIds, $scope) {
+                $query->whereIn('obligation.decision_id', $decisionIds);
+                if (empty($scope['control_id'])) {
+                    $query->orWhere(fn ($standalone) => $standalone->whereNull('obligation.decision_id')
+                        ->whereIn('c.id', $companyIds)
+                        ->when($scope['scope_id'] ?? null, fn ($q, $id) => $q->whereIn('c.id', DB::table('control_scopes')
+                            ->select('company_id')->where('id', $id))));
+                }
+            })
+            ->when($filters->company(), fn ($q, $id) => $q->where('c.id', $id))
+            ->when($scope['country'] ?? null, fn ($q, $country) => $q->where('c.country', $country))
             ->orderByDesc('obligation.id')
             ->get([
                 'obligation.id',
+                'obligation.batch_id',
+                'c.id as company_id', 'c.country', 'c.name as company',
                 'obligation.decision_id',
                 'obligation.regulation',
                 'obligation.article',
@@ -73,8 +92,14 @@ final class ControlDocumentQuery
                 DB::raw("coalesce(positions.name, 'Cargo pendiente') as owner"),
             ]);
 
+        // El filtro de pantalla no puede retirar empresas al guardar el formulario.
+        $members = $visible->whereIn('obligation.batch_id', $obligations->pluck('batch_id')->filter()->unique())
+            ->whereIn('obligation.company_id', $companyIds)
+            ->get(['batch_id', 'company_id'])->groupBy('batch_id');
         $permitted = DocumentPolicy::permitted($actor, $obligations->pluck('version_id'));
         foreach ($obligations as $obligation) {
+            $obligation->company_ids = $members->get($obligation->batch_id)?->pluck('company_id')->all() ?? [$obligation->company_id];
+            unset($obligation->batch_id);
             if (! isset($permitted[$obligation->version_id])) {
                 $obligation->version_id = null;
             }

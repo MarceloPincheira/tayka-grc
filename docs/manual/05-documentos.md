@@ -90,7 +90,7 @@ La clasificación describe el contenido. Los permisos determinan el acceso. El p
 Necesitas un control aplicable y un cargo responsable con titular habilitado en cada empresa elegida.
 
 1. Desde la ficha del control abre **Evidencias → Solicitar evidencia** o empieza en **Cumplimiento → Evidencias → Solicitar evidencia**.
-2. Describe el respaldo esperado y elige el cargo. Marca los controles que compartirán la solicitud. Si los alcances carecen de fechas comunes, crea solicitudes separadas.
+2. Describe el respaldo esperado y elige el cargo. Marca cada control una vez para incluir sus destinos disponibles. En **Elegir empresas** puedes excluir sociedades o períodos y revisar los destinos obligatorios. Si los alcances carecen de fechas comunes, crea solicitudes separadas.
 3. Indica el período que debe acreditar el archivo y el **Plazo de entrega**. Por ejemplo, pide el registro del 1 al 30 de abril con entrega el 5 de mayo.
 4. Elige **Una sola vez** o indica el intervalo en días. Pulsa **Crear solicitud** y comprueba en **Seguimiento** las entregas por control y empresa. Cada período conserva su plazo y revisión.
 

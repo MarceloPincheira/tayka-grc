@@ -57,6 +57,7 @@ final class PendingResponsibilities
                 ->selectRaw("id, owner_id, name, NULL, 'Riesgo' AS kind"),
             $this->latestAssessments(),
             DB::table('legal_obligations')
+                ->whereNull('withdrawn_at')
                 ->whereNotNull('owner_id')
                 ->where('valid_until', '>=', today())
                 ->selectRaw("id, owner_id, regulation, valid_until, 'Obligación legal' AS kind"),

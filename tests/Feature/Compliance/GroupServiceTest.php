@@ -55,6 +55,85 @@ it('aplica la decisión al conjunto declarado con evaluaciones independientes po
         ->has('declarations', 0)->missing('scopes.0.declaration_id')->where('matrix.0.cells.0.company_id', $this->company));
 });
 
+describe('Excepciones por empresa en aplicabilidad', function () {
+    beforeEach(function () {
+        $this->post('/controles/alcances', $this->base)->assertValid();
+        $this->post('/controles', ['code' => 'A.5.1', 'name' => 'Política', 'framework' => 'annex',
+            'edition' => '2022', 'guidance' => 'Orientación'])->assertValid();
+        $this->request = [
+            'scope_id' => DB::table('control_scopes')->where('company_id', $this->company)->soleValue('id'),
+            'declaration_id' => $this->base['declaration_id'],
+            'edition_id' => DB::table('control_editions')->soleValue('id'),
+            'owner_position_id' => DB::table('positions')->insertGetId(['name' => 'Coordinación']),
+            'applicable' => true, 'justification' => 'Gestión local',
+        ];
+    });
+
+    it('decide solo para la segunda empresa y permite completar la primera después sin duplicar ni ampliar la decisión', function () {
+        $otherScope = DB::table('control_scopes')->where('company_id', $this->other)->soleValue('id');
+        $this->post('/controles/alcances', ['service' => 'Otro servicio'] + $this->base)->assertValid();
+        $this->post('/controles/alcances', ['period_until' => '2027-05-31'] + $this->base)->assertValid();
+        $this->post('/controles/decisiones', $this->request + ['company_ids' => [(string) $this->other]])->assertValid()->assertRedirect();
+        expect(DB::table('control_decisions')->soleValue('scope_id'))->toBe($otherScope);
+        $changes = DB::table('audit_events')->where('event', 'control.decision')->soleValue('changes');
+        expect(json_decode($changes, true))->toMatchArray([
+            'scope_ids' => [$otherScope], 'company_ids' => [$this->other],
+        ]);
+        $this->postJson('/controles/decisiones', $this->request + ['company_ids' => [$this->company, $this->other]])->assertInvalid('scope_id');
+        $this->assertDatabaseCount('control_decisions', 1);
+        $this->post('/controles/decisiones', ['applicable' => false, 'company_ids' => [$this->company]] + $this->request)->assertValid()->assertRedirect();
+        $this->assertDatabaseHas('control_decisions', ['scope_id' => $this->request['scope_id'], 'applicable' => false]);
+        $this->assertDatabaseCount('control_decisions', 2);
+        $this->assertDatabaseCount('control_scopes', 6);
+        $this->get('/controles')->assertInertia(fn (Page $p) => $p->has('declarations', 1)->has('declarations.0.companies', 2));
+    });
+
+    it('rechaza la operación completa si falta permiso para algún destino y admite el subconjunto autorizado', function () {
+        rbacGrant($this->reader, 'control.view', $this->company);
+        rbacGrant($this->reader, 'control.applicability', $this->company);
+        rbacGrant($this->reader, 'control.view', $this->other);
+        $this->actingAs($this->reader)->postJson('/controles/decisiones', $this->request + ['company_ids' => [$this->company, $this->other]])->assertForbidden();
+        $this->assertDatabaseCount('control_decisions', 0);
+        $this->post('/controles/decisiones', $this->request + ['company_ids' => [$this->company]])->assertValid()->assertRedirect();
+        expect(DB::table('control_decisions')->soleValue('scope_id'))->toBe($this->request['scope_id']);
+    });
+
+    it('mantiene los destinos ya decididos separados de los filtros de la matriz y de su fecha de corte', function () {
+        $this->post('/controles/decisiones', ['applicable' => false, 'company_ids' => [$this->company]] + $this->request)->assertValid();
+        $control = DB::table('control_decisions')->soleValue('control_id');
+        foreach (['company_id='.$this->other, 'country=PE', 'date=2026-05-30', 'date=2028-01-01'] as $filter) {
+            $this->get('/controles?'.$filter)->assertInertia(fn (Page $p) => $p->has('matrix', 0)
+                ->where('decidedScopes', [$control => [$this->request['scope_id']]]));
+        }
+    });
+
+    it('no incluye los destinos ya decididos en la respuesta de un lector sin gestión del grupo', function () {
+        $this->post('/controles/decisiones', $this->request)->assertValid();
+        rbacGrant($this->reader, 'control.view', $this->company);
+        $this->actingAs($this->reader)->get('/controles')->assertInertia(fn (Page $p) => $p->has('matrix.0.cells', 1)
+            ->has('declarations', 0)->has('decidedScopes', 0));
+    });
+
+    it('rechaza selecciones vacías, repetidas, ajenas o en un alcance individual', function () {
+        $outside = DB::table('companies')->insertGetId(['name' => 'Nueva', 'country' => 'AR']);
+        foreach ([[], null, [$this->company, $outside]] as $ids) {
+            $this->postJson('/controles/decisiones', $this->request + ['company_ids' => $ids])->assertInvalid('company_ids');
+        }
+        $this->postJson('/controles/decisiones', $this->request + ['company_ids' => [$this->company, (string) $this->company]])->assertInvalid('company_ids.0');
+        $this->post('/controles/alcances', ['company_id' => $outside, 'declaration_id' => null] + $this->base)->assertValid();
+        $single = DB::table('control_scopes')->where('company_id', $outside)->soleValue('id');
+        $this->postJson('/controles/decisiones', ['scope_id' => $single, 'declaration_id' => null, 'company_ids' => [$outside]] + $this->request)
+            ->assertInvalid('company_ids');
+        $this->assertDatabaseCount('control_decisions', 0);
+    });
+
+    it('exige el servicio íntegro aunque la empresa faltante no se haya marcado', function () {
+        DB::table('control_scopes')->where('company_id', $this->other)->delete();
+        $this->postJson('/controles/decisiones', $this->request + ['company_ids' => [$this->company]])->assertInvalid('scope_id');
+        $this->assertDatabaseCount('control_decisions', 0);
+    });
+});
+
 it('rechaza perímetros manipulados, versiones anteriores y altas parciales ante servicios duplicados', function () {
     $url = '/controles/alcances';
     $this->postJson($url, $this->base + ['company_id' => $this->company])->assertInvalid('company_id');

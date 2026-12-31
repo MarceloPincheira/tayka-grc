@@ -2,11 +2,12 @@
 import { computed, ref, watch } from 'vue'
 import TButton from '../../../Design/TButton.vue'
 import TField from '../../../Design/TField.vue'
-import { documentPeriod } from '../Documents/libraryContent'
+import ControlTargets from '../Shared/ControlTargets.vue'
+import { cellTarget, groupControlTargets } from '../Shared/controlTargets'
 import PostForm from '../Evidence/PostForm.vue'
 import WorkDialog from '../Shared/WorkDialog.vue'
 import { stepsFromText, type ControlMeasure } from './controlMeasures'
-import { matches, type Cell, type Name } from '../types'
+import type { Cell, Name } from '../types'
 
 const props = defineProps<{ cells: Cell[]; positions: Name[]; today: string; measure: ControlMeasure | null; initial?: number }>()
 defineEmits<{ close: []; saved: [] }>()
@@ -20,9 +21,10 @@ const checklist = ref(props.measure?.steps.join('\n') ?? '')
 const steps = computed(() => stepsFromText(checklist.value))
 const filter = ref('')
 const selected = ref(props.measure?.applications.map(item => item.decision_id) ?? (props.initial ? [props.initial] : []))
-const options = computed(() => props.cells.filter(c => props.measure ? selected.value.includes(c.id)
-    : c.id === props.initial || matches([c.code, c.name, c.company, c.service].join(' '), filter.value))
-    .sort((a,b) => Number(b.id === props.initial) - Number(a.id === props.initial)))
+const targets = computed(() => props.cells.filter(c => !props.measure || selected.value.includes(c.id))
+    .sort((a,b) => Number(b.id === props.initial) - Number(a.id === props.initial))
+    .map(cell => ({ ...cellTarget(cell), required: !!props.measure || cell.id === props.initial })))
+const options = computed(() => groupControlTargets(targets.value, filter.value))
 const missingOrigin = computed(() => props.initial && !props.cells.some(c => c.id === props.initial))
 watch([name, owner, due, interval, procedure, checklist, selected], () => { dirty.value = true }, { once: true })
 </script>
@@ -58,15 +60,9 @@ watch([name, owner, due, interval, procedure, checklist, selected], () => { dirt
                 <p v-else-if="!selected.length" class="text-sm text-muted">Selecciona al menos un alcance.</p>
                 <TField v-if="!measure && cells.length > 1" label="Buscar control, empresa o servicio" type="search"
                     v-model="filter" @keydown.enter.prevent/>
-                <div class="max-h-60 overflow-y-auto divide-y divide-line">
-                    <label v-for="c in options" :key="c.id">
-                        <input type="checkbox" :disabled="!!measure || c.id===initial" v-model="selected" :value="c.id">
-                        <span>{{c.code}} · {{c.name}}
-                            <span class="block text-xs text-muted">{{c.company}} · {{c.service}} · {{documentPeriod(c.period_from, c.period_until)}}</span>
-                        </span>
-                    </label>
-                    <p v-if="!options.length" class="text-muted">No hay decisiones aplicables que coincidan con la búsqueda.</p>
-                </div>
+                <p v-if="!options.length" class="text-muted">No hay decisiones aplicables que coincidan con la búsqueda.</p>
+                <p v-else-if="filter" class="text-sm text-muted">Solo se marcan los alcances que coinciden con la búsqueda.</p>
+                <ControlTargets v-model="selected" :groups="options" :limit="1000" class="max-h-60 overflow-y-auto"/>
                 <input v-for="id in selected" :key="id" type="hidden" name="decision_ids[]" :value="id">
             </fieldset>
             <template #actions="{processing}"><TButton variant="ghost" :disabled="processing" @click="dirty ? cancel() : $emit('close')">Cancelar</TButton></template>

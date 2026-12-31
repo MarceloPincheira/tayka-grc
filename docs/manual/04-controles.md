@@ -43,7 +43,7 @@ Si el catálogo aparece vacío, pide a administración que compruebe la carga de
 
 1. En **Aplicabilidad → Registrar aplicabilidad**, selecciona el alcance y comprueba **Control y edición**. Si acabas de crear el primer alcance durante este proceso, ya estará seleccionado.
 2. Elige **Aplica** o **No aplica**. Indica el cargo responsable, la fecha de revisión y la justificación. Para una exclusión, explica qué característica del servicio sustenta la decisión.
-3. Pulsa **Guardar decisión**. En **Declaración de aplicabilidad (SoA)**, abre **Ver detalle** y coteja las sociedades, los períodos y la justificación. Al elegir un alcance de grupo registras una decisión para todas las sociedades indicadas. Cada una conserva sus propias evaluaciones y evidencias.
+3. Pulsa **Guardar decisión**. En **Declaración de aplicabilidad (SoA)**, abre **Ver detalle** y coteja las sociedades, los períodos y la justificación. En un servicio de grupo, revisa las casillas de empresas antes de guardar. Se proponen todas las que aún necesitan una decisión para ese control. Las que desmarques quedan pendientes y podrás decidirlas después. Cada una conserva sus propias evaluaciones y evidencias.
 
 ![Declaración de aplicabilidad con las decisiones y el avance por empresa](imagenes/aplicabilidad.png)
 
@@ -60,11 +60,14 @@ Si falta la opción, comprueba los permisos y el respaldo de origen. Debe estar 
 
 ## Registrar una obligación en la matriz legal
 
-1. En **Matriz legal → Agregar obligación**, selecciona la decisión de aplicabilidad por país, empresa, alcance y control.
-2. Completa norma, artículo, obligación, cargo responsable, estado y vigencia. Las fechas deben coincidir al menos en parte con el período del alcance.
-3. Selecciona el respaldo disponible y pulsa **Guardar obligación**. Busca la norma y abre su artículo para verificar los datos y el vínculo con el control.
+1. En **Matriz legal → Agregar obligación**, escribe la norma, el artículo, la obligación y sus fechas de vigencia. Puedes hacerlo antes de registrar controles.
+2. Revisa **Empresas a las que aplica**. Si hay un grupo, verás sus empresas autorizadas marcadas. Si solo existe una declaración de alcance, se proponen las de la última versión. Puedes usar **Todas las empresas** o marcar y desmarcar filas. Mantén al menos una empresa.
+3. Selecciona el cargo responsable y pulsa **Guardar obligación**. Con varias empresas, cada una empieza pendiente y tendrá su propia fila. Con una sola, puedes indicar el estado y elegir una evidencia aprobada y vigente de esa empresa.
+4. Para cambiar el estado, el cargo o la evidencia de una empresa, abre **Editar** en su fila. Puedes mantener el respaldo, reemplazarlo o elegir **Dejar sin evidencia**. Las demás conservan sus respaldos y estados. Un vínculo previo con un control sigue disponible en el detalle.
 
-Si cambias el alcance al editar, elige una evidencia de destino o selecciona **Dejar sin evidencia**. Si falta una obligación esperada, revisa **Vigencia de la obligación** y la fecha de consulta.
+Al editar, la selección recupera las empresas que puedes modificar, incluso con filtros activos. Los datos de la norma y su vigencia se actualizan para las marcadas. Si desmarcas una, su fila sale de la matriz y conserva su historial. Para reincorporarla, edita una de las filas restantes. Cuando se incorpore una empresa al grupo, revisa si le corresponde cada obligación existente.
+
+Busca por nombre de empresa, norma, artículo o texto de la obligación. Para distinguir obligaciones vencidas y futuras usa **Vigencia de la obligación** y la fecha de consulta.
 
 ## Evaluar la implementación y verificar el respaldo
 
@@ -81,7 +84,7 @@ El grupo puede alcanzar el 100 % de implementación y seguir pendiente de verifi
 
 ## Programar una medida y registrar su prueba
 
-1. En **Implementación → Medidas y pruebas → Agregar medida**, define nombre, responsable, intervalo en días, primera revisión, procedimiento y pasos. Escribe una comprobación por línea, revisa los alcances y pulsa **Guardar medida**.
+1. En **Implementación → Medidas y pruebas → Agregar medida**, define nombre, responsable, intervalo en días, primera revisión, procedimiento y pasos. Escribe una comprobación por línea. Marca cada control una vez y usa **Elegir empresas** para ajustar sus servicios y períodos. Pulsa **Guardar medida**.
 2. Si el procedimiento ya existe, usa **Vincular medida existente → Vincular medida**. Cada alcance mantiene sus pruebas y resultados.
 3. Pulsa **Registrar prueba**. Selecciona la fecha de ejecución y una evidencia aprobada que la cubra. Marca cada paso como **Conforme** o **No conforme**, añade observaciones y pulsa **Enviar a revisión**.
 4. Otra persona autorizada debe abrir **Procedimiento e historial de pruebas**, elegir la prueba, aprobar o rechazar el registro, explicar el motivo y pulsar **Guardar revisión**.

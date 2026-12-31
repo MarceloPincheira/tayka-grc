@@ -67,7 +67,10 @@ final class IntakeRecords
 
         return match ($module) {
             'positions','suppliers','clients','controls' => $query,
-            'legal_obligations' => $query->whereIn('decision_id', $this->decisions($company)->select('d.id')),
+            'legal_obligations' => $query->whereNull('withdrawn_at')
+                ->where(fn (Builder $q) => $q->where('company_id', $company)
+                    ->orWhere(fn (Builder $legacy) => $legacy->whereNull('company_id')
+                        ->whereIn('decision_id', $this->decisions($company)->select('d.id')))),
             default => $query->where('company_id', $company),
         };
     }
@@ -75,6 +78,19 @@ final class IntakeRecords
     private function decisions(int $company): Builder
     {
         return DB::table('control_decisions as d')->join('control_scopes as s', 's.id', 'd.scope_id')->where('s.company_id', $company);
+    }
+
+    /**
+     * La empresa se toma del lote. Las plantillas anteriores pueden identificar una decisión de esa empresa.
+     *
+     * @param  array<string,mixed>  $values
+     * @return array<string,mixed>
+     */
+    private function legalValues(int $company, array $values): array
+    {
+        $fields = Arr::only($values, self::FIELDS['legal_obligations']);
+
+        return isset($fields['decision_id']) ? $fields : ['company_ids' => [$company]] + $fields;
     }
 
     /** @param array<string,mixed> $fields
@@ -106,6 +122,9 @@ final class IntakeRecords
     public function error(User $actor, int $company, string $module, array $values, ?object $target): ?string
     {
         $id = $target->id ?? null;
+        if ($module === 'legal_obligations') {
+            $values = $this->legalValues($company, $values);
+        }
         $rules = match ($module) {
             'positions' => ['name' => 'required|string|max:255', 'description' => 'nullable|string|max:4000'],
             'controls' => ControlEditionData::rules(),
@@ -138,7 +157,7 @@ final class IntakeRecords
             }
         }
         if ($module === 'legal_obligations') {
-            if (! $this->decisions($company)->where('d.id', $values['decision_id'])->where('s.period_from', '<=', $values['valid_until'])->where('s.period_until', '>=', $values['valid_from'])->exists()) {
+            if (isset($values['decision_id']) && ! $this->decisions($company)->where('d.id', $values['decision_id'])->where('s.period_from', '<=', $values['valid_until'])->where('s.period_until', '>=', $values['valid_from'])->exists()) {
                 return 'Decisión o vigencia pendiente para esta empresa.';
             }
             if ($values['status'] !== 'pending') {
@@ -221,7 +240,9 @@ final class IntakeRecords
             return app(ManageControlCatalog::class)->importEdition($actor, ControlEditionData::validateAndCreate($values));
         }
         if ($module === 'legal_obligations') {
-            return app(SaveObligation::class)->execute($actor, LegalData::validateAndCreate($values), $id);
+            $data = LegalData::validateAndCreate($this->legalValues($company, $values));
+
+            return app(SaveObligation::class)->execute($actor, $data, $id, $company);
         }
         if ($module === 'risks') {
             $risks = app(RiskRegistration::class);

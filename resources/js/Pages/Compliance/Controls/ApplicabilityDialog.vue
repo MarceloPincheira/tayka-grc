@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Link, usePage } from '@inertiajs/vue3'
 import { matchesGroupDeclaration } from '../../../sharedSgsi'
+import CompanySelection from '../../../Design/CompanySelection.vue'
 import PositionHint from '../../../Design/PositionHint.vue'
 import PositionField from '../../../Design/PositionField.vue'
 import PostForm from '../Evidence/PostForm.vue'
 import TextInput from '../Shared/TextInput.vue'
 import WorkDialog from '../Shared/WorkDialog.vue'
 import { nameFor, type Controls } from '../types'
+import { pendingCompanies, scopeKey } from './applicability'
 
 const props = defineProps<{ data:Controls; mode:'scope'|'decide'; editionId?:number }>()
 const emit = defineEmits<{ close:[] }>()
@@ -22,7 +24,7 @@ const companyId = ref<number|''>(latest.value || auth.value?.sgsiGroup ? '' : (p
 const options = computed(() => {
     const group = new Map<string,number>()
     for (const s of props.data.scopes) {
-        const key = s.declaration_id ? JSON.stringify([s.declaration_id,s.service,s.period_from,s.period_until]) : String(s.id)
+        const key = scopeKey(s)
         group.set(key,Math.min(group.get(key) ?? s.id,s.id))
     }
     const ids = new Set(group.values())
@@ -31,6 +33,18 @@ const options = computed(() => {
 const scopeId = ref<number|''>(options.value.length === 1 ? options.value[0].id : '')
 const scope = computed(() => props.data.scopes.find(s => s.id === scopeId.value))
 const declaration = computed(() => props.data.declarations.find(item => item.id === scope.value?.declaration_id))
+const edition = ref<number|''>(props.editionId ?? '')
+const controlId = computed(() => props.data.editions.find(item => item.id === edition.value)?.control_id)
+const companies = computed(() => {
+    if (!declaration.value || !scope.value || !controlId.value) return []
+    const decided = props.data.decidedScopes[controlId.value] ?? []
+    return pendingCompanies(declaration.value.companies, scope.value, props.data.scopes, decided)
+})
+const selected = ref<number[]>([])
+watch([scopeId, controlId], () => {
+    selected.value = companies.value.map(company => company.id)
+}, { immediate: true })
+const targets = computed(() => companies.value.filter(company => selected.value.includes(company.id)))
 const created = ref(false)
 const from = ref(props.data.today)
 function scopeName(item:Controls['scopes'][number]) {
@@ -97,22 +111,28 @@ function scopeCreated() {
             </PostForm>
             <PositionHint v-else :positions="data.positions" :staffed="data.staffed"/>
         </template>
-        <PostForm v-else action="/controles/decisiones" submit="Guardar decisión" @saved="emit('close')">
+        <PostForm v-else action="/controles/decisiones" submit="Guardar decisión" :disabled="!!declaration && !targets.length" @saved="emit('close')">
             <p v-if="created" role="status" class="col-span-full text-success">Alcance creado y seleccionado. Completa la decisión para registrarla en la SoA.</p>
+            <label class="col-span-full">Control y edición<select v-model="edition" name="edition_id" required>
+                <option value="" disabled>Selecciona un control</option>
+                <option v-for="item in data.editions" :key="item.id" :value="item.id">{{item.code}} · {{item.name}} · {{item.edition}}</option>
+            </select></label>
             <label class="col-span-full">Alcance<select v-model="scopeId" name="scope_id" required>
                 <option disabled value="">Selecciona un alcance</option>
                 <option v-for="s in options" :key="s.id" :value="s.id">{{scopeName(s)}} · {{s.service}} · {{s.period_from}} al {{s.period_until}}</option>
             </select></label>
             <template v-if="declaration">
                 <input type="hidden" name="declaration_id" :value="declaration.id">
-                <p role="status" class="col-span-full text-muted">La decisión se registrará para {{declaration.companies.map(c=>c.name).join(', ')}}. Cada sociedad mantendrá su evaluación y sus evidencias.</p>
+                <input v-if="!targets.length" type="hidden" name="company_ids" value="">
+                <div v-if="controlId" class="col-span-full grid min-w-0 gap-2">
+                    <CompanySelection v-if="companies.length" v-model="selected" :companies name="company_ids" label="Empresas para esta decisión"/>
+                    <p v-if="companies.length < declaration.companies.length" role="status" class="text-muted">
+                        {{companies.length ? 'Se omiten las empresas que ya tienen una decisión para este control.' : 'Todas las empresas de este alcance ya tienen una decisión para este control.'}}
+                    </p>
+                </div>
             </template>
-            <label>Control y edición<select name="edition_id" required>
-                <option value="" disabled :selected="!editionId">Selecciona un control</option>
-                <option v-for="item in data.editions" :key="item.id" :value="item.id" :selected="item.id===editionId">{{item.code}} · {{item.name}} · {{item.edition}}</option>
-            </select></label>
             <label>Aplicabilidad<select name="applicable"><option value="1">Aplica</option><option value="0">No aplica</option></select></label>
-            <PositionField :positions="data.positions" :staffed="data.staffed" :company-id="declaration ? undefined : scope?.company_id" :companies="declaration?.companies"/>
+            <PositionField :positions="data.positions" :staffed="data.staffed" :company-id="declaration ? undefined : scope?.company_id" :companies="targets"/>
             <label>Fecha de revisión<input type="date" required name="review_on"></label>
             <label class="col-span-full">Justificación de la decisión<textarea name="justification" required maxlength="4000"/></label>
         </PostForm>

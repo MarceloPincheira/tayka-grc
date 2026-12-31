@@ -215,12 +215,17 @@ final class ExportQuery
      */
     private function legalObligations(User $user, int $company, array $mapping): iterable
     {
+        if (! $user->allows('view', 'control', null, $company, 'legal.view')) {
+            return [];
+        }
+        $currentDecisions = Coverage::onDate(today()->toDateString())->where('s.company_id', $company)->select('d.id');
         $query = DB::table('legal_obligations as r')
-            ->join('control_decisions as d', 'd.id', 'r.decision_id')
-            ->join('control_scopes as s', 's.id', 'd.scope_id')
-            ->join('controls as c', 'c.id', 'd.control_id')
-            ->where('s.company_id', $company)
-            ->whereIn('d.id', $this->visibleDecisions($user, $company))
+            ->leftJoin('control_decisions as d', 'd.id', 'r.decision_id')
+            ->leftJoin('control_scopes as s', 's.id', 'd.scope_id')
+            ->leftJoin('controls as c', 'c.id', 'd.control_id')
+            ->whereNull('r.withdrawn_at')
+            ->whereRaw('coalesce(r.company_id, s.company_id) = ?', [$company])
+            ->where(fn (Builder $q) => $q->whereNull('r.decision_id')->orWhereIn('d.id', $currentDecisions))
             ->orderBy('r.id');
 
         return $this->records($query, $mapping, ['code' => 'c.code']);
@@ -266,12 +271,6 @@ final class ExportQuery
         }
 
         return $query->get($columns)->map(fn ($row) => (array) $row);
-    }
-
-    /** @return list<int> */
-    private function visibleDecisions(User $user, int $company): array
-    {
-        return Coverage::visibleCells(Coverage::matrix($user, $company))->pluck('id')->all();
     }
 
     /** @return iterable<array<string, scalar|null>> */

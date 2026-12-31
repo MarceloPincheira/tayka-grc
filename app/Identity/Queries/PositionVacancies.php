@@ -36,8 +36,13 @@ final class PositionVacancies
         $roles->unionAll((clone $decisions)->join('control_assessments as m', 'm.decision_id', 'd.id')
             ->whereIn('m.id', DB::table('control_assessments')->selectRaw('max(id)')->groupBy('decision_id'))
             ->select('s.company_id', 'm.owner_position_id'));
-        $roles->unionAll((clone $decisions)->join('legal_obligations as l', 'l.decision_id', 'd.id')
-            ->where('l.valid_until', '>=', today())->select('s.company_id', 'l.owner_position_id'));
+        $roles->unionAll(DB::table('legal_obligations as l')
+            ->leftJoin('control_decisions as d', 'd.id', 'l.decision_id')
+            ->leftJoin('control_scopes as s', 's.id', 'd.scope_id')
+            ->whereNull('l.withdrawn_at')
+            ->where('l.valid_until', '>=', today())
+            ->where(fn ($q) => $q->whereNull('l.decision_id')->orWhere('s.period_until', '>=', today()))
+            ->selectRaw('coalesce(l.company_id, s.company_id) as company_id, l.owner_position_id'));
         $roles->unionAll(Position::scheduledResponsibilities());
 
         $answers = DB::table('diligence_answers as a')->join('diligence_questionnaires as q', 'q.id', 'a.questionnaire_id');

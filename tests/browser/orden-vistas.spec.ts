@@ -60,6 +60,6 @@ test('el panel restringe destinos y la matriz abre solo obligaciones visibles', 
     await dialog.getByRole('button', { name: 'Cerrar', exact: true }).click()
     await expect(page).toHaveURL(url => !url.searchParams.has('item'))
     await page.goto('/controles?tab=legal&item=9')
-    await expect(page.getByRole('region', { name: 'Obligaciones por control' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Obligaciones por empresa' })).toBeVisible()
     await expect(dialog).toHaveCount(0)
 })

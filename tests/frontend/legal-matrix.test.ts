@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { filterObligations } from '../../resources/js/Pages/Compliance/Legal/legalMatrix'
+import { filterObligations, selectedCompanies } from '../../resources/js/Pages/Compliance/Legal/legalMatrix'
 import type { Legal } from '../../resources/js/Pages/Compliance/types'
 
 const decision = {id:7, code:'A.8', name:'Autenticación', company:'Ejemplo', service:'Portal', country:'CL'}
@@ -34,4 +34,16 @@ describe('matriz legal',()=>{
         expect(result.map(item=>item.id)).toEqual([1,2])
         expect(filterObligations(visible, [decision], '')).toEqual(visible)
     })
+})
+
+it('encuentra una obligación sin control por empresa, país y norma', () => {
+    const item = {...duty, decision_id:null, company_id:3, company:'Taller de ámbar', country:'PE', company_ids:[3,5]}
+    for (const term of ['ambar','PE','tecnico']) expect(filterObligations([item],[],term)).toEqual([item])
+    expect(filterObligations([item],[],'A.8')).toEqual([])
+})
+it('inicia con el grupo solo en el alta y conserva la selección editable guardada', () => {
+    expect(selectedCompanies([1,2],[1,2,3])).toEqual([1,2])
+    expect(selectedCompanies([1,2],[1,2,3],[2,3,4])).toEqual([2,3])
+    expect(selectedCompanies([],[1,2])).toEqual([])
+    expect(selectedCompanies([1],[1],[])).toEqual([])
 })

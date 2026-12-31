@@ -36,7 +36,7 @@ const page=usePage<{ auth: { sgsiGroup: string | null } }>()
 const sgsiGroup=computed(()=>page.props.auth.sgsiGroup)
 const requested=new URL(page.url,'https://tayka.local').searchParams
 const defaultView = initialCatalogView({
-    matrix: !!props.matrix.length, legal: !!props.legalCells.length, frameworks: props.frameworkAccess.view,
+    matrix: !!props.matrix.length, legal: !!props.legalCompanies.length || !!props.legalCells.length, frameworks: props.frameworkAccess.view,
     benchmarks: props.benchmarkAccess.view, iso: !props.scopes.length && props.editions.some(e=>e.iso), manage: props.manage,
 })
 const requestedTab = requested.get('tab') || (props.frameworkAccess.view && requested.get('catalog')==='iso' ? 'iso' : defaultView)
@@ -64,7 +64,7 @@ const legalValidity=ref<LegalValidity>('all')
 const legalDate=computed(()=>props.filters.date||props.today)
 const legalMatrix=ref<InstanceType<typeof LegalMatrix>>()
 const search=computed({
-    get:()=>tab.value===2 ? legalSearch.value??controlSearch.value : controlSearch.value,
+    get:()=>tab.value===2 ? legalSearch.value??'' : controlSearch.value,
     set:(value:string)=>{ if(tab.value===2) legalSearch.value=value
         else controlSearch.value=value },
 })
@@ -87,7 +87,8 @@ const legalCells=computed(()=>{
         writable:props.legalEditable.includes(cell.company_id),
     }))
 })
-const legalWrite=computed(()=>legalCells.value.some(cell=>cell.writable))
+const legalDestinations=computed(()=>props.companies.filter(company=>props.legalEditable.includes(company.id)))
+const legalWrite=computed(()=>legalDestinations.value.length > 0)
 const obligations=computed(()=>filterObligations(props.obligations,legalCells.value,search.value,{
     date:legalDate.value, validity:legalValidity.value,
 }))
@@ -151,7 +152,8 @@ const activeFilters = computed(() => {
         tab.value===2 && legalValidity.value!=='all' && validityLabels[legalValidity.value],
     ].filter(Boolean)
 })
-const companiesInCountry = computed(() => props.companies.filter(c=>!filters.value.country || c.country===filters.value.country))
+const filterCompanies = computed(() => tab.value===2 ? props.companies.filter(c=>props.legalCompanies.includes(c.id)) : props.companies)
+const companiesInCountry = computed(() => filterCompanies.value.filter(c=>!filters.value.country || c.country===filters.value.country))
 const availableScopes = computed(() => props.scopes.filter(s=>filters.value.company_id
     ? Number(filters.value.company_id)===s.company_id : companiesInCountry.value.some(c=>c.id===s.company_id)))
 const loading=ref(false)
@@ -210,7 +212,7 @@ function apply(clear=false) {
                 <div v-else-if="tab===2" class="flex w-full flex-wrap items-center justify-between gap-3">
                     <div>
                         <h2>Matriz legal y regulatoria</h2>
-                        <p class="ds-description" role="status">{{obligations.length===1?'1 obligación':obligations.length+' obligaciones'}} · Alcances vigentes al {{legalDate.split('-').reverse().join('/')}}</p>
+                        <p class="ds-description" role="status">{{obligations.length===1?'1 obligación':obligations.length+' obligaciones'}} · Consulta al {{legalDate.split('-').reverse().join('/')}}</p>
                     </div>
                     <TButton v-if="legalWrite" :disabled="loading" aria-haspopup="dialog" @click="legalMatrix?.create()">
                         <template #icon><Plus/></template>Agregar obligación
@@ -221,7 +223,7 @@ function apply(clear=false) {
                     <p class="ds-description">{{props.filters.date||today}} · Elige un control para consultar o registrar su evaluación.</p>
                 </div>
                 <div v-else :class="tab===2?'w-full sm:min-w-56 sm:flex-1':'flex-1 sm:max-w-xs lg:min-w-56'">
-                    <TField v-model="search" type="search" :label="tab===2?'Buscar obligación':'Buscar por código o nombre'" :placeholder="tab===2?'Norma, artículo, obligación o control':'Buscar control'"><template #icon><Search/></template></TField>
+                    <TField v-model="search" type="search" :label="tab===2?'Buscar obligación':'Buscar por código o nombre'" :placeholder="tab===2?'Norma, artículo, obligación o empresa':'Buscar control'"><template #icon><Search/></template></TField>
                 </div>
                 <label v-if="tab===2" class="w-full sm:w-52">Vigencia de la obligación
                     <select v-model="legalValidity" :disabled="loading">
@@ -240,12 +242,12 @@ function apply(clear=false) {
                 <TButton size="sm" variant="ghost" :disabled="loading" @click="apply(true)">Limpiar filtros</TButton>
             </div>
             <form id="control-filters" v-show="expanded" class="grid gap-3 rounded-xl border border-line bg-white p-4 sm:grid-cols-2 xl:items-end"
-                :class="sgsiGroup && !filters.company_id ? 'xl:grid-cols-[1fr_1.5fr_1fr_auto]' : 'xl:grid-cols-[1fr_1.3fr_1.5fr_1fr_auto]'" @submit.prevent="apply()">
+                :class="tab!==2 && sgsiGroup && !filters.company_id ? 'xl:grid-cols-[1fr_1.5fr_1fr_auto]' : 'xl:grid-cols-[1fr_1.3fr_1.5fr_1fr_auto]'" @submit.prevent="apply()">
                 <label>País<select v-model="filters.country" @change="filters.company_id=undefined;filters.scope_id=undefined">
                     <option :value="undefined">Todos</option>
-                    <option v-for="country in new Set(companies.map(c=>c.country))" :key="country">{{country}}</option>
+                    <option v-for="country in new Set(filterCompanies.map(c=>c.country))" :key="country">{{country}}</option>
                 </select></label>
-                <label v-if="!sgsiGroup || filters.company_id">Empresa<select v-model="filters.company_id" @change="filters.scope_id=undefined">
+                <label v-if="tab===2 || !sgsiGroup || filters.company_id">Empresa<select v-model="filters.company_id" @change="filters.scope_id=undefined">
                     <option :value="undefined">Todas</option>
                     <option v-for="company in companiesInCountry" :key="company.id" :value="company.id">{{company.name}}</option>
                 </select></label>
@@ -259,7 +261,8 @@ function apply(clear=false) {
             <p v-if="failed" role="alert" class="text-danger">No se pudieron consultar los controles. Abre los filtros para reintentar.</p>
             <p v-if="loading && tab>=2" role="status" class="text-muted">Consultando controles…</p>
             <fieldset :disabled="loading" :aria-busy="loading" aria-label="Resultados de controles" class="grid grid-cols-1 gap-4 disabled:opacity-60">
-                <LegalMatrix ref="legalMatrix" v-if="tab===2" :cells="legalCells" :preferred="cells[0]?.id" :filtered="!!search || legalValidity!=='all'" :obligations :positions :staffed :manage="legalWrite" @open="selected=$event"/>
+                <LegalMatrix ref="legalMatrix" v-if="tab===2" :cells="legalCells" :companies="legalDestinations" :defaults="legalDefaults"
+                    :today :evidence-options="evidence" :filtered="!!search || !!activeFilters.length || legalValidity!=='all'" :obligations :positions :staffed :manage="legalWrite" @open="selected=$event"/>
                 <Maturity v-else-if="tab===3" :maturity :matrix :key="JSON.stringify(props.filters)" @open="selected=$event" @open-group="groupControl=$event"/>
                 <p v-else-if="!rows.length" class="empty">
                     <template v-if="search || activeFilters.length">Sin coincidencias. Cambia la búsqueda o limpia los filtros.</template>

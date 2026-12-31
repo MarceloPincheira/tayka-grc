@@ -5,6 +5,7 @@ namespace App\Compliance\Queries;
 use App\Compliance\Data\ControlFiltersData;
 use App\Compliance\Models\Benchmark;
 use App\Compliance\Models\ControlEquivalent;
+use App\Compliance\Models\GroupDeclaration;
 use App\Compliance\Policies\BenchmarkPolicy;
 use App\Identity\Models\CorporateGroup;
 use App\Identity\Models\Position;
@@ -34,6 +35,17 @@ final class ControlPageQuery
             ? $companies->pluck('id')
             : $cells->where('editable', true)->pluck('company_id')->unique();
         $legalEditable = Scope::companies($actor, 'control', 'manage', 'legal.update')->pluck('id');
+        $legalCompanies = Scope::companies($actor, 'control', 'view', 'legal.view')->pluck('id');
+        $legalEditable = $legalEditable->intersect($legalCompanies)->values();
+        $defaults = $legalEditable;
+        if (! CorporateGroup::sharedSgsi()) {
+            $declaration = GroupDeclaration::query()->latest('version')->first();
+            if ($declaration) {
+                $defaults = $legalEditable->intersect($declaration->companies()->pluck('company_id'));
+            } elseif (! CorporateGroup::current()['name'] && $legalEditable->count() !== 1) {
+                $defaults = collect();
+            }
+        }
         $legalCells = ControlDocumentQuery::legalCells($actor, $filters, $today);
         $editableCompanies = $editableCompanies->merge($legalEditable)->unique();
         $editable = $manage || $editableCompanies->isNotEmpty();
@@ -41,6 +53,7 @@ final class ControlPageQuery
         return [
             'corporateName' => CorporateGroup::current()['name'],
             'declarations' => GroupDeclarationQuery::history($actor),
+            'decidedScopes' => $manage && $frameworkAccess['view'] ? GroupDeclarationQuery::decidedScopes($actor) : [],
             'filters' => $filters->toArray(),
             'today' => $today,
             'manage' => $manage,
@@ -55,14 +68,16 @@ final class ControlPageQuery
             ...Coverage::metrics($matrix),
             'measures' => ControlMeasureQuery::forControls($actor, $cells, $filters->cutoff($today)),
             'measureOptions' => ControlMeasureQuery::options($actor, $filters->cutoff($today)),
+            'legalDefaults' => $defaults->values(),
+            'legalCompanies' => $legalCompanies,
             'legalEditable' => $legalEditable, 'legalCells' => $legalCells,
-            'obligations' => ControlDocumentQuery::obligations($actor, $legalCells->pluck('id')->all()),
+            'obligations' => ControlDocumentQuery::obligations($actor, $legalCells->pluck('id')->all(), $legalCompanies->all(), $filters),
             'positions' => $editable ? Position::options() : [],
             'staffed' => $editable ? Position::staffed($editableCompanies->values()->all()) : [],
             'policies' => ($manage || $cells->contains('editable', true)) ? ControlDocumentQuery::policies($actor) : [],
             'editions' => $frameworkAccess['view'] ? ControlCatalogQuery::editions() : [],
             'links' => $frameworkAccess['view'] ? ControlEquivalent::all(['id', 'control_id', 'equivalent_id']) : [],
-            'evidence' => ($manage || $cells->contains('reusable', true)) ? ControlDocumentQuery::evidence($actor, $today) : [],
+            'evidence' => ($manage || $legalEditable->isNotEmpty() || $cells->contains('reusable', true)) ? ControlDocumentQuery::evidence($actor, $today) : [],
             ...$this->benchmarkOptions($actor, $benchmarkCompanies),
         ];
     }

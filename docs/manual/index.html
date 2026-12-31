@@ -819,7 +819,7 @@
 <ol>
 <li>En <strong>Aplicabilidad → Registrar aplicabilidad</strong>, selecciona el alcance y comprueba <strong>Control y edición</strong>. Si acabas de crear el primer alcance durante este proceso, ya estará seleccionado.</li>
 <li>Elige <strong>Aplica</strong> o <strong>No aplica</strong>. Indica el cargo responsable, la fecha de revisión y la justificación. Para una exclusión, explica qué característica del servicio sustenta la decisión.</li>
-<li>Pulsa <strong>Guardar decisión</strong>. En <strong>Declaración de aplicabilidad (SoA)</strong>, abre <strong>Ver detalle</strong> y coteja las sociedades, los períodos y la justificación. Al elegir un alcance de grupo registras una decisión para todas las sociedades indicadas. Cada una conserva sus propias evaluaciones y evidencias.</li>
+<li>Pulsa <strong>Guardar decisión</strong>. En <strong>Declaración de aplicabilidad (SoA)</strong>, abre <strong>Ver detalle</strong> y coteja las sociedades, los períodos y la justificación. En un servicio de grupo, revisa las casillas de empresas antes de guardar. Se proponen todas las que aún necesitan una decisión para ese control. Las que desmarques quedan pendientes y podrás decidirlas después. Cada una conserva sus propias evaluaciones y evidencias.</li>
 </ol>
 <p><a class="ampliar" href="imagenes/aplicabilidad.png" aria-label="Ampliar imagen. Declaración de aplicabilidad con las decisiones y el avance por empresa"><img src="imagenes/aplicabilidad.png" width="1440" height="960" alt="Declaración de aplicabilidad con las decisiones y el avance por empresa"></a></p>
 <p><em>Usa Ver detalle para distinguir los controles excluidos de los que aún tienen trabajo pendiente.</em></p>
@@ -836,11 +836,13 @@
 <section>
 <h2 id="cap-04-registrar-una-obligación-en-la-matriz-legal" tabindex="-1">Registrar una obligación en la matriz legal</h2>
 <ol>
-<li>En <strong>Matriz legal → Agregar obligación</strong>, selecciona la decisión de aplicabilidad por país, empresa, alcance y control.</li>
-<li>Completa norma, artículo, obligación, cargo responsable, estado y vigencia. Las fechas deben coincidir al menos en parte con el período del alcance.</li>
-<li>Selecciona el respaldo disponible y pulsa <strong>Guardar obligación</strong>. Busca la norma y abre su artículo para verificar los datos y el vínculo con el control.</li>
+<li>En <strong>Matriz legal → Agregar obligación</strong>, escribe la norma, el artículo, la obligación y sus fechas de vigencia. Puedes hacerlo antes de registrar controles.</li>
+<li>Revisa <strong>Empresas a las que aplica</strong>. Si hay un grupo, verás sus empresas autorizadas marcadas. Si solo existe una declaración de alcance, se proponen las de la última versión. Puedes usar <strong>Todas las empresas</strong> o marcar y desmarcar filas. Mantén al menos una empresa.</li>
+<li>Selecciona el cargo responsable y pulsa <strong>Guardar obligación</strong>. Con varias empresas, cada una empieza pendiente y tendrá su propia fila. Con una sola, puedes indicar el estado y elegir una evidencia aprobada y vigente de esa empresa.</li>
+<li>Para cambiar el estado, el cargo o la evidencia de una empresa, abre <strong>Editar</strong> en su fila. Puedes mantener el respaldo, reemplazarlo o elegir <strong>Dejar sin evidencia</strong>. Las demás conservan sus respaldos y estados. Un vínculo previo con un control sigue disponible en el detalle.</li>
 </ol>
-<p>Si cambias el alcance al editar, elige una evidencia de destino o selecciona <strong>Dejar sin evidencia</strong>. Si falta una obligación esperada, revisa <strong>Vigencia de la obligación</strong> y la fecha de consulta.</p>
+<p>Al editar, la selección recupera las empresas que puedes modificar, incluso con filtros activos. Los datos de la norma y su vigencia se actualizan para las marcadas. Si desmarcas una, su fila sale de la matriz y conserva su historial. Para reincorporarla, edita una de las filas restantes. Cuando se incorpore una empresa al grupo, revisa si le corresponde cada obligación existente.</p>
+<p>Busca por nombre de empresa, norma, artículo o texto de la obligación. Para distinguir obligaciones vencidas y futuras usa <strong>Vigencia de la obligación</strong> y la fecha de consulta.</p>
 </section>
 <section>
 <h2 id="cap-04-evaluar-la-implementación-y-verificar-el-respaldo" tabindex="-1">Evaluar la implementación y verificar el respaldo</h2>
@@ -857,7 +859,7 @@
 <section>
 <h2 id="cap-04-programar-una-medida-y-registrar-su-prueba" tabindex="-1">Programar una medida y registrar su prueba</h2>
 <ol>
-<li>En <strong>Implementación → Medidas y pruebas → Agregar medida</strong>, define nombre, responsable, intervalo en días, primera revisión, procedimiento y pasos. Escribe una comprobación por línea, revisa los alcances y pulsa <strong>Guardar medida</strong>.</li>
+<li>En <strong>Implementación → Medidas y pruebas → Agregar medida</strong>, define nombre, responsable, intervalo en días, primera revisión, procedimiento y pasos. Escribe una comprobación por línea. Marca cada control una vez y usa <strong>Elegir empresas</strong> para ajustar sus servicios y períodos. Pulsa <strong>Guardar medida</strong>.</li>
 <li>Si el procedimiento ya existe, usa <strong>Vincular medida existente → Vincular medida</strong>. Cada alcance mantiene sus pruebas y resultados.</li>
 <li>Pulsa <strong>Registrar prueba</strong>. Selecciona la fecha de ejecución y una evidencia aprobada que la cubra. Marca cada paso como <strong>Conforme</strong> o <strong>No conforme</strong>, añade observaciones y pulsa <strong>Enviar a revisión</strong>.</li>
 <li>Otra persona autorizada debe abrir <strong>Procedimiento e historial de pruebas</strong>, elegir la prueba, aprobar o rechazar el registro, explicar el motivo y pulsar <strong>Guardar revisión</strong>.</li>
@@ -1006,7 +1008,7 @@
 <p>Necesitas un control aplicable y un cargo responsable con titular habilitado en cada empresa elegida.</p>
 <ol>
 <li>Desde la ficha del control abre <strong>Evidencias → Solicitar evidencia</strong> o empieza en <strong>Cumplimiento → Evidencias → Solicitar evidencia</strong>.</li>
-<li>Describe el respaldo esperado y elige el cargo. Marca los controles que compartirán la solicitud. Si los alcances carecen de fechas comunes, crea solicitudes separadas.</li>
+<li>Describe el respaldo esperado y elige el cargo. Marca cada control una vez para incluir sus destinos disponibles. En <strong>Elegir empresas</strong> puedes excluir sociedades o períodos y revisar los destinos obligatorios. Si los alcances carecen de fechas comunes, crea solicitudes separadas.</li>
 <li>Indica el período que debe acreditar el archivo y el <strong>Plazo de entrega</strong>. Por ejemplo, pide el registro del 1 al 30 de abril con entrega el 5 de mayo.</li>
 <li>Elige <strong>Una sola vez</strong> o indica el intervalo en días. Pulsa <strong>Crear solicitud</strong> y comprueba en <strong>Seguimiento</strong> las entregas por control y empresa. Cada período conserva su plazo y revisión.</li>
 </ol>

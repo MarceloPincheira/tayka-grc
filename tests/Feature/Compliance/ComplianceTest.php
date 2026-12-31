@@ -1771,6 +1771,16 @@ it('enlaza el impacto documental con el escenario y la obligación de su alcance
     expect($links["risk.$risk.$file"]['url'])->toBe("/riesgos?id=$risk")
         ->and($links["legal.$id.$file"]['url'])->toBe("/controles?tab=legal&scope_id=$scope&control_id=$control&item=$id");
     expect(DocumentImpact::references(User::factory()->create(), $version))->toBeEmpty();
+    DB::table('legal_obligations')->where('id', $id)->update(['withdrawn_at' => now()]);
+    $direct = DB::table('legal_obligations')->insertGetId([
+        'regulation' => 'Norma de ejemplo', 'article' => 'Art. 2', 'duty' => 'Documentar',
+        'owner_position_id' => $this->position, 'valid_from' => '2026-01-01', 'valid_until' => '2026-12-31',
+        'status' => 'pending', 'company_id' => $this->company, 'version_id' => $file, 'author_id' => $this->officer->id,
+    ]);
+    $links = DocumentImpact::references($this->officer, $version);
+    expect(isset($links["legal.$id.$file"]))->toBeFalse()
+        ->and($links["legal.$direct.$file"]['url'])->toBe("/controles?tab=legal&item=$direct");
+    expect(DocumentImpact::references(User::factory()->create(), $version))->toBeEmpty();
 });
 
 it('P03 evalúa y pide evidencias puntuales sin descargar, revisar, programar o administrar el catálogo', function () {

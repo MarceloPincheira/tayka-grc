@@ -6,8 +6,8 @@ use Spatie\LaravelData\Data;
 
 final class LegalData extends Data
 {
+    /** @param list<int>|null $company_ids */
     public function __construct(
-        public int $decision_id,
         public string $regulation,
         public string $article,
         public string $duty,
@@ -17,13 +17,17 @@ final class LegalData extends Data
         public string $status,
         public ?int $version_id = null,
         public bool $clear_version = false,
+        public ?int $decision_id = null,
+        public ?array $company_ids = null,
     ) {}
 
     /** @return array<string, string> */
     public static function rules(): array
     {
         return [
-            'decision_id' => 'required|integer|exists:control_decisions,id',
+            'decision_id' => 'required_without:company_ids|nullable|integer|exists:control_decisions,id|prohibits:company_ids',
+            'company_ids' => 'required_without:decision_id|nullable|array|list|min:1',
+            'company_ids.*' => 'integer|min:1|distinct|exists:companies,id',
             'regulation' => 'required|string|max:255',
             'article' => 'required|string|max:255',
             'duty' => 'required|string|max:4000',

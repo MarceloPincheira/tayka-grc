@@ -72,8 +72,12 @@ final class MetadataQuery
             'documents' => DocumentPolicy::current()->whereColumn('v.company_id', 'doc.company_id')
                 ->whereIn(DB::raw("coalesce(v.classification,'restricted')"), $classes),
             'evidence' => EvidencePolicy::visibleTo($actor)->select(['r.id', 'r.company_id', 'r.status', 'r.due_on']),
-            'legal' => Scope::restrict(DB::table('legal_obligations as l')->join('control_decisions as d', 'd.id', 'l.decision_id')->join('control_scopes as s', 's.id', 'd.scope_id'), $actor, 'control', 'd.control_id', 's.company_id')
-                ->select('l.id', 's.company_id', 'l.status', 'l.valid_from', 'l.valid_until'),
+            'legal' => DB::query()->fromSub(DB::table('legal_obligations as l')
+                ->leftJoin('control_decisions as d', 'd.id', 'l.decision_id')
+                ->leftJoin('control_scopes as s', 's.id', 'd.scope_id')
+                ->whereNull('l.withdrawn_at')
+                ->select('l.id', DB::raw('coalesce(l.company_id, s.company_id) as company_id'), 'l.status', 'l.valid_from', 'l.valid_until'), 'laws')
+                ->whereIn('company_id', Scope::companies($actor, 'control', 'view', 'legal.view')->pluck('id')),
             'cuts' => Scope::restrict(DB::table('review_cuts as c')->join('audits as a', 'a.id', 'c.audit_id'), $actor, 'audits', 'a.id', 'a.company_id')->select('c.id', 'a.company_id', 'c.date'),
             'diligence' => $this->scoped($actor, 'diligence_questionnaires', 'diligence', ['period_from', 'period_until', 'reviewed_at']),
             'intake' => DB::table('intake_batches')->where('user_id', $actor->id)->whereIn('company_id', Scope::companies($actor, 'exchange', 'manage')->pluck('id'))->select('id', 'company_id', 'revision'),
@@ -98,10 +102,10 @@ final class MetadataQuery
             default => InventoryQuery::visible($actor, $module)->select('id', 'company_id', 'updated_at'),
         };
         $id = match ($module) {
-            'documents' => 'v.id','evidence' => 'r.id','legal' => 'l.id','cuts' => 'c.id','benchmarks' => 'b.id',default => 'id'
+            'documents' => 'v.id','evidence' => 'r.id','cuts' => 'c.id','benchmarks' => 'b.id',default => 'id'
         };
         $scope = match ($module) {
-            'documents' => 'v.company_id','evidence' => 'r.company_id','legal' => 's.company_id','cuts','benchmarks' => 'a.company_id','companies' => 'id',default => 'company_id'
+            'documents' => 'v.company_id','evidence' => 'r.company_id','cuts','benchmarks' => 'a.company_id','companies' => 'id',default => 'company_id'
         };
         $items = $q->where($id, '>', $after)->when($company, fn ($builder) => $builder->where($scope, $company))
             ->lazyById(80, $id, 'id')->filter(fn ($row) => match ($module) {

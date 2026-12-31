@@ -100,7 +100,7 @@ final class ApplyControlScope
             }
 
             Position::require($decision->owner_position_id);
-            $data = $decision->except('declaration_id', 'scope_id')->toArray();
+            $data = $decision->except('declaration_id', 'scope_id', 'company_ids')->toArray();
             $data['review_on'] ??= $scope->period_until;
             $data['control_id'] = $edition->control_id;
             $data['author_id'] = $actor->id;
@@ -113,10 +113,10 @@ final class ApplyControlScope
                 ]);
             }
 
-            Audit::record('control.decision', 'control', $edition->control_id, $decision->toArray() + [
+            Audit::record('control.decision', 'control', $edition->control_id, [
                 'scope_ids' => $targets->pluck('id')->all(),
                 'company_ids' => $targets->pluck('company_id')->all(),
-            ]);
+            ] + $decision->toArray());
         });
     }
 
@@ -131,6 +131,9 @@ final class ApplyControlScope
 
         $targets = ControlScope::query()->orderBy('id')->lockForUpdate();
         if ($scope->declaration_id === null) {
+            if ($decision->company_ids !== null) {
+                throw ValidationException::withMessages(['company_ids' => 'Este alcance corresponde a una sola empresa.']);
+            }
             $targets->whereKey($scope->id);
         } else {
             $targets->where($scope->only(['declaration_id', 'service', 'period_from', 'period_until']));
@@ -138,15 +141,27 @@ final class ApplyControlScope
 
         $scopes = $targets->get(['id', 'company_id']);
         $expected = $scope->declaration_id === null
-            ? 1
-            : GroupDeclarationCompany::query()->where('declaration_id', $scope->declaration_id)->count();
+            ? [$scope->company_id]
+            : GroupDeclarationCompany::query()->where('declaration_id', $scope->declaration_id)
+                ->orderBy('company_id')->pluck('company_id')->all();
 
-        if ($scopes->isEmpty() || $scopes->count() !== $expected) {
+        if ($scopes->isEmpty() || $scopes->pluck('company_id')->sort()->values()->all() !== $expected) {
             throw ValidationException::withMessages([
                 'scope_id' => 'Revisa las sociedades incluidas en el alcance del servicio.',
             ]);
         }
 
-        return $scopes;
+        if ($decision->company_ids === null) {
+            return $scopes;
+        }
+
+        $selected = $scopes->whereInStrict('company_id', array_map('intval', $decision->company_ids))->values();
+        if ($selected->isEmpty() || $selected->count() !== count($decision->company_ids)) {
+            throw ValidationException::withMessages([
+                'company_ids' => 'Selecciona una o más empresas de la declaración del servicio.',
+            ]);
+        }
+
+        return $selected;
     }
 }

@@ -230,6 +230,24 @@ it('distingue la importación de controles del mantenimiento manual y revalida a
     $this->assertDatabaseHas('controls', ['code' => 'A-2', 'name' => 'Medida sintética']);
 });
 
+it('permite revisar, importar y revertir normas sin control en la empresa del lote', function () {
+    $columns = array_combine(range('A', 'G'), ['regulation', 'article', 'duty', 'owner_position_id', 'valid_from', 'valid_until', 'status']);
+    $book = intakeBook(['Normas' => [
+        array_values($columns),
+        ['Norma de ejemplo', 'Art. 1', 'Revisar', $this->position, '2026-01-01', '2026-12-31', 'pending'],
+    ]]);
+    $this->post('/incorporacion', ['company' => $this->company, 'files' => [$book]])->assertRedirect('/incorporacion/1');
+    $range = ['sheet' => 'Normas', 'range' => 'A1:G2', 'header' => 1, 'module' => 'legal_obligations', 'columns' => $columns];
+    $this->post('/incorporacion/1/mapear', ['source' => 1, 'ranges' => [$range]])->assertValid();
+    $plan = $this->get('/incorporacion/1')->inertiaProps('plan');
+    expect($plan['rows'][0]['error'])->toBeNull();
+    $this->post('/incorporacion/1/aplicar', ['revision' => $plan['revision'], 'rows' => [0]])->assertValid()->assertRedirect();
+    $this->assertDatabaseHas('legal_obligations', ['company_id' => $this->company, 'decision_id' => null, 'regulation' => 'Norma de ejemplo']);
+    $revision = $this->get('/incorporacion/1')->inertiaProps('plan.revision');
+    $this->post('/incorporacion/1/revertir', ['revision' => $revision, 'rows' => [0]])->assertValid()->assertRedirect();
+    $this->assertDatabaseCount('legal_obligations', 0);
+});
+
 it('registra ocho destinos con cargo y referencias autorizadas, conserva procedencia y reconoce una recarga', function () {
     $custodian = DB::table('positions')->insertGetId(['name' => 'Custodia de prueba']);
     $asset = DB::table('assets')->insertGetId(['company_id' => $this->company, 'name' => 'Activo de origen']);

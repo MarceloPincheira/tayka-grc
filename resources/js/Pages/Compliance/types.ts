@@ -39,7 +39,7 @@ export type Row = Name & {
 }
 export const resultNames = {pass:'Conformidad',fail:'Fallo',exception:'Excepción',untested:'Sin evaluar'}
 export const legalStatus = {pending:'Pendiente',partial:'Parcial',compliant:'Cumplida',non_compliant:'Incumplida'}
-export type Legal = { id:number; decision_id:number; regulation:string; article:string; duty:string; owner_position_id:number|null
+export type Legal = { id:number; decision_id:number|null; company_id?:number; company_ids?:number[]; company?:string; country?:string; regulation:string; article:string; duty:string; owner_position_id:number|null
     owner:string; status:keyof typeof legalStatus; version_id:number|null; valid_from:string; valid_until:string }
 export type GroupDeclaration = {
     id:number; version:number; group_name:string; statement:string; created_at:string; companies:Company[]
@@ -56,9 +56,10 @@ export type Controls = {
     measureOptions: Pick<import('./Measures/controlMeasures').ControlMeasure,
         'id' | 'name' | 'owner' | 'procedure' | 'interval_days' | 'first_due_on'>[]
     declarations:GroupDeclaration[]
+    decidedScopes:Record<number,number[]>
     corporateName?:string|null
     company_id?:number; manage:boolean; today:string; companies:Company[]; scopes:Scope[]; matrix:Row[]; positions:Name[]; staffed:Record<number,number[]>
-    legalCells: Omit<LegalCell,'documents'|'openable'|'writable'>[]; legalEditable: number[]; editions:Edition[]; obligations:Legal[]; policies:Attachment[]
+    legalCells: Omit<LegalCell,'documents'|'openable'|'writable'>[]; legalEditable: number[]; legalDefaults:number[]; legalCompanies:number[]; editions:Edition[]; obligations:Legal[]; policies:Attachment[]
     evidence:(Attachment & Period & {company_id:number; control_id:number; service:string; valid_until:string})[]
     links:{id:number; control_id:number; equivalent_id:number}[]; assets:(Name & {company_id:number; recordable:boolean})[]
     benchmarks:{id:number; asset_id:number; profile:string; technology:string; version:string; tested_on:string; source:string; result:keyof typeof resultNames}[]

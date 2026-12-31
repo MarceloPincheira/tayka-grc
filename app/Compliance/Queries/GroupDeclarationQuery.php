@@ -8,6 +8,25 @@ use App\Models\User;
 final class GroupDeclarationQuery
 {
     /**
+     * La unicidad de la decisión es independiente del corte y de los filtros del informe.
+     *
+     * @return array<int, list<int>>
+     */
+    public static function decidedScopes(User $user): array
+    {
+        $decisions = Coverage::visibleDecisions($user)
+            ->whereNotNull('s.declaration_id')
+            ->select(['d.control_id', 'd.scope_id'])->get();
+
+        $scopes = [];
+        foreach ($decisions as $decision) {
+            $scopes[$decision->control_id][] = $decision->scope_id;
+        }
+
+        return $scopes;
+    }
+
+    /**
      * @return list<array{companies: list<array{id: int, name: string, country: string}>, current: bool, ...}>
      */
     public static function history(User $user): array

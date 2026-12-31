@@ -197,11 +197,11 @@ Una respuesta puede vincularse a una acción existente del plan de tratamiento o
 
 ### 19. Declaración de aplicabilidad
 
-La declaración de aplicabilidad (SoA) registra la decisión corporativa sobre qué controles aplican a cada alcance, su justificación y su vínculo con los requisitos legales. Cada filial informa el estado de los controles que le corresponden.
+La declaración de aplicabilidad (SoA) registra la decisión corporativa sobre qué controles aplican a cada alcance, su justificación y su vínculo con los requisitos legales. Cada filial informa el estado de los controles que le corresponden. En un alcance de grupo se elige el control una vez y se proponen las empresas pendientes. Se pueden excluir empresas de la operación sin cambiar la declaración del grupo.
 
 ### 20. Matriz legal y regulatoria
 
-Mantener las obligaciones en una vista propia, vinculada con la SoA. Ambas admiten filtros por país, empresa y alcance. El detalle de los campos y contenidos sigue abierto.
+Cada obligación identifica la norma, el artículo, el deber y su vigencia. Se registra por empresa aunque aún no exista una decisión de aplicabilidad. El grupo propone todas sus sociedades autorizadas y permite excepciones. La edición conserva la selección guardada y permite modificarla explícitamente. Cada empresa mantiene su cargo responsable, su estado y su propio respaldo. Se conservan los vínculos históricos con la SoA. Ambas vistas admiten filtros por país, empresa y alcance.
 
 ### 21. Correspondencia entre controles
 
@@ -331,7 +331,7 @@ Antes de ampliar la integración a textos libres o adjuntos se deberá definir l
 
 ### Por precisar
 
-- Campos de la declaración de aplicabilidad y de la matriz legal y regulatoria.
+- Campos adicionales de la declaración de aplicabilidad y de la matriz legal. Queda por decidir si una incorporación futura al grupo requiere proponer una revisión conjunta de las obligaciones ya guardadas.
 - Separación interna de los catálogos de áreas, cargos y funciones.
 
 ### Para una etapa posterior

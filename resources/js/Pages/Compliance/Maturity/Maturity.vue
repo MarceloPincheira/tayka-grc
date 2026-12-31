@@ -5,8 +5,10 @@ import TField from '../../../Design/TField.vue'
 import TSortHeader from '../../../Design/TSortHeader.vue'
 import { useTableSort } from '../../../Design/tableSort'
 import { analyzeGaps, classifyGap, evaluationCount, groupMaturity, maturityRange, maturityTheme } from './maturityGap'
-import { matches, type Controls } from '../types'
+import type { Controls } from '../types'
 import WorkDialog from '../Shared/WorkDialog.vue'
+import ControlTargets from '../Shared/ControlTargets.vue'
+import { cellTarget, groupControlTargets } from '../Shared/controlTargets'
 import GapRadar from './GapRadar.vue'
 
 const props = defineProps<Pick<Controls, 'maturity' | 'matrix'>>()
@@ -82,8 +84,7 @@ function choose() {
     draft.value = selected.value.length ? [...selected.value] : candidates.value.map(cell => cell.id)
     picking.value = true
 }
-const matching = computed(() => candidates.value.filter(cell =>
-    matches([cell.code, cell.name, cell.company, cell.service].join(' '), search.value)))
+const matching = computed(() => groupControlTargets(candidates.value.map(cellTarget), search.value))
 </script>
 
 <template>
@@ -222,13 +223,9 @@ const matching = computed(() => candidates.value.filter(cell =>
                     <span class="ds-label" role="status">{{draft.length}} de {{candidates.length}} seleccionados</span>
                     <TButton size="sm" variant="ghost" @click="draft=[]">Quitar selección</TButton>
                 </div>
-                <div class="grid gap-3">
-                    <label v-for="cell in matching" :key="cell.id">
-                        <input type="checkbox" v-model="draft" :value="cell.id">
-                        <span>{{cell.code}} · {{cell.name}}<span class="block text-xs text-muted">{{cell.company}} · {{cell.service}} · {{cell.period_from}} al {{cell.period_until}}</span></span>
-                    </label>
-                    <p v-if="!matching.length" class="text-muted">Sin coincidencias</p>
-                </div>
+                <p v-if="!matching.length" class="text-muted">Sin coincidencias</p>
+                <p v-else-if="search" class="text-sm text-muted">Solo se marcan los alcances que coinciden con la búsqueda.</p>
+                <ControlTargets v-model="draft" :groups="matching"/>
                 <div class="sticky bottom-0 flex justify-end border-t border-line bg-white py-3">
                     <TButton :disabled="!draft.length" @click="selected=draft;picking=false">Aplicar selección</TButton>
                 </div>
